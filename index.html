@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#"><span class="brand-mark">✦</span> THE <b>GENIE</b></a>
-    <div class="top-actions"><button class="icon-button" id="inboxButton" aria-label="Inbox">▤</button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
+    <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button" id="inboxButton" aria-label="Inbox">▤</button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
     <section class="hero" id="homeView">
@@ -37,7 +37,7 @@
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Your Genie interface is ready. AI connection is coming in the next stage.</p></section>
   </main>
   <section class="preview-area global-preview" id="previewArea" hidden><div class="preview-heading">YOUR SELECTED MEDIA <button id="clearPreview" class="text-button">Remove</button></div><div id="previewContent"></div><p class="preview-note">Preview on this device. AI analysis will be connected in the next stage.</p></section>
-  <form class="composer composer-dock" id="messageForm"><input type="file" id="mediaInput" accept="image/*,video/*" hidden><button class="composer-icon" type="button" id="uploadButton" aria-label="Attach a photo or video">＋</button><label class="sr-only" for="messageInput">Message the Genie</label><input id="messageInput" placeholder="Ask anything…" autocomplete="off"><button class="composer-icon voice-composer" type="button" id="voiceButton" aria-label="Speak to your Genie">♫</button><button class="send-button" type="submit" aria-label="Send message">↑</button></form>
+  <form class="composer composer-dock" id="messageForm"><input type="file" id="mediaInput" accept="image/*,video/*" hidden><button class="composer-icon" type="button" id="uploadButton" aria-label="Attach a photo or video">＋</button><label class="sr-only" for="messageInput">Message the Genie</label><textarea id="messageInput" rows="1" placeholder="Ask anything…" autocomplete="off" aria-label="Write a message to your Genie"></textarea><button class="composer-icon voice-composer" type="button" id="voiceButton" aria-label="Start voice dictation" title="Speak your message">🎙</button><button class="send-button" type="submit" aria-label="Send message">↑</button></form>
   <footer>✦ THE GENIE · The world, seen and understood.</footer><div class="toast" id="toast" role="status"></div>
   <script src="script.js"></script>
 </body></html>
