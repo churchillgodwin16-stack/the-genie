@@ -245,11 +245,11 @@ async function refreshGenieAccount(){
 $("emailSignIn").addEventListener("click",async()=>{
  const email=$("authEmail").value.trim();if(!email){$("authStatus").textContent="Enter your email address first.";return;}
  $("authStatus").textContent="Sending secure sign-in link…";
- const {error}=await genieDb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href}});
+ const {error}=await genieDb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin + window.location.pathname}});
  $("authStatus").textContent=error?error.message:"Check your email and open the sign-in link to continue.";
 });
 $("googleSignIn").addEventListener("click",async()=>{
- const {error}=await genieDb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href}});
+ const {error}=await genieDb.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin + window.location.pathname}});
  if(error)$("authStatus").textContent=error.message;
 });
 async function startGeniePresence(user){
