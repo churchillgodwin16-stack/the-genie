@@ -15,12 +15,16 @@ const $=id=>document.getElementById(id);
 document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;
  if(!target)return;
- const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation");
+ const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation,#spaceCategoryGrid [data-space-kind]");
  if(!button)return;
  event.preventDefault();
  event.stopImmediatePropagation();
  try{
-  if(button.id==="spaceHomeButton")openSpaceView();
+  if(button.matches("#spaceCategoryGrid [data-space-kind]")){
+   const kind=button.dataset.spaceKind;
+   if(typeof openSpaceCategory!=="function"){toast("My Space is still loading. Please try again.");return;}
+   openSpaceCategory(kind);
+  }else if(button.id==="spaceHomeButton")openSpaceView();
   else if(button.id==="spaceBack")closeAppSubview();
   else if(button.id==="backHome"){
    detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";
@@ -747,19 +751,8 @@ function openSpaceCategory(kind){
  $("spacePromptList").replaceChildren(...item.prompts.map(prompt=>{const button=document.createElement("button");button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";startNewChat();const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.category="space";chat.topic=item.title;chat.title="My Space · "+item.title;saveChatHistory();renderChatHistory();}$("conversationSection").querySelector("h2").textContent="My Space · "+item.title;$("messageInput").value=prompt;openConversation();$("messageInput").focus();});return button;}));
  loadSpaceItems(kind);
 }
-// Bind the eight My Space tiles directly; leave their click events untouched by
-// the global navigation interceptor so every touch opens its matching section.
-document.querySelectorAll("#spaceCategoryGrid [data-space-kind]").forEach(button=>{
- button.addEventListener("click",event=>{
-  event.preventDefault();
-  const kind=button.dataset.spaceKind;
-  if(!spaceKinds[kind]){toast("This My Space section is unavailable.");return;}
-  openSpaceCategory(kind);
- });
- button.addEventListener("keydown",event=>{
-  if(event.key==="Enter"||event.key===" "){event.preventDefault();button.click();}
- });
-});
+// The document-level capture handler above owns My Space tile taps.
+
 $("spaceCategoryBack").addEventListener("click",()=>{$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
 async function loadSpaceItems(kind=activeSpaceKind){
  const host=$("spaceItems");host.replaceChildren();
