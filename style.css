@@ -186,3 +186,21 @@ body.theme-light .conversation-messages .genie-message { color:#171717; }
 }
 .direct-voice-button span { font-size:20px; line-height:1; }
 body.theme-light .direct-voice-button { border-color:#ccc; }
+
+/* Dictation controls and recent conversation list */
+.composer-dock .send-button { background:#555; color:#fff; transition:background .15s ease, color .15s ease; }
+.composer-dock.has-text .send-button { background:#1687ff; color:#fff; }
+.cancel-recording-button { flex:0 0 32px; width:32px; height:32px; border:0; border-radius:50%; background:#333; color:#fff; font-size:23px; line-height:1; }
+.voice-composer { width:32px; height:32px; flex-basis:32px; }
+.voice-composer svg { width:18px; height:18px; stroke-width:1.9; }
+.voice-composer.recording { background:#e7e7e7!important; color:#111!important; }
+.voice-composer.recording svg { width:14px; height:14px; }
+.history-button { border:1px solid var(--line); background:transparent; color:inherit; border-radius:18px; width:38px; height:38px; font-size:21px; }
+.recent-section { max-width:900px; margin:0 auto; padding:8px 24px 30px; }
+.conversation-history { display:grid; gap:5px; }
+.history-item { width:100%; padding:13px 14px; border:0; border-bottom:1px solid var(--line); background:transparent; color:inherit; text-align:left; font:500 14px 'DM Sans',sans-serif; display:flex; justify-content:space-between; gap:12px; }
+.history-item small { color:#888; white-space:nowrap; }
+.history-empty { color:#888; font-size:13px; }
+body:not(.theme-light) .history-item:hover { background:#171717; }
+body.theme-light .history-item:hover { background:#f3f3f3; }
+@media(max-width:760px){.recent-section{padding:8px 18px 24px}}
