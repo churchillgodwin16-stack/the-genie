@@ -6,12 +6,14 @@ find:{title:"Find something",icon:"⌕",description:"Identify what you are looki
 understand:{title:"Understand something",icon:"✧",description:"Make difficult information easier through explanations, calculations and step-by-step help.",areas:[["Explain simply","Turn unfamiliar ideas into clear everyday language.","Explain this to me in simple words."],["Calculations","Work through measurements, totals and percentages.","Help me calculate these figures and show the steps."],["Learn a subject","Build understanding one step at a time.","Teach me this subject from the beginning."],["Solve a problem","Break a problem into steps and find an answer.","Help me solve this problem step by step."],["Compare ideas","Understand differences, strengths and weaknesses.","Explain the difference between these two things."],["Plans & decisions","Organise choices and practical next steps.","Help me plan the best way to do this."],["Words & language","Understand meanings, grammar and expression.","Explain these words and how to use them."],["Work & practical skills","Understand tasks, tools and processes.","Show me how to do this task."]]},
 clear:{title:"See more clearly",icon:"⊙",description:"Look closer at details, compare images and understand what has changed.",areas:[["Zoom & inspect","Examine a selected part of an image closely.","Look closely at this area and describe its details."],["Small details","Notice visible marks, text, shapes and features.","What small details can you notice?"],["Compare pictures","Compare two pictures and explain differences.","Compare these pictures and list the differences."],["What changed?","Identify visible changes between images.","Tell me what has changed between these images."],["Image quality","Check clarity, lighting, blur and visibility.","Is this image clear enough? What could improve it?"],["Shapes & measurements","Estimate visible proportions and explain uncertainty.","Help me understand the visible shape and proportions."],["Design review","Review layouts, colours, finishes and visual balance.","Review this design and suggest improvements."],["Before & after","Review progress and visible results across two stages.","Compare the before and after and explain the result."]]},
 ask:{title:"Ask anything",icon:"？",description:"Talk naturally with your Genie, explore ideas and get help with everyday life.",areas:[["Everyday questions","Ask about ordinary situations and useful information.","I have an everyday question."],["Ideas & creativity","Explore ideas, writing and creative thinking.","Help me develop an idea."],["Work & business","Think through work, customers, projects and business tasks.","Help me with a work or business task."],["Life & decisions","Talk through choices and organise your thoughts.","Help me think through a decision."],["Writing & messages","Draft, improve and understand writing.","Help me write something clearly."],["Places & travel","Ask about destinations and journeys.","Help me plan a journey."],["Technology","Understand apps, devices and digital tools.","Help me understand this technology."],["Anything else","Start a conversation about any subject.","I want to talk about something else."]]},
+calculate:{title:"Calculate & strategise",icon:"⌘",description:"Use the Genie’s vision and reasoning to calculate, plan moves, test patterns and solve technical challenges. This is a skills-and-strategy space—not limited to one game.",areas:[["Board & strategy games","Study a board position, calculate legal options and compare possible moves.","Study this game position. Explain the strongest possible moves and why."],["Sports & score analysis","Read visible scoreboards, track scores and calculate scenarios.","Read this scoreboard and calculate the possible outcomes."],["Puzzles & logic","Work through logic puzzles, sequences, patterns and challenges.","Solve this puzzle step by step and show your reasoning."],["Technical calculations","Calculate dimensions, quantities, angles, speed, distance and practical values.","Help me calculate this technical problem from what I show you."],["Planning & optimisation","Compare possible routes, steps, layouts or resource arrangements.","Find an efficient solution and compare the available options."],["Patterns & prediction","Study visible patterns and estimate what may follow, with uncertainty explained.","Analyse this pattern and explain what may come next."],["Assignments & exercises","Work through maths, science and structured exercises with clear steps.","Help me solve this exercise and explain each step."],["Custom challenge","Bring any calculation, skill challenge or technical game for analysis.","I have a technical challenge. Help me analyse it and calculate a good solution."]]},
 remember:{title:"Remember something",icon:"◷",description:"Keep useful information in the right place so you can return to it later.",areas:[["Quick notes","Save a short thought or detail for later.","Help me save this as a quick note."],["Tasks & reminders","Organise things you need to do.","Help me organise these tasks."],["Important dates","Keep dates and what they relate to.","Help me record this important date."],["Ideas to revisit","Keep ideas you do not want to lose.","I have an idea I want to keep."],["Things I noticed","Record something you observed and why it matters.","Help me record this observation."],["Decisions","Keep a choice and the reason behind it.","Help me record this decision."],["Things I learned","Keep useful lessons to revisit.","Help me save what I learned."],["Things to follow up","Keep topics to return to later.","Help me make a follow-up note."]]}}
 
 const $=id=>document.getElementById(id);
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),3200)}
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
+let activeCategoryKey=null,activeCategoryTopic=null;
 function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";window.scrollTo({top:0,behavior:"smooth"})}
 let chatHistory=[];
 let activeChatId=null;
@@ -61,7 +63,7 @@ function renderChatHistory(){
 }
 function startNewChat(){
  activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
- const chat={id:activeChatId,title:"New conversation",updatedAt:Date.now(),messages:[]};
+ const chat={id:activeChatId,title:activeCategoryKey?(activeCategoryKey==="space"?"My Space":(categories[activeCategoryKey]?.title||""))+(activeCategoryTopic?" · "+activeCategoryTopic:""):"New conversation",category:activeCategoryKey||null,topic:activeCategoryTopic||null,updatedAt:Date.now(),messages:[]};
  chatHistory.unshift(chat);saveChatHistory();renderChatHistory();
  $("conversationMessages").replaceChildren();
  const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent="✦ Hello. What would you like to explore today?";$("conversationMessages").append(welcome);
@@ -93,10 +95,23 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
   const art=document.createElement("span");art.className="detail-subcategory-art art-tone-"+(index+1);art.textContent=["✦","◉","▤","⌕","⌂","◇","✧","◷"][index];art.setAttribute("aria-hidden","true");
   const name=document.createElement("b");name.textContent=title;const copy=document.createElement("small");copy.textContent=description;
   const action=document.createElement("span");action.className="detail-subcategory-action";action.textContent="Open this space →";card.append(art,name,copy,action);
-  card.addEventListener("click",()=>{messageInput.value=prompt;updateComposerState();openConversation();messageInput.focus()});return card;
+  card.addEventListener("click",()=>openCategoryConversation(button.dataset.category,title,prompt));return card;
  }));
- home.hidden=true;categorySection.hidden=true;conversation.hidden=true;detail.hidden=false;window.scrollTo({top:0,behavior:"smooth"});
+ home.hidden=true;categorySection.hidden=true;conversation.hidden=true;detail.hidden=false;renderCategorySavedChats(button.dataset.category);window.scrollTo({top:0,behavior:"smooth"});
 }));
+function openCategoryConversation(categoryKey,topic,prompt,existingChatId=null){
+ activeCategoryKey=categoryKey;activeCategoryTopic=topic;previousView="detail";
+ if(existingChatId){loadChat(existingChatId);const chat=chatHistory.find(c=>c.id===existingChatId);if(chat){chat.category=categoryKey;chat.topic=topic;}}
+ else{startNewChat();}
+ $("conversationSection").querySelector("h2").textContent=(categories[categoryKey]?.title||"Talk to your Genie")+" · "+topic;
+ openConversation();if(prompt){messageInput.value=prompt;resizeDraft();updateComposerState();messageInput.focus();}
+}
+function renderCategorySavedChats(categoryKey){
+ const host=$("categorySavedChats");if(!host)return;host.replaceChildren();
+ const saved=chatHistory.filter(chat=>chat.category===categoryKey||String(chat.title||"").startsWith((categories[categoryKey]?.title||"")+" · "));
+ if(!saved.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Your conversations in this area will be saved here.";host.append(p);return;}
+ saved.slice(0,12).forEach(chat=>{const b=document.createElement("button");b.type="button";b.className="category-saved-chat";const t=document.createElement("b");t.textContent=chat.topic||chat.title||"Conversation";const d=document.createElement("small");d.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();b.append(t,d);b.addEventListener("click",()=>openCategoryConversation(categoryKey,chat.topic||"Conversation","",chat.id));host.append(b);});
+}
 $("backHome").addEventListener("click",()=>{detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";window.scrollTo({top:0,behavior:"smooth"})});
 $("startChat").addEventListener("click",openConversation);
 $("closeConversation").addEventListener("click",showPreviousView);
@@ -355,7 +370,9 @@ async function requestGenieReply(value,file){
  try{
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your THE GENIE account first.");
-  const messages=chat.messages.slice(-16).map(m=>({role:m.role,content:m.text||""})).filter(m=>m.content);
+  const category=chat.category&&categories[chat.category];
+  const categoryInstruction=category?"You are THE GENIE working inside the user’s chosen category: "+category.title+". The selected topic is "+(chat.topic||"general exploration")+". Stay focused on this purpose while remaining capable of answering related questions. If the user shares an image, inspect what is visible and respond specifically to it. Explain clearly in natural language, show calculations step by step when relevant, and use diagrams or structured examples when helpful. Never claim to see a live camera feed unless a live video stream is actually provided.":"";
+  const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:m.text||""})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&file.type.startsWith("image/")){
    if(file.size>5*1024*1024)throw new Error("Please use an image smaller than 5 MB for now.");
@@ -408,6 +425,7 @@ function closeAppSubview(){
  document.body.classList.remove("app-view-open");
  home.hidden=false;
  categorySection.hidden=false;
+ detail.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");window.scrollTo({top:0,behavior:"smooth"});
 }
 function openInboxView(){hideMainViews();$("directChatView").hidden=true;$("spaceView").hidden=true;$("accountView").hidden=true;$("messagesView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadNotifications();}
 function openMessagesView(){
@@ -516,15 +534,15 @@ const spaceKinds={
  other:{title:"Everything else",art:"✧",description:"A flexible place for anything important that does not fit elsewhere.",prompts:["I have something important to keep.","Help me organise a new subject in my space.","I want to keep track of an ongoing matter."]}
 };
 let activeSpaceKind="people";
-function openSpaceView(){hideMainViews();$("directChatView").hidden=true;$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");}
+function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
-$("spaceHomeButton").addEventListener("click",openSpaceView);
+$("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();openSpaceView();});
 function openSpaceCategory(kind){
  const item=spaceKinds[kind];if(!item)return;activeSpaceKind=kind;
  $("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
  $("spaceDetailArt").textContent=item.art;$("spaceDetailArt").className="space-art art-"+kind;
  $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;
- $("spacePromptList").replaceChildren(...item.prompts.map(prompt=>{const button=document.createElement("button");button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{previousView="space";$("messageInput").value=prompt;openConversation();$("messageInput").focus();});return button;}));
+ $("spacePromptList").replaceChildren(...item.prompts.map(prompt=>{const button=document.createElement("button");button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";startNewChat();const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.category="space";chat.topic=item.title;chat.title="My Space · "+item.title;saveChatHistory();renderChatHistory();}$("conversationSection").querySelector("h2").textContent="My Space · "+item.title;$("messageInput").value=prompt;openConversation();$("messageInput").focus();});return button;}));
  loadSpaceItems(kind);
 }
 document.querySelectorAll("[data-space-kind]").forEach(button=>button.addEventListener("click",()=>openSpaceCategory(button.dataset.spaceKind)));
