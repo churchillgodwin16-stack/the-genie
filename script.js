@@ -13,7 +13,37 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section");
 let previousView="home";
 function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";window.scrollTo({top:0,behavior:"smooth"})}
-function openConversation(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
+let chatHistory=[];
+let activeChatId=null;
+try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
+function saveChatHistory(){try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,40)));}catch(e){toast("This browser could not save conversation history.");}}
+function renderChatHistory(){
+ const host=$("conversationHistory");if(!host)return;
+ host.replaceChildren();
+ if(!chatHistory.length){const p=document.createElement("p");p.className="history-empty";p.textContent="Your conversations will appear here.";host.append(p);return;}
+ chatHistory.slice().sort((a,b)=>b.updatedAt-a.updatedAt).forEach(chat=>{
+  const b=document.createElement("button");b.className="history-item";b.type="button";
+  const title=document.createElement("span");title.textContent=chat.title||"New conversation";
+  const date=document.createElement("small");date.textContent=new Date(chat.updatedAt).toLocaleDateString();
+  b.append(title,date);b.addEventListener("click",()=>loadChat(chat.id));host.append(b);
+ });
+}
+function startNewChat(){
+ activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+ const chat={id:activeChatId,title:"New conversation",updatedAt:Date.now(),messages:[]};
+ chatHistory.unshift(chat);saveChatHistory();renderChatHistory();
+ $("conversationMessages").replaceChildren();
+ const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent="✦ Hello. What would you like to explore today?";$("conversationMessages").append(welcome);
+}
+function loadChat(id){
+ const chat=chatHistory.find(item=>item.id===id);if(!chat)return;
+ activeChatId=id;$("conversationMessages").replaceChildren();
+ chat.messages.forEach(item=>{const p=document.createElement("p");p.className=item.role==="user"?"user-message":"genie-message";p.textContent=item.text;$("conversationMessages").append(p);});
+ previousView="home";openConversation();
+}
+function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
+renderChatHistory();
+
 function updateKeyboardInset(){const viewport=window.visualViewport;let inset=0;if(viewport){inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);if(inset<100)inset=0}document.documentElement.style.setProperty("--keyboard-inset",inset+"px")}
 if(window.visualViewport){window.visualViewport.addEventListener("resize",updateKeyboardInset);window.visualViewport.addEventListener("scroll",updateKeyboardInset)}
 window.addEventListener("resize",updateKeyboardInset);
@@ -38,30 +68,86 @@ $("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(
 $("clearPreview").addEventListener("click",()=>{$("previewContent").replaceChildren();$("previewArea").hidden=true;$("mediaInput").value=""});
 $("openCamera").addEventListener("click",async()=>{if(!navigator.mediaDevices?.getUserMedia){toast("Camera unavailable here. Please use the + button to upload.");return}let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});const video=document.createElement("video");video.className="preview-media";video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;$("previewContent").replaceChildren(video);const controls=document.createElement("div");controls.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px";const voiceOnly=document.createElement("button");voiceOnly.className="primary-button";voiceOnly.textContent="Use voice only";voiceOnly.onclick=()=>{stream.getTracks().forEach(track=>track.stop());$("previewContent").replaceChildren();$("previewArea").hidden=true;openDirectVoiceMode()};const capture=document.createElement("button");capture.className="primary-button";capture.textContent="Take photo";capture.style.marginTop="0";capture.onclick=()=>{if(!video.videoWidth){toast("Camera is still starting. Try again in a moment.");return}const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0);const image=document.createElement("img");image.className="preview-media";image.alt="Captured photo";image.src=canvas.toDataURL("image/jpeg",.9);$("previewContent").replaceChildren(image);stream.getTracks().forEach(track=>track.stop());toast("Photo captured on this device.")};controls.append(capture,voiceOnly);$("previewContent").append(controls);$("previewArea").hidden=false;await video.play().catch(()=>{});toast("Camera opened. Allow camera permission if asked.");}catch(error){if(stream)stream.getTracks().forEach(track=>track.stop());toast(error.name==="NotAllowedError"?"Camera permission was blocked. Allow it in your browser settings and try again.":"Could not open the camera here. Use + to upload a picture.");}});
 let activeRecognition=null;
-$("voiceButton").addEventListener("click",()=>{
+let recognitionFinalText="";
+let recognitionOriginalDraft="";
+let recordingStartedAt=0;
+const micButton=$("voiceButton");
+const cancelRecordingButton=$("cancelRecordingButton");
+const composerForm=$("messageForm");
+const messageInput=$("messageInput");
+function updateComposerState(){
+  composerForm.classList.toggle("has-text",!!messageInput.value.trim());
+}
+messageInput.addEventListener("input",updateComposerState);
+function finishDictationUI(){
+  micButton.classList.remove("recording");
+  micButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"></path></svg>';
+  micButton.setAttribute("aria-label","Start dictation");
+  cancelRecordingButton.hidden=true;
+  activeRecognition=null;
+  updateComposerState();
+}
+function stopDictation(){
+  if(!activeRecognition)return;
+  try{activeRecognition.stop()}catch(e){finishDictationUI()}
+}
+micButton.addEventListener("click",()=>{
+  if(activeRecognition){stopDictation();return}
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){toast("Voice dictation is not supported in this browser. Please type your message.");return}
-  if(activeRecognition){activeRecognition.stop();return}
-  const recognition=new SpeechRecognition();activeRecognition=recognition;
-  const originalDraft=$("messageInput").value.trim();
+  const recognition=new SpeechRecognition();
+  activeRecognition=recognition;
+  recognitionFinalText="";
+  recognitionOriginalDraft=messageInput.value.trim();
+  recordingStartedAt=Date.now();
   recognition.lang=navigator.language||"en-US";
-  recognition.interimResults=false;
+  recognition.interimResults=true;
   recognition.continuous=false;
   recognition.maxAlternatives=1;
+  let acceptedFinal=false;
   recognition.onresult=e=>{
-    let finalText="";
-    for(let i=0;i<e.results.length;i++){
-      if(e.results[i].isFinal) finalText=e.results[i][0].transcript.trim();
+    if(!activeRecognition||acceptedFinal)return;
+    let latestFinal="";
+    let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const phrase=(e.results[i][0]?.transcript||"").trim();
+      if(e.results[i].isFinal&&phrase)latestFinal=phrase;
+      else if(!e.results[i].isFinal&&phrase)interim=phrase;
     }
-    if(finalText){
-      $("messageInput").value=[originalDraft,finalText].filter(Boolean).join(originalDraft?" ":"");
-      resizeDraft();
+    if(latestFinal){
+      acceptedFinal=true;
+      recognitionFinalText=latestFinal;
+      messageInput.value=[recognitionOriginalDraft,recognitionFinalText].filter(Boolean).join(" ");
+      resizeDraft();updateComposerState();
+      try{recognition.stop()}catch(e){}
+    } else if(interim && !recognitionFinalText){
+      // Interim words are shown only in the draft; they are never sent automatically.
+      messageInput.value=[recognitionOriginalDraft,interim].filter(Boolean).join(" ");
+      resizeDraft();updateComposerState();
     }
   };
-  recognition.onerror=e=>toast(e.error==="no-speech"?"No speech was detected. Tap the microphone and try again.":"Microphone access or speech recognition failed. Check microphone permission.");
-  recognition.onend=()=>{activeRecognition=null;$("voiceButton").classList.remove("recording");$("voiceButton").setAttribute("aria-label","Dictate a message");};
-  try{recognition.start();$("voiceButton").classList.add("recording");$("voiceButton").setAttribute("aria-label","Stop dictation");toast("Listening for one spoken message. Pause when you finish.");}
-  catch(e){activeRecognition=null;toast("Could not start the microphone. Try again.");}
+  recognition.onerror=e=>{
+    if(e.error!=="aborted")toast(e.error==="no-speech"?"No speech was detected. Tap the mic and try again.":"Microphone or speech recognition failed. Check permission and try again.");
+  };
+  recognition.onend=()=>{
+    if(!acceptedFinal && recognitionFinalText){
+      messageInput.value=[recognitionOriginalDraft,recognitionFinalText].filter(Boolean).join(" ");
+    }
+    finishDictationUI();resizeDraft();
+  };
+  try{
+    recognition.start();
+    micButton.classList.add("recording");
+    micButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"></rect></svg>';
+    micButton.setAttribute("aria-label","Stop recording");
+    cancelRecordingButton.hidden=false;
+    toast("Recording. Tap the square to stop, or × to cancel.");
+  }catch(e){finishDictationUI();toast("Could not start the microphone. Try again.");}
+});
+cancelRecordingButton.addEventListener("click",()=>{
+  if(activeRecognition){try{activeRecognition.abort()}catch(e){}}
+  messageInput.value=recognitionOriginalDraft;
+  finishDictationUI();resizeDraft();toast("Recording cancelled.");
 });
 function openDirectVoiceMode(){
   if(activeRecognition){activeRecognition.stop();activeRecognition=null;}
@@ -69,5 +155,14 @@ function openDirectVoiceMode(){
   toast("Live voice conversation will be activated when the Genie AI voice service is connected. You can dictate a message with the microphone beside the message box.");
 }
 $("directVoiceButton").addEventListener("click",openDirectVoiceMode);
-$("messageForm").addEventListener("submit",e=>{e.preventDefault();const value=$("messageInput").value.trim();if(!value)return;if(!conversation.hidden){addUserMessage(value)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value)}$("messageInput").value="";resizeDraft();toast("Message displayed. AI service is not connected yet.")});
-function addUserMessage(value){const msg=document.createElement("p");msg.className="user-message";msg.textContent=value;$("conversationMessages").append(msg);requestAnimationFrame(()=>{$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight})}
+$("historyButton").addEventListener("click",()=>{showPreviousView();home.hidden=false;categorySection.hidden=false;detail.hidden=true;renderChatHistory();window.scrollTo({top:document.querySelector(".recent-section").offsetTop-70,behavior:"smooth"});});
+$("messageForm").addEventListener("submit",e=>{e.preventDefault();const value=$("messageInput").value.trim();if(!value)return;if(!conversation.hidden){addUserMessage(value)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value)}$("messageInput").value="";resizeDraft();updateComposerState();toast("Message displayed. AI service is not connected yet.")});
+function addUserMessage(value){
+ const msg=document.createElement("p");msg.className="user-message";msg.textContent=value;$("conversationMessages").append(msg);
+ let chat=chatHistory.find(c=>c.id===activeChatId);
+ if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
+ chat.messages.push({role:"user",text:value});
+ if(chat.title==="New conversation")chat.title=value.length>48?value.slice(0,48)+"…":value;
+ chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();
+ requestAnimationFrame(()=>{$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight});
+}
