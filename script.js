@@ -320,7 +320,7 @@ function updateGenieHeaderAvatar(profile){
 function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;}
 function openAccountView(){hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function openInboxView(){hideMainViews();$("spaceView").hidden=true;$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadNotifications();}
-function closeAppSubview(){ $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=false;categorySection.hidden=false;}
+function closeAppSubview(){document.querySelectorAll("body > form.active-chat-compose").forEach(node=>node.remove()); $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=false;categorySection.hidden=false;}
 $("accountBack").addEventListener("click",closeAppSubview);$("inboxBack").addEventListener("click",closeAppSubview);
 function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=false;document.body.classList.add("app-view-open");loadSpaceItems();}
 $("spaceBack").addEventListener("click",closeAppSubview);
@@ -561,11 +561,15 @@ async function loadNotifications(){
 }
 async function openDirectChat(conversationId,person){
  activeDirectConversationId=conversationId;activeDirectFriend=person;
+ document.querySelectorAll("body > form.active-chat-compose").forEach(node=>node.remove());
  const panel=$("activeChatPanel");panel.replaceChildren();
  const head=document.createElement("div");head.className="active-chat-head";const face=document.createElement("span");face.className="person-avatar chat-head-avatar";if(person.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";face.append(photo)}else face.textContent=(person.username||"G")[0].toUpperCase();const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);const identity=document.createElement("small");identity.textContent=person.genie_id||"";head.append(face,title,identity);
  const messages=document.createElement("div");messages.className="active-chat-messages";messages.id="directMessages";
  const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input type="file" id="directMediaInput" accept="image/*,video/*" hidden><button type="button" id="directAttachButton" aria-label="Attach photo or video">＋</button><textarea id="directMessageInput" rows="1" placeholder="Write a message…" autocomplete="off" aria-label="Write a message"></textarea><button type="button" id="directVoiceButton" aria-label="Dictate a message" title="Dictate a message">🎙</button><button type="submit" aria-label="Send message">↑</button>';
- panel.append(head,messages,compose);
+ panel.append(head,messages);
+ compose.classList.add("direct-chat-compose-global");
+ compose.setAttribute("aria-label","Message composer");
+ document.body.append(compose);
  const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
  if(error){messages.textContent=error.message;return;}
  for(const m of (items||[])){
