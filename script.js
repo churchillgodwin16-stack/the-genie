@@ -119,7 +119,7 @@ const messageInput=$("messageInput");
 function applyVideoPoster(video,url){
  video.preload="metadata";let captured=false;
  const capture=()=>{if(captured)return;try{if(video.videoWidth&&video.videoHeight){const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);video.setAttribute("poster",canvas.toDataURL("image/jpeg",.9));captured=true;}}catch(e){}};
- video.addEventListener("loadeddata",capture);video.addEventListener("seeked",capture);
+ video.addEventListener("loadeddata",capture);video.addEventListener("seeked",capture);video.addEventListener("loadedmetadata",()=>{try{if(Number.isFinite(video.duration)&&video.duration>0){video.currentTime=Math.min(.25,video.duration/4);}}catch(e){}});
  video.addEventListener("loadedmetadata",()=>{try{if(Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(.2,video.duration/3);}catch(e){}});
  if(video.readyState>=2)capture();
 }
@@ -218,7 +218,7 @@ let genieVoiceStarting=false;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span></span></div></div><strong class="genie-voice-title">THE GENIE</strong><p class="genie-voice-status" id="genieVoiceStatus">Connecting…</p><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">THE GENIE</strong><p class="genie-voice-status" id="genieVoiceStatus">Connecting…</p><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button>';
     $("conversationSection").append(stage);
     $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
   }
@@ -818,7 +818,7 @@ function appendDirectMessage(m,attachments=[]){
  const host=$("directMessages");if(!host||host.querySelector('[data-message-id="'+m.id+'"]'))return;
  const bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;
  const body=document.createElement("div");body.textContent=m.body;bubble.append(body);
- attachments.forEach(att=>{const media=document.createElement(att.media_type==="video"?"video":"img");media.src=att.url;media.className="chat-attachment";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";}else media.alt=att.file_name||"Shared photo";bubble.append(media);
+ attachments.forEach(att=>{const media=document.createElement(att.media_type==="video"?"video":"img");media.src=att.url;media.className="chat-attachment";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";media.muted=true;media.crossOrigin="anonymous";applyVideoPoster(media,att.url);}else media.alt=att.file_name||"Shared photo";bubble.append(media);
   const ask=document.createElement("button");ask.type="button";ask.className="ask-genie-forward";ask.textContent="Ask Genie to analyse";ask.onclick=async()=>{try{const response=await fetch(att.url);const blob=await response.blob();selectedMediaFile=new File([blob],att.file_name||"shared-media",{type:blob.type||att.mime_type});selectedMediaUrl=URL.createObjectURL(selectedMediaFile);const preview=document.createElement(selectedMediaFile.type.startsWith("video/")?"video":"img");preview.src=selectedMediaUrl;preview.className="preview-media";if(preview.tagName==="VIDEO"){preview.controls=true;preview.playsInline=true;preview.muted=true;preview.preload="metadata";applyVideoPoster(preview,selectedMediaUrl);} $("previewContent").replaceChildren(preview);$("inlineMediaPreview").hidden=false;openConversation();$("messageInput").value="Please analyse this item that was shared with me. Tell me what you observe.";resizeDraft();updateComposerState();toast("Shared media forwarded to your Genie composer.");}catch(e){toast("Could not forward this attachment to Genie.");}};
   bubble.append(ask);
  });
