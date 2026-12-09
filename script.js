@@ -384,7 +384,7 @@ async function loadDedicatedMessages(mode=activeMessagesTab){
  (convs||[]).forEach(conv=>{const person=profileById[(otherByConv[conv.id]||[])[0]];if(!person)return;
   const row=makeMessagePersonRow(person);const preview=row.querySelector(".messages-person-copy small");preview.textContent=lastByConv[conv.id]?.body||"No messages yet";
   const date=document.createElement("small");date.className="messages-date";date.textContent=lastByConv[conv.id]?new Date(lastByConv[conv.id].created_at).toLocaleDateString():"";row.append(date);
-  row.addEventListener("click",()=>startDirectConversation(person));host.append(row);
+  row.addEventListener("click",async()=>{try{await startDirectConversation(person);}catch(err){toast("Could not open chat: "+(err.message||"Please try again."));}});host.append(row);
  });
  if(!host.children.length)host.textContent="No conversations yet. Tap ＋ New message to find someone.";
 }
