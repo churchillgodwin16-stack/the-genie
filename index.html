@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand" href="#"><span class="brand-mark">✦</span> THE <b>GENIE</b></a></div>
-    <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button" id="inboxButton" aria-label="Inbox">▤</button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
+    <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button notification-button" id="inboxButton" aria-label="Inbox">▤<span class="notification-count" id="notificationCount" hidden>0</span></button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
     <section class="hero" id="homeView">
@@ -36,8 +36,44 @@
     </section>
     <section class="detail-view" id="detailView" hidden><button class="back-button" id="backHome">← Back to home</button><div class="detail-icon" id="detailIcon">✦</div><span class="eyebrow">YOUR GENIE IS READY</span><h2 id="detailTitle"></h2><p id="detailDescription"></p><h3>Try asking</h3><div class="prompt-list" id="promptList"></div><button class="primary-button" id="startChat">Start a conversation →</button></section>
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><div class="conversation-actions"><button class="new-chat-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat">＋</button><button class="history-button" id="historyButton" type="button" aria-label="Conversation history">☰</button></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Your Genie interface is ready. AI connection is coming in the next stage.</p></section>
+
+    <section class="account-view app-subview" id="accountView" hidden>
+      <div class="subview-heading"><button class="back-button" id="accountBack">← Back</button><h2>Your profile</h2></div>
+      <div class="account-auth" id="accountAuth">
+        <div class="account-avatar">✦</div><h3>Join THE GENIE</h3><p>Sign in with Google or your email. No phone number or real-name details required.</p>
+        <button class="auth-google" id="googleSignIn">Continue with Google</button>
+        <div class="auth-divider">or use email</div>
+        <input id="authEmail" type="email" placeholder="Your email address" autocomplete="email">
+        <button class="primary-button" id="emailSignIn">Send secure sign-in link</button>
+        <p class="auth-status" id="authStatus"></p>
+      </div>
+      <div class="profile-setup" id="profileSetup" hidden>
+        <h3>Choose your username</h3><p>This is how friends find you. Your permanent Genie ID is assigned automatically.</p>
+        <input id="usernameInput" maxlength="24" placeholder="Choose a username" autocomplete="username">
+        <p class="auth-status" id="usernameStatus">3–24 letters, numbers or underscores.</p>
+        <button class="primary-button" id="saveUsername">Save username</button>
+      </div>
+      <div class="profile-card" id="profileCard" hidden>
+        <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
+        <h3 id="profileUsername">@username</h3><p id="profileGenieId"></p>
+        <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button>
+        <div class="profile-friends"><div class="section-row"><b>Friends</b><span id="friendCount">0</span></div><div id="profileFriends" class="friend-chips"></div></div>
+        <button class="signout-button" id="signOut">Sign out</button>
+      </div>
+    </section>
+    <section class="inbox-view app-subview" id="inboxView" hidden>
+      <div class="inbox-heading"><button class="back-button" id="inboxBack">← Back</button><h2>Messages</h2><span class="inbox-unread" id="inboxUnread"></span></div>
+      <div class="messenger-layout">
+        <aside class="messenger-rail">
+          <div class="friend-search"><input id="friendSearch" placeholder="Search Genie ID or username"><button id="searchFriend" aria-label="Search">⌕</button></div>
+          <div id="friendSearchResults" class="friend-search-results"></div>
+          <div class="rail-label">FRIENDS & CHATS</div><div id="chatList" class="chat-list"><p class="empty-note">Sign in to see your friends and conversations.</p></div>
+        </aside>
+        <section class="active-chat-panel" id="activeChatPanel"><div class="chat-empty"><span>✦</span><b>Your conversations</b><small>Choose a friend or search for a Genie ID to begin.</small></div></section>
+      </div>
+    </section>
   </main>
   <section class="preview-area global-preview" id="previewArea" hidden><div class="preview-heading">CAMERA PREVIEW</div><div id="cameraPreviewContent"></div></section><form class="composer composer-dock" id="messageForm"><input type="file" id="mediaInput" accept="image/*,video/*" hidden><input type="file" id="cameraInput" accept="image/*" capture="environment" hidden><button class="cancel-recording-button" type="button" id="cancelRecordingButton" aria-label="Cancel recording" hidden>×</button><button class="composer-icon" type="button" id="uploadButton" aria-label="Attach a photo or video">＋</button><div class="inline-media-preview" id="inlineMediaPreview" hidden><div class="preview-heading">ATTACHMENT <button id="clearPreview" class="text-button" type="button">Remove</button></div><div id="previewContent"></div></div><label class="sr-only" for="messageInput">Message the Genie</label><textarea id="messageInput" rows="1" placeholder="Ask anything…" autocomplete="off" aria-label="Write a message to your Genie"></textarea><button class="composer-icon voice-chat-composer" type="button" id="voiceChatButton" aria-label="Start voice conversation" title="Talk to the Genie">◖))</button><button class="composer-icon voice-composer" type="button" id="voiceButton" aria-label="Dictate a message" title="Dictate a message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"></path></svg></button><button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button></form>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>✦ THE GENIE · The world, seen and understood.</footer><div class="toast" id="toast" role="status"></div>
-  <script src="script.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="script.js"></script>
 </body></html>
