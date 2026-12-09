@@ -726,3 +726,6 @@ body.camera-open .camera-orb-wrap{visibility:hidden;opacity:0;pointer-events:non
 .detail-subcategory-art.art-tone-8{background:radial-gradient(circle at 65% 20%,#2e6a78,#142c3b 48%,#080d14)}
 .detail-subcategory-action{margin-top:auto;color:#72bfff;font-size:11px;font-weight:700}
 @media(max-width:390px){.detail-subcategory-grid{gap:9px}.detail-subcategory-card{min-height:165px;padding:9px}.detail-subcategory-art{height:78px}}
+
+#composerCameraButton{color:#8fdcff;font-size:22px}
+.category-saved-chat:active,.detail-subcategory-card:active{transform:scale(.985)}
