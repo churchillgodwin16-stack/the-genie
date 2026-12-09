@@ -698,3 +698,31 @@ body{background:#000!important}
 .space-items .space-item h3{margin:0 0 7px;font-size:14px}.space-items .space-item p{color:#b7c2d1;font-size:13px;line-height:1.55;white-space:pre-wrap}
 .space-items .space-delete{margin-top:9px;color:#ff9b9b;background:transparent;border:0}
 @media(max-width:390px){.space-category-grid{gap:9px}.space-category-card{min-height:160px;padding:9px}.space-category-card .space-art{height:90px}}
+
+/* Large single Genie lens: no surrounding rings or camera housing. */
+.camera-orb-wrap{height:245px;margin:12px auto 18px;display:grid;place-items:center}
+.camera-orb-wrap::before,.camera-orb-wrap::after{display:none!important}
+.camera-orb.camera-eye{width:190px;height:190px;display:grid;place-items:center;gap:0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;animation:none!important}
+.camera-eye-shell{display:contents}
+.camera-eye-lens{width:150px;height:150px;border:0;border-radius:50%;background:radial-gradient(circle at 36% 28%,#c9f5ff 0 2%,#62c8f5 7%,#176da7 19%,#102b58 42%,#050b19 69%,#000 100%);box-shadow:inset 0 0 0 2px #9ceaff88,inset 0 0 26px #7bdcff55,0 0 34px #168bdb55;animation:genieLensZoom 3.8s ease-in-out infinite}
+.camera-eye-lens i{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8fcff 0 3%,#65d9ff 13%,#1764a2 39%,#030817 75%);box-shadow:0 0 22px #70dfff99;animation:genieLensZoom 3.8s ease-in-out infinite reverse}
+.camera-eye-glint{display:none}.camera-eye small{margin-top:12px;font-size:9px;letter-spacing:2px;color:#a9dfff;font-weight:700}
+@keyframes genieLensZoom{0%,100%{transform:scale(.91)}50%{transform:scale(1.09)}}
+body.camera-open .camera-orb-wrap{visibility:hidden;opacity:0;pointer-events:none}
+.detail-view{text-align:left;max-width:900px;padding:18px 16px 90px}
+.detail-heading{display:flex;align-items:center;gap:14px;margin:10px 0 22px}
+.detail-heading .detail-icon{width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;margin:0;border-radius:14px;background:linear-gradient(145deg,#173c5c,#10182c);font-size:30px}
+.detail-heading h2{margin:4px 0;font-size:25px}.detail-heading p{margin:0;color:#aab5c5;font-size:13px;line-height:1.5}
+.detail-subcategory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.detail-subcategory-card{display:flex;min-height:174px;flex-direction:column;align-items:flex-start;gap:8px;padding:11px;border:1px solid #202a38;border-radius:16px;background:#080b10;color:#f4f7fb;text-align:left}
+.detail-subcategory-card b{font-size:14px;line-height:1.3}.detail-subcategory-card small{color:#9aa7b8;font-size:11px;line-height:1.45}
+.detail-subcategory-art{width:100%;height:88px;display:grid;place-items:center;border:1px solid #263b54;border-radius:11px;font-size:32px;color:#d9f2ff;background:radial-gradient(circle at 70% 20%,#345d8b,#152944 48%,#080d18)}
+.detail-subcategory-art.art-tone-2{background:radial-gradient(circle at 65% 20%,#735a91,#252039 48%,#0b0b12)}
+.detail-subcategory-art.art-tone-3{background:radial-gradient(circle at 65% 20%,#4e7394,#1a2b40 48%,#080d14)}
+.detail-subcategory-art.art-tone-4{background:radial-gradient(circle at 65% 20%,#8b6c50,#35291f 48%,#0b0b0c)}
+.detail-subcategory-art.art-tone-5{background:radial-gradient(circle at 65% 20%,#8b658b,#33223b 48%,#0b0b12)}
+.detail-subcategory-art.art-tone-6{background:radial-gradient(circle at 65% 20%,#4f8586,#1a3538 48%,#080d14)}
+.detail-subcategory-art.art-tone-7{background:radial-gradient(circle at 65% 20%,#626c91,#22283f 48%,#080d14)}
+.detail-subcategory-art.art-tone-8{background:radial-gradient(circle at 65% 20%,#2e6a78,#142c3b 48%,#080d14)}
+.detail-subcategory-action{margin-top:auto;color:#72bfff;font-size:11px;font-weight:700}
+@media(max-width:390px){.detail-subcategory-grid{gap:9px}.detail-subcategory-card{min-height:165px;padding:9px}.detail-subcategory-art{height:78px}}
