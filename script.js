@@ -58,8 +58,8 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
 $("backHome").addEventListener("click",()=>{detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";window.scrollTo({top:0,behavior:"smooth"})});
 $("startChat").addEventListener("click",openConversation);
 $("closeConversation").addEventListener("click",showPreviousView);
-$("inboxButton").addEventListener("click",()=>toast("Your Genie inbox will be built in a later stage."));
-$("profileButton").addEventListener("click",()=>toast("Your Genie profile and sign-in will be built in a later stage."));
+$("inboxButton").addEventListener("click",openInboxView);
+$("profileButton").addEventListener("click",openAccountView);
 const themeButton=$("themeButton");
 function applyTheme(theme){document.body.classList.toggle("theme-light",theme==="light");themeButton.textContent=theme==="light"?"☾":"☼";themeButton.setAttribute("aria-label",theme==="light"?"Switch to dark theme":"Switch to light theme");themeButton.title=theme==="light"?"Switch to dark theme":"Switch to light theme";}
 let savedTheme=null;try{savedTheme=localStorage.getItem("genie-theme")}catch(e){}
@@ -82,7 +82,7 @@ const cancelRecordingButton=$("cancelRecordingButton");
 const composerForm=$("messageForm");
 const messageInput=$("messageInput");
 function applyVideoPoster(video,url){
- video.preload="auto";let captured=false;
+ video.preload="metadata";let captured=false;
  const capture=()=>{if(captured)return;try{if(video.videoWidth&&video.videoHeight){const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);video.setAttribute("poster",canvas.toDataURL("image/jpeg",.9));captured=true;}}catch(e){}};
  video.addEventListener("loadeddata",capture);video.addEventListener("seeked",capture);
  video.addEventListener("loadedmetadata",()=>{try{if(Number.isFinite(video.duration)&&video.duration>0)video.currentTime=Math.min(.2,video.duration/3);}catch(e){}});
@@ -185,14 +185,14 @@ function closeHistoryDrawer(){historyPage.hidden=true;document.body.classList.re
 function openMediaViewer(media){
  const viewer=$("mediaViewer"),stage=$("mediaViewerStage");if(!viewer||!stage)return;
  const copy=document.createElement(media.tagName==="VIDEO"?"video":"img");copy.src=media.currentSrc||media.src;copy.className="viewer-media";
- if(copy.tagName==="VIDEO"){copy.controls=true;copy.playsInline=true;copy.preload="auto";if(media.poster)copy.poster=media.poster;}else copy.alt="Opened attachment";
+ if(copy.tagName==="VIDEO"){copy.controls=true;copy.playsInline=true;copy.preload="metadata";if(media.poster)copy.poster=media.poster;}else copy.alt="Opened attachment";
  stage.replaceChildren(copy);viewer.hidden=false;
  const source=sentMediaFiles.get(media)||{file:selectedMediaFile,url:media.src};
  $("editMediaButton").onclick=()=>{
   if(!source.file){viewer.hidden=true;toast("This attachment can be viewed, but its original file is no longer available to edit after a page refresh.");return;}
   selectedMediaFile=source.file;selectedMediaUrl=source.url;
   const p=document.createElement(source.file.type.startsWith("video/")?"video":"img");p.src=source.url;p.className="preview-media";p.alt="Attachment ready to edit";
-  if(p.tagName==="VIDEO"){p.controls=true;p.playsInline=true;p.muted=true;p.preload="auto";applyVideoPoster(p,source.url);}
+  if(p.tagName==="VIDEO"){p.controls=true;p.playsInline=true;p.muted=true;p.preload="metadata";applyVideoPoster(p,source.url);}
   p.addEventListener("click",()=>openMediaViewer(p));$("previewContent").replaceChildren(p);$("inlineMediaPreview").hidden=false;
   $("messageInput").placeholder="Tell Genie how to edit this…";updateComposerState();viewer.hidden=true;
   toast("Attachment returned to the composer. Use text, dictation or voice controls to describe the edit.");
@@ -208,11 +208,162 @@ $("historyScrim").addEventListener("click",closeHistoryDrawer);
 document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>toast(button.dataset.historyTool+" will be connected as this feature is built.")));
 $("messageForm").addEventListener("submit",e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;if(!conversation.hidden){addUserMessage(value,selectedMediaFile,selectedMediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,selectedMediaFile,selectedMediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";/* Keep the local media URL alive so the sent video remains playable in this session. */selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();toast("Message added to this conversation. AI service is not connected yet.")});
 function addUserMessage(value,file=null,mediaUrl=null){
- const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="auto";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);} $("conversationMessages").append(msg);
+ const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);} $("conversationMessages").append(msg);
  let chat=chatHistory.find(c=>c.id===activeChatId);
  if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
  chat.messages.push({role:"user",text:value});
  if(chat.title==="New conversation")chat.title=value.length>48?value.slice(0,48)+"…":value;
  chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();
  requestAnimationFrame(()=>{$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight});
+}
+
+
+/* THE GENIE account, profile, friends and private messaging connection. */
+const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
+const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
+const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY);
+let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null;
+function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");}
+function openAccountView(){hideMainViews();$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();}
+function openInboxView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadGenieInbox();}
+function closeAppSubview(){ $("accountView").hidden=true;$("inboxView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=false;categorySection.hidden=false;}
+$("accountBack").addEventListener("click",closeAppSubview);$("inboxBack").addEventListener("click",closeAppSubview);
+async function refreshGenieAccount(){
+ if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
+ const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
+ $("accountAuth").hidden=!!user;$("profileSetup").hidden=true;$("profileCard").hidden=true;
+ if(!user)return;
+ let {data:profile,error}=await genieDb.from("profiles").select("*").eq("user_id",user.id).maybeSingle();
+ if(error){$("authStatus").textContent=error.message;return;}
+ if(!profile){$("authStatus").textContent="Your profile is being prepared. Please refresh.";return;}
+ genieProfile=profile;
+ if(!profile.username){$("profileSetup").hidden=false;return;}
+ $("profileCard").hidden=false;$("profileUsername").textContent="@"+profile.username;$("profileGenieId").textContent=profile.genie_id;
+ $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
+ await loadProfileFriends();
+}
+$("emailSignIn").addEventListener("click",async()=>{
+ const email=$("authEmail").value.trim();if(!email){$("authStatus").textContent="Enter your email address first.";return;}
+ $("authStatus").textContent="Sending secure sign-in link…";
+ const {error}=await genieDb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href}});
+ $("authStatus").textContent=error?error.message:"Check your email and open the sign-in link to continue.";
+});
+$("googleSignIn").addEventListener("click",async()=>{
+ const {error}=await genieDb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href}});
+ if(error)$("authStatus").textContent=error.message;
+});
+genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;setTimeout(()=>{if(!$("accountView").hidden)refreshGenieAccount();if(!$("inboxView").hidden)loadGenieInbox();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;}});
+$("saveUsername").addEventListener("click",async()=>{
+ const username=$("usernameInput").value.trim().replace(/^@/,"");
+ if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)){$("usernameStatus").textContent="Use 3–24 letters, numbers or underscores.";return;}
+ $("usernameStatus").textContent="Checking availability…";
+ const {data:existing,error:checkError}=await genieDb.from("profiles").select("user_id").ilike("username",username).maybeSingle();
+ if(checkError){$("usernameStatus").textContent=checkError.message;return;}
+ if(existing&&existing.user_id!==genieUser.id){$("usernameStatus").textContent="That username is taken. Try another one.";return;}
+ const {error}=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",genieUser.id);
+ if(error){$("usernameStatus").textContent=error.code==="23505"?"That username was just taken. Try another.":error.message;return;}
+ toast("Your username is ready.");refreshGenieAccount();
+});
+$("copyGenieId").addEventListener("click",()=>{if(genieProfile)navigator.clipboard?.writeText(genieProfile.genie_id).then(()=>toast("Genie ID copied."));});
+$("signOut").addEventListener("click",async()=>{await genieDb.auth.signOut();$("accountCard")?.setAttribute("hidden","");refreshGenieAccount();toast("Signed out.");});
+$("avatarUpload").addEventListener("change",async e=>{
+ const file=e.target.files?.[0];if(!file||!genieUser)return;
+ const path=genieUser.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+ const {error:uploadError}=await genieDb.storage.from("genie-avatars").upload(path,file,{upsert:true});
+ if(uploadError){toast(uploadError.message);return;}
+ const {data}=genieDb.storage.from("genie-avatars").getPublicUrl(path);
+ const {error}=await genieDb.from("profiles").update({avatar_url:data.publicUrl,updated_at:new Date().toISOString()}).eq("user_id",genieUser.id);
+ if(error)toast(error.message);else refreshGenieAccount();
+});
+async function loadProfileFriends(){
+ const host=$("profileFriends");host.replaceChildren();
+ if(!genieUser)return;
+ const {data:rows}=await genieDb.from("friendships").select("user_low,user_high").or("user_low.eq."+genieUser.id+",user_high.eq."+genieUser.id);
+ const ids=(rows||[]).map(r=>r.user_low===genieUser.id?r.user_high:r.user_low);
+ $("friendCount").textContent=ids.length;
+ if(!ids.length){host.textContent="Your friends will appear here.";return;}
+ const {data:people}=await genieDb.from("profiles").select("username,genie_id,avatar_url,user_id").in("user_id",ids);
+ (people||[]).forEach(p=>{const el=document.createElement("span");el.className="friend-chip";el.textContent="@"+(p.username||p.genie_id);host.append(el)});
+}
+$("searchFriend").addEventListener("click",searchGenieFriend);
+$("friendSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchGenieFriend()});
+async function searchGenieFriend(){
+ if(!genieUser){toast("Sign in to find friends.");return;}
+ const term=$("friendSearch").value.trim().replace(/^@/,"");if(!term)return;
+ const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+term+",username.ilike."+term).limit(6);
+ const host=$("friendSearchResults");host.replaceChildren();
+ if(error){host.textContent=error.message;return;}
+ if(!people?.length){host.textContent="No Genie ID or username found.";return;}
+ people.filter(p=>p.user_id!==genieUser.id).forEach(p=>{
+  const row=document.createElement("div");row.className="search-result";
+  const label=document.createElement("span");label.textContent=(p.username?"@"+p.username:"Genie user")+" · "+p.genie_id;
+  const btn=document.createElement("button");btn.textContent="Add friend";btn.onclick=()=>sendFriendRequest(p);
+  row.append(label,btn);host.append(row);
+ });
+}
+async function sendFriendRequest(person){
+ const {error}=await genieDb.from("friend_requests").insert({sender_id:genieUser.id,recipient_id:person.user_id});
+ toast(error?(error.code==="23505"?"A request already exists.":error.message):"Friend request sent.");
+}
+async function loadGenieInbox(){
+ if(!genieDb)return;
+ const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
+ const list=$("chatList");list.replaceChildren();
+ if(!user){const note=document.createElement("p");note.className="empty-note";note.textContent="Sign in from Profile to see your friends and conversations.";list.append(note);return;}
+ const {data:friendRows,error}=await genieDb.from("friendships").select("user_low,user_high").or("user_low.eq."+user.id+",user_high.eq."+user.id);
+ if(error){list.textContent=error.message;return;}
+ const friendIds=(friendRows||[]).map(r=>r.user_low===user.id?r.user_high:r.user_low);
+ const {data:people}=friendIds.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",friendIds):{data:[]};
+ const {data:members}=await genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id);
+ const convIds=(members||[]).map(m=>m.conversation_id);
+ const {data:convs}=convIds.length?await genieDb.from("conversations").select("id,updated_at").in("id",convIds).order("updated_at",{ascending:false}):{data:[]};
+ const {data:otherMembers}=convIds.length?await genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):{data:[]};
+ const byConversation={};(otherMembers||[]).forEach(m=>byConversation[m.conversation_id]=m.user_id);
+ const friendById={};(people||[]).forEach(p=>friendById[p.user_id]=p);
+ const {data:latest}=convIds.length?await genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(100):{data:[]};
+ const latestByConv={};(latest||[]).forEach(m=>{if(!latestByConv[m.conversation_id])latestByConv[m.conversation_id]=m});
+ const unreadByConv={};
+ for(const member of members||[]){const last=member.last_read_at;unreadByConv[member.conversation_id]=(latest||[]).filter(m=>m.conversation_id===member.conversation_id&&m.sender_id!==user.id&&m.created_at>last).length;}
+ let totalUnread=0;
+ (convs||[]).forEach(conv=>{
+  const person=friendById[byConversation[conv.id]];if(!person)return;
+  const row=document.createElement("button");row.className="chat-person";
+  const avatar=document.createElement("span");avatar.className="person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;avatar.append(img)}else avatar.textContent=(person.username||"G")[0].toUpperCase();
+  const copy=document.createElement("span");copy.className="person-copy";const name=document.createElement("b");name.textContent=(person.username?"@"+person.username:person.genie_id);const preview=document.createElement("small");preview.textContent=latestByConv[conv.id]?.body||"Start a conversation";copy.append(name,preview);row.append(avatar,copy);
+  const unread=unreadByConv[conv.id]||0;if(unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=unread>99?"99+":unread;row.append(badge);totalUnread+=unread;}
+  row.onclick=()=>openDirectChat(conv.id,person);list.append(row);
+ });
+ $("notificationCount").textContent=totalUnread>99?"99+":totalUnread;$("notificationCount").hidden=totalUnread===0;
+ $("inboxUnread").textContent=totalUnread?totalUnread+" unread":"";
+ if(!(convs||[]).length){const note=document.createElement("p");note.className="empty-note";note.textContent=friendIds.length?"Your friends will appear here. Start a conversation by searching for their Genie ID.":"Add friends by searching their Genie ID above.";list.append(note);}
+}
+async function openDirectChat(conversationId,person){
+ activeDirectConversationId=conversationId;activeDirectFriend=person;
+ const panel=$("activeChatPanel");panel.replaceChildren();
+ const head=document.createElement("div");head.className="active-chat-head";const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);head.append(title);
+ const messages=document.createElement("div");messages.className="active-chat-messages";messages.id="directMessages";
+ const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input id="directMessageInput" placeholder="Write a message…" autocomplete="off"><button type="submit" aria-label="Send">↑</button>';
+ panel.append(head,messages,compose);
+ const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
+ if(error){messages.textContent=error.message;return;}
+ (items||[]).forEach(m=>appendDirectMessage(m));
+ await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
+ compose.addEventListener("submit",async e=>{
+  e.preventDefault();const input=$("directMessageInput"),body=input.value.trim();if(!body)return;input.value="";
+  const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body}).select().single();
+  if(error){toast(error.message);input.value=body;return;}
+  appendDirectMessage(data);await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);loadGenieInbox();
+ });
+ const channel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},payload=>{
+  if(payload.new.sender_id!==genieUser.id)appendDirectMessage(payload.new);
+ }).subscribe();
+ panel.dataset.channel="conversation-"+conversationId;
+}
+function appendDirectMessage(m){const host=$("directMessages");if(!host||host.querySelector('[data-message-id="'+m.id+'"]'))return;const bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;bubble.textContent=m.body;host.append(bubble);host.scrollTop=host.scrollHeight;}
+async function startDirectConversation(person){
+ const {data:conv,error}=await genieDb.from("conversations").insert({created_by:genieUser.id,is_group:false}).select().single();
+ if(error){toast(error.message);return;}
+ const {error:memberError}=await genieDb.from("conversation_members").insert([{conversation_id:conv.id,user_id:genieUser.id},{conversation_id:conv.id,user_id:person.user_id}]);
+ if(memberError){toast(memberError.message);return;}
+ await loadGenieInbox();openDirectChat(conv.id,person);
 }
