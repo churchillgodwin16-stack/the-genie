@@ -280,7 +280,7 @@ function addUserMessage(value,file=null,mediaUrl=null){
 const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY);
-let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,geniePresenceChannel=null,onlineGenieIds=new Set();
+let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set();
 function updateGenieHeaderAvatar(profile){
  const button=$("profileButton");if(!button)return;
  button.replaceChildren();
@@ -462,11 +462,24 @@ async function acceptGenieFriendRequest(request,person){
  await startDirectConversation(person);loadProfileFriends();toast("Friend added. Your conversation is ready.");
 }
 async function sendFriendRequest(person){
+ if(!genieUser||!person?.user_id||person.user_id===genieUser.id)return;
+ const {data:existing,error:lookupError}=await genieDb.from("friend_requests").select("id,status,sender_id,recipient_id").or("and(sender_id.eq."+genieUser.id+",recipient_id.eq."+person.user_id+"),and(sender_id.eq."+person.user_id+",recipient_id.eq."+genieUser.id+")").in("status",["pending","accepted"]).limit(1);
+ if(lookupError){toast("Could not check the existing request: "+lookupError.message);return;}
+ if(existing?.some(r=>r.status==="accepted")){toast("You are already connected.");return;}
+ if(existing?.length){toast(existing[0].sender_id===genieUser.id?"Friend request already sent.":"This person has already sent you a request. Refresh your inbox to accept it.");await loadGenieInbox();return;}
  const {error}=await genieDb.from("friend_requests").insert({sender_id:genieUser.id,recipient_id:person.user_id});
  toast(error?(error.code==="23505"?"A request already exists.":error.message):"Friend request sent.");
+ if(!error)await loadGenieInbox();
 }
 async function loadGenieInbox(){
  if(!genieDb)return;
+ if(!genieInboxChannel){
+  genieInboxChannel=genieDb.channel("genie-inbox")
+   .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id)loadGenieInbox();})
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"friendships"},()=>loadGenieInbox())
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id)loadGenieInbox();})
+   .subscribe();
+ }
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  const list=$("chatList");list.replaceChildren();
  if(!user){const note=document.createElement("p");note.className="empty-note";note.textContent="Sign in from Profile to see your friends and conversations.";list.append(note);return;}
@@ -538,7 +551,7 @@ async function openDirectChat(conversationId,person){
  });
  if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);
  activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{
-  if(payload.new.sender_id!==genieUser.id){const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(payload.new,enriched);loadGenieInbox();}
+  if(payload.new.sender_id!==genieUser.id){const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}
  }).subscribe();
  panel.dataset.channel="conversation-"+conversationId;
 }
@@ -553,6 +566,16 @@ function appendDirectMessage(m,attachments=[]){
  host.append(bubble);host.scrollTop=host.scrollHeight;
 }
 async function startDirectConversation(person){
+ if(!genieUser||!person?.user_id)return;
+ // Reuse an existing one-to-one conversation instead of creating duplicates.
+ const {data:mine,error:mineError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",genieUser.id);
+ if(mineError){toast("Could not check conversations: "+mineError.message);return;}
+ const ids=(mine||[]).map(x=>x.conversation_id);
+ if(ids.length){
+  const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",ids);
+  if(theirError){toast("Could not check the existing chat: "+theirError.message);return;}
+  if(theirs?.length){await loadGenieInbox();openDirectChat(theirs[0].conversation_id,person);return;}
+ }
  const {data:conv,error}=await genieDb.from("conversations").insert({created_by:genieUser.id,is_group:false}).select().single();
  if(error){toast(error.message);return;}
  const {error:memberError}=await genieDb.from("conversation_members").insert([{conversation_id:conv.id,user_id:genieUser.id},{conversation_id:conv.id,user_id:person.user_id}]);
