@@ -729,3 +729,8 @@ body.camera-open .camera-orb-wrap{visibility:hidden;opacity:0;pointer-events:non
 
 #composerCameraButton{color:#8fdcff;font-size:22px}
 .category-saved-chat:active,.detail-subcategory-card:active{transform:scale(.985)}
+
+/* Mobile navigation: prevent iOS double-tap zoom and make taps register immediately. */
+button, a, input, textarea, select { touch-action: manipulation; }
+button { -webkit-tap-highlight-color: transparent; }
+.back-button, .subview-heading .back-button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
