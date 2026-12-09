@@ -198,11 +198,12 @@ async function openGenieCamera(){
 }
 async function startGenieCameraStream(){
  if(genieCameraStream)genieCameraStream.getTracks().forEach(track=>track.stop());
- genieCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieCameraFacing},width:{ideal:1920},height:{ideal:1080}},audio:true});
+ genieCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieCameraFacing},width:{ideal:1920},height:{ideal:1080}},audio:genieCameraMode==="video"});
  $("genieCameraVideo").srcObject=genieCameraStream;await $("genieCameraVideo").play().catch(()=>{});
 }
-function setGenieCameraMode(mode){
- genieCameraMode=mode;$("cameraPhotoMode").classList.toggle("is-active",mode==="photo");$("cameraVideoMode").classList.toggle("is-active",mode==="video");
+async function setGenieCameraMode(mode){
+ genieCameraMode=mode;if(mode==="video"&&genieCameraStream&&!genieCameraStream.getAudioTracks().length){try{await startGenieCameraStream();}catch(error){toast("Microphone access was not granted. Video may need to be recorded without sound.");try{if(genieCameraStream)genieCameraStream.getTracks().forEach(track=>track.stop());genieCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieCameraFacing}},audio:false});$("genieCameraVideo").srcObject=genieCameraStream;await $("genieCameraVideo").play().catch(()=>{});}catch(e){toast("Could not switch to video mode.");}}}
+ $("cameraPhotoMode").classList.toggle("is-active",mode==="photo");$("cameraVideoMode").classList.toggle("is-active",mode==="video");
  $("cameraCaptureButton").classList.toggle("is-recording",mode==="video"&&!!genieCameraRecorder&&genieCameraRecorder.state==="recording");
  $("cameraCaptureHint").textContent=mode==="photo"?"Tap to take a photo":genieCameraRecorder?.state==="recording"?"Tap to stop recording":"Tap to start recording";
  $("cameraCaptureButton").setAttribute("aria-label",mode==="photo"?"Take photo":genieCameraRecorder?.state==="recording"?"Stop recording":"Start recording");
