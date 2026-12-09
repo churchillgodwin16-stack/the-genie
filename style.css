@@ -774,3 +774,5 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* User-approved Genie message actions */
 .genie-action-card{margin:12px 0 16px;padding:16px;border:1px solid rgba(105,177,255,.45);border-radius:16px;background:rgba(15,43,78,.78);max-width:620px}.genie-action-card>b{display:block;color:#a9d8ff;margin-bottom:9px}.genie-action-card p{margin:8px 0;color:#eef6ff}.genie-action-card .genie-action-message{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:10px;background:rgba(4,15,31,.65)}.genie-action-card small{display:block;color:#a9bad2}.genie-action-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.genie-action-card .primary-button,.genie-action-card .copy-id-button{min-height:40px}.genie-action-card.is-complete{border-color:rgba(90,220,170,.5)}
+
+.genie-action-card.is-complete{border-color:rgba(90,220,170,.5)}
