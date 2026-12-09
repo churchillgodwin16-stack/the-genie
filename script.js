@@ -37,6 +37,7 @@ function startNewChat(){
 }
 function beginFreshChat(){previousView="home";startNewChat();openConversation();$("messageInput").value="";resizeDraft();updateComposerState();}
 function loadChat(id){
+ closeHistoryDrawer();
  const chat=chatHistory.find(item=>item.id===id);if(!chat)return;
  activeChatId=id;$("conversationMessages").replaceChildren();
  chat.messages.forEach(item=>{const p=document.createElement("p");p.className=item.role==="user"?"user-message":"genie-message";p.textContent=item.text;$("conversationMessages").append(p);});
@@ -66,7 +67,7 @@ applyTheme(savedTheme||(window.matchMedia&&window.matchMedia("(prefers-color-sch
 themeButton.addEventListener("click",()=>{const next=document.body.classList.contains("theme-light")?"dark":"light";applyTheme(next);try{localStorage.setItem("genie-theme",next)}catch(e){}});
 let selectedMediaFile=null;let selectedMediaUrl=null;
 $("uploadButton").addEventListener("click",()=>$("mediaInput").click());
-$("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){toast("Choose an image or video.");return}selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.alt="Selected attachment preview";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true}media.src=selectedMediaUrl;media.className="preview-media";$("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;updateComposerState();toast("Attachment ready. Add a message or tap send.");});
+$("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){toast("Choose an image or video.");return}selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.alt="Selected attachment preview";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl)}media.src=selectedMediaUrl;media.className="preview-media";$("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;updateComposerState();toast("Attachment ready. Add a message or tap send.");});
 $("clearPreview").addEventListener("click",()=>{selectedMediaFile=null;selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";updateComposerState()});
 $("openCamera").addEventListener("click",()=>$("cameraInput").click());
 $("cameraInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);const img=document.createElement("img");img.src=selectedMediaUrl;img.alt="Camera photo preview";img.className="preview-media";$("previewContent").replaceChildren(img);$("inlineMediaPreview").hidden=false;updateComposerState();openConversation();toast("Photo ready. Add a message or tap send.");});
@@ -80,6 +81,12 @@ const micButton=$("voiceButton");
 const cancelRecordingButton=$("cancelRecordingButton");
 const composerForm=$("messageForm");
 const messageInput=$("messageInput");
+function applyVideoPoster(video,url){
+  video.preload="metadata";
+  const capture=()=>{try{if(video.videoWidth&&video.videoHeight){const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);video.setAttribute("poster",canvas.toDataURL("image/jpeg",.82));}}catch(e){/* Browser may block frame extraction; native video preview remains available. */}};
+  video.addEventListener("loadeddata",capture,{once:true});
+  video.addEventListener("seeked",capture,{once:true});
+}
 function updateComposerState(){
   const hasContent=!!messageInput.value.trim()||!!selectedMediaFile;
   composerForm.classList.toggle("has-text",hasContent);
@@ -172,15 +179,18 @@ function openDirectVoiceMode(){
   toast("Live voice conversation will be activated when the Genie AI voice service is connected. You can dictate a message with the microphone beside the message box.");
 }
 $("voiceChatButton").addEventListener("click",openDirectVoiceMode);
-function openHistoryPage(){document.body.classList.remove("conversation-mode");conversation.hidden=true;home.hidden=true;detail.hidden=true;categorySection.hidden=true;historyPage.hidden=false;renderChatHistory();window.scrollTo({top:0,behavior:"smooth"});}
+function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
+function closeHistoryDrawer(){historyPage.hidden=true;document.body.classList.remove("history-open");if(conversation.hidden){home.hidden=false;detail.hidden=true;categorySection.hidden=false;}}
 $("historyButton").addEventListener("click",openHistoryPage);
 $("newChatButton").addEventListener("click",beginFreshChat);
 $("historyNewChatButton").addEventListener("click",beginFreshChat);
 $("openHistoryButton").addEventListener("click",openHistoryPage);
-$("closeHistoryPage").addEventListener("click",()=>{historyPage.hidden=true;home.hidden=false;categorySection.hidden=false;window.scrollTo({top:0,behavior:"smooth"});});
-$("messageForm").addEventListener("submit",e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;if(!conversation.hidden){addUserMessage(value,selectedMediaFile,selectedMediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,selectedMediaFile,selectedMediaUrl)}$("messageInput").value="";selectedMediaFile=null;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();toast("Message added to this conversation. AI service is not connected yet.")});
+$("closeHistoryPage").addEventListener("click",closeHistoryDrawer);
+$("historyScrim").addEventListener("click",closeHistoryDrawer);
+document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>toast(button.dataset.historyTool+" will be connected as this feature is built.")));
+$("messageForm").addEventListener("submit",e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;if(!conversation.hidden){addUserMessage(value,selectedMediaFile,selectedMediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,selectedMediaFile,selectedMediaUrl)}$("messageInput").value="";selectedMediaFile=null;/* Keep the local media URL alive so the sent video remains playable in this session. */selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();toast("Message added to this conversation. AI service is not connected yet.")});
 function addUserMessage(value,file=null,mediaUrl=null){
- const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;}msg.append(media);} $("conversationMessages").append(msg);
+ const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}msg.append(media);} $("conversationMessages").append(msg);
  let chat=chatHistory.find(c=>c.id===activeChatId);
  if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
  chat.messages.push({role:"user",text:value});
