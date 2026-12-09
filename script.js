@@ -223,6 +223,15 @@ const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY);
 let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,geniePresenceChannel=null,onlineGenieIds=new Set();
+function updateGenieHeaderAvatar(profile){
+ const button=$("profileButton");if(!button)return;
+ button.replaceChildren();
+ if(profile?.avatar_url){
+  const img=document.createElement("img");img.src=profile.avatar_url;img.alt="Your profile";img.className="header-profile-photo";
+  img.onerror=()=>{button.textContent=(profile.username||"G").charAt(0).toUpperCase();};
+  button.append(img);
+ }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
+}
 function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");}
 function openAccountView(){hideMainViews();$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();}
 function openInboxView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadGenieInbox();}
@@ -232,11 +241,11 @@ async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  $("accountAuth").hidden=!!user;$("profileSetup").hidden=true;$("profileCard").hidden=true;
- if(!user)return;
+ if(!user){updateGenieHeaderAvatar(null);return;}
  let {data:profile,error}=await genieDb.from("profiles").select("*").eq("user_id",user.id).maybeSingle();
  if(error){$("authStatus").textContent=error.message;return;}
  if(!profile){$("authStatus").textContent="Your profile is being prepared. Please refresh.";return;}
- genieProfile=profile;
+ genieProfile=profile;updateGenieHeaderAvatar(profile);
  if(!profile.username){$("profileSetup").hidden=false;return;}
  $("profileCard").hidden=false;$("profileUsername").textContent="@"+profile.username;$("profileGenieId").textContent=profile.genie_id;
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
@@ -258,7 +267,7 @@ async function startGeniePresence(user){
  geniePresenceChannel.on("presence",{event:"sync"},()=>{const state=geniePresenceChannel.presenceState();onlineGenieIds=new Set(Object.keys(state));if(!$("inboxView").hidden)loadGenieInbox();});
  geniePresenceChannel.subscribe(async status=>{if(status==="SUBSCRIBED")await geniePresenceChannel.track({user_id:user.id,online_at:new Date().toISOString()});});
 }
-genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;startGeniePresence(session.user);setTimeout(()=>{if(!$("accountView").hidden)refreshGenieAccount();if(!$("inboxView").hidden)loadGenieInbox();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;onlineGenieIds.clear();if(geniePresenceChannel)genieDb.removeChannel(geniePresenceChannel);}});
+genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;startGeniePresence(session.user);setTimeout(()=>{refreshGenieAccount();if(!$("accountView").hidden)refreshGenieAccount();if(!$("inboxView").hidden)loadGenieInbox();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;updateGenieHeaderAvatar(null);onlineGenieIds.clear();if(geniePresenceChannel)genieDb.removeChannel(geniePresenceChannel);}});
 $("saveUsername").addEventListener("click",async()=>{
  const username=$("usernameInput").value.trim().replace(/^@/,"");
  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)){$("usernameStatus").textContent="Use 3–24 letters, numbers or underscores.";return;}
@@ -292,7 +301,7 @@ $("avatarUpload").addEventListener("change",async e=>{
  const photoUrl=data.publicUrl+(data.publicUrl.includes("?")?"&":"?")+"v="+Date.now();
  const {data:updated,error}=await genieDb.from("profiles").update({avatar_url:photoUrl,updated_at:new Date().toISOString()}).eq("user_id",genieUser.id).select("avatar_url").single();
  if(error){if(badge)badge.textContent="＋";toast("Photo uploaded, but profile update failed: "+error.message);return;}
- genieProfile={...genieProfile,avatar_url:updated.avatar_url};
+ genieProfile={...genieProfile,avatar_url:updated.avatar_url};updateGenieHeaderAvatar(genieProfile);
  $("profilePhoto").onload=()=>{if(badge)badge.textContent="＋";};
  $("profilePhoto").onerror=()=>{if(badge)badge.textContent="＋";toast("Photo saved, but could not be displayed. Please try another image.");};
  $("profilePhoto").src=updated.avatar_url;
