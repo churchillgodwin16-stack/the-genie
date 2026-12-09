@@ -14,7 +14,7 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
 let activeCategoryKey=null,activeCategoryTopic=null;
-function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";window.scrollTo({top:0,behavior:"smooth"})}
+function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}window.scrollTo({top:0,behavior:"smooth"})}
 let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
@@ -128,6 +128,7 @@ applyTheme(savedTheme||(window.matchMedia&&window.matchMedia("(prefers-color-sch
 themeButton.addEventListener("click",()=>{const next=document.body.classList.contains("theme-light")?"dark":"light";applyTheme(next);try{localStorage.setItem("genie-theme",next)}catch(e){}});
 let selectedMediaFile=null;let selectedMediaUrl=null;const sentMediaFiles=new WeakMap();
 $("uploadButton").addEventListener("click",()=>$("mediaInput").click());
+$("composerCameraButton").addEventListener("click",()=>{$("cameraInput").click();});
 $("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){toast("Choose an image or video.");return}selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.alt="Selected attachment preview";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl)}media.src=selectedMediaUrl;media.className="preview-media";media.addEventListener("click",()=>openMediaViewer(media));$("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;updateComposerState();toast("Attachment ready. Add a message or tap send.");});
 $("clearPreview").addEventListener("click",()=>{document.body.classList.remove("camera-open");selectedMediaFile=null;selectedMediaUrl=null;$("messageInput").placeholder="Ask anything…";$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";updateComposerState()});
 $("openCamera").addEventListener("click",()=>{document.body.classList.add("camera-open");$("cameraInput").click();});
@@ -274,7 +275,7 @@ async function openDirectVoiceMode(){
   if(genieVoiceConnection){stopGenieVoice();return;}
   if(genieVoiceStarting)return;
   if(activeRecognition){try{activeRecognition.stop()}catch(e){}activeRecognition=null;}
-  previousView="home";openConversation();
+  if(!activeCategoryKey)previousView="home";openConversation();
   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("Live voice needs a supported browser and microphone permission.");return;}
   genieVoiceStarting=true;const button=$("voiceChatButton");button.classList.add("voice-live-active");button.textContent="■";button.title="Cancel voice connection";showGenieVoiceStage("connecting","Connecting securely to your Genie…");toast("Connecting to your Genie. Allow microphone access.");
   try{
@@ -371,7 +372,7 @@ async function requestGenieReply(value,file){
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your THE GENIE account first.");
   const category=chat.category&&categories[chat.category];
-  const categoryInstruction=category?"You are THE GENIE working inside the user’s chosen category: "+category.title+". The selected topic is "+(chat.topic||"general exploration")+". Stay focused on this purpose while remaining capable of answering related questions. If the user shares an image, inspect what is visible and respond specifically to it. Explain clearly in natural language, show calculations step by step when relevant, and use diagrams or structured examples when helpful. Never claim to see a live camera feed unless a live video stream is actually provided.":"";
+  const categoryInstruction=chat.category==="space"?"You are THE GENIE helping the user organise their private My Space area: "+(chat.topic||"personal information")+". Keep this conversation focused on that subject, ask clear follow-up questions when useful, and help the user produce a concise record they can keep.":category?"You are THE GENIE working inside the user’s chosen category: "+category.title+". The selected topic is "+(chat.topic||"general exploration")+". Stay focused on this purpose while remaining capable of answering related questions. If the user shares an image, inspect what is visible and respond specifically to it. Explain clearly in natural language, show calculations step by step when relevant, and use diagrams or structured examples when helpful. Never claim to see a live camera feed unless a live video stream is actually provided.":"";
   const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:m.text||""})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&file.type.startsWith("image/")){
@@ -536,7 +537,7 @@ const spaceKinds={
 let activeSpaceKind="people";
 function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
-$("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();openSpaceView();});
+$("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
 function openSpaceCategory(kind){
  const item=spaceKinds[kind];if(!item)return;activeSpaceKind=kind;
  $("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
