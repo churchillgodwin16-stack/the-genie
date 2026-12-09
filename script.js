@@ -68,10 +68,13 @@ function startNewChat(){
  $("conversationMessages").replaceChildren();
  const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent="✦ Hello. What would you like to explore today?";$("conversationMessages").append(welcome);
 }
-function beginFreshChat(){previousView="home";startNewChat();openConversation();$("messageInput").value="";resizeDraft();updateComposerState();}
+function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
 function loadChat(id){
  closeHistoryDrawer();
  const chat=chatHistory.find(item=>item.id===id);if(!chat)return;
+ const categoryMatch=Object.entries(categories).find(([key,value])=>String(chat.title||"").startsWith(value.title+" · "));
+ chat.category=chat.category||(categoryMatch?.[0]||null);chat.topic=chat.topic||(categoryMatch?String(chat.title).slice(categoryMatch[1].title.length+3):null);
+ activeCategoryKey=chat.category;activeCategoryTopic=chat.topic;
  activeChatId=id;$("conversationMessages").replaceChildren();
  chat.messages.forEach(item=>{const p=document.createElement("p");p.className=item.role==="user"?"user-message":"genie-message";p.textContent=item.text;$("conversationMessages").append(p);});
  previousView="home";openConversation();
