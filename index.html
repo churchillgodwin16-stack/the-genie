@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#07152d">
+  <meta name="theme-color" content="#000000">
   <meta name="description" content="THE GENIE — The world, seen and understood.">
   <title>THE GENIE — The world, seen and understood</title>
-  <link rel="stylesheet" href="style.css?v=genie-polish-3">
+  <link rel="stylesheet" href="style.css?v=genie-space-4">
 </head>
 <body>
   <header class="topbar">
@@ -72,16 +72,25 @@
     </section>
     <section class="space-view app-subview" id="spaceView" hidden>
       <div class="subview-heading"><button class="back-button" id="spaceBack">← Back</button><h2>My Space</h2></div>
-      <p class="space-intro">Your private library. Save a memory, note, contact or useful link here. Every saved item appears below. Tap an item to read it again. Only your account can see your space.</p>
-      <form id="spaceItemForm" class="space-form">
-        <select id="spaceItemType" aria-label="Choose what to save"><option value="note">Note</option><option value="memory">Memory</option><option value="contact">Contact</option><option value="link">Link</option></select>
-        <input id="spaceItemTitle" maxlength="100" placeholder="Give it a title" required>
-        <textarea id="spaceItemContent" maxlength="5000" rows="3" placeholder="Write the details you want to keep…"></textarea>
-        <button class="primary-button" type="submit">Save to My Space</button>
-        <p id="spaceStatus" class="auth-status" aria-live="polite"></p>
-      </form>
-      <div class="space-items-heading"><b>Your saved items</b><button class="text-button" id="refreshSpaceItems" type="button">Refresh</button><span id="spaceItemCount">0 items</span></div>
-      <div id="spaceItems" class="space-items"><p class="empty-note">Sign in to save and access your personal items.</p></div>
+      <p class="space-intro">Your private life, thoughtfully organised. Open any place to add details or continue a conversation with your Genie.</p>
+      <div class="space-category-grid" id="spaceCategoryGrid">
+        <button class="space-category-card" data-space-kind="people"><span class="space-art art-people">👥</span><b>People & contacts</b><small>Names, numbers and the people you know</small></button>
+        <button class="space-category-card" data-space-kind="family"><span class="space-art art-family">🏡</span><b>My family</b><small>Family members, relationships and family details</small></button>
+        <button class="space-category-card" data-space-kind="children"><span class="space-art art-children">🧸</span><b>My children</b><small>Milestones, school, interests and memories</small></button>
+        <button class="space-category-card" data-space-kind="documents"><span class="space-art art-documents">📁</span><b>Documents</b><small>Important information and document notes</small></button>
+        <button class="space-category-card" data-space-kind="stories"><span class="space-art art-stories">📖</span><b>My stories</b><small>Your experiences, history and life journey</small></button>
+        <button class="space-category-card" data-space-kind="memories"><span class="space-art art-memories">✦</span><b>Memories</b><small>Moments and things worth remembering</small></button>
+        <button class="space-category-card" data-space-kind="personal"><span class="space-art art-personal">🪞</span><b>About me</b><small>Your preferences, goals and personal details</small></button>
+        <button class="space-category-card" data-space-kind="other"><span class="space-art art-other">✧</span><b>Everything else</b><small>Anything important that belongs in your space</small></button>
+      </div>
+      <section class="space-category-detail" id="spaceCategoryDetail" hidden>
+        <button class="back-button" id="spaceCategoryBack">← All of My Space</button>
+        <div class="space-detail-hero"><span class="space-art" id="spaceDetailArt">✦</span><div><h3 id="spaceDetailTitle">People & contacts</h3><p id="spaceDetailDescription"></p></div></div>
+        <div class="space-prompt-list" id="spacePromptList"></div>
+        <form id="spaceQuickForm" class="space-quick-form"><input id="spaceQuickTitle" maxlength="100" placeholder="Name or a short title"><textarea id="spaceQuickContent" maxlength="5000" rows="3" placeholder="Add the details you want your Genie to keep…"></textarea><button class="primary-button" type="submit">Keep in this space</button><p id="spaceQuickStatus" class="auth-status" aria-live="polite"></p></form>
+        <div class="space-items-heading"><b>Kept here</b><span id="spaceItemCount">0 items</span></div>
+        <div id="spaceItems" class="space-items"><p class="empty-note">Your saved details will appear here.</p></div>
+      </section>
     </section>
     <section class="messages-view app-subview" id="messagesView" hidden>
       <div class="messages-heading"><button class="back-button" id="messagesBack" type="button">← Back</button><div><span class="eyebrow">PRIVATE CONVERSATIONS</span><h2>Messages</h2></div><button class="new-message-button" id="newMessageButton" type="button">＋ New message</button></div>
@@ -99,5 +108,5 @@
   </main>
   <section class="preview-area global-preview" id="previewArea" hidden><div class="preview-heading">CAMERA PREVIEW</div><div id="cameraPreviewContent"></div></section><form class="composer composer-dock" id="messageForm"><input type="file" id="mediaInput" accept="image/*,video/*" hidden><input type="file" id="cameraInput" accept="image/*" capture="environment" hidden><button class="cancel-recording-button" type="button" id="cancelRecordingButton" aria-label="Cancel recording" hidden>×</button><button class="composer-icon" type="button" id="uploadButton" aria-label="Attach a photo or video">＋</button><div class="inline-media-preview" id="inlineMediaPreview" hidden><div class="preview-heading">ATTACHMENT <button id="clearPreview" class="text-button" type="button">Remove</button></div><div id="previewContent"></div></div><label class="sr-only" for="messageInput">Message the Genie</label><textarea id="messageInput" rows="1" placeholder="Ask anything…" autocomplete="off" aria-label="Write a message to your Genie"></textarea><button class="composer-icon voice-chat-composer" type="button" id="voiceChatButton" aria-label="Start voice conversation" title="Talk to the Genie">◖))</button><button class="composer-icon voice-composer" type="button" id="voiceButton" aria-label="Dictate a message" title="Dictate a message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"></path></svg></button><button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button></form>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>✦ THE GENIE · The world, seen and understood.</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-polish-3"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-space-4"></script>
 </body></html>
