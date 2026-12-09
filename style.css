@@ -405,3 +405,14 @@ body.theme-light .app-subview{--page-bg:#fff}
 /* My Space */
 .space-view{max-width:760px;margin:24px auto 90px;padding:24px;}.space-intro{color:var(--muted);font-size:14px;line-height:1.6}.space-form{display:grid;gap:11px;margin:22px 0 30px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.space-form input,.space-form textarea,.space-form select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:#081932;color:var(--white);font:inherit;outline:none}.space-form textarea{resize:vertical;min-height:90px}.space-form .primary-button{justify-self:start}.space-items-heading{display:flex;justify-content:space-between;align-items:center;margin:18px 0;color:var(--white)}.space-items-heading span,.space-item-top small{color:var(--muted);font-size:11px}.space-items{display:grid;gap:12px}.space-item{padding:15px 0;border-bottom:1px solid var(--line)}.space-item-top{display:flex;justify-content:space-between;align-items:center}.space-item h3{font:700 16px Manrope;margin:9px 0}.space-item p{color:var(--muted);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.space-delete{border:0;background:none;color:#80caff;font-size:12px}.theme-light .space-form input,.theme-light .space-form textarea,.theme-light .space-form select{background:#fff;color:#17263d}
 @media(max-width:600px){.space-view{padding:20px 18px}.space-form{padding:15px 0}}
+
+/* My Space: keep the private library scrollable and saved entries readable. */
+.space-view{height:calc(100% - 20px);max-height:calc(100dvh - 78px);overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:35px!important}
+.space-item{border:1px solid var(--line);border-radius:14px;padding:14px;margin:0;background:rgba(20,55,90,.16)}
+.space-item-actions{display:flex;align-items:center;gap:12px}
+.space-item-content{margin:8px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.space-content-collapsed{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.space-open,.text-button{border:0;background:transparent;color:#69b8ff;font:700 12px inherit;padding:7px 0;cursor:pointer}
+.space-item-open .space-item-content{display:block;overflow:visible}
+.space-form button:disabled{opacity:.55}
+.profile-card .copy-id-button{margin:6px 0}
