@@ -16,7 +16,38 @@ function showPreviousView(){document.body.classList.remove("conversation-mode");
 let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
-function saveChatHistory(){try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,40)));}catch(e){toast("This browser could not save conversation history.");}}
+function saveChatHistory(){
+ try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,40)));}catch(e){toast("This browser could not save conversation history.");}
+ syncAiChatsToCloud();
+}
+let cloudChatSyncBusy=false;
+async function syncAiChatsToCloud(){
+ if(!genieDb||!genieUser||cloudChatSyncBusy)return;
+ cloudChatSyncBusy=true;
+ try{
+  const rows=chatHistory.slice(0,40).map(chat=>({id:String(chat.id),user_id:genieUser.id,title:String(chat.title||"New conversation").slice(0,100),messages:Array.isArray(chat.messages)?chat.messages:[],updated_at:new Date(chat.updatedAt||Date.now()).toISOString()}));
+  if(rows.length){
+   const {error}=await genieDb.from("genie_ai_conversations").upsert(rows,{onConflict:"user_id,id"});
+   if(error)console.warn("Cloud conversation save:",error.message);
+  }
+ }catch(error){console.warn("Cloud conversation sync:",error);}
+ finally{cloudChatSyncBusy=false;}
+}
+async function loadAiChatsFromCloud(){
+ if(!genieDb||!genieUser)return;
+ const {data,error}=await genieDb.from("genie_ai_conversations").select("id,title,messages,updated_at").eq("user_id",genieUser.id).order("updated_at",{ascending:false}).limit(40);
+ if(error){console.warn("Cloud history load:",error.message);return;}
+ const merged=new Map(chatHistory.map(c=>[String(c.id),c]));
+ for(const row of data||[]){
+  const cloud={id:row.id,title:row.title,updatedAt:new Date(row.updated_at).getTime(),messages:Array.isArray(row.messages)?row.messages:[]};
+  const local=merged.get(String(row.id));
+  if(!local||cloud.updatedAt>(local.updatedAt||0))merged.set(String(row.id),cloud);
+ }
+ chatHistory=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,40);
+ try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory));}catch(e){}
+ renderChatHistory();
+ syncAiChatsToCloud();
+}
 function renderChatHistory(){
  const host=$("conversationHistory");if(!host)return;
  host.replaceChildren();
@@ -255,11 +286,41 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
-function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");}
-function openAccountView(){hideMainViews();$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();}
-function openInboxView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadGenieInbox();}
-function closeAppSubview(){ $("accountView").hidden=true;$("inboxView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=false;categorySection.hidden=false;}
+function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;}
+function openAccountView(){hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();}
+function openInboxView(){hideMainViews();$("spaceView").hidden=true;$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadGenieInbox();}
+function closeAppSubview(){ $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=false;categorySection.hidden=false;}
 $("accountBack").addEventListener("click",closeAppSubview);$("inboxBack").addEventListener("click",closeAppSubview);
+function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=false;document.body.classList.add("app-view-open");loadSpaceItems();}
+$("spaceBack").addEventListener("click",closeAppSubview);
+$("spaceHomeButton").addEventListener("click",openSpaceView);
+async function loadSpaceItems(){
+ const host=$("spaceItems");host.replaceChildren();
+ if(!genieUser){host.textContent="Sign in from Profile to save private items.";return;}
+ host.textContent="Loading your saved items…";
+ const {data,error}=await genieDb.from("genie_space_items").select("*").eq("user_id",genieUser.id).order("updated_at",{ascending:false});
+ host.replaceChildren();
+ if(error){host.textContent="Could not load My Space: "+error.message;return;}
+ $("spaceItemCount").textContent=(data||[]).length+" items";
+ if(!data?.length){host.textContent="Your space is empty. Save your first note, contact or memory above.";return;}
+ data.forEach(item=>{
+  const card=document.createElement("article");card.className="space-item";
+  const top=document.createElement("div");top.className="space-item-top";
+  const kind=document.createElement("small");kind.textContent=item.item_type.toUpperCase();
+  const remove=document.createElement("button");remove.type="button";remove.className="space-delete";remove.textContent="Delete";remove.onclick=async()=>{const {error}=await genieDb.from("genie_space_items").delete().eq("id",item.id).eq("user_id",genieUser.id);if(error){toast("Could not delete item: "+error.message);return;}loadSpaceItems();};
+  top.append(kind,remove);const title=document.createElement("h3");title.textContent=item.title;const content=document.createElement("p");content.textContent=item.content;card.append(top,title,content);host.append(card);
+ });
+}
+$("spaceItemForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!genieUser){$("spaceStatus").textContent="Please sign in from Profile before saving.";return;}
+ const title=$("spaceItemTitle").value.trim(),content=$("spaceItemContent").value.trim(),item_type=$("spaceItemType").value;
+ if(!title){$("spaceStatus").textContent="Add a title first.";return;}
+ $("spaceStatus").textContent="Saving…";
+ const {error}=await genieDb.from("genie_space_items").insert({user_id:genieUser.id,item_type,title,content});
+ if(error){$("spaceStatus").textContent="Could not save: "+error.message;return;}
+ $("spaceItemForm").reset();$("spaceStatus").textContent="Saved in your private space.";loadSpaceItems();toast("Saved to My Space.");
+});
 async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
@@ -268,7 +329,7 @@ async function refreshGenieAccount(){
  let {data:profile,error}=await genieDb.from("profiles").select("*").eq("user_id",user.id).maybeSingle();
  if(error){$("authStatus").textContent=error.message;return;}
  if(!profile){$("authStatus").textContent="Your profile is being prepared. Please refresh.";return;}
- genieProfile=profile;updateGenieHeaderAvatar(profile);
+ genieProfile=profile;updateGenieHeaderAvatar(profile);loadAiChatsFromCloud();
  if(!profile.username){$("profileSetup").hidden=false;return;}
  $("profileCard").hidden=false;$("profileUsername").textContent="@"+profile.username;$("profileGenieId").textContent=profile.genie_id;
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
