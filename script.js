@@ -10,9 +10,9 @@ remember:{title:"Remember something",icon:"◷",description:"Keep important info
 };
 const $=id=>document.getElementById(id);
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),3200)}
-const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section");
+const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
-function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";window.scrollTo({top:0,behavior:"smooth"})}
+function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";window.scrollTo({top:0,behavior:"smooth"})}
 let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
@@ -41,7 +41,7 @@ function loadChat(id){
  chat.messages.forEach(item=>{const p=document.createElement("p");p.className=item.role==="user"?"user-message":"genie-message";p.textContent=item.text;$("conversationMessages").append(p);});
  previousView="home";openConversation();
 }
-function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
+function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
 renderChatHistory();
 
 function updateKeyboardInset(){const viewport=window.visualViewport;let inset=0;if(viewport){inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);if(inset<100)inset=0}document.documentElement.style.setProperty("--keyboard-inset",inset+"px")}
@@ -63,20 +63,25 @@ function applyTheme(theme){document.body.classList.toggle("theme-light",theme===
 let savedTheme=null;try{savedTheme=localStorage.getItem("genie-theme")}catch(e){}
 applyTheme(savedTheme||(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
 themeButton.addEventListener("click",()=>{const next=document.body.classList.contains("theme-light")?"dark":"light";applyTheme(next);try{localStorage.setItem("genie-theme",next)}catch(e){}});
+let selectedMediaFile=null;let selectedMediaUrl=null;
 $("uploadButton").addEventListener("click",()=>$("mediaInput").click());
-$("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;const url=URL.createObjectURL(file);let media;if(file.type.startsWith("image/")){media=document.createElement("img");media.alt="Selected image preview";}else if(file.type.startsWith("video/")){media=document.createElement("video");media.controls=true;media.playsInline=true;}else{toast("Choose an image or video.");return}media.src=url;media.className="preview-media";$("previewContent").replaceChildren(media);$("previewArea").hidden=false;toast("Preview ready: "+file.name)});
-$("clearPreview").addEventListener("click",()=>{$("previewContent").replaceChildren();$("previewArea").hidden=true;$("mediaInput").value=""});
+$("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){toast("Choose an image or video.");return}selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.alt="Selected attachment preview";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true}media.src=selectedMediaUrl;media.className="preview-media";$("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;updateComposerState();toast("Attachment ready. Add a message or tap send.");});
+$("clearPreview").addEventListener("click",()=>{selectedMediaFile=null;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";updateComposerState()});
 $("openCamera").addEventListener("click",async()=>{if(!navigator.mediaDevices?.getUserMedia){toast("Camera unavailable here. Please use the + button to upload.");return}let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});const video=document.createElement("video");video.className="preview-media";video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;$("previewContent").replaceChildren(video);const controls=document.createElement("div");controls.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px";const voiceOnly=document.createElement("button");voiceOnly.className="primary-button";voiceOnly.textContent="Use voice only";voiceOnly.onclick=()=>{stream.getTracks().forEach(track=>track.stop());$("previewContent").replaceChildren();$("previewArea").hidden=true;openDirectVoiceMode()};const capture=document.createElement("button");capture.className="primary-button";capture.textContent="Take photo";capture.style.marginTop="0";capture.onclick=()=>{if(!video.videoWidth){toast("Camera is still starting. Try again in a moment.");return}const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0);const image=document.createElement("img");image.className="preview-media";image.alt="Captured photo";image.src=canvas.toDataURL("image/jpeg",.9);$("previewContent").replaceChildren(image);stream.getTracks().forEach(track=>track.stop());toast("Photo captured on this device.")};controls.append(capture,voiceOnly);$("previewContent").append(controls);$("previewArea").hidden=false;await video.play().catch(()=>{});toast("Camera opened. Allow camera permission if asked.");}catch(error){if(stream)stream.getTracks().forEach(track=>track.stop());toast(error.name==="NotAllowedError"?"Camera permission was blocked. Allow it in your browser settings and try again.":"Could not open the camera here. Use + to upload a picture.");}});
 let activeRecognition=null;
 let recognitionFinalText="";
 let recognitionOriginalDraft="";
 let recordingStartedAt=0;
+let recognitionKeepDraft="";
+let recognitionWasCancelled=false;
 const micButton=$("voiceButton");
 const cancelRecordingButton=$("cancelRecordingButton");
 const composerForm=$("messageForm");
 const messageInput=$("messageInput");
 function updateComposerState(){
-  composerForm.classList.toggle("has-text",!!messageInput.value.trim());
+  const hasContent=!!messageInput.value.trim()||!!selectedMediaFile;
+  composerForm.classList.toggle("has-text",hasContent);
+  $("sendButton")?.setAttribute("aria-label",selectedMediaFile&&!messageInput.value.trim()?"Send attachment":"Send message");
 }
 messageInput.addEventListener("input",updateComposerState);
 function finishDictationUI(){
@@ -89,6 +94,9 @@ function finishDictationUI(){
 }
 function stopDictation(){
   if(!activeRecognition)return;
+  // Preserve the words currently visible in the draft when Stop is pressed.
+  recognitionKeepDraft=messageInput.value;
+  recognitionWasCancelled=false;
   try{activeRecognition.stop()}catch(e){finishDictationUI()}
 }
 micButton.addEventListener("click",()=>{
@@ -99,6 +107,8 @@ micButton.addEventListener("click",()=>{
   activeRecognition=recognition;
   recognitionFinalText="";
   recognitionOriginalDraft=messageInput.value.trim();
+  recognitionKeepDraft=recognitionOriginalDraft;
+  recognitionWasCancelled=false;
   recordingStartedAt=Date.now();
   recognition.lang=navigator.language||"en-US";
   recognition.interimResults=true;
@@ -132,9 +142,9 @@ micButton.addEventListener("click",()=>{
   recognition.onend=()=>{
     if(acceptedFinal && recognitionFinalText){
       messageInput.value=[recognitionOriginalDraft,recognitionFinalText].filter(Boolean).join(" ");
-    } else {
-      // Discard unconfirmed interim speech so background noise is not left in the draft.
-      messageInput.value=recognitionOriginalDraft;
+    } else if(!recognitionWasCancelled) {
+      // Stopping preserves the latest visible transcript, including the last interim words.
+      messageInput.value=recognitionKeepDraft||messageInput.value||recognitionOriginalDraft;
     }
     finishDictationUI();resizeDraft();
   };
@@ -148,6 +158,7 @@ micButton.addEventListener("click",()=>{
   }catch(e){finishDictationUI();toast("Could not start the microphone. Try again.");}
 });
 cancelRecordingButton.addEventListener("click",()=>{
+  recognitionWasCancelled=true;
   if(activeRecognition){try{activeRecognition.abort()}catch(e){}}
   messageInput.value=recognitionOriginalDraft;
   finishDictationUI();resizeDraft();toast("Recording cancelled.");
@@ -157,11 +168,14 @@ function openDirectVoiceMode(){
   previousView="home";openConversation();
   toast("Live voice conversation will be activated when the Genie AI voice service is connected. You can dictate a message with the microphone beside the message box.");
 }
-$("directVoiceButton").addEventListener("click",openDirectVoiceMode);
-$("historyButton").addEventListener("click",()=>{showPreviousView();home.hidden=false;categorySection.hidden=false;detail.hidden=true;renderChatHistory();window.scrollTo({top:document.querySelector(".recent-section").offsetTop-70,behavior:"smooth"});});
-$("messageForm").addEventListener("submit",e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value)return;if(!conversation.hidden){addUserMessage(value)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value)}$("messageInput").value="";resizeDraft();updateComposerState();toast("Message displayed. AI service is not connected yet.")});
-function addUserMessage(value){
- const msg=document.createElement("p");msg.className="user-message";msg.textContent=value;$("conversationMessages").append(msg);
+$("voiceChatButton").addEventListener("click",openDirectVoiceMode);
+function openHistoryPage(){document.body.classList.remove("conversation-mode");conversation.hidden=true;home.hidden=true;detail.hidden=true;categorySection.hidden=true;historyPage.hidden=false;renderChatHistory();window.scrollTo({top:0,behavior:"smooth"});}
+$("historyButton").addEventListener("click",openHistoryPage);
+$("openHistoryButton").addEventListener("click",openHistoryPage);
+$("closeHistoryPage").addEventListener("click",()=>{historyPage.hidden=true;home.hidden=false;categorySection.hidden=false;window.scrollTo({top:0,behavior:"smooth"});});
+$("messageForm").addEventListener("submit",e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;if(!conversation.hidden){addUserMessage(value,selectedMediaFile,selectedMediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,selectedMediaFile,selectedMediaUrl)}$("messageInput").value="";selectedMediaFile=null;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();toast("Message added to this conversation. AI service is not connected yet.")});
+function addUserMessage(value,file=null,mediaUrl=null){
+ const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("p");text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;}msg.append(media);} $("conversationMessages").append(msg);
  let chat=chatHistory.find(c=>c.id===activeChatId);
  if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
  chat.messages.push({role:"user",text:value});
