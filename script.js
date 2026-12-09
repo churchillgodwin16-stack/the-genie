@@ -15,7 +15,7 @@ const $=id=>document.getElementById(id);
 document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;
  if(!target)return;
- const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation,#spaceCategoryGrid [data-space-kind]");
+ const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation");
  if(!button)return;
  event.preventDefault();
  event.stopImmediatePropagation();
@@ -751,7 +751,18 @@ function openSpaceCategory(kind){
  $("spacePromptList").replaceChildren(...item.prompts.map(prompt=>{const button=document.createElement("button");button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";startNewChat();const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.category="space";chat.topic=item.title;chat.title="My Space · "+item.title;saveChatHistory();renderChatHistory();}$("conversationSection").querySelector("h2").textContent="My Space · "+item.title;$("messageInput").value=prompt;openConversation();$("messageInput").focus();});return button;}));
  loadSpaceItems(kind);
 }
-// The document-level capture handler above owns My Space tile taps.
+ // My Space tile navigation is delegated directly to its own grid.
+ const spaceGrid=$("spaceCategoryGrid");
+ if(spaceGrid)spaceGrid.addEventListener("click",event=>{
+  const target=event.target instanceof Element?event.target:null;
+  const tile=target&&target.closest("[data-space-kind]");
+  if(!tile||!spaceGrid.contains(tile))return;
+  event.preventDefault();event.stopPropagation();
+  const kind=tile.getAttribute("data-space-kind");
+  if(!Object.prototype.hasOwnProperty.call(spaceKinds,kind)){toast("This My Space section is unavailable.");return;}
+  try{openSpaceCategory(kind);}
+  catch(error){console.error("My Space category failed to open:",error);toast("This section could not open. Please try again.");}
+ },true);
 
 $("spaceCategoryBack").addEventListener("click",()=>{$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
 async function loadSpaceItems(kind=activeSpaceKind){
