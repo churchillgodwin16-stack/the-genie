@@ -605,3 +605,8 @@ body.theme-light .app-subview{--page-bg:#fff}
 .messages-conversation-row{cursor:pointer}
 .messages-conversation-row>button{flex:0 0 auto;border:1px solid rgba(22,135,255,.4);background:rgba(22,135,255,.12);color:#6abaff;border-radius:18px;padding:8px 12px;font-weight:700}
 .profile-card .profile-photo-wrap{margin-bottom:12px}
+
+/* Live voice conversation controls */
+.voice-chat-composer.voice-live-active{background:rgba(22,135,255,.24);color:#79c4ff;box-shadow:0 0 0 2px rgba(75,170,255,.22),0 0 22px rgba(22,135,255,.24);animation:genieVoicePulse 1.8s ease-in-out infinite}
+.voice-transcript{white-space:pre-wrap}
+@keyframes genieVoicePulse{0%,100%{box-shadow:0 0 0 2px rgba(75,170,255,.18),0 0 12px rgba(22,135,255,.12)}50%{box-shadow:0 0 0 5px rgba(75,170,255,.1),0 0 24px rgba(22,135,255,.3)}}
