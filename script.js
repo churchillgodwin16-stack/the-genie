@@ -240,7 +240,34 @@ $("historyNewChatButton").addEventListener("click",beginFreshChat);
 $("openHistoryButton").addEventListener("click",openHistoryPage);
 $("closeHistoryPage").addEventListener("click",closeHistoryDrawer);
 $("historyScrim").addEventListener("click",closeHistoryDrawer);
-document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>toast(button.dataset.historyTool+" will be connected as this feature is built.")));
+async function showHistoryTool(tool){
+ const host=$("conversationHistory");host.replaceChildren();
+ const back=document.createElement("button");back.type="button";back.className="text-button";back.textContent="← Back to conversations";back.addEventListener("click",renderChatHistory);host.append(back);
+ const heading=document.createElement("h3");heading.textContent=tool;heading.className="history-tool-heading";host.append(heading);
+ if(tool==="Library"){closeHistoryDrawer();openSpaceView();return;}
+ if(tool==="Explore"){closeHistoryDrawer();home.hidden=false;detail.hidden=true;conversation.hidden=true;categorySection.hidden=false;document.body.classList.remove("conversation-mode");window.scrollTo({top:0,behavior:"smooth"});return;}
+ if(tool==="Customize"){
+  const p=document.createElement("p");p.className="empty-note";p.textContent="Choose how THE GENIE looks on this device.";host.append(p);
+  const theme=document.createElement("button");theme.type="button";theme.className="history-item";theme.textContent=document.body.classList.contains("theme-light")?"Switch to dark appearance":"Switch to light appearance";
+  theme.addEventListener("click",()=>{themeButton.click();theme.textContent=document.body.classList.contains("theme-light")?"Switch to dark appearance":"Switch to light appearance";});host.append(theme);
+  const note=document.createElement("p");note.className="empty-note";note.textContent="Your appearance choice is saved on this device.";host.append(note);return;
+ }
+ if(tool==="Images"){
+  if(!genieDb){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view images shared in your conversations.";host.append(p);return;}
+  const {data:{user}}=await genieDb.auth.getUser();if(!user){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view your conversation images.";host.append(p);return;}
+  const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
+  if(memberError){const p=document.createElement("p");p.className="empty-note";p.textContent="Images could not load: "+memberError.message;host.append(p);return;}
+  const ids=(members||[]).map(x=>x.conversation_id);if(!ids.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Images shared in your conversations will appear here.";host.append(p);return;}
+  const {data:messages,error:messageError}=await genieDb.from("messages").select("id,conversation_id,body,created_at").in("conversation_id",ids).order("created_at",{ascending:false}).limit(250);
+  if(messageError){const p=document.createElement("p");p.className="empty-note";p.textContent="Images could not load: "+messageError.message;host.append(p);return;}
+  const messageIds=(messages||[]).map(x=>x.id);if(!messageIds.length){const p=document.createElement("p");p.className="empty-note";p.textContent="No shared images yet.";host.append(p);return;}
+  const {data:attachments,error:attachmentError}=await genieDb.from("message_attachments").select("id,message_id,storage_path,media_type,file_name,mime_type").in("message_id",messageIds).eq("media_type","image");
+  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Images could not load: "+attachmentError.message;host.append(p);return;}
+  if(!(attachments||[]).length){const p=document.createElement("p");p.className="empty-note";p.textContent="No shared images yet. Photos sent in your private chats will appear here.";host.append(p);return;}
+  for(const att of attachments){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(!signed?.signedUrl)continue;const item=document.createElement("button");item.type="button";item.className="history-image-item";const img=document.createElement("img");img.src=signed.signedUrl;img.alt=att.file_name||"Shared conversation image";const label=document.createElement("small");label.textContent=att.file_name||"Shared image";item.append(img,label);item.addEventListener("click",()=>{const viewer=$("mediaViewer"),stage=$("mediaViewerStage");stage.replaceChildren(img.cloneNode());viewer.hidden=false;});host.append(item);}
+ }
+}
+document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>showHistoryTool(button.dataset.historyTool)));
 $("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();if(file?.type.startsWith("video/")){appendGenieReply("I can receive your video in this conversation, but video understanding is not connected yet. For now, send a still image or describe what happens in the video.");return;}await requestGenieReply(value,file);});
 async function requestGenieReply(value,file){
  const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
@@ -506,7 +533,7 @@ async function loadGenieInbox(){
   const presence=document.createElement("i");presence.className="online-status "+(onlineGenieIds?.has?.(person.user_id)?"is-online":"is-offline");presence.title=onlineGenieIds?.has?.(person.user_id)?"Online":"Offline";avatar.append(presence);
   const copy=document.createElement("span");copy.className="person-copy";const name=document.createElement("b");name.textContent="@"+(person.username||"Genie user");const id=document.createElement("small");id.textContent=person.genie_id||"THE GENIE member";const preview=document.createElement("small");preview.className="friend-last-message";preview.textContent=last?.body||"No messages yet · Tap to chat";copy.append(name,id,preview);row.append(avatar,copy);
   const unread=conv?(unreadByConv[conv.id]||0):0;if(unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=unread>99?"99+":unread;row.append(badge);totalUnread+=unread;}
-  row.onclick=()=>{if(conv)openDirectChat(conv.id,person);else startDirectConversation(person);};list.append(row);
+  row.addEventListener("click",async()=>{row.disabled=true;row.classList.add("chat-opening");try{const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in again to open this conversation.");genieUser=user;if(conv)await openDirectChat(conv.id,person);else await startDirectConversation(person);const panel=$("activeChatPanel");if(panel){panel.scrollIntoView({behavior:"smooth",block:"nearest"});}}catch(error){toast("Could not open chat: "+(error.message||"Please try again."));}finally{row.disabled=false;row.classList.remove("chat-opening");}});list.append(row);
  });
  if(!friendIds.length){const note=document.createElement("p");note.className="empty-note";note.textContent="Your accepted friends will appear here with their photo, username and Genie ID. Use search above to find someone.";list.append(note);} $("friendCount").textContent=friendIds.length;
  const {count:pending}=await genieDb.from("friend_requests").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null);
@@ -581,7 +608,11 @@ function appendDirectMessage(m,attachments=[]){
  host.append(bubble);host.scrollTop=host.scrollHeight;
 }
 async function startDirectConversation(person){
- if(!genieUser||!person?.user_id)return;
+ if(!genieDb||!person?.user_id){toast("This friend could not be opened. Please try again.");return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){toast("Please sign in again to start a conversation.");return;}
+ genieUser=user;
+ if(person.user_id===user.id){toast("This is your own profile.");return;}
  // Reuse an existing one-to-one conversation instead of creating duplicates.
  const {data:mine,error:mineError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",genieUser.id);
  if(mineError){toast("Could not check conversations: "+mineError.message);return;}
