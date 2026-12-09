@@ -762,12 +762,30 @@ async function loadSpaceItems(kind=activeSpaceKind){
  if(!items.length){host.innerHTML='<p class="empty-note">Nothing kept here yet. You can tell your Genie about it or add a detail below.</p>';return;}
  items.forEach(item=>{
   const card=document.createElement("article");card.className="space-item";
+  const top=document.createElement("div");top.className="space-item-top";
   const title=document.createElement("h3");title.textContent=item.title||"Untitled";
-  const content=document.createElement("p");content.className="space-item-content";content.textContent=item.content||"";
   const date=document.createElement("small");date.textContent=item.created_at?new Date(item.created_at).toLocaleDateString():"";
+  top.append(title,date);
+  const content=document.createElement("p");content.className="space-item-content space-content-collapsed";content.textContent=item.content||"";
+  const actions=document.createElement("div");actions.className="space-item-actions";
+  const open=document.createElement("button");open.type="button";open.className="space-open";open.textContent="Open";
+  open.setAttribute("aria-expanded","false");
   const remove=document.createElement("button");remove.type="button";remove.className="space-delete";remove.textContent="Delete";
-  remove.addEventListener("click",async()=>{if(!confirm("Delete this item from "+spaceKinds[kind].title+"?"))return;const {error}=await genieDb.from("genie_space_items").delete().eq("id",item.id).eq("user_id",user.id);if(error){toast("Could not delete item.");return;}loadSpaceItems(kind);});
-  card.append(title,content,date,remove);host.append(card);
+  const toggleItem=()=>{
+   const expanded=card.classList.toggle("space-item-open");
+   content.classList.toggle("space-content-collapsed",!expanded);
+   open.textContent=expanded?"Close":"Open";
+   open.setAttribute("aria-expanded",String(expanded));
+  };
+  open.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();toggleItem();});
+  title.style.cursor="pointer";
+  title.setAttribute("role","button");
+  title.setAttribute("tabindex","0");
+  title.setAttribute("aria-label","Open "+(item.title||"saved item"));
+  title.addEventListener("click",toggleItem);
+  title.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleItem();}});
+  remove.addEventListener("click",async event=>{event.preventDefault();event.stopPropagation();if(!confirm("Delete this item from "+spaceKinds[kind].title+"?"))return;remove.disabled=true;const {error}=await genieDb.from("genie_space_items").delete().eq("id",item.id).eq("user_id",user.id);if(error){remove.disabled=false;toast("Could not delete item: "+error.message);return;}loadSpaceItems(kind);});
+  actions.append(open,remove);card.append(top,content,actions);host.append(card);
  });
 }
 $("spaceQuickForm").addEventListener("submit",async event=>{
