@@ -388,3 +388,12 @@ body.theme-light .app-subview{--page-bg:#fff}
 @media(max-width:520px){.app-subview{padding:12px 9px}.messenger-layout{grid-template-columns:42% 1fr;gap:8px}.messenger-rail{padding-right:6px}.person-avatar{width:32px;height:32px;flex-basis:32px}.chat-person{gap:6px;padding:9px 2px}.person-copy b{font-size:11px}.person-copy small{font-size:9px}.active-chat-messages .chat-bubble{font-size:12px}.subview-heading h2,.inbox-heading h2{font-size:18px}}
 
 .app-view-open .composer-dock{display:none!important}.chat-attachment{display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:9px;margin-top:7px}.ask-genie-forward{display:block;margin-top:8px;border:0;border-radius:20px;background:#1687ff;color:white;padding:7px 10px;font-size:10px;font-weight:700}
+
+/* Profile avatar: keep the upload badge fully visible outside the circle. */
+.profile-photo-wrap{overflow:visible!important;border-radius:50%;isolation:isolate}
+.profile-photo-wrap img{display:block;border-radius:50%;overflow:hidden}
+.profile-photo-wrap span{right:-7px!important;bottom:-3px!important;width:31px!important;height:31px!important;border:3px solid var(--bg);border-radius:50%;z-index:2;font-size:19px;font-weight:800;box-shadow:0 3px 12px #0008}
+.search-result{display:flex;align-items:center;gap:10px}
+.search-person{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.search-person small{font-size:10px;color:var(--muted)}
+.search-person-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover}
