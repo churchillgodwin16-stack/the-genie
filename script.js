@@ -795,7 +795,19 @@ async function openDirectChat(conversationId,person){
  };
  const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
  if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Message history could not load: "+error.message+" You can still send a message.";panel.append(note);}
- else for(const m of items||[]){const {data:attachments}=await genieDb.from("message_attachments").select("*").eq("message_id",m.id);const enriched=[];for(const att of attachments||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(m,enriched);}
+ else {
+  const messageRows=items||[];
+  const messageIds=messageRows.map(m=>m.id);
+  const {data:allAttachments}=messageIds.length?await genieDb.from("message_attachments").select("*").in("message_id",messageIds):{data:[]};
+  const attachmentRows=allAttachments||[];
+  const signedRows=await Promise.all(attachmentRows.map(async att=>{
+   const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);
+   return signed?.signedUrl?{...att,url:signed.signedUrl}:null;
+  }));
+  const byMessage=new Map();
+  signedRows.filter(Boolean).forEach(att=>{if(!byMessage.has(att.message_id))byMessage.set(att.message_id,[]);byMessage.get(att.message_id).push(att);});
+  messageRows.forEach(m=>appendDirectMessage(m,byMessage.get(m.id)||[]));
+ }
  await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
  if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);
  activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{if(payload.new.sender_id!==genieUser.id){const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}}).subscribe();
