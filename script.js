@@ -430,26 +430,27 @@ async function loadProfileFriends(){
 }
 $("searchFriend").addEventListener("click",searchGenieFriend);
 $("friendSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchGenieFriend()});
-async function searchGenieFriend(){
+async async function searchGenieFriend(){
  if(!genieUser){toast("Sign in to find friends.");return;}
- const raw=$("friendSearch").value.trim();const term=raw.replace(/^@/,"");
- const host=$("friendSearchResults");host.replaceChildren();
+ const raw=$("friendSearch").value.trim(),term=raw.replace(/^@/,""),host=$("friendSearchResults");host.replaceChildren();
  if(!term){host.textContent="Enter a Genie ID or username first.";return;}
- host.textContent="Searching…";
- const safe=term.replace(/[%,()]/g,"");
- const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+safe+",username.ilike."+safe).limit(8);
- host.replaceChildren();
+ host.textContent="Searching…";const safe=term.replace(/[%,()]/g,"");
+ const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+safe+",username.ilike."+safe).limit(8);host.replaceChildren();
  if(error){host.textContent="Search could not complete: "+error.message;return;}
  const matches=(people||[]).filter(p=>p.user_id!==genieUser.id);
- if(!matches.length){host.textContent="No Genie ID or username found. Check the spelling and try again.";return;}
+ if(!matches.length){host.textContent="No Genie ID or username found.";return;}
+ const {data:friendRows}=await genieDb.from("friendships").select("user_low,user_high").or("user_low.eq."+genieUser.id+",user_high.eq."+genieUser.id);
+ const friendIds=new Set((friendRows||[]).map(r=>r.user_low===genieUser.id?r.user_high:r.user_low));
+ const {data:requests}=await genieDb.from("friend_requests").select("sender_id,recipient_id,status").or("sender_id.eq."+genieUser.id+",recipient_id.eq."+genieUser.id).in("status",["pending","accepted"]);
  matches.forEach(p=>{
   const row=document.createElement("div");row.className="search-result genie-search-result";
-  const avatar=document.createElement("span");avatar.className="search-person-avatar";
-  if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt=(p.username||"Genie user")+" profile photo";avatar.append(img);}else avatar.textContent=(p.username||"G")[0].toUpperCase();
-  const person=document.createElement("div");person.className="search-person";
-  const label=document.createElement("b");label.textContent=p.username?"@"+p.username:"Genie user";
-  const id=document.createElement("small");id.textContent=p.genie_id;person.append(label,id);
-  const btn=document.createElement("button");btn.type="button";btn.textContent="Add Friend";btn.onclick=async()=>{btn.disabled=true;btn.textContent="Sending…";const ok=await sendFriendRequest(p);if(ok){btn.textContent="Request Sent";btn.classList.add("request-sent");}else{btn.disabled=false;btn.textContent="Add Friend";}};
+  const avatar=document.createElement("span");avatar.className="search-person-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt=(p.username||"Genie user")+" profile photo";avatar.append(img)}else avatar.textContent=(p.username||"G")[0].toUpperCase();
+  const person=document.createElement("div");person.className="search-person";const label=document.createElement("b");label.textContent="@"+(p.username||"Genie user");const id=document.createElement("small");id.textContent=p.genie_id||"";person.append(label,id);
+  const existing=(requests||[]).find(r=>(r.sender_id===genieUser.id&&r.recipient_id===p.user_id)||(r.sender_id===p.user_id&&r.recipient_id===genieUser.id));
+  const btn=document.createElement("button");btn.type="button";
+  if(friendIds.has(p.user_id)||existing?.status==="accepted"){btn.textContent="Friends";btn.disabled=true;}
+  else if(existing?.status==="pending"){btn.textContent=existing.sender_id===genieUser.id?"Request Sent":"Respond in Messages";btn.disabled=true;}
+  else{btn.textContent="Add Friend";btn.onclick=async()=>{if(btn.disabled)return;btn.disabled=true;btn.textContent="Sending…";const ok=await sendFriendRequest(p);if(ok){btn.textContent="Request Sent";btn.classList.add("request-sent");host.replaceChildren();$("friendSearch").value="";toast("Request sent. Search results cleared.");}else{btn.disabled=false;btn.textContent="Add Friend";}};}
   row.append(avatar,person,btn);host.append(row);
  });
 }
@@ -465,19 +466,19 @@ async function sendFriendRequest(person){
  if(!genieUser){const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;}
  if(!genieUser||!person?.user_id||person.user_id===genieUser.id)return false;
  const {data:existing,error:lookupError}=await genieDb.from("friend_requests").select("id,status,sender_id,recipient_id").or("and(sender_id.eq."+genieUser.id+",recipient_id.eq."+person.user_id+"),and(sender_id.eq."+person.user_id+",recipient_id.eq."+genieUser.id+")").in("status",["pending","accepted"]).limit(1);
- if(lookupError){toast("Could not check the existing request: "+lookupError.message);return false;}
- if(existing?.some(r=>r.status==="accepted")){toast("You are already connected.");return true;}
- if(existing?.length){const outgoing=existing[0].sender_id===genieUser.id;toast(outgoing?"Friend request already sent.":"This person has already sent you a request. Open your notifications to accept it.");await loadGenieInbox();return outgoing;}
+ if(lookupError){toast("Could not check the existing connection: "+lookupError.message);return false;}
+ if(existing?.some(r=>r.status==="accepted")){toast("You are already friends.");return true;}
+ if(existing?.length){const outgoing=existing[0].sender_id===genieUser.id;toast(outgoing?"Friend request already sent.":"They have already requested you. Accept their request in Messages.");return outgoing;}
  const {error}=await genieDb.from("friend_requests").insert({sender_id:genieUser.id,recipient_id:person.user_id});
- if(error){toast(error.code==="23505"?"A request already exists.":"Friend request could not be sent: "+error.message);return false;}
- toast("Friend request sent.");await loadGenieInbox();return true;
+ if(error){toast(error.code==="23505"?"A friend request already exists.":"Request could not be sent: "+error.message);return error.code==="23505";}
+ toast("Friend request sent.");return true;
 }
 async function loadGenieInbox(){
  if(!genieDb)return;
  if(!genieInboxChannel){
   genieInboxChannel=genieDb.channel("genie-inbox")
    .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id)loadGenieInbox();})
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"friendships"},()=>loadGenieInbox())
+   .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadGenieInbox())
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id)loadGenieInbox();})
    .subscribe();
  }
@@ -485,48 +486,45 @@ async function loadGenieInbox(){
  const list=$("chatList");list.replaceChildren();
  if(!user){const note=document.createElement("p");note.className="empty-note";note.textContent="Sign in from Profile to see your friends and conversations.";list.append(note);return;}
  const {data:friendRows,error}=await genieDb.from("friendships").select("user_low,user_high").or("user_low.eq."+user.id+",user_high.eq."+user.id);
- if(error){list.textContent=error.message;return;}
- const friendIds=(friendRows||[]).map(r=>r.user_low===user.id?r.user_high:r.user_low);
+ if(error){list.textContent="Friends could not load: "+error.message;return;}
+ const friendIds=[...new Set((friendRows||[]).map(r=>r.user_low===user.id?r.user_high:r.user_low))];
  const {data:requests,error:requestError}=await genieDb.from("friend_requests").select("id,sender_id,created_at,viewed_at").eq("recipient_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  if(requestError){const note=document.createElement("p");note.className="empty-note";note.textContent="Friend requests could not load: "+requestError.message;list.append(note);}
- const unseenRequests=(requests||[]).filter(r=>!r.viewed_at).length;
- if(unseenRequests){await genieDb.from("friend_requests").update({viewed_at:new Date().toISOString()}).eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null);}
+ const {data:senders}=requests?.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",requests.map(x=>x.sender_id)):{data:[]};
  if(requests?.length){
-  const senderIds=requests.map(x=>x.sender_id);const {data:senders}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",senderIds);
-  const requestHeading=document.createElement("div");requestHeading.className="rail-label";requestHeading.textContent="FRIEND REQUESTS";list.append(requestHeading);
-  (requests||[]).forEach(req=>{const person=(senders||[]).find(p=>p.user_id===req.sender_id);if(!person)return;const row=document.createElement("div");row.className="search-result genie-request-result";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img);}else avatar.textContent=(person.username||"G")[0].toUpperCase();const label=document.createElement("span");label.className="search-person";const name=document.createElement("b");name.textContent="@"+(person.username||person.genie_id);const id=document.createElement("small");id.textContent=person.genie_id;label.append(name,id);const btn=document.createElement("button");btn.type="button";btn.textContent="Accept";btn.onclick=()=>acceptGenieFriendRequest(req,person);row.append(avatar,label,btn);list.append(row);});
-  const divider=document.createElement("div");divider.className="rail-label";divider.textContent="FRIENDS & CHATS";list.append(divider);
+  const heading=document.createElement("div");heading.className="rail-label";heading.textContent="FRIEND REQUESTS";list.append(heading);
+  requests.forEach(req=>{const person=(senders||[]).find(p=>p.user_id===req.sender_id);if(!person)return;const row=document.createElement("div");row.className="search-result genie-request-result";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img)}else avatar.textContent=(person.username||"G")[0].toUpperCase();const label=document.createElement("span");label.className="search-person";const name=document.createElement("b");name.textContent="@"+(person.username||person.genie_id);const id=document.createElement("small");id.textContent=person.genie_id;label.append(name,id);const btn=document.createElement("button");btn.type="button";btn.textContent="Accept";btn.onclick=()=>acceptGenieFriendRequest(req,person);row.append(avatar,label,btn);list.append(row);});
  }
  const {data:people}=friendIds.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",friendIds):{data:[]};
  const {data:members}=await genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id);
- const convIds=(members||[]).map(m=>m.conversation_id);
+ const convIds=[...new Set((members||[]).map(m=>m.conversation_id))];
  const {data:convs}=convIds.length?await genieDb.from("conversations").select("id,updated_at").in("id",convIds).order("updated_at",{ascending:false}):{data:[]};
  const {data:otherMembers}=convIds.length?await genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):{data:[]};
  const byConversation={};(otherMembers||[]).forEach(m=>byConversation[m.conversation_id]=m.user_id);
  const friendById={};(people||[]).forEach(p=>friendById[p.user_id]=p);
- const {data:latest}=convIds.length?await genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(100):{data:[]};
+ const {data:latest}=convIds.length?await genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(200):{data:[]};
  const latestByConv={};(latest||[]).forEach(m=>{if(!latestByConv[m.conversation_id])latestByConv[m.conversation_id]=m});
- const unreadByConv={};
- for(const member of members||[]){const last=member.last_read_at;unreadByConv[member.conversation_id]=(latest||[]).filter(m=>m.conversation_id===member.conversation_id&&m.sender_id!==user.id&&m.created_at>last).length;}
+ const convByFriend={};(convs||[]).forEach(conv=>{const fid=byConversation[conv.id];if(fid&&!convByFriend[fid])convByFriend[fid]=conv});
+ const unreadByConv={};for(const member of members||[]){unreadByConv[member.conversation_id]=(latest||[]).filter(m=>m.conversation_id===member.conversation_id&&m.sender_id!==user.id&&m.created_at>(member.last_read_at||"1970-01-01")).length;}
+ const heading=document.createElement("div");heading.className="rail-label";heading.textContent="YOUR FRIENDS · "+friendIds.length;list.append(heading);
  let totalUnread=0;
- (convs||[]).forEach(conv=>{
-  const person=friendById[byConversation[conv.id]];if(!person)return;
-  const row=document.createElement("button");row.className="chat-person";
-  const avatar=document.createElement("span");avatar.className="person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;avatar.append(img)}else avatar.textContent=(person.username||"G")[0].toUpperCase();if(onlineGenieIds.has(person.user_id)){const dot=document.createElement("i");dot.className="online-dot";avatar.append(dot);}
-  const copy=document.createElement("span");copy.className="person-copy";const name=document.createElement("b");name.textContent=(person.username?"@"+person.username:person.genie_id);const preview=document.createElement("small");preview.textContent=latestByConv[conv.id]?.body||"Start a conversation";copy.append(name,preview);row.append(avatar,copy);
-  const unread=unreadByConv[conv.id]||0;if(unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=unread>99?"99+":unread;row.append(badge);totalUnread+=unread;}
-  row.onclick=()=>openDirectChat(conv.id,person);list.append(row);
+ (people||[]).sort((a,b)=>(a.username||"").localeCompare(b.username||"")).forEach(person=>{
+  const conv=convByFriend[person.user_id],last=conv?latestByConv[conv.id]:null;
+  const row=document.createElement("button");row.type="button";row.className="chat-person friend-card";
+  const avatar=document.createElement("span");avatar.className="person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt=(person.username||"Friend")+" profile photo";avatar.append(img)}else avatar.textContent=(person.username||"G")[0].toUpperCase();
+  const presence=document.createElement("i");presence.className="online-status "+(onlineGenieIds?.has?.(person.user_id)?"is-online":"is-offline");presence.title=onlineGenieIds?.has?.(person.user_id)?"Online":"Offline";avatar.append(presence);
+  const copy=document.createElement("span");copy.className="person-copy";const name=document.createElement("b");name.textContent="@"+(person.username||"Genie user");const id=document.createElement("small");id.textContent=person.genie_id||"THE GENIE member";const preview=document.createElement("small");preview.className="friend-last-message";preview.textContent=last?.body||"No messages yet · Tap to chat";copy.append(name,id,preview);row.append(avatar,copy);
+  const unread=conv?(unreadByConv[conv.id]||0):0;if(unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=unread>99?"99+":unread;row.append(badge);totalUnread+=unread;}
+  row.onclick=()=>conv?openDirectChat(conv.id,person):startDirectConversation(person);list.append(row);
  });
- const {count:pendingRequestCount}=await genieDb.from("friend_requests").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null);
- totalUnread+=pendingRequestCount||0;
- $("notificationCount").textContent=totalUnread>99?"99+":totalUnread;$("notificationCount").hidden=totalUnread===0;
- $("inboxUnread").textContent=totalUnread?totalUnread+" unread":"";
- if(!(convs||[]).length){const note=document.createElement("p");note.className="empty-note";note.textContent=friendIds.length?"Your friends will appear here. Start a conversation by searching for their Genie ID.":"Add friends by searching their Genie ID above.";list.append(note);}
+ if(!friendIds.length){const note=document.createElement("p");note.className="empty-note";note.textContent="Your accepted friends will appear here with their photo, username and Genie ID. Search above to add someone.";list.append(note);}
+ const {count:pending}=await genieDb.from("friend_requests").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null);
+ totalUnread+=pending||0;$("notificationCount").textContent=totalUnread>99?"99+":totalUnread;$("notificationCount").hidden=totalUnread===0;$("inboxUnread").textContent=totalUnread?totalUnread+" unread":"";
 }
 async function openDirectChat(conversationId,person){
  activeDirectConversationId=conversationId;activeDirectFriend=person;
  const panel=$("activeChatPanel");panel.replaceChildren();
- const head=document.createElement("div");head.className="active-chat-head";const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);head.append(title);
+ const head=document.createElement("div");head.className="active-chat-head";const face=document.createElement("span");face.className="person-avatar chat-head-avatar";if(person.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";face.append(photo)}else face.textContent=(person.username||"G")[0].toUpperCase();const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);const identity=document.createElement("small");identity.textContent=person.genie_id||"";head.append(face,title,identity);
  const messages=document.createElement("div");messages.className="active-chat-messages";messages.id="directMessages";
  const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input type="file" id="directMediaInput" accept="image/*,video/*" hidden><button type="button" id="directAttachButton" aria-label="Attach photo or video">＋</button><input id="directMessageInput" placeholder="Write a message…" autocomplete="off"><button type="submit" aria-label="Send">↑</button>';
  panel.append(head,messages,compose);
