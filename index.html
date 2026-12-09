@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#07152d">
   <meta name="description" content="THE GENIE — The world, seen and understood.">
   <title>THE GENIE — The world, seen and understood</title>
-  <link rel="stylesheet" href="style.css?v=genie-ai-2">
+  <link rel="stylesheet" href="style.css?v=genie-space-1">
 </head>
 <body>
   <header class="topbar">
@@ -24,7 +24,8 @@
     <section class="history-page" id="historyPage" hidden><button class="history-scrim" id="historyScrim" type="button" aria-label="Close history"></button><div class="history-drawer"><div class="history-page-top"><button class="back-button" id="closeHistoryPage" type="button">← Back</button><h2>History</h2><button class="new-chat-button" id="historyNewChatButton" type="button">＋ New chat</button></div><div class="history-tools"><button type="button" data-history-tool="Images">▧ Images</button><button type="button" data-history-tool="Library">▤ Library</button><button type="button" data-history-tool="Explore">✧ Explore</button><button type="button" data-history-tool="Customize">⚙ Customize</button></div><div id="conversationHistory" class="conversation-history"><p class="history-empty">Your conversations will appear here.</p></div></div></section>
     <section class="category-section"><div class="section-heading"><span class="eyebrow">ONE GENIE. MANY POSSIBILITIES.</span><h2>Explore your world</h2></div>
       <div class="category-grid">
-        <button class="category-card featured" data-category="space"><span class="category-icon">⌂</span><b>My Space</b><span>Your people, things and memories.</span></button>
+        <button class="category-card featured" id="spaceHomeButton" type="button"><span class="category-icon">⌂</span><b>My Space</b><span>Your private notes, people and memories.</span></button>
+        <button class="category-card" data-category="space"><span class="category-icon">⌂</span><b>My Space</b><span>Your people, things and memories.</span></button>
         <button class="category-card" data-category="see"><span class="category-icon">◉</span><b>See something</b><span>Show the Genie what's around you.</span></button>
         <button class="category-card" data-category="read"><span class="category-icon">▤</span><b>Read something</b><span>Understand pages, signs and screens.</span></button>
         <button class="category-card" data-category="find"><span class="category-icon">⌕</span><b>Find something</b><span>Identify things and explore options.</span></button>
@@ -61,6 +62,19 @@
         <button class="signout-button" id="signOut">Sign out</button>
       </div>
     </section>
+    <section class="space-view app-subview" id="spaceView" hidden>
+      <div class="subview-heading"><button class="back-button" id="spaceBack">← Back</button><h2>My Space</h2></div>
+      <p class="space-intro">Your private place for important notes, people and memories.</p>
+      <form id="spaceItemForm" class="space-form">
+        <select id="spaceItemType" aria-label="Choose what to save"><option value="note">Note</option><option value="memory">Memory</option><option value="contact">Contact</option><option value="link">Link</option></select>
+        <input id="spaceItemTitle" maxlength="100" placeholder="Give it a title" required>
+        <textarea id="spaceItemContent" maxlength="5000" rows="3" placeholder="Write the details you want to keep…"></textarea>
+        <button class="primary-button" type="submit">Save to My Space</button>
+        <p id="spaceStatus" class="auth-status" aria-live="polite"></p>
+      </form>
+      <div class="space-items-heading"><b>Saved in your space</b><span id="spaceItemCount">0 items</span></div>
+      <div id="spaceItems" class="space-items"><p class="empty-note">Sign in to save and access your personal items.</p></div>
+    </section>
     <section class="inbox-view app-subview" id="inboxView" hidden>
       <div class="inbox-heading"><button class="back-button" id="inboxBack">← Back</button><h2>Messages</h2><span class="inbox-unread" id="inboxUnread"></span></div>
       <div class="messenger-layout">
@@ -75,5 +89,5 @@
   </main>
   <section class="preview-area global-preview" id="previewArea" hidden><div class="preview-heading">CAMERA PREVIEW</div><div id="cameraPreviewContent"></div></section><form class="composer composer-dock" id="messageForm"><input type="file" id="mediaInput" accept="image/*,video/*" hidden><input type="file" id="cameraInput" accept="image/*" capture="environment" hidden><button class="cancel-recording-button" type="button" id="cancelRecordingButton" aria-label="Cancel recording" hidden>×</button><button class="composer-icon" type="button" id="uploadButton" aria-label="Attach a photo or video">＋</button><div class="inline-media-preview" id="inlineMediaPreview" hidden><div class="preview-heading">ATTACHMENT <button id="clearPreview" class="text-button" type="button">Remove</button></div><div id="previewContent"></div></div><label class="sr-only" for="messageInput">Message the Genie</label><textarea id="messageInput" rows="1" placeholder="Ask anything…" autocomplete="off" aria-label="Write a message to your Genie"></textarea><button class="composer-icon voice-chat-composer" type="button" id="voiceChatButton" aria-label="Start voice conversation" title="Talk to the Genie">◖))</button><button class="composer-icon voice-composer" type="button" id="voiceButton" aria-label="Dictate a message" title="Dictate a message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"></path></svg></button><button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button></form>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>✦ THE GENIE · The world, seen and understood.</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-ai-2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-space-1"></script>
 </body></html>
