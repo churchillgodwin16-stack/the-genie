@@ -701,7 +701,7 @@ async function openDirectChat(conversationId,person){
  activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{if(payload.new.sender_id!==genieUser.id){const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}}).subscribe();
  input.focus({preventScroll:true});
 }
-$("directChatBack").addEventListener("click",()=>{if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;$("directChatView").hidden=true;openAccountView();});
+$("directChatBack").addEventListener("click",()=>{if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;$("directChatView").hidden=true;openMessagesView();});
 function appendDirectMessage(m,attachments=[]){
  const host=$("directMessages");if(!host||host.querySelector('[data-message-id="'+m.id+'"]'))return;
  const bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;
@@ -730,7 +730,7 @@ async function startDirectConversation(person){
  if(person.user_id===user.id)throw new Error("You cannot message your own account.");
  // Reuse an existing one-to-one conversation instead of creating duplicates.
  const {data:mine,error:mineError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",genieUser.id);
- if(mineError){toast("Could not check conversations: "+mineError.message);return;}
+ if(mineError)throw new Error("Could not check conversations: "+mineError.message);
  const ids=(mine||[]).map(x=>x.conversation_id);
  if(ids.length){
   const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",ids);
