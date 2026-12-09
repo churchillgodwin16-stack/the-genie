@@ -683,7 +683,7 @@ async function openDirectChat(conversationId,person){
   try{
    const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");
    // First direct message also sends a friend request when no connection/request exists.
-   await sendFriendRequest(activeDirectFriend);
+   await ensureFirstMessageFriendRequest(activeDirectFriend);
    const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body}).select().single();
    if(error)throw error;
    input.value="";input.style.height="44px";activeDirectUpload=null;media.value="";
@@ -712,12 +712,22 @@ function appendDirectMessage(m,attachments=[]){
  });
  host.append(bubble);host.scrollTop=host.scrollHeight;
 }
+async function ensureFirstMessageFriendRequest(person){
+ if(!genieUser||!person?.user_id||person.user_id===genieUser.id)return;
+ const low=genieUser.id<person.user_id?genieUser.id:person.user_id,high=genieUser.id<person.user_id?person.user_id:genieUser.id;
+ const {data:friend,error:friendError}=await genieDb.from("friendships").select("user_low").eq("user_low",low).eq("user_high",high).maybeSingle();
+ if(friendError)throw friendError;if(friend)return;
+ const {data:existing,error}=await genieDb.from("friend_requests").select("id,status").or("and(sender_id.eq."+genieUser.id+",recipient_id.eq."+person.user_id+"),and(sender_id.eq."+person.user_id+",recipient_id.eq."+genieUser.id+")").in("status",["pending","accepted"]).limit(1);
+ if(error)throw error;if(existing?.length)return;
+ const {error:insertError}=await genieDb.from("friend_requests").insert({sender_id:genieUser.id,recipient_id:person.user_id});
+ if(insertError&&insertError.code!=="23505")throw insertError;
+}
 async function startDirectConversation(person){
- if(!genieDb||!person?.user_id){toast("This friend could not be opened. Please try again.");return;}
+ if(!genieDb||!person?.user_id)throw new Error("This person could not be opened. Please try again.");
  const {data:{user},error:authError}=await genieDb.auth.getUser();
- if(authError||!user){toast("Please sign in again to start a conversation.");return;}
+ if(authError||!user)throw new Error("Please sign in again to start a conversation.");
  genieUser=user;
- if(person.user_id===user.id){toast("This is your own profile.");return;}
+ if(person.user_id===user.id)throw new Error("You cannot message your own account.");
  // Reuse an existing one-to-one conversation instead of creating duplicates.
  const {data:mine,error:mineError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",genieUser.id);
  if(mineError){toast("Could not check conversations: "+mineError.message);return;}
