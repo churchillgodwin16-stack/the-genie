@@ -425,3 +425,17 @@ body.theme-light .app-subview{--page-bg:#fff}
 .search-person-avatar img{width:100%;height:100%;object-fit:cover}
 .genie-search-result button.request-sent{opacity:.75;background:rgba(60,170,120,.18)}
 .genie-search-result button:disabled{opacity:.7}
+
+/* Friend directory cards and clear presence indicators */
+.friend-card{align-items:center;min-height:76px;padding:10px 8px;border-radius:13px;margin:3px 0;background:rgba(30,75,120,.10);border:1px solid var(--line)}
+.friend-card .person-avatar{width:48px;height:48px;flex-basis:48px;border:1px solid #438bd0}
+.friend-card .person-copy{gap:4px}
+.friend-card .person-copy b{font-size:13px}
+.friend-card .person-copy small{font-size:10px}
+.friend-last-message{opacity:.78}
+.online-status{position:absolute;right:-2px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:transparent;border:2px solid #e8edf5;box-shadow:0 0 0 2px var(--page-bg,#000)}
+.online-status.is-online{background:#22c96b;border-color:#22c96b}
+.chat-head-avatar{width:42px;height:42px;flex:0 0 42px;overflow:hidden}
+.chat-head-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.active-chat-head small{font-size:10px;color:var(--muted);margin-left:auto}
+.notification-button{font-size:20px!important}
