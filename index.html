@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand" href="#"><span class="brand-mark">✦</span> THE <b>GENIE</b></a></div>
-    <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button notification-button" id="inboxButton" aria-label="Notifications and messages">♧<span class="notification-count" id="notificationCount" hidden>0</span></button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
+    <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button notification-button" id="inboxButton" aria-label="Notifications">🔔<span class="notification-count" id="notificationCount" hidden>0</span></button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
     <section class="hero" id="homeView">
@@ -57,7 +57,14 @@
         <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
         <h3 id="profileUsername">@username</h3><p id="profileGenieId"></p>
         <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button><button class="copy-id-button" id="shareGenieApp">Share THE GENIE</button>
-        <div class="profile-friends"><div class="section-row"><b>Friends</b><span id="friendCount">0</span></div><div id="profileFriends" class="friend-chips"></div></div>
+        <div class="profile-friends profile-messaging"><div class="section-row"><b>Your friends & messages</b><span id="friendCount">0</span></div>
+        <div class="friend-search"><input id="friendSearch" placeholder="Search Genie ID or username"><button id="searchFriend" type="button" aria-label="Search">⌕</button></div>
+        <div id="friendSearchResults" class="friend-search-results"></div>
+        <div class="messenger-layout">
+          <aside class="messenger-rail"><div class="rail-label">FRIENDS & RECENT CHATS</div><div id="chatList" class="chat-list"><p class="empty-note">Your friends will appear here.</p></div></aside>
+          <section class="active-chat-panel" id="activeChatPanel"><div class="chat-empty"><span>✦</span><b>Your conversations</b><small>Select a friend to open your private conversation.</small></div></section>
+        </div>
+      </div>
         <button class="signout-button" id="signOut">Sign out</button>
       </div>
     </section>
@@ -75,18 +82,11 @@
       <div id="spaceItems" class="space-items"><p class="empty-note">Sign in to save and access your personal items.</p></div>
     </section>
     <section class="inbox-view app-subview" id="inboxView" hidden>
-      <div class="inbox-heading"><button class="back-button" id="inboxBack">← Back</button><h2>Messages</h2><span class="inbox-unread" id="inboxUnread"></span></div>
-      <div class="messenger-layout">
-        <aside class="messenger-rail">
-          <div class="friend-search"><input id="friendSearch" placeholder="Search Genie ID or username"><button id="searchFriend" aria-label="Search">⌕</button></div>
-          <div id="friendSearchResults" class="friend-search-results"></div>
-          <div class="rail-label">FRIENDS & CHATS</div><div id="chatList" class="chat-list"><p class="empty-note">Sign in to see your friends and conversations.</p></div>
-        </aside>
-        <section class="active-chat-panel" id="activeChatPanel"><div class="chat-empty"><span>✦</span><b>Your conversations</b><small>Choose a friend or search for a Genie ID to begin.</small></div></section>
-      </div>
+      <div class="inbox-heading"><button class="back-button" id="inboxBack">← Back</button><h2>Notifications</h2><span class="inbox-unread" id="inboxUnread"></span></div>
+      <div id="notificationFeed" class="notification-feed"><p class="empty-note">Your notifications will appear here.</p></div>
     </section>
   </main>
   <section class="preview-area global-preview" id="previewArea" hidden><div class="preview-heading">CAMERA PREVIEW</div><div id="cameraPreviewContent"></div></section><form class="composer composer-dock" id="messageForm"><input type="file" id="mediaInput" accept="image/*,video/*" hidden><input type="file" id="cameraInput" accept="image/*" capture="environment" hidden><button class="cancel-recording-button" type="button" id="cancelRecordingButton" aria-label="Cancel recording" hidden>×</button><button class="composer-icon" type="button" id="uploadButton" aria-label="Attach a photo or video">＋</button><div class="inline-media-preview" id="inlineMediaPreview" hidden><div class="preview-heading">ATTACHMENT <button id="clearPreview" class="text-button" type="button">Remove</button></div><div id="previewContent"></div></div><label class="sr-only" for="messageInput">Message the Genie</label><textarea id="messageInput" rows="1" placeholder="Ask anything…" autocomplete="off" aria-label="Write a message to your Genie"></textarea><button class="composer-icon voice-chat-composer" type="button" id="voiceChatButton" aria-label="Start voice conversation" title="Talk to the Genie">◖))</button><button class="composer-icon voice-composer" type="button" id="voiceButton" aria-label="Dictate a message" title="Dictate a message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"></path></svg></button><button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button></form>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>✦ THE GENIE · The world, seen and understood.</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-messaging-5"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-profile-chat-1"></script>
 </body></html>
