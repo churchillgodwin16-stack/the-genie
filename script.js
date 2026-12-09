@@ -209,10 +209,61 @@ cancelRecordingButton.addEventListener("click",()=>{
   messageInput.value=recognitionOriginalDraft;
   finishDictationUI();resizeDraft();toast("Recording cancelled.");
 });
-function openDirectVoiceMode(){
-  if(activeRecognition){activeRecognition.stop();activeRecognition=null;}
+let genieVoiceConnection=null;
+let genieVoiceStream=null;
+let genieVoicePeer=null;
+let genieVoiceChannel=null;
+let genieVoiceAudio=null;
+let genieVoiceStarting=false;
+function stopGenieVoice(showMessage=true){
+  if(genieVoiceChannel){try{genieVoiceChannel.close()}catch(e){}}
+  if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
+  if(genieVoiceStream)genieVoiceStream.getTracks().forEach(track=>track.stop());
+  if(genieVoiceAudio){genieVoiceAudio.pause();genieVoiceAudio.srcObject=null;genieVoiceAudio.remove();}
+  genieVoiceConnection=null;genieVoiceStream=null;genieVoicePeer=null;genieVoiceChannel=null;genieVoiceAudio=null;genieVoiceStarting=false;
+  const button=$("voiceChatButton");if(button){button.classList.remove("voice-live-active");button.textContent="◖))";button.setAttribute("aria-label","Start voice conversation");button.title="Talk to the Genie";}
+  if(showMessage)toast("Live voice conversation ended.");
+}
+function addVoiceTranscript(text,role){
+  if(!text||!String(text).trim())return;
+  const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";p.textContent=(role==="user"?"You: ":"✦ ")+String(text).trim();
+  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+  const chat=chatHistory.find(c=>c.id===activeChatId);
+  if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+}
+async function openDirectVoiceMode(){
+  if(genieVoiceConnection){stopGenieVoice();return;}
+  if(genieVoiceStarting)return;
+  if(activeRecognition){try{activeRecognition.stop()}catch(e){}activeRecognition=null;}
   previousView="home";openConversation();
-  toast("Live voice conversation will be activated when the Genie AI voice service is connected. You can dictate a message with the microphone beside the message box.");
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("Live voice needs a supported browser and microphone permission.");return;}
+  genieVoiceStarting=true;const button=$("voiceChatButton");button.classList.add("voice-live-active");button.textContent="…";button.title="Connecting to Genie";toast("Connecting to your Genie. Allow microphone access.");
+  try{
+    const {data:{session},error:sessionError}=await genieDb.auth.getSession();
+    if(sessionError||!session?.access_token)throw new Error("Please sign in to your THE GENIE account first.");
+    const tokenResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:"{}"});
+    const tokenData=await tokenResponse.json().catch(()=>({}));
+    if(!tokenResponse.ok)throw new Error(tokenData.error||"Could not prepare the live voice session.");
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    genieVoiceStream=stream;
+    const pc=new RTCPeerConnection();genieVoicePeer=pc;
+    stream.getTracks().forEach(track=>pc.addTrack(track,stream));
+    const audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.style.display="none";document.body.append(audio);genieVoiceAudio=audio;
+    pc.ontrack=event=>{audio.srcObject=event.streams[0];audio.play().catch(()=>toast("Tap the screen once to allow Genie voice playback."));};
+    const channel=pc.createDataChannel("oai-events");genieVoiceChannel=channel;
+    channel.addEventListener("message",event=>{
+      let data;try{data=JSON.parse(event.data)}catch(e){return;}
+      if(data.type==="input_audio_transcription.completed"||data.type==="conversation.item.input_audio_transcription.completed")addVoiceTranscript(data.transcript,"user");
+      if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
+      if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";toast(message);}
+    });
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls",{method:"POST",headers:{"Authorization":"Bearer "+tokenData.client_secret,"Content-Type":"application/sdp"},body:offer.sdp});
+    if(!sdpResponse.ok){const detail=await sdpResponse.text();throw new Error(detail.slice(0,240)||"The voice connection was rejected.");}
+    const answer=await sdpResponse.text();await pc.setRemoteDescription({type:"answer",sdp:answer});
+    genieVoiceConnection=pc;genieVoiceStarting=false;button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");toast("You're connected. Speak naturally to your Genie.");
+    pc.onconnectionstatechange=()=>{if(["failed","disconnected","closed"].includes(pc.connectionState)&&genieVoiceConnection){stopGenieVoice(false);toast("Live voice connection ended. Tap the voice button to reconnect.");}};
+  }catch(error){stopGenieVoice(false);toast(error.message||"Could not start live voice. Please try again.");}
 }
 $("voiceChatButton").addEventListener("click",openDirectVoiceMode);
 function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
