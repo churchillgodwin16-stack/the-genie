@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#07152d">
   <meta name="description" content="THE GENIE — The world, seen and understood.">
   <title>THE GENIE — The world, seen and understood</title>
-  <link rel="stylesheet" href="style.css?v=genie-chat-page-8">
+  <link rel="stylesheet" href="style.css?v=genie-messages-1">
 </head>
 <body>
   <header class="topbar">
     <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand" href="#"><span class="brand-mark">✦</span> THE <b>GENIE</b></a></div>
-    <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button notification-button" id="inboxButton" aria-label="Notifications">🔔<span class="notification-count" id="notificationCount" hidden>0</span></button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
+    <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button messages-button" id="messagesButton" type="button" aria-label="Messages" title="Messages">✉</button><button class="icon-button notification-button" id="inboxButton" aria-label="Notifications">🔔<span class="notification-count" id="notificationCount" hidden>0</span></button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
     <section class="hero" id="homeView">
@@ -57,7 +57,7 @@
         <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
         <h3 id="profileUsername">@username</h3><p id="profileGenieId"></p>
         <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button><button class="copy-id-button" id="shareGenieApp">Share THE GENIE</button>
-        <div class="profile-friends profile-messaging"><div class="section-row"><b>Your friends & messages</b><span id="friendCount">0</span></div>
+        <div class="profile-friends profile-messaging"><div class="section-row"><b>Your friends</b><span id="friendCount">0</span></div>
         <div class="friend-search"><input id="friendSearch" placeholder="Search Genie ID or username"><button id="searchFriend" type="button" aria-label="Search">⌕</button></div>
         <div id="friendSearchResults" class="friend-search-results"></div>
         <div class="messenger-layout">
@@ -91,6 +91,14 @@
       </form>
       <div class="space-items-heading"><b>Your saved items</b><button class="text-button" id="refreshSpaceItems" type="button">Refresh</button><span id="spaceItemCount">0 items</span></div>
       <div id="spaceItems" class="space-items"><p class="empty-note">Sign in to save and access your personal items.</p></div>
+    </section>
+    <section class="messages-view app-subview" id="messagesView" hidden>
+      <div class="messages-heading"><button class="back-button" id="messagesBack" type="button">← Back</button><div><span class="eyebrow">PRIVATE CONVERSATIONS</span><h2>Messages</h2></div><button class="new-message-button" id="newMessageButton" type="button">＋ New message</button></div>
+      <div class="messages-content">
+        <div class="messages-search-panel" id="newMessagePanel" hidden><label for="messagePeopleSearch">Find someone by Genie ID or username</label><div class="friend-search"><input id="messagePeopleSearch" placeholder="Search Genie ID or username"><button id="messagePeopleSearchButton" type="button" aria-label="Search people">⌕</button></div><div id="messagePeopleResults" class="friend-search-results"></div></div>
+        <div class="messages-list-heading"><b>Recent conversations</b><button class="text-button" id="refreshMessagesButton" type="button">Refresh</button></div>
+        <div id="messagesConversationList" class="messages-conversation-list"><p class="empty-note">Your conversations will appear here.</p></div>
+      </div>
     </section>
     <section class="inbox-view app-subview" id="inboxView" hidden>
       <div class="inbox-heading"><button class="back-button" id="inboxBack">← Back</button><h2>Notifications</h2><span class="inbox-unread" id="inboxUnread"></span></div>
