@@ -447,6 +447,70 @@ async function extractVideoFrames(file,maxFrames=8){
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
 $("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();await requestGenieReply(value,file);});
+async function renderPendingMessageAction(action){
+ const chatHost=$("conversationMessages");
+ const identifier=String(action?.recipient_identifier||"").trim().replace(/^@/,"");
+ const message=String(action?.message||"").trim();
+ if(!identifier||!message){appendGenieReply("I could not prepare that message. Please try again.");return;}
+ if(!genieDb){appendGenieReply("Message sending needs you to sign in first.");return;}
+ let person=null;
+ const byId=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("genie_id",identifier).maybeSingle();
+ if(byId.error){appendGenieReply("I could not check that Genie ID: "+byId.error.message);return;}
+ person=byId.data;
+ if(!person){
+  const byName=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("username",identifier).maybeSingle();
+  if(byName.error){appendGenieReply("I could not check that username: "+byName.error.message);return;}
+  person=byName.data;
+ }
+ if(!person){appendGenieReply("I couldn't find a THE GENIE account matching "+identifier+". Please check the username or Genie ID.");return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){appendGenieReply("Please sign in before sending a message.");return;}
+ if(person.user_id===user.id){appendGenieReply("That is your own account. Choose another recipient.");return;}
+ const card=document.createElement("section");card.className="genie-action-card";
+ const heading=document.createElement("b");heading.textContent="Review message before sending";
+ const recipient=document.createElement("p");recipient.textContent="To: @"+(person.username||person.genie_id)+" · "+person.genie_id;
+ const body=document.createElement("p");body.className="genie-action-message";body.textContent=message;
+ const note=document.createElement("small");note.textContent="Nothing will be sent unless you confirm below.";
+ const controls=document.createElement("div");controls.className="genie-action-controls";
+ const confirm=document.createElement("button");confirm.type="button";confirm.className="primary-button";confirm.textContent="Confirm & send";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="copy-id-button";cancel.textContent="Cancel";
+ const status=document.createElement("p");status.className="auth-status";status.setAttribute("aria-live","polite");
+ controls.append(confirm,cancel);card.append(heading,recipient,body,note,controls,status);chatHost.append(card);chatHost.scrollTop=chatHost.scrollHeight;
+ cancel.onclick=()=>{confirm.disabled=true;cancel.disabled=true;status.textContent="Cancelled. No message was sent.";};
+ confirm.onclick=async()=>{
+  confirm.disabled=true;cancel.disabled=true;status.textContent="Sending…";
+  try{
+   const {data:{user:currentUser},error:currentError}=await genieDb.auth.getUser();
+   if(currentError||!currentUser)throw new Error("Your sign-in session has expired. Sign in again.");
+   const {data:mine,error:mineError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",currentUser.id);
+   if(mineError)throw mineError;
+   const ids=(mine||[]).map(x=>x.conversation_id);let conversationId=null;
+   if(ids.length){
+    const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",ids);
+    if(theirError)throw theirError;
+    if(theirs?.length)conversationId=theirs[0].conversation_id;
+   }
+   if(!conversationId){
+    const {data:conv,error:convError}=await genieDb.from("conversations").insert({created_by:currentUser.id,is_group:false}).select("id").single();
+    if(convError)throw convError;
+    conversationId=conv.id;
+    const {error:memberError}=await genieDb.from("conversation_members").insert([{conversation_id:conversationId,user_id:currentUser.id},{conversation_id:conversationId,user_id:person.user_id}]);
+    if(memberError)throw memberError;
+   }
+   await ensureFirstMessageFriendRequest(person);
+   const {error:sendError}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:currentUser.id,body:message});
+   if(sendError)throw sendError;
+   await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);
+   status.textContent="Sent successfully. The recipient's read status is not confirmed.";
+   card.classList.add("is-complete");
+   appendGenieReply("Your message has been sent to @"+(person.username||person.genie_id)+". I can confirm it was saved, but I cannot confirm that they have read it.");
+   loadGenieInbox();
+  }catch(error){
+   status.textContent="Not sent: "+(error.message||"Please try again.");
+   confirm.disabled=false;cancel.disabled=false;
+  }
+ };
+}
 async function requestGenieReply(value,file){
  const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
  const pending=document.createElement("p");pending.className="genie-message genie-pending";pending.textContent="✦ Genie is thinking…";$("conversationMessages").append(pending);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
@@ -468,7 +532,7 @@ async function requestGenieReply(value,file){
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
-  pending.remove();appendGenieReply(data.reply||"I couldn't prepare a response. Please try again.");
+  pending.remove();if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
 function appendGenieReply(reply){
