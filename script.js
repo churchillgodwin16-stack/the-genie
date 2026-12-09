@@ -206,7 +206,30 @@ $("openHistoryButton").addEventListener("click",openHistoryPage);
 $("closeHistoryPage").addEventListener("click",closeHistoryDrawer);
 $("historyScrim").addEventListener("click",closeHistoryDrawer);
 document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>toast(button.dataset.historyTool+" will be connected as this feature is built.")));
-$("messageForm").addEventListener("submit",e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;if(!conversation.hidden){addUserMessage(value,selectedMediaFile,selectedMediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,selectedMediaFile,selectedMediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";/* Keep the local media URL alive so the sent video remains playable in this session. */selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();toast("Message added to this conversation. AI service is not connected yet.")});
+$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();if(file?.type.startsWith("video/")){appendGenieReply("I can receive your video in this conversation, but video understanding is not connected yet. For now, send a still image or describe what happens in the video.");return;}await requestGenieReply(value,file);});
+async function requestGenieReply(value,file){
+ const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
+ const pending=document.createElement("p");pending.className="genie-message genie-pending";pending.textContent="✦ Genie is thinking…";$("conversationMessages").append(pending);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ try{
+  const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
+  if(sessionError||!session?.access_token)throw new Error("Please sign in to your THE GENIE account first.");
+  const messages=chat.messages.slice(-16).map(m=>({role:m.role,content:m.text||""})).filter(m=>m.content);
+  const last=messages[messages.length-1];
+  if(file&&file.type.startsWith("image/")){
+   if(file.size>5*1024*1024)throw new Error("Please use an image smaller than 5 MB for now.");
+   const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read this image."));reader.readAsDataURL(file);});
+   if(last){last.content=[{type:"input_text",text:last.content||"Please describe this image."},{type:"input_image",image_url:imageData,detail:"auto"}];}
+  }
+  const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
+  pending.remove();appendGenieReply(data.reply||"I couldn't prepare a response. Please try again.");
+ }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
+}
+function appendGenieReply(reply){
+ const p=document.createElement("p");p.className="genie-message";p.textContent="✦ "+reply;$("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.messages.push({role:"assistant",text:reply});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+}
 function addUserMessage(value,file=null,mediaUrl=null){
  const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);} $("conversationMessages").append(msg);
  let chat=chatHistory.find(c=>c.id===activeChatId);
