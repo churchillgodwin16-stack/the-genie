@@ -610,3 +610,26 @@ body.theme-light .app-subview{--page-bg:#fff}
 .voice-chat-composer.voice-live-active{background:rgba(22,135,255,.24);color:#79c4ff;box-shadow:0 0 0 2px rgba(75,170,255,.22),0 0 22px rgba(22,135,255,.24);animation:genieVoicePulse 1.8s ease-in-out infinite}
 .voice-transcript{white-space:pre-wrap}
 @keyframes genieVoicePulse{0%,100%{box-shadow:0 0 0 2px rgba(75,170,255,.18),0 0 12px rgba(22,135,255,.12)}50%{box-shadow:0 0 0 5px rgba(75,170,255,.1),0 0 24px rgba(22,135,255,.3)}}
+
+/* THE GENIE live voice visual */
+.genie-voice-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:300px;margin:18px auto 24px;padding:28px 18px;text-align:center;border-radius:28px;background:radial-gradient(ellipse at 50% 42%,rgba(105,52,130,.18),rgba(5,17,39,.02) 68%);overflow:hidden}
+.genie-voice-stage[hidden]{display:none}
+.genie-voice-orb-wrap{position:relative;width:174px;height:174px;display:grid;place-items:center}
+.genie-voice-halo{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#ff8acb,#a77aff,#6bafff,#ff8acb);filter:blur(18px);opacity:.52;animation:genieOrbSpin 8s linear infinite}
+.genie-voice-orb{position:relative;width:126px;height:126px;border-radius:50%;background:radial-gradient(circle at 32% 25%,#ffd4f0 0,#ff8acb 18%,#d35bd6 42%,#7854c8 68%,#243b83 100%);box-shadow:inset -12px -15px 28px rgba(13,20,75,.42),inset 8px 8px 20px rgba(255,255,255,.3),0 0 35px rgba(226,104,216,.42);overflow:hidden;animation:genieOrbFloat 3.2s ease-in-out infinite}
+.genie-voice-orb:before,.genie-voice-orb:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.25);filter:blur(9px)}
+.genie-voice-orb:before{width:64px;height:30px;left:15px;top:17px;transform:rotate(-28deg)}
+.genie-voice-orb:after{width:78px;height:42px;right:-15px;bottom:13px;background:rgba(67,155,255,.35)}
+.genie-voice-orb span{position:absolute;inset:22px;border-radius:50%;border:1px solid rgba(255,255,255,.16)}
+.genie-voice-title{font-size:12px;letter-spacing:3px;color:#e7d8ff}
+.genie-voice-status{min-height:22px;margin:0;color:var(--muted);font-size:14px}
+.genie-voice-end{border:1px solid rgba(255,125,184,.35);background:rgba(255,105,170,.1);color:#ffb4d9;border-radius:24px;padding:10px 20px;font-weight:700}
+.genie-voice-stage[data-state="listening"] .genie-voice-halo{opacity:.62;animation-duration:5s}
+.genie-voice-stage[data-state="speaking"] .genie-voice-halo{opacity:.95;filter:blur(22px);animation-duration:2s}
+.genie-voice-stage[data-state="speaking"] .genie-voice-orb{animation:genieOrbTalk .55s ease-in-out infinite alternate}
+.genie-voice-stage[data-state="thinking"] .genie-voice-orb{animation:genieOrbThink 1.3s ease-in-out infinite}
+.genie-voice-stage[data-state="error"] .genie-voice-halo{background:linear-gradient(135deg,#ff9b9b,#bd5dba)}
+@keyframes genieOrbSpin{to{transform:rotate(360deg)}}
+@keyframes genieOrbFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.025)}}
+@keyframes genieOrbTalk{from{transform:scale(.97)}to{transform:scale(1.09)}}
+@keyframes genieOrbThink{0%,100%{transform:scale(.96) rotate(-5deg)}50%{transform:scale(1.04) rotate(5deg)}}
