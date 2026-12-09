@@ -675,7 +675,38 @@ async function openDirectChat(conversationId,person){
  $("directAttachButton").onclick=()=>media.click();
  input.oninput=()=>{input.style.height="44px";input.style.height=Math.min(input.scrollHeight,120)+"px";};
  input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();compose.requestSubmit();}};
- $("directVoiceButton").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast("Use your keyboard microphone for voice dictation.");return;}const rec=new SR();rec.lang=navigator.language||"en-US";rec.interimResults=true;rec.onresult=e=>{let spoken="";for(let i=e.resultIndex;i<e.results.length;i++)spoken+=e.results[i][0].transcript;input.value=(input.value+" "+spoken).trim();input.dispatchEvent(new Event("input"));};rec.onerror=()=>toast("Microphone unavailable. Check browser permission.");try{rec.start();}catch(e){toast("Could not start dictation.");}};
+ let directRecognition=null,directDictationBase="",directFinalParts=[];
+ $("directVoiceButton").onclick=()=>{
+  if(directRecognition){try{directRecognition.stop();}catch(e){}return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("Use your keyboard microphone for voice dictation.");return;}
+  const rec=new SR();directRecognition=rec;directDictationBase=input.value.trim();directFinalParts=[];
+  rec.lang=navigator.language||"en-US";rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+  const renderTranscript=interim=>{
+   const transcript=[...directFinalParts.filter(Boolean),interim].filter(Boolean).join(" ").trim();
+   input.value=[directDictationBase,transcript].filter(Boolean).join(" ");
+   input.dispatchEvent(new Event("input"));
+  };
+  rec.onresult=e=>{
+   let interim="";
+   for(let i=e.resultIndex;i<e.results.length;i++){
+    const result=e.results[i],phrase=(result[0]?.transcript||"").trim();
+    if(!phrase)continue;
+    if(result.isFinal)directFinalParts[i]=phrase;
+    else interim=phrase;
+   }
+   renderTranscript(interim);
+  };
+  rec.onerror=e=>{if(e.error!=="aborted")toast("Microphone unavailable. Check browser permission.");};
+  rec.onend=()=>{
+   if(directRecognition!==rec)return;
+   renderTranscript("");
+   directRecognition=null;
+   $("directVoiceButton").setAttribute("aria-label","Start voice dictation");
+  };
+  try{rec.start();$("directVoiceButton").setAttribute("aria-label","Stop voice dictation");toast("Dictation started. Tap the microphone again to stop.");}
+  catch(e){directRecognition=null;toast("Could not start dictation.");}
+ };
  media.onchange=()=>{activeDirectUpload=media.files?.[0]||null;if(activeDirectUpload)toast(activeDirectUpload.name+" ready to send.");};
  compose.onsubmit=async e=>{
   e.preventDefault();const typed=input.value.trim(),file=activeDirectUpload;if(!typed&&!file)return;
