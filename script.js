@@ -137,7 +137,7 @@ function loadChat(id){
  if(!chat.messages.length){const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);}
  previousView="home";openConversation();
 }
-function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();$("accountView").hidden=true;$("inboxView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
+function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
 renderChatHistory();
 
 function updateKeyboardInset(){const viewport=window.visualViewport;let inset=0;if(viewport){inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);if(inset<100)inset=0}document.documentElement.style.setProperty("--keyboard-inset",inset+"px")}
@@ -425,7 +425,28 @@ async function showHistoryTool(tool){
  }
 }
 document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>showHistoryTool(button.dataset.historyTool)));
-$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();if(file?.type.startsWith("video/")){appendGenieReply("I can receive your video in this conversation, but video understanding is not connected yet. For now, send a still image or describe what happens in the video.");return;}await requestGenieReply(value,file);});
+async function extractVideoFrames(file,maxFrames=8){
+ const url=URL.createObjectURL(file),video=document.createElement("video");
+ video.preload="auto";video.muted=true;video.playsInline=true;video.src=url;
+ try{
+  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("This video could not be opened on this device."));});
+  const duration=video.duration;
+  if(!Number.isFinite(duration)||duration<=0)throw new Error("The video duration could not be read.");
+  const count=Math.min(maxFrames,Math.max(3,Math.ceil(duration/20)));
+  const frames=[];
+  for(let i=0;i<count;i++){
+   const time=Math.min(Math.max(.05,duration*(i+.5)/count),Math.max(.05,duration-.05));
+   await new Promise((resolve,reject)=>{const done=()=>{video.removeEventListener("seeked",done);resolve();};video.addEventListener("seeked",done,{once:true});try{video.currentTime=time;}catch(error){video.removeEventListener("seeked",done);reject(error);}});
+   const scale=Math.min(1,640/Math.max(video.videoWidth||640,video.videoHeight||640));
+   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round((video.videoWidth||640)*scale));canvas.height=Math.max(1,Math.round((video.videoHeight||640)*scale));
+   const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Could not process this video on your device.");
+   ctx.drawImage(video,0,0,canvas.width,canvas.height);
+   frames.push({type:"input_image",image_url:canvas.toDataURL("image/jpeg",.62),detail:"low"});
+  }
+  return frames;
+ }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
+}
+$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();await requestGenieReply(value,file);});
 async function requestGenieReply(value,file){
  const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
  const pending=document.createElement("p");pending.className="genie-message genie-pending";pending.textContent="✦ Genie is thinking…";$("conversationMessages").append(pending);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
@@ -440,6 +461,9 @@ async function requestGenieReply(value,file){
    if(file.size>5*1024*1024)throw new Error("Please use an image smaller than 5 MB for now.");
    const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read this image."));reader.readAsDataURL(file);});
    if(last){last.content=[{type:"input_text",text:last.content||"Please describe this image."},{type:"input_image",image_url:imageData,detail:"auto"}];}
+  }else if(file&&file.type.startsWith("video/")){
+   const frames=await extractVideoFrames(file,8);
+   if(last){last.content=[{type:"input_text",text:(last.content||"Please analyse this video.")+" Analyze the video by examining these sampled frames in sequence. Explain the visible actions, changes and important details, and note that the frames are samples rather than continuous footage."},...frames];}
   }
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
   const data=await response.json().catch(()=>({}));
