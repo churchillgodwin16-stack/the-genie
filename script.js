@@ -317,18 +317,84 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
-function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;}
-function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
+function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;}
+function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function closeAppSubview(){
  $("directChatView").hidden=true;
  $("accountView").hidden=true;
  $("inboxView").hidden=true;
  $("spaceView").hidden=true;
+ $("messagesView").hidden=true;
  document.body.classList.remove("app-view-open");
  home.hidden=false;
  categorySection.hidden=false;
 }
-function openInboxView(){hideMainViews();$("directChatView").hidden=true;$("spaceView").hidden=true;$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadNotifications();}
+function openInboxView(){hideMainViews();$("directChatView").hidden=true;$("spaceView").hidden=true;$("accountView").hidden=true;$("messagesView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadNotifications();}
+function openMessagesView(){
+ hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;
+ $("messagesView").hidden=false;document.body.classList.add("app-view-open");loadDedicatedMessages();
+}
+$("messagesButton").addEventListener("click",openMessagesView);
+$("messagesBack").addEventListener("click",closeAppSubview);
+$("newMessageButton").addEventListener("click",()=>{const panel=$("newMessagePanel");panel.hidden=!panel.hidden;if(!panel.hidden)$("messagePeopleSearch").focus();});
+$("messagePeopleSearchButton").addEventListener("click",searchMessagePeople);
+$("messagePeopleSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchMessagePeople();}});
+$("refreshMessagesButton").addEventListener("click",loadDedicatedMessages);
+async function loadDedicatedMessages(){
+ const host=$("messagesConversationList");if(!host||!genieDb)return;host.replaceChildren();
+ const {data:{user},error:authError}=await genieDb.auth.getUser();genieUser=user||null;
+ if(authError||!user){host.textContent="Sign in from Profile to use private messages.";return;}
+ host.textContent="Loading conversations…";
+ const {data:members,error}=await genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id);
+ if(error){host.textContent="Messages could not load: "+error.message;return;}
+ const ids=[...new Set((members||[]).map(m=>m.conversation_id))];
+ if(!ids.length){host.textContent="No conversations yet. Tap ＋ New message to find someone.";return;}
+ const [{data:convs,error:convError},{data:others,error:otherError},{data:latest,error:messageError}]=await Promise.all([
+  genieDb.from("conversations").select("id,updated_at").in("id",ids).order("updated_at",{ascending:false}),
+  genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",ids).neq("user_id",user.id),
+  genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",ids).order("created_at",{ascending:false}).limit(300)
+ ]);
+ if(convError||otherError||messageError){host.textContent="Could not load recent conversations. "+(convError||otherError||messageError).message;return;}
+ const otherByConv={};(others||[]).forEach(m=>{(otherByConv[m.conversation_id] ||= []).push(m.user_id);});
+ const userIds=[...new Set(Object.values(otherByConv).flat())];
+ const {data:profiles,error:profileError}=userIds.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",userIds):{data:[],error:null};
+ if(profileError){host.textContent="Could not load conversation profiles: "+profileError.message;return;}
+ const profileById={};(profiles||[]).forEach(p=>profileById[p.user_id]=p);
+ const lastByConv={};(latest||[]).forEach(m=>{if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;});
+ host.replaceChildren();
+ (convs||[]).forEach(conv=>{
+  const person=profileById[(otherByConv[conv.id]||[])[0]];
+  if(!person)return;
+  const row=document.createElement("button");row.type="button";row.className="messages-conversation-row";
+  const avatar=document.createElement("span");avatar.className="messages-person-avatar";
+  if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img);}else avatar.textContent=(person.username||"G")[0].toUpperCase();
+  const copy=document.createElement("span");copy.className="messages-person-copy";
+  const name=document.createElement("b");name.textContent="@"+(person.username||person.genie_id||"Genie user");
+  const preview=document.createElement("small");preview.textContent=lastByConv[conv.id]?.body||"No messages yet";
+  copy.append(name,preview);row.append(avatar,copy);
+  const date=document.createElement("small");date.className="messages-date";date.textContent=lastByConv[conv.id]?new Date(lastByConv[conv.id].created_at).toLocaleDateString():"";row.append(date);
+  row.addEventListener("click",()=>openDirectChat(conv.id,person));host.append(row);
+ });
+ if(!host.children.length)host.textContent="No conversations yet. Tap ＋ New message to find someone.";
+}
+async function searchMessagePeople(){
+ const host=$("messagePeopleResults");host.replaceChildren();
+ const {data:{user},error:authError}=await genieDb.auth.getUser();genieUser=user||null;
+ if(authError||!user){host.textContent="Sign in from Profile before starting a message.";return;}
+ const raw=$("messagePeopleSearch").value.trim().replace(/^@/,"");if(!raw){host.textContent="Enter a Genie ID or username.";return;}
+ host.textContent="Searching…";const safe=raw.replace(/[%,()]/g,"");
+ const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+safe+",username.ilike."+safe).neq("user_id",user.id).limit(10);
+ host.replaceChildren();if(error){host.textContent="Search failed: "+error.message;return;}
+ if(!people?.length){host.textContent="No Genie user found.";return;}
+ people.forEach(person=>{
+  const row=document.createElement("div");row.className="search-result genie-search-result";
+  const avatar=document.createElement("span");avatar.className="search-person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img);}else avatar.textContent=(person.username||"G")[0].toUpperCase();
+  const copy=document.createElement("span");copy.className="search-person";const name=document.createElement("b");name.textContent="@"+(person.username||"Genie user");const id=document.createElement("small");id.textContent=person.genie_id||"";copy.append(name,id);
+  const button=document.createElement("button");button.type="button";button.textContent="Message";button.addEventListener("click",async()=>{button.disabled=true;button.textContent="Opening…";try{await startDirectConversation(person);}finally{button.disabled=false;button.textContent="Message";}});
+  row.append(avatar,copy,button);host.append(row);
+ });
+}
+
 $("accountBack").addEventListener("click",closeAppSubview);
 $("inboxBack").addEventListener("click",closeAppSubview);
 function openSpaceView(){hideMainViews();$("directChatView").hidden=true;$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=false;document.body.classList.add("app-view-open");loadSpaceItems();}
@@ -572,7 +638,7 @@ async function openDirectChat(conversationId,person){
  activeDirectConversationId=conversationId;activeDirectFriend=person;
  const page=$("directChatView"),panel=$("directMessages"),compose=$("directChatCompose");
  if(!page||!panel||!compose)throw new Error("Private chat page could not be found.");
- $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;
+ $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("messagesView").hidden=true;
  page.hidden=false;document.body.classList.add("app-view-open");
  const label=$("directChatPerson");label.textContent="@"+(person.username||person.genie_id||"Friend");
  panel.replaceChildren();
