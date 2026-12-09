@@ -161,3 +161,28 @@ body.theme-light .back-button, body.theme-light .text-button { color:#444; }
 body.conversation-mode .composer-dock { left:50%; right:auto; width:calc(100% - 22px); transform:translateX(-50%); }
 body.conversation-mode .conversation-messages { overscroll-behavior-y:contain; }
 @media(max-width:760px) { input, textarea, select, button { font-size:16px; } .composer-dock textarea { font-size:16px; } }
+
+/* Refined reading surface: clean text, no message cards. */
+body:not(.theme-light) .conversation-messages p,
+body.theme-light .conversation-messages p {
+  max-width:100%; width:100%; align-self:stretch;
+  padding:5px 0; margin:0; border:0; border-radius:0;
+  background:transparent; box-shadow:none;
+  font-size:17px; line-height:1.75; letter-spacing:.005em;
+  color:inherit; overflow-wrap:anywhere; word-break:normal;
+}
+body:not(.theme-light) .conversation-messages .user-message { color:#f7f7f7; }
+body:not(.theme-light) .conversation-messages .genie-message { color:#f7f7f7; }
+body.theme-light .conversation-messages .user-message,
+body.theme-light .conversation-messages .genie-message { color:#171717; }
+.conversation-messages { gap:18px; padding-left:0!important; padding-right:0!important; }
+.voice-composer svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.voice-composer.recording { color:#ef7777!important; }
+.direct-voice-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:10px;
+  margin:4px auto 0; padding:12px 19px; border:1px solid #555;
+  border-radius:28px; background:transparent; color:inherit;
+  font:600 14px 'DM Sans',sans-serif;
+}
+.direct-voice-button span { font-size:20px; line-height:1; }
+body.theme-light .direct-voice-button { border-color:#ccc; }
