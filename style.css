@@ -416,3 +416,12 @@ body.theme-light .app-subview{--page-bg:#fff}
 .space-item-open .space-item-content{display:block;overflow:visible}
 .space-form button:disabled{opacity:.55}
 .profile-card .copy-id-button{margin:6px 0}
+
+
+/* Friend discovery and request cards */
+.genie-search-result,.genie-request-result{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px}
+.genie-search-result .search-person,.genie-request-result .search-person{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.search-person-avatar{width:44px;height:44px;min-width:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:rgba(70,145,255,.16);font-weight:700}
+.search-person-avatar img{width:100%;height:100%;object-fit:cover}
+.genie-search-result button.request-sent{opacity:.75;background:rgba(60,170,120,.18)}
+.genie-search-result button:disabled{opacity:.7}
