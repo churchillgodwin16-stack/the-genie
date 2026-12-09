@@ -10,6 +10,27 @@ calculate:{title:"Calculate & strategise",icon:"⌘",description:"Use the Genie�
 remember:{title:"Remember something",icon:"◷",description:"Keep useful information in the right place so you can return to it later.",areas:[["Quick notes","Save a short thought or detail for later.","Help me save this as a quick note."],["Tasks & reminders","Organise things you need to do.","Help me organise these tasks."],["Important dates","Keep dates and what they relate to.","Help me record this important date."],["Ideas to revisit","Keep ideas you do not want to lose.","I have an idea I want to keep."],["Things I noticed","Record something you observed and why it matters.","Help me record this observation."],["Decisions","Keep a choice and the reason behind it.","Help me record this decision."],["Things I learned","Keep useful lessons to revisit.","Help me save what I learned."],["Things to follow up","Keep topics to return to later.","Help me make a follow-up note."]]}}
 
 const $=id=>document.getElementById(id);
+// Reliable early navigation handling: keep primary navigation responsive even if a later
+// optional feature fails to initialise.
+document.addEventListener("click",event=>{
+ const target=event.target instanceof Element?event.target:null;
+ if(!target)return;
+ const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation");
+ if(!button)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ try{
+  if(button.id==="spaceHomeButton")openSpaceView();
+  else if(button.id==="spaceBack")closeAppSubview();
+  else if(button.id==="backHome"){
+   detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";
+   window.scrollTo({top:0,behavior:"auto"});
+  }else if(button.id==="closeConversation")showPreviousView();
+ }catch(error){
+  console.error("Navigation action failed:",error);
+  toast("This page could not open. Please refresh and try again.");
+ }
+},true);
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),3200)}
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
