@@ -441,9 +441,9 @@ async function showHistoryTool(tool){
 document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>showHistoryTool(button.dataset.historyTool)));
 async function extractVideoFrames(file,maxFrames=8){
  const url=URL.createObjectURL(file),video=document.createElement("video");
- video.preload="auto";video.muted=true;video.playsInline=true;video.src=url;
+ video.preload="auto";video.muted=true;video.playsInline=true;
  try{
-  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("This video could not be opened on this device."));});
+  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("This video could not be opened on this device."));video.src=url;});
   const duration=video.duration;
   if(!Number.isFinite(duration)||duration<=0)throw new Error("The video duration could not be read.");
   const count=Math.min(maxFrames,Math.max(3,Math.ceil(duration/20)));
@@ -484,7 +484,7 @@ async function renderPendingSpaceAction(action){
  save.onclick=async()=>{
   save.disabled=true;cancel.disabled=true;status.textContent="Saving privately…";
   try{
-   const {data:{current},error:authError}=await genieDb.auth.getUser();
+   const {data:{user:current},error:authError}=await genieDb.auth.getUser();
    if(authError||!current)throw new Error("Your sign-in session has expired. Sign in again.");
    const {error:insertError}=await genieDb.from("genie_space_items").insert({user_id:current.id,item_type:"space:"+kind,title,content});
    if(insertError)throw insertError;
