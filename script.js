@@ -357,19 +357,49 @@ let genieVoicePeer=null;
 let genieVoiceChannel=null;
 let genieVoiceAudio=null;
 let genieVoiceStarting=false;
+let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">THE GENIE</strong><p class="genie-voice-status" id="genieVoiceStatus">Connecting…</p><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">THE GENIE</strong><p class="genie-voice-status" id="genieVoiceStatus">Connecting…</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button>';
     $("conversationSection").append(stage);
     $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
+    $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():startGenieVision());
   }
   stage.dataset.state=state;
   $("genieVoiceStatus").textContent=message;
   stage.hidden=false;
 }
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
+function stopGenieVision(){
+ if(genieVisionTimer)clearInterval(genieVisionTimer);genieVisionTimer=null;
+ if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
+ const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}
+ const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";
+}
+async function startGenieVision(){
+ if(!genieVoiceConnection||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){toast("Connect to live voice first.");return;}
+ try{
+  genieVisionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:480}},audio:false});
+  const preview=$("genieVisionPreview");preview.srcObject=genieVisionStream;preview.hidden=false;await preview.play().catch(()=>{});
+  const toggle=$("genieVisionToggle");toggle.textContent="Stop live camera";
+  genieVisionCanvas=document.createElement("canvas");
+  genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has enabled live camera sharing. Incoming images are recent sampled frames from the camera, in time order. Use the latest frames to answer what the user asks; describe visible details carefully, compare changes across frames when useful, and never imply you can see anything outside the supplied frames."}]}}));
+  const sendFrame=()=>{
+   if(!genieVisionStream||!genieVoiceChannel||genieVoiceChannel.readyState!=="open")return;
+   const video=$("genieVisionPreview");if(!video?.videoWidth)return;
+   const width=Math.min(512,video.videoWidth),height=Math.round(video.videoHeight*(width/video.videoWidth));
+   genieVisionCanvas.width=width;genieVisionCanvas.height=height;
+   genieVisionCanvas.getContext("2d").drawImage(video,0,0,width,height);
+   const image=genieVisionCanvas.toDataURL("image/jpeg",.5);
+   genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"Live camera frame. This is a sampled view from the user's camera."},{type:"input_image",image_url:image,detail:"low"}]}}));
+  };
+  sendFrame();genieVisionTimer=setInterval(sendFrame,4500);
+  toast("Live camera is sharing sampled frames with your Genie. Speak to ask about what it sees.");
+ }catch(error){stopGenieVision();toast("Could not start live camera: "+(error.message||"Check camera permission."));}
+}
 function stopGenieVoice(showMessage=true){
+  stopGenieVision();
   if(genieVoiceChannel){try{genieVoiceChannel.close()}catch(e){}}
   if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
   if(genieVoiceStream)genieVoiceStream.getTracks().forEach(track=>track.stop());
