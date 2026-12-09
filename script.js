@@ -360,13 +360,13 @@ async function openDirectVoiceMode(){
       if(data.type==="input_audio_buffer.speech_started")showGenieVoiceStage("speaking","I hear you…");
       if(data.type==="response.created")showGenieVoiceStage("thinking","Thinking…");
       if(data.type==="response.done"){
-        const call=(data.response?.output||[]).find(item=>item.type==="function_call"&&item.name==="prepare_message_for_confirmation");
+        const call=(data.response?.output||[]).find(item=>item.type==="function_call"&&(item.name==="prepare_message_for_confirmation"||item.name==="prepare_space_item_for_confirmation"));
         if(call){
           try{
             const args=JSON.parse(call.arguments||"{}");
-            renderPendingMessageAction({type:"send_message",recipient_identifier:args.recipient_identifier,message:args.message}).then(()=>{
+            (call.name==="prepare_space_item_for_confirmation"?renderPendingSpaceAction({type:"save_space_item",space_kind:args.space_kind,title:args.title,content:args.content}):renderPendingMessageAction({type:"send_message",recipient_identifier:args.recipient_identifier,message:args.message})).then(()=>{
               if(genieVoiceChannel?.readyState==="open"){
-                genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:JSON.stringify({status:"confirmation_prepared",message:"The app has displayed the exact recipient and message for the user to review. No message has been sent. Ask the user to confirm in the app."})}}));
+                genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:JSON.stringify({status:"confirmation_prepared",message:"The app has displayed a private save or message review card. No data has been saved and no message has been sent. Ask the user to review and confirm in the app."})}}));
                 genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
               }
             }).catch(error=>toast("Could not prepare the voice message: "+(error.message||"Try again.")));
@@ -461,6 +461,40 @@ async function extractVideoFrames(file,maxFrames=8){
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
 $("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();await requestGenieReply(value,file);});
+async function renderPendingSpaceAction(action){
+ const kinds=["people","family","children","documents","stories","memories","personal","other"];
+ const titles={people:"People & contacts",family:"My family",children:"My children",documents:"Documents",stories:"My stories",memories:"Memories",personal:"About me",other:"Everything else"};
+ const kind=String(action?.space_kind||"");const title=String(action?.title||"").trim(),content=String(action?.content||"").trim();
+ if(!kinds.includes(kind)||!title||!content){appendGenieReply("I could not prepare that private item. Please try again.");return;}
+ if(!genieDb){appendGenieReply("Please sign in before saving private information.");return;}
+ const {data:{user},error}=await genieDb.auth.getUser();
+ if(error||!user){appendGenieReply("Please sign in before saving private information.");return;}
+ const card=document.createElement("section");card.className="genie-action-card";
+ const heading=document.createElement("b");heading.textContent="Review private My Space item";
+ const section=document.createElement("p");section.textContent="Save in: "+titles[kind];
+ const name=document.createElement("p");name.textContent="Title: "+title;
+ const body=document.createElement("p");body.className="genie-action-message";body.textContent=content;
+ const note=document.createElement("small");note.textContent="This will be saved privately to your account only after you confirm.";
+ const controls=document.createElement("div");controls.className="genie-action-controls";
+ const save=document.createElement("button");save.type="button";save.className="primary-button";save.textContent="Save privately";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="copy-id-button";cancel.textContent="Cancel";
+ const status=document.createElement("p");status.className="auth-status";status.setAttribute("aria-live","polite");
+ controls.append(save,cancel);card.append(heading,section,name,body,note,controls,status);$("conversationMessages").append(card);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ cancel.onclick=()=>{save.disabled=true;cancel.disabled=true;status.textContent="Cancelled. Nothing was saved.";};
+ save.onclick=async()=>{
+  save.disabled=true;cancel.disabled=true;status.textContent="Saving privately…";
+  try{
+   const {data:{current},error:authError}=await genieDb.auth.getUser();
+   if(authError||!current)throw new Error("Your sign-in session has expired. Sign in again.");
+   const {error:insertError}=await genieDb.from("genie_space_items").insert({user_id:current.id,item_type:"space:"+kind,title,content});
+   if(insertError)throw insertError;
+   status.textContent="Saved privately in "+titles[kind]+".";
+   card.classList.add("is-complete");
+   appendGenieReply("I've saved that privately in My Space under "+titles[kind]+".");
+   loadSpaceItems(kind);
+  }catch(error){status.textContent="Not saved: "+(error.message||"Please try again.");save.disabled=false;cancel.disabled=false;}
+ };
+}
 async function renderPendingMessageAction(action){
  const chatHost=$("conversationMessages");
  const identifier=String(action?.recipient_identifier||"").trim().replace(/^@/,"");
@@ -546,7 +580,7 @@ async function requestGenieReply(value,file){
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
-  pending.remove();if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
+  pending.remove();if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
 function appendGenieReply(reply){
