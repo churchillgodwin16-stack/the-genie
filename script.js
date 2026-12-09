@@ -91,6 +91,10 @@ $("startChat").addEventListener("click",openConversation);
 $("closeConversation").addEventListener("click",showPreviousView);
 $("inboxButton").addEventListener("click",openInboxView);
 $("profileButton").addEventListener("click",openAccountView);
+$("shareGenieApp").addEventListener("click",async()=>{
+ const shareData={title:"THE GENIE",text:"Join me on THE GENIE — The world, seen and understood.",url:"https://churchillgodwin16-stack.github.io/the-genie/"};
+ try{if(navigator.share){await navigator.share(shareData);}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareData.url);toast("App link copied. Share it with your friends.");}else{const field=document.createElement("textarea");field.value=shareData.url;document.body.append(field);field.select();document.execCommand("copy");field.remove();toast("App link copied. Share it with your friends.");}}catch(error){if(error.name!=="AbortError")toast("Could not open sharing. Please try again.");}
+});
 const themeButton=$("themeButton");
 function applyTheme(theme){document.body.classList.toggle("theme-light",theme==="light");themeButton.textContent=theme==="light"?"☾":"☼";themeButton.setAttribute("aria-label",theme==="light"?"Switch to dark theme":"Switch to light theme");themeButton.title=theme==="light"?"Switch to dark theme":"Switch to light theme";}
 let savedTheme=null;try{savedTheme=localStorage.getItem("genie-theme")}catch(e){}
@@ -296,30 +300,51 @@ $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",openSpaceView);
 async function loadSpaceItems(){
  const host=$("spaceItems");host.replaceChildren();
- if(!genieUser){host.textContent="Sign in from Profile to save private items.";return;}
+ if(!genieDb){host.textContent="Your private space could not connect. Check your internet and refresh.";return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError){host.textContent="Could not confirm your sign-in. Please reopen Profile and try again.";return;}
+ genieUser=user||null;
+ if(!genieUser){$("spaceItemCount").textContent="0 items";host.textContent="Sign in from Profile to access your private items.";return;}
  host.textContent="Loading your saved items…";
- const {data,error}=await genieDb.from("genie_space_items").select("*").eq("user_id",genieUser.id).order("updated_at",{ascending:false});
+ const {data,error}=await genieDb.from("genie_space_items").select("id,item_type,title,content,created_at,updated_at").eq("user_id",genieUser.id).order("created_at",{ascending:false});
  host.replaceChildren();
- if(error){host.textContent="Could not load My Space: "+error.message;return;}
- $("spaceItemCount").textContent=(data||[]).length+" items";
- if(!data?.length){host.textContent="Your space is empty. Save your first note, contact or memory above.";return;}
- data.forEach(item=>{
+ if(error){$("spaceItemCount").textContent="";host.textContent="Could not load your saved items. "+error.message;return;}
+ const items=data||[];$("spaceItemCount").textContent=items.length+" "+(items.length===1?"item":"items");
+ if(!items.length){host.textContent="Your space is empty. Save your first memory, note, contact or link above. It will appear here.";return;}
+ items.forEach(item=>{
   const card=document.createElement("article");card.className="space-item";
   const top=document.createElement("div");top.className="space-item-top";
-  const kind=document.createElement("small");kind.textContent=item.item_type.toUpperCase();
-  const remove=document.createElement("button");remove.type="button";remove.className="space-delete";remove.textContent="Delete";remove.onclick=async()=>{const {error}=await genieDb.from("genie_space_items").delete().eq("id",item.id).eq("user_id",genieUser.id);if(error){toast("Could not delete item: "+error.message);return;}loadSpaceItems();};
-  top.append(kind,remove);const title=document.createElement("h3");title.textContent=item.title;const content=document.createElement("p");content.textContent=item.content;card.append(top,title,content);host.append(card);
+  const kind=document.createElement("small");kind.textContent=(item.item_type||"note").toUpperCase();
+  const actions=document.createElement("div");actions.className="space-item-actions";
+  const date=document.createElement("small");date.textContent=item.created_at?new Date(item.created_at).toLocaleDateString():"";
+  const remove=document.createElement("button");remove.type="button";remove.className="space-delete";remove.textContent="Delete";
+  remove.addEventListener("click",async event=>{event.stopPropagation();if(!confirm("Delete this saved item?"))return;remove.disabled=true;const {error}=await genieDb.from("genie_space_items").delete().eq("id",item.id).eq("user_id",genieUser.id);if(error){remove.disabled=false;toast("Could not delete item: "+error.message);return;}toast("Item deleted.");await loadSpaceItems();});
+  actions.append(date,remove);top.append(kind,actions);
+  const title=document.createElement("h3");title.textContent=item.title||"Untitled";
+  const content=document.createElement("p");content.className="space-item-content";content.textContent=item.content||"No details were added.";
+  const expand=document.createElement("button");expand.type="button";expand.className="space-open";expand.textContent="Read details ↓";
+  expand.addEventListener("click",()=>{const opened=card.classList.toggle("space-item-open");content.classList.toggle("space-content-collapsed",!opened);expand.textContent=opened?"Close details ↑":"Read details ↓";});
+  content.classList.add("space-content-collapsed");
+  card.append(top,title,content,expand);host.append(card);
  });
 }
+$("refreshSpaceItems").addEventListener("click",loadSpaceItems);
 $("spaceItemForm").addEventListener("submit",async e=>{
  e.preventDefault();
- if(!genieUser){$("spaceStatus").textContent="Please sign in from Profile before saving.";return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){$("spaceStatus").textContent="Please sign in from Profile before saving.";return;}
+ genieUser=user;
  const title=$("spaceItemTitle").value.trim(),content=$("spaceItemContent").value.trim(),item_type=$("spaceItemType").value;
  if(!title){$("spaceStatus").textContent="Add a title first.";return;}
- $("spaceStatus").textContent="Saving…";
- const {error}=await genieDb.from("genie_space_items").insert({user_id:genieUser.id,item_type,title,content});
+ if(!content){$("spaceStatus").textContent="Write the details you want to keep.";return;}
+ const submit=$("spaceItemForm").querySelector('button[type="submit"]');submit.disabled=true;$("spaceStatus").textContent="Saving your item…";
+ const {data,error}=await genieDb.from("genie_space_items").insert({user_id:user.id,item_type,title,content}).select("id").single();
+ submit.disabled=false;
  if(error){$("spaceStatus").textContent="Could not save: "+error.message;return;}
- $("spaceItemForm").reset();$("spaceStatus").textContent="Saved in your private space.";loadSpaceItems();toast("Saved to My Space.");
+ $("spaceItemForm").reset();$("spaceStatus").textContent="Saved. You can find it below under Your saved items.";
+ toast("Saved to My Space.");
+ await loadSpaceItems();
+ const saved=document.querySelector(".space-item");if(saved)saved.scrollIntoView({behavior:"smooth",block:"nearest"});
 });
 async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
