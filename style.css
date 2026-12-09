@@ -552,3 +552,14 @@ body.theme-light .app-subview{--page-bg:#fff}
 #accountView .profile-messaging .active-chat-panel.chat-active .active-chat-compose button[type=submit]{background:#1687ff!important;color:#fff!important;}
 #accountView .profile-messaging .active-chat-panel.chat-active .active-chat-compose #directAttachButton,#accountView .profile-messaging .active-chat-panel.chat-active .active-chat-compose #directVoiceButton{background:rgba(22,135,255,.16)!important;color:#1687ff!important;border:1px solid rgba(22,135,255,.4)!important;}
 @media(max-width:680px){#accountView .profile-messaging .active-chat-panel.chat-active{height: min(54vh,500px)!important;min-height:390px!important;max-height:500px!important;padding:0!important;}#accountView .profile-messaging .active-chat-panel.chat-active .active-chat-compose{left:0!important;right:0!important;}}
+
+/* Dedicated full-screen private chat page with a permanently present composer. */
+.direct-chat-page{position:fixed!important;z-index:80!important;inset:65px 0 0!important;display:flex;flex-direction:column;overflow:hidden!important;padding:12px 14px max(8px,env(safe-area-inset-bottom))!important;background:var(--page-bg,#080f1c)!important;}
+.direct-chat-page[hidden]{display:none!important}
+.direct-chat-page-head{display:flex;align-items:center;gap:14px;flex:0 0 52px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.direct-chat-person{font-weight:800;font-size:15px}
+.direct-chat-page-messages{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:10px;overflow-y:auto;padding:14px 4px 18px}
+.direct-chat-page-compose{display:flex!important;flex:0 0 auto!important;align-items:center;gap:7px;padding:10px 0 max(8px,env(safe-area-inset-bottom))!important;border-top:1px solid var(--line)!important;background:var(--page-bg,#080f1c)!important}
+.direct-chat-page-compose textarea{display:block!important;flex:1 1 auto!important;width:1px!important;min-width:0!important;height:44px!important;min-height:44px!important;max-height:110px!important;border:1px solid var(--line)!important;border-radius:22px!important;background:rgba(100,140,190,.12)!important;color:inherit!important;padding:11px 13px!important;font:400 16px/20px sans-serif!important}
+.direct-chat-page-compose button{display:grid!important;place-items:center!important;flex:0 0 40px!important;width:40px!important;height:40px!important;min-width:40px!important;border:0;border-radius:50%;background:rgba(22,135,255,.16);color:#1687ff;font-size:19px}
+.direct-chat-page-compose button[type=submit]{background:#1687ff!important;color:#fff!important}
