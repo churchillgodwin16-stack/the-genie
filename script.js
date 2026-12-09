@@ -61,12 +61,47 @@ function renderChatHistory(){
   b.append(title,date);b.addEventListener("click",()=>loadChat(chat.id));host.append(b);
  });
 }
+function getContextualWelcome(categoryKey,topic){
+ const topicName=String(topic||"").trim();
+ const topicLower=topicName.toLowerCase();
+ if(!categoryKey)return "✦ Hello! What would you like me to help you explore today?";
+ if(categoryKey==="remember"&&topicLower==="quick notes")return "✦ Hello! What would you like to save in your notes today? You can capture an idea, a useful detail, a thought or something you do not want to forget.";
+ if(categoryKey==="space"){
+  const item=typeof spaceKinds!=="undefined"?Object.values(spaceKinds).find(entry=>entry.title===topicName):null;
+  return "✦ Hello! You're in My Space · "+(topicName||"Your private space")+". "+(item?.description||"What would you like to organise or keep here?")+" Tell me what you would like to add, update or remember.";
+ }
+ const item=categories[categoryKey];
+ const area=item?.areas?.find(area=>String(area[0]).toLowerCase()===topicLower);
+ const intros={
+  see:"Hello! What would you like me to look at? Show me what you can see, and I'll help you understand it.",
+  read:"Hello! What would you like me to read or explain? You can share the writing, page or screen you want help with.",
+  find:"Hello! What are you trying to find or identify? Show me what you have, or describe what you are looking for.",
+  understand:"Hello! What would you like to understand or work through? Tell me what is confusing, and we'll take it step by step.",
+  clear:"Hello! What would you like to examine more closely? Share the image or details you want me to inspect.",
+  ask:"Hello! What would you like to talk about? Tell me what is on your mind, and we'll work through it together.",
+  remember:"Hello! What would you like to keep or remember? I can help you organise it so you can return to it later.",
+  calculate:"Hello! What would you like us to calculate, analyse or strategise today? Share the numbers, position or challenge and we'll work through it."
+ };
+ const base=intros[categoryKey]||("Hello! What would you like help with in "+(item?.title||"this area")+"?");
+ if(!topicName)return "✦ "+base;
+ const topicIntro={
+  "objects & products":"Show me the object or product, and I'll help identify it and explain what it does.",
+  "documents & letters":"Share the document or letter, and I'll read it and explain the important points.",
+  "handwriting":"Show me the handwriting, and I'll help read it as accurately as possible.",
+  "quick notes":"What would you like to save in your notes today?",
+  "calculations":"Share the figures or measurements, and I'll work through the calculation with you.",
+  "board & strategy games":"Show me the board or game position, and we'll examine the possible moves.",
+  "sports & score analysis":"Share the scoreboard or scores, and I'll help analyse them and calculate outcomes."
+ };
+ const detail=topicIntro[topicLower]||(area?.[1]||"Tell me what you would like to do here, and I'll guide you through it.");
+ return "✦ Hello! You're in "+(item?.title||"THE GENIE")+" · "+topicName+". "+detail;
+}
 function startNewChat(){
  activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
  const chat={id:activeChatId,title:activeCategoryKey?(activeCategoryKey==="space"?"My Space":(categories[activeCategoryKey]?.title||""))+(activeCategoryTopic?" · "+activeCategoryTopic:""):"New conversation",category:activeCategoryKey||null,topic:activeCategoryTopic||null,updatedAt:Date.now(),messages:[]};
  chatHistory.unshift(chat);saveChatHistory();renderChatHistory();
  $("conversationMessages").replaceChildren();
- const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent="✦ Hello. What would you like to explore today?";$("conversationMessages").append(welcome);
+ const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);
 }
 function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
 function loadChat(id){
