@@ -15,12 +15,13 @@ const $=id=>document.getElementById(id);
 document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;
  if(!target)return;
- const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation");
+ const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation,#spaceCategoryGrid [data-space-kind]");
  if(!button)return;
  event.preventDefault();
  event.stopImmediatePropagation();
  try{
   if(button.id==="spaceHomeButton")openSpaceView();
+  else if(button.matches("#spaceCategoryGrid [data-space-kind]"))openSpaceCategory(button.dataset.spaceKind);
   else if(button.id==="spaceBack")closeAppSubview();
   else if(button.id==="backHome"){
    detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";
