@@ -841,3 +841,51 @@ button { -webkit-tap-highlight-color: transparent; }
 .art-personal{background-image:url("https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=700&q=85")!important}
 .art-other{background-image:url("https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=700&q=85")!important}
 @media(max-width:600px){.category-visual i{width:37px;height:37px;font-size:22px}}
+
+
+/* THE GENIE camera: full-screen phone-style photo/video capture */
+.genie-camera{position:fixed;z-index:3000;inset:0;background:#050505;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);}
+.genie-camera-top{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;flex:0 0 auto;font-size:12px;letter-spacing:1.5px}
+.genie-camera-top button{width:42px;height:42px;border:0;border-radius:50%;background:#222;color:#fff;font-size:27px}
+.genie-camera-stage{position:relative;flex:1;min-height:0;background:#111;display:grid;place-items:center;overflow:hidden}
+#genieCameraVideo{width:100%;height:100%;object-fit:contain;background:#080808}
+#genieCameraCanvas{display:none}
+.camera-recording-indicator{position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:20px;background:#b91c1c;color:#fff;font-size:11px;font-weight:800;letter-spacing:1px}
+.genie-camera-controls{flex:0 0 auto;min-height:150px;padding:14px 20px 24px;display:flex;flex-direction:column;align-items:center;gap:12px;background:#050505}
+.camera-mode-switch{display:flex;padding:4px;border-radius:24px;background:#242424;gap:4px}
+.camera-mode-switch button{border:0;border-radius:20px;padding:9px 22px;background:transparent;color:#bbb;font-size:12px;font-weight:800;letter-spacing:1px}
+.camera-mode-switch button.is-active{background:#fff;color:#111}
+.camera-capture-row{display:flex;align-items:center;gap:14px;min-height:60px}
+#cameraCaptureButton{width:58px;height:58px;border:5px solid #fff;border-radius:50%;background:#fff;color:#fff;font-size:0;position:relative;box-shadow:0 0 0 3px #777}
+#cameraCaptureButton:after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff}
+#cameraCaptureButton.is-recording{box-shadow:0 0 0 3px #e33}
+#cameraCaptureButton.is-recording:after{inset:15px;border-radius:6px;background:#e33}
+#cameraCaptureHint{color:#ddd;font-size:12px}
+.message-entry{position:relative}
+.message-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:8px;opacity:.78}
+.message-actions button{border:0;background:transparent;color:inherit;text-decoration:underline;font-size:11px;padding:3px 2px}
+.message-actions button:disabled{opacity:.4}
+#messageInput{max-height:min(38vh,220px);overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap}
+#directMessageInput{min-height:44px!important;max-height:150px!important;height:44px!important;overflow-y:auto!important;resize:none!important;white-space:pre-wrap!important;overscroll-behavior:contain}
+.active-chat-page-compose #directMessageInput{min-height:44px!important;max-height:150px!important}
+body.camera-open{overflow:hidden}
+
+/* Stable, clean daylight theme: white canvas and strong readable type */
+body.theme-light,body.theme-light html{background:#fff!important;color:#171717!important;color-scheme:light!important}
+body.theme-light{--bg:#fff;--white:#171717;--muted:#555;--line:#dedede;background:#fff!important;color:#171717!important;font-weight:500}
+body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .app-subview,body.theme-light .messages-view,body.theme-light .inbox-view,body.theme-light .account-view,body.theme-light .history-page{background:#fff!important;color:#171717!important;border-color:#e5e5e5!important}
+body.theme-light .hero,body.theme-light .category-section,body.theme-light .detail-view,body.theme-light main{background:#fff!important;color:#171717!important}
+body.theme-light h1,body.theme-light h2,body.theme-light h3,body.theme-light h4,body.theme-light b,body.theme-light strong,body.theme-light label,body.theme-light .brand,body.theme-light .section-heading,body.theme-light .detail-subcategory-card b{color:#111!important;font-weight:800!important}
+body.theme-light p,body.theme-light small,body.theme-light li,body.theme-light .hero-copy,body.theme-light .detail-view>p,body.theme-light .space-intro,body.theme-light .space-category-card small,body.theme-light .messages-heading,body.theme-light .empty-note{color:#333!important;font-weight:600}
+body.theme-light .eyebrow,body.theme-light .category-icon,body.theme-light .brand-mark,body.theme-light .brand b{color:#222!important}
+body.theme-light .category-card,body.theme-light .category-card.featured,body.theme-light .prompt-item,body.theme-light .detail-subcategory-card,body.theme-light .space-category-card,body.theme-light .space-category-detail,body.theme-light .space-items-heading,body.theme-light .space-item-card{color:#171717!important;border-color:#e2e2e2!important}
+body.theme-light .composer-dock,body.theme-light .global-preview,body.theme-light .active-chat-compose,body.theme-light .direct-chat-page-compose{background:#fff!important;color:#171717!important;border-color:#ddd!important;box-shadow:0 3px 16px #00000012!important}
+body.theme-light input,body.theme-light textarea,body.theme-light select,body.theme-light .composer-dock textarea,body.theme-light #messageInput,body.theme-light #directMessageInput{background:#fff!important;color:#111!important;border-color:#cfcfcf!important;font-weight:600!important}
+body.theme-light input::placeholder,body.theme-light textarea::placeholder{color:#666!important;opacity:1!important}
+body.theme-light .genie-message,body.theme-light .user-message,body.theme-light .chat-bubble{color:#171717!important;border-color:#dedede!important}
+body.theme-light .genie-message{background:#f3f4f6!important}
+body.theme-light .user-message,body.theme-light .chat-bubble.mine{background:#e9f2ff!important}
+body.theme-light .icon-button,body.theme-light .avatar,body.theme-light .back-button,body.theme-light .text-button{color:#111!important;border-color:#ccc!important}
+body.theme-light .send-button{background:#111!important;color:#fff!important}
+body.theme-light .space-prompt,body.theme-light .primary-button{font-weight:800!important}
+body.theme-light .toast{background:#fff!important;color:#111!important;border-color:#aaa!important}
