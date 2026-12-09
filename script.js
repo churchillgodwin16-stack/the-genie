@@ -130,8 +130,11 @@ micButton.addEventListener("click",()=>{
     if(e.error!=="aborted")toast(e.error==="no-speech"?"No speech was detected. Tap the mic and try again.":"Microphone or speech recognition failed. Check permission and try again.");
   };
   recognition.onend=()=>{
-    if(!acceptedFinal && recognitionFinalText){
+    if(acceptedFinal && recognitionFinalText){
       messageInput.value=[recognitionOriginalDraft,recognitionFinalText].filter(Boolean).join(" ");
+    } else {
+      // Discard unconfirmed interim speech so background noise is not left in the draft.
+      messageInput.value=recognitionOriginalDraft;
     }
     finishDictationUI();resizeDraft();
   };
@@ -156,7 +159,7 @@ function openDirectVoiceMode(){
 }
 $("directVoiceButton").addEventListener("click",openDirectVoiceMode);
 $("historyButton").addEventListener("click",()=>{showPreviousView();home.hidden=false;categorySection.hidden=false;detail.hidden=true;renderChatHistory();window.scrollTo({top:document.querySelector(".recent-section").offsetTop-70,behavior:"smooth"});});
-$("messageForm").addEventListener("submit",e=>{e.preventDefault();const value=$("messageInput").value.trim();if(!value)return;if(!conversation.hidden){addUserMessage(value)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value)}$("messageInput").value="";resizeDraft();updateComposerState();toast("Message displayed. AI service is not connected yet.")});
+$("messageForm").addEventListener("submit",e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value)return;if(!conversation.hidden){addUserMessage(value)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value)}$("messageInput").value="";resizeDraft();updateComposerState();toast("Message displayed. AI service is not connected yet.")});
 function addUserMessage(value){
  const msg=document.createElement("p");msg.className="user-message";msg.textContent=value;$("conversationMessages").append(msg);
  let chat=chatHistory.find(c=>c.id===activeChatId);
