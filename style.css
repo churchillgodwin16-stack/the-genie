@@ -462,3 +462,15 @@ body.theme-light .app-subview{--page-bg:#fff}
 .notification-row .search-person{display:flex;flex-direction:column;gap:4px;min-width:0}
 .notification-row small{opacity:.7}
 @media(max-width:680px){.profile-messaging .messenger-layout{grid-template-columns:1fr;min-height:0}.profile-messaging .messenger-rail{max-height:260px}.profile-messaging .active-chat-panel{min-height:440px;max-height:none}.profile-messaging .active-chat-compose{position:sticky}.profile-card{width:100%}}
+
+/* Functional History tools and reliable friend-chat opening */
+.profile-card{width:min(100%,900px)!important;max-width:900px!important}
+.profile-messaging .messenger-layout{width:100%;min-width:0}
+.profile-messaging .chat-person{cursor:pointer;touch-action:manipulation}
+.profile-messaging .chat-person:disabled{opacity:.7;cursor:progress}
+.profile-messaging .chat-opening{outline:2px solid #1687ff;background:rgba(22,135,255,.12)}
+.history-tool-heading{font-size:17px;font-weight:800;margin:12px 0}
+.history-image-item{display:flex;flex-direction:column;gap:7px;width:100%;padding:9px;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;text-align:left}
+.history-image-item img{display:block;width:100%;max-height:190px;object-fit:contain;border-radius:8px;background:#080808}
+.history-image-item small{color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:680px){.profile-card{max-width:none!important}.profile-messaging .messenger-layout{grid-template-columns:minmax(0,1fr)!important}.profile-messaging .messenger-rail,.profile-messaging .active-chat-panel{width:100%;max-width:none}.profile-messaging .active-chat-panel{min-height:420px}}
