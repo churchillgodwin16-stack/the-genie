@@ -43,7 +43,7 @@ function loadChat(id){
  chat.messages.forEach(item=>{const p=document.createElement("p");p.className=item.role==="user"?"user-message":"genie-message";p.textContent=item.text;$("conversationMessages").append(p);});
  previousView="home";openConversation();
 }
-function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
+function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();$("accountView").hidden=true;$("inboxView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
 renderChatHistory();
 
 function updateKeyboardInset(){const viewport=window.visualViewport;let inset=0;if(viewport){inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);if(inset<100)inset=0}document.documentElement.style.setProperty("--keyboard-inset",inset+"px")}
@@ -222,7 +222,7 @@ function addUserMessage(value,file=null,mediaUrl=null){
 const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY);
-let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null;
+let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,geniePresenceChannel=null,onlineGenieIds=new Set();
 function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");}
 function openAccountView(){hideMainViews();$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();}
 function openInboxView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadGenieInbox();}
@@ -252,7 +252,13 @@ $("googleSignIn").addEventListener("click",async()=>{
  const {error}=await genieDb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href}});
  if(error)$("authStatus").textContent=error.message;
 });
-genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;setTimeout(()=>{if(!$("accountView").hidden)refreshGenieAccount();if(!$("inboxView").hidden)loadGenieInbox();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;}});
+async function startGeniePresence(user){
+ if(geniePresenceChannel)await genieDb.removeChannel(geniePresenceChannel);
+ geniePresenceChannel=genieDb.channel("genie-online",{config:{presence:{key:user.id}}});
+ geniePresenceChannel.on("presence",{event:"sync"},()=>{const state=geniePresenceChannel.presenceState();onlineGenieIds=new Set(Object.keys(state));if(!$("inboxView").hidden)loadGenieInbox();});
+ geniePresenceChannel.subscribe(async status=>{if(status==="SUBSCRIBED")await geniePresenceChannel.track({user_id:user.id,online_at:new Date().toISOString()});});
+}
+genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;startGeniePresence(session.user);setTimeout(()=>{if(!$("accountView").hidden)refreshGenieAccount();if(!$("inboxView").hidden)loadGenieInbox();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;onlineGenieIds.clear();if(geniePresenceChannel)genieDb.removeChannel(geniePresenceChannel);}});
 $("saveUsername").addEventListener("click",async()=>{
  const username=$("usernameInput").value.trim().replace(/^@/,"");
  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)){$("usernameStatus").textContent="Use 3–24 letters, numbers or underscores.";return;}
@@ -328,7 +334,7 @@ async function loadGenieInbox(){
  (convs||[]).forEach(conv=>{
   const person=friendById[byConversation[conv.id]];if(!person)return;
   const row=document.createElement("button");row.className="chat-person";
-  const avatar=document.createElement("span");avatar.className="person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;avatar.append(img)}else avatar.textContent=(person.username||"G")[0].toUpperCase();
+  const avatar=document.createElement("span");avatar.className="person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;avatar.append(img)}else avatar.textContent=(person.username||"G")[0].toUpperCase();if(onlineGenieIds.has(person.user_id)){const dot=document.createElement("i");dot.className="online-dot";avatar.append(dot);}
   const copy=document.createElement("span");copy.className="person-copy";const name=document.createElement("b");name.textContent=(person.username?"@"+person.username:person.genie_id);const preview=document.createElement("small");preview.textContent=latestByConv[conv.id]?.body||"Start a conversation";copy.append(name,preview);row.append(avatar,copy);
   const unread=unreadByConv[conv.id]||0;if(unread){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=unread>99?"99+":unread;row.append(badge);totalUnread+=unread;}
   row.onclick=()=>openDirectChat(conv.id,person);list.append(row);
