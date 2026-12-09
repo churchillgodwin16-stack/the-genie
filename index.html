@@ -19,10 +19,6 @@
       <h1>What would you like<br><span>me to see?</span></h1>
       <p class="hero-copy">Point your camera, upload a picture, or speak to the Genie.</p>
       <div class="camera-orb-wrap"><div class="orb-ring"></div><button class="camera-orb" id="openCamera"><span class="camera-symbol">◎</span><small>OPEN CAMERA</small></button></div>
-      <div class="quick-actions"><button class="action-button" id="uploadButton">▧ Upload</button><button class="action-button" id="voiceButton">♫ Speak</button><button class="action-button" id="textFocusButton">✎ Type</button></div>
-      <input type="file" id="mediaInput" accept="image/*,video/*" hidden>
-      <section class="preview-area" id="previewArea" hidden><div class="preview-heading">YOUR SELECTED MEDIA <button id="clearPreview" class="text-button">Remove</button></div><div id="previewContent"></div><p class="preview-note">Preview on this device. AI analysis will be connected in the next stage.</p></section>
-      <form class="composer" id="messageForm"><label class="sr-only" for="messageInput">Message the Genie</label><input id="messageInput" placeholder="Ask your Genie anything…" autocomplete="off"><button class="send-button" type="submit">↑</button></form>
       <p class="privacy-note">A new way to see, understand and remember your world.</p>
     </section>
     <section class="category-section"><div class="section-heading"><span class="eyebrow">ONE GENIE. MANY POSSIBILITIES.</span><h2>Explore your world</h2></div>
@@ -38,8 +34,10 @@
       </div>
     </section>
     <section class="detail-view" id="detailView" hidden><button class="back-button" id="backHome">← Back to home</button><div class="detail-icon" id="detailIcon">✦</div><span class="eyebrow">YOUR GENIE IS READY</span><h2 id="detailTitle"></h2><p id="detailDescription"></p><h3>Try asking</h3><div class="prompt-list" id="promptList"></div><button class="primary-button" id="startChat">Start a conversation →</button></section>
-    <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><button class="text-button" id="closeConversation">Close</button></div><div id="conversationMessages" class="conversation-messages"><p>✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">AI connection is the next build stage. Messages are not being sent to an AI service yet.</p></section>
+    <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Your Genie interface is ready. AI connection is coming in the next stage.</p></section>
   </main>
+  <section class="preview-area global-preview" id="previewArea" hidden><div class="preview-heading">YOUR SELECTED MEDIA <button id="clearPreview" class="text-button">Remove</button></div><div id="previewContent"></div><p class="preview-note">Preview on this device. AI analysis will be connected in the next stage.</p></section>
+  <form class="composer composer-dock" id="messageForm"><input type="file" id="mediaInput" accept="image/*,video/*" hidden><button class="composer-icon" type="button" id="uploadButton" aria-label="Attach a photo or video">＋</button><label class="sr-only" for="messageInput">Message the Genie</label><input id="messageInput" placeholder="Ask anything…" autocomplete="off"><button class="composer-icon voice-composer" type="button" id="voiceButton" aria-label="Speak to your Genie">♫</button><button class="send-button" type="submit" aria-label="Send message">↑</button></form>
   <footer>✦ THE GENIE · The world, seen and understood.</footer><div class="toast" id="toast" role="status"></div>
   <script src="script.js"></script>
 </body></html>
