@@ -561,48 +561,53 @@ async function loadNotifications(){
 }
 async function openDirectChat(conversationId,person){
  activeDirectConversationId=conversationId;activeDirectFriend=person;
- document.querySelectorAll("body > form.active-chat-compose").forEach(node=>node.remove());
- const panel=$("activeChatPanel");panel.replaceChildren();
- const head=document.createElement("div");head.className="active-chat-head";const face=document.createElement("span");face.className="person-avatar chat-head-avatar";if(person.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";face.append(photo)}else face.textContent=(person.username||"G")[0].toUpperCase();const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);const identity=document.createElement("small");identity.textContent=person.genie_id||"";head.append(face,title,identity);
+ const panel=$("activeChatPanel");
+ if(!panel)throw new Error("The conversation page is missing.");
+ panel.replaceChildren();panel.classList.add("chat-active");
+ const head=document.createElement("div");head.className="active-chat-head";
+ const face=document.createElement("span");face.className="person-avatar chat-head-avatar";
+ if(person.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";face.append(photo)}else face.textContent=(person.username||"G")[0].toUpperCase();
+ const identityWrap=document.createElement("span");identityWrap.className="chat-head-identity";
+ const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);
+ const identity=document.createElement("small");identity.textContent=person.genie_id||"";
+ identityWrap.append(title,identity);
+ const back=document.createElement("button");back.type="button";back.className="chat-back-button";back.textContent="← Friends";
+ back.addEventListener("click",()=>{panel.classList.remove("chat-active");panel.replaceChildren();const empty=document.createElement("div");empty.className="chat-empty";empty.innerHTML="<span>✦</span><b>Your conversations</b><small>Select a friend to open your private conversation.</small>";panel.append(empty);activeDirectConversationId=null;activeDirectFriend=null;if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;});
+ head.append(back,face,identityWrap);
  const messages=document.createElement("div");messages.className="active-chat-messages";messages.id="directMessages";
- const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input type="file" id="directMediaInput" accept="image/*,video/*" hidden><button type="button" id="directAttachButton" aria-label="Attach photo or video">＋</button><textarea id="directMessageInput" rows="1" placeholder="Write a message…" autocomplete="off" aria-label="Write a message"></textarea><button type="button" id="directVoiceButton" aria-label="Dictate a message" title="Dictate a message">🎙</button><button type="submit" aria-label="Send message">↑</button>';
- panel.append(head,messages);
- compose.classList.add("direct-chat-compose-global");
- compose.setAttribute("aria-label","Message composer");
- document.body.append(compose);
- const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
- if(error){messages.textContent=error.message;return;}
- for(const m of (items||[])){
-  const {data:attachments}=await genieDb.from("message_attachments").select("*").eq("message_id",m.id);
-  const enriched=[];
-  for(const att of attachments||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}
-  appendDirectMessage(m,enriched);
- }
- await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
- $("directAttachButton").addEventListener("click",()=>$("directMediaInput").click());
- const directInput=$("directMessageInput");
+ const compose=document.createElement("form");compose.className="active-chat-compose";compose.setAttribute("aria-label","Message composer");
+ compose.innerHTML='<input type="file" id="directMediaInput" accept="image/*,video/*" hidden><button type="button" id="directAttachButton" aria-label="Attach photo or video">＋</button><textarea id="directMessageInput" rows="1" placeholder="Write a message…" autocomplete="off" aria-label="Write a message"></textarea><button type="button" id="directVoiceButton" aria-label="Dictate a message" title="Dictate a message">🎙</button><button type="submit" aria-label="Send message">↑</button>';
+ // The composer is a direct child of the conversation panel, not a detached page-level element.
+ panel.append(head,messages,compose);
+ const directInput=$("directMessageInput"),mediaInput=$("directMediaInput");
+ $("directAttachButton").addEventListener("click",()=>mediaInput.click());
  directInput.addEventListener("input",()=>{directInput.style.height="42px";directInput.style.height=Math.min(directInput.scrollHeight,120)+"px";});
  directInput.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();compose.requestSubmit();}});
- $("directVoiceButton").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast("Voice dictation is not supported here. You can use your keyboard microphone.");return;}const rec=new SR();rec.lang=navigator.language||"en-US";rec.interimResults=true;rec.onresult=e=>{let text="";for(let i=e.resultIndex;i<e.results.length;i++)text+=e.results[i][0].transcript;directInput.value=(directInput.value+" "+text).trim();directInput.dispatchEvent(new Event("input"));};rec.onerror=()=>toast("Microphone unavailable. Check browser permission.");try{rec.start();toast("Speak your message, then send it.");}catch(e){toast("Could not start dictation.");}});
- $("directMediaInput").addEventListener("change",e=>{activeDirectUpload=e.target.files?.[0]||null;if(activeDirectUpload)toast(activeDirectUpload.name+" ready to send.");});
+ $("directVoiceButton").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast("Voice dictation is not supported here. You can use your keyboard microphone.");return;}const rec=new SR();rec.lang=navigator.language||"en-US";rec.interimResults=true;rec.onresult=e=>{let spoken="";for(let i=e.resultIndex;i<e.results.length;i++)spoken+=e.results[i][0].transcript;directInput.value=(directInput.value+" "+spoken).trim();directInput.dispatchEvent(new Event("input"));};rec.onerror=()=>toast("Microphone unavailable. Check browser permission.");try{rec.start();toast("Speak your message, then send it.");}catch(e){toast("Could not start dictation.");}});
+ mediaInput.addEventListener("change",e=>{activeDirectUpload=e.target.files?.[0]||null;if(activeDirectUpload)toast(activeDirectUpload.name+" ready to send.");});
  compose.addEventListener("submit",async e=>{
-  e.preventDefault();const input=$("directMessageInput"),typed=input.value.trim(),file=activeDirectUpload;if(!typed&&!file)return;const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");input.value="";activeDirectUpload=null;
+  e.preventDefault();const typed=directInput.value.trim(),file=activeDirectUpload;if(!typed&&!file)return;
+  const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");
+  const send=compose.querySelector('button[type="submit"]');send.disabled=true;
   const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body}).select().single();
-  if(error){toast(error.message);input.value=body;return;}
+  if(error){toast(error.message);send.disabled=false;return;}
+  directInput.value="";activeDirectUpload=null;mediaInput.value="";
   if(file){
    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=conversationId+"/"+genieUser.id+"/"+Date.now()+"-"+safeName;
    const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file);
-   if(uploadError){toast("Message sent, but media upload failed: "+uploadError.message);}
-   else {const {error:metaError}=await genieDb.from("message_attachments").insert({message_id:data.id,storage_path:path,media_type:file.type.startsWith("video/")?"video":"image",file_name:file.name,mime_type:file.type,file_size:file.size});if(metaError)toast(metaError.message);}
+   if(uploadError)toast("Message sent, but media upload failed: "+uploadError.message);
+   else{const {error:metaError}=await genieDb.from("message_attachments").insert({message_id:data.id,storage_path:path,media_type:file.type.startsWith("video/")?"video":"image",file_name:file.name,mime_type:file.type,file_size:file.size});if(metaError)toast(metaError.message);}
   }
   const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",data.id);const enriched=[];
   for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}
-  appendDirectMessage(data,enriched);await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);loadGenieInbox();
+  appendDirectMessage(data,enriched);await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);send.disabled=false;loadGenieInbox();
  });
+ const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
+ if(error){messages.textContent="Messages could not load: "+error.message+" — you can still send a message below."; }
+ else for(const m of (items||[])){const {data:attachments}=await genieDb.from("message_attachments").select("*").eq("message_id",m.id);const enriched=[];for(const att of attachments||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(m,enriched);}
+ await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
  if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);
- activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{
-  if(payload.new.sender_id!==genieUser.id){const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}
- }).subscribe();
+ activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{if(payload.new.sender_id!==genieUser.id){const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}}).subscribe();
  panel.dataset.channel="conversation-"+conversationId;
 }
 function appendDirectMessage(m,attachments=[]){
