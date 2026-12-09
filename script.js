@@ -270,16 +270,35 @@ $("saveUsername").addEventListener("click",async()=>{
  if(error){$("usernameStatus").textContent=error.code==="23505"?"That username was just taken. Try another.":error.message;return;}
  toast("Your username is ready.");refreshGenieAccount();
 });
-$("copyGenieId").addEventListener("click",()=>{if(genieProfile)navigator.clipboard?.writeText(genieProfile.genie_id).then(()=>toast("Genie ID copied."));});
+$("copyGenieId").addEventListener("click",async()=>{
+ if(!genieProfile?.genie_id){toast("Your Genie ID is not ready yet.");return;}
+ try{
+  if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(genieProfile.genie_id);
+  else {const field=document.createElement("textarea");field.value=genieProfile.genie_id;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();document.execCommand("copy");field.remove();}
+  toast("Copied! Your Genie ID is ready to share.");
+ }catch(error){toast("Could not copy automatically. Your Genie ID is "+genieProfile.genie_id);}
+});
 $("signOut").addEventListener("click",async()=>{await genieDb.auth.signOut();$("accountCard")?.setAttribute("hidden","");refreshGenieAccount();toast("Signed out.");});
 $("avatarUpload").addEventListener("change",async e=>{
  const file=e.target.files?.[0];if(!file||!genieUser)return;
+ if(!file.type.startsWith("image/")){toast("Please choose an image.");e.target.value="";return;}
+ if(file.size>5*1024*1024){toast("Profile photos must be 5 MB or smaller.");e.target.value="";return;}
+ const badge=$(".profile-photo-wrap span");if(badge)badge.textContent="…";
+ toast("Uploading your profile photo…");
  const path=genieUser.id+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
- const {error:uploadError}=await genieDb.storage.from("genie-avatars").upload(path,file,{upsert:true});
- if(uploadError){toast(uploadError.message);return;}
+ const {error:uploadError}=await genieDb.storage.from("genie-avatars").upload(path,file,{upsert:false,contentType:file.type});
+ if(uploadError){if(badge)badge.textContent="＋";toast("Photo upload failed: "+uploadError.message);e.target.value="";return;}
  const {data}=genieDb.storage.from("genie-avatars").getPublicUrl(path);
- const {error}=await genieDb.from("profiles").update({avatar_url:data.publicUrl,updated_at:new Date().toISOString()}).eq("user_id",genieUser.id);
- if(error)toast(error.message);else refreshGenieAccount();
+ const photoUrl=data.publicUrl+(data.publicUrl.includes("?")?"&":"?")+"v="+Date.now();
+ const {data:updated,error}=await genieDb.from("profiles").update({avatar_url:photoUrl,updated_at:new Date().toISOString()}).eq("user_id",genieUser.id).select("avatar_url").single();
+ if(error){if(badge)badge.textContent="＋";toast("Photo uploaded, but profile update failed: "+error.message);return;}
+ genieProfile={...genieProfile,avatar_url:updated.avatar_url};
+ $("profilePhoto").onload=()=>{if(badge)badge.textContent="＋";};
+ $("profilePhoto").onerror=()=>{if(badge)badge.textContent="＋";toast("Photo saved, but could not be displayed. Please try another image.");};
+ $("profilePhoto").src=updated.avatar_url;
+ if(badge)badge.textContent="＋";
+ toast("Profile photo updated.");
+ e.target.value="";
 });
 async function loadProfileFriends(){
  const host=$("profileFriends");host.replaceChildren();
@@ -295,16 +314,25 @@ $("searchFriend").addEventListener("click",searchGenieFriend);
 $("friendSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchGenieFriend()});
 async function searchGenieFriend(){
  if(!genieUser){toast("Sign in to find friends.");return;}
- const term=$("friendSearch").value.trim().replace(/^@/,"");if(!term)return;
- const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+term+",username.ilike."+term).limit(6);
+ const raw=$("friendSearch").value.trim();const term=raw.replace(/^@/,"");
  const host=$("friendSearchResults");host.replaceChildren();
- if(error){host.textContent=error.message;return;}
- if(!people?.length){host.textContent="No Genie ID or username found.";return;}
- people.filter(p=>p.user_id!==genieUser.id).forEach(p=>{
+ if(!term){host.textContent="Enter a Genie ID or username first.";return;}
+ host.textContent="Searching…";
+ const safe=term.replace(/[%,()]/g,"");
+ const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+safe+",username.ilike."+safe).limit(8);
+ host.replaceChildren();
+ if(error){host.textContent="Search could not complete: "+error.message;return;}
+ const matches=(people||[]).filter(p=>p.user_id!==genieUser.id);
+ if(!matches.length){host.textContent="No Genie ID or username found. Check the spelling and try again.";return;}
+ matches.forEach(p=>{
   const row=document.createElement("div");row.className="search-result";
-  const label=document.createElement("span");label.textContent=(p.username?"@"+p.username:"Genie user")+" · "+p.genie_id;
+  const person=document.createElement("div");person.className="search-person";
+  const label=document.createElement("b");label.textContent=p.username?"@"+p.username:"Genie user";
+  const id=document.createElement("small");id.textContent=p.genie_id;
+  person.append(label,id);
+  if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt="";img.className="search-person-avatar";row.append(img);}
   const btn=document.createElement("button");btn.textContent="Add friend";btn.onclick=()=>sendFriendRequest(p);
-  row.append(label,btn);host.append(row);
+  row.append(person,btn);host.append(row);
  });
 }
 async function acceptGenieFriendRequest(request,person){
