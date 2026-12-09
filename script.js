@@ -494,56 +494,58 @@ async function searchMessagePeople(){
 
 $("accountBack").addEventListener("click",closeAppSubview);
 $("inboxBack").addEventListener("click",closeAppSubview);
-function openSpaceView(){hideMainViews();$("directChatView").hidden=true;$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=false;document.body.classList.add("app-view-open");loadSpaceItems();}
+const spaceKinds={
+ people:{title:"People & contacts",art:"👥",description:"The people in your life and how to reach them.",prompts:["Help me save a person's name and phone number.","I want to add someone I know and how we are connected.","Help me organise my important contacts."]},
+ family:{title:"My family",art:"🏡",description:"Keep family relationships, names, important dates and shared stories together.",prompts:["Help me introduce my family members.","I want to add a family member and explain how we are related.","Help me keep our family history."]},
+ children:{title:"My children",art:"🧸",description:"A private place for your children's important details and milestones.",prompts:["Help me create a profile for one of my children.","I want to record a school update or milestone.","Help me keep special memories about my children."]},
+ documents:{title:"Documents",art:"📁",description:"Keep track of important documents and the information they contain.",prompts:["Help me organise my important documents.","I want to record details about a document.","Help me make a list of documents I must not lose."]},
+ stories:{title:"My stories",art:"📖",description:"Tell your story naturally. Your experiences belong here.",prompts:["I want to tell you a story from my life.","Help me write down an important experience.","Let's continue my life story."]},
+ memories:{title:"Memories",art:"✦",description:"Moments, milestones and details you want to remember.",prompts:["I want to preserve a memory.","Help me record an important date.","I want to remember something that happened today."]},
+ personal:{title:"About me",art:"🪞",description:"Your preferences, goals, routines and the things that make you you.",prompts:["Help me describe my preferences.","I want to tell you about my goals.","Remember how I like things to be organised."]},
+ other:{title:"Everything else",art:"✧",description:"A flexible place for anything important that does not fit elsewhere.",prompts:["I have something important to keep.","Help me organise a new subject in my space.","I want to keep track of an ongoing matter."]}
+};
+let activeSpaceKind="people";
+function openSpaceView(){hideMainViews();$("directChatView").hidden=true;$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");}
 $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",openSpaceView);
-async function loadSpaceItems(){
+function openSpaceCategory(kind){
+ const item=spaceKinds[kind];if(!item)return;activeSpaceKind=kind;
+ $("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
+ $("spaceDetailArt").textContent=item.art;$("spaceDetailArt").className="space-art art-"+kind;
+ $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;
+ $("spacePromptList").replaceChildren(...item.prompts.map(prompt=>{const button=document.createElement("button");button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{previousView="space";$("messageInput").value=prompt;openConversation();$("messageInput").focus();});return button;}));
+ loadSpaceItems(kind);
+}
+document.querySelectorAll("[data-space-kind]").forEach(button=>button.addEventListener("click",()=>openSpaceCategory(button.dataset.spaceKind)));
+$("spaceCategoryBack").addEventListener("click",()=>{$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
+async function loadSpaceItems(kind=activeSpaceKind){
  const host=$("spaceItems");host.replaceChildren();
- if(!genieDb){host.textContent="Your private space could not connect. Check your internet and refresh.";return;}
+ if(!genieDb){host.textContent="Your private space is temporarily unavailable.";return;}
  const {data:{user},error:authError}=await genieDb.auth.getUser();
- if(authError){host.textContent="Could not confirm your sign-in. Please reopen Profile and try again.";return;}
- genieUser=user||null;
- if(!genieUser){$("spaceItemCount").textContent="0 items";host.textContent="Sign in from Profile to access your private items.";return;}
- host.textContent="Loading your saved items…";
- const {data,error}=await genieDb.from("genie_space_items").select("id,item_type,title,content,created_at,updated_at").eq("user_id",genieUser.id).order("created_at",{ascending:false});
- host.replaceChildren();
- if(error){$("spaceItemCount").textContent="";host.textContent="Could not load your saved items. "+error.message;return;}
+ if(authError||!user){$("spaceItemCount").textContent="";host.textContent="Sign in to access your private space.";return;}
+ genieUser=user;
+ const {data,error}=await genieDb.from("genie_space_items").select("id,item_type,title,content,created_at,updated_at").eq("user_id",user.id).eq("item_type","space:"+kind).order("created_at",{ascending:false});
+ if(error){host.textContent="Could not load this space: "+error.message;return;}
  const items=data||[];$("spaceItemCount").textContent=items.length+" "+(items.length===1?"item":"items");
- if(!items.length){host.textContent="Your space is empty. Save your first memory, note, contact or link above. It will appear here.";return;}
+ if(!items.length){host.innerHTML='<p class="empty-note">Nothing kept here yet. You can tell your Genie about it or add a detail below.</p>';return;}
  items.forEach(item=>{
   const card=document.createElement("article");card.className="space-item";
-  const top=document.createElement("div");top.className="space-item-top";
-  const kind=document.createElement("small");kind.textContent=(item.item_type||"note").toUpperCase();
-  const actions=document.createElement("div");actions.className="space-item-actions";
+  const title=document.createElement("h3");title.textContent=item.title||"Untitled";
+  const content=document.createElement("p");content.className="space-item-content";content.textContent=item.content||"";
   const date=document.createElement("small");date.textContent=item.created_at?new Date(item.created_at).toLocaleDateString():"";
   const remove=document.createElement("button");remove.type="button";remove.className="space-delete";remove.textContent="Delete";
-  remove.addEventListener("click",async event=>{event.stopPropagation();if(!confirm("Delete this saved item?"))return;remove.disabled=true;const {error}=await genieDb.from("genie_space_items").delete().eq("id",item.id).eq("user_id",genieUser.id);if(error){remove.disabled=false;toast("Could not delete item: "+error.message);return;}toast("Item deleted.");await loadSpaceItems();});
-  actions.append(date,remove);top.append(kind,actions);
-  const title=document.createElement("h3");title.textContent=item.title||"Untitled";
-  const content=document.createElement("p");content.className="space-item-content";content.textContent=item.content||"No details were added.";
-  const expand=document.createElement("button");expand.type="button";expand.className="space-open";expand.textContent="Read details ↓";
-  expand.addEventListener("click",()=>{const opened=card.classList.toggle("space-item-open");content.classList.toggle("space-content-collapsed",!opened);expand.textContent=opened?"Close details ↑":"Read details ↓";});
-  content.classList.add("space-content-collapsed");
-  card.append(top,title,content,expand);host.append(card);
+  remove.addEventListener("click",async()=>{if(!confirm("Delete this item from "+spaceKinds[kind].title+"?"))return;const {error}=await genieDb.from("genie_space_items").delete().eq("id",item.id).eq("user_id",user.id);if(error){toast("Could not delete item.");return;}loadSpaceItems(kind);});
+  card.append(title,content,date,remove);host.append(card);
  });
 }
-$("refreshSpaceItems").addEventListener("click",loadSpaceItems);
-$("spaceItemForm").addEventListener("submit",async e=>{
- e.preventDefault();
- const {data:{user},error:authError}=await genieDb.auth.getUser();
- if(authError||!user){$("spaceStatus").textContent="Please sign in from Profile before saving.";return;}
- genieUser=user;
- const title=$("spaceItemTitle").value.trim(),content=$("spaceItemContent").value.trim(),item_type=$("spaceItemType").value;
- if(!title){$("spaceStatus").textContent="Add a title first.";return;}
- if(!content){$("spaceStatus").textContent="Write the details you want to keep.";return;}
- const submit=$("spaceItemForm").querySelector('button[type="submit"]');submit.disabled=true;$("spaceStatus").textContent="Saving your item…";
- const {data,error}=await genieDb.from("genie_space_items").insert({user_id:user.id,item_type,title,content}).select("id").single();
- submit.disabled=false;
- if(error){$("spaceStatus").textContent="Could not save: "+error.message;return;}
- $("spaceItemForm").reset();$("spaceStatus").textContent="Saved. You can find it below under Your saved items.";
- toast("Saved to My Space.");
- await loadSpaceItems();
- const saved=document.querySelector(".space-item");if(saved)saved.scrollIntoView({behavior:"smooth",block:"nearest"});
+$("spaceQuickForm").addEventListener("submit",async event=>{
+ event.preventDefault();const title=$("spaceQuickTitle").value.trim(),content=$("spaceQuickContent").value.trim();
+ if(!title&&!content){$("spaceQuickStatus").textContent="Add a name or some details first.";return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){$("spaceQuickStatus").textContent="Sign in from Profile to keep this privately.";return;}
+ const submit=$("spaceQuickForm").querySelector("button[type=submit]");submit.disabled=true;$("spaceQuickStatus").textContent="Keeping this here…";
+ const {error}=await genieDb.from("genie_space_items").insert({user_id:user.id,item_type:"space:"+activeSpaceKind,title:title||spaceKinds[activeSpaceKind].title,content});
+ submit.disabled=false;if(error){$("spaceQuickStatus").textContent="Could not keep this item: "+error.message;return;}
+ $("spaceQuickTitle").value="";$("spaceQuickContent").value="";$("spaceQuickStatus").textContent="Kept in your private space.";loadSpaceItems(activeSpaceKind);
 });
 async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
