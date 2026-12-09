@@ -430,7 +430,7 @@ async function loadProfileFriends(){
 }
 $("searchFriend").addEventListener("click",searchGenieFriend);
 $("friendSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchGenieFriend()});
-async async function searchGenieFriend(){
+async function searchGenieFriend(){
  if(!genieUser){toast("Sign in to find friends.");return;}
  const raw=$("friendSearch").value.trim(),term=raw.replace(/^@/,""),host=$("friendSearchResults");host.replaceChildren();
  if(!term){host.textContent="Enter a Genie ID or username first.";return;}
