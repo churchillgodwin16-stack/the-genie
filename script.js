@@ -534,9 +534,14 @@ async function renderPendingMessageAction(action){
    if(mineError)throw mineError;
    const ids=(mine||[]).map(x=>x.conversation_id);let conversationId=null;
    if(ids.length){
-    const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",ids);
-    if(theirError)throw theirError;
-    if(theirs?.length)conversationId=theirs[0].conversation_id;
+    const {data:directConversations,error:directError}=await genieDb.from("conversations").select("id").in("id",ids).eq("is_group",false);
+    if(directError)throw directError;
+    const directIds=(directConversations||[]).map(x=>x.id);
+    if(directIds.length){
+     const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",directIds);
+     if(theirError)throw theirError;
+     if(theirs?.length)conversationId=theirs[0].conversation_id;
+    }
    }
    if(!conversationId){
     const {data:conv,error:convError}=await genieDb.from("conversations").insert({created_by:currentUser.id,is_group:false}).select("id").single();
@@ -1074,9 +1079,14 @@ async function startDirectConversation(person){
  if(mineError)throw new Error("Could not check conversations: "+mineError.message);
  const ids=(mine||[]).map(x=>x.conversation_id);
  if(ids.length){
-  const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",ids);
-  if(theirError)throw new Error("Could not check the existing chat: "+theirError.message);
-  if(theirs?.length){await openDirectChat(theirs[0].conversation_id,person);return;}
+  const {data:directConversations,error:directError}=await genieDb.from("conversations").select("id").in("id",ids).eq("is_group",false);
+  if(directError)throw new Error("Could not check direct conversations: "+directError.message);
+  const directIds=(directConversations||[]).map(x=>x.id);
+  if(directIds.length){
+   const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",directIds);
+   if(theirError)throw new Error("Could not check the existing chat: "+theirError.message);
+   if(theirs?.length){await openDirectChat(theirs[0].conversation_id,person);return;}
+  }
  }
  const {data:conv,error}=await genieDb.from("conversations").insert({created_by:genieUser.id,is_group:false}).select("id").single();
  if(error)throw error;
