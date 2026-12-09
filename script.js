@@ -112,6 +112,7 @@ function loadChat(id){
  activeCategoryKey=chat.category;activeCategoryTopic=chat.topic;
  activeChatId=id;$("conversationMessages").replaceChildren();
  chat.messages.forEach(item=>{const p=document.createElement("p");p.className=item.role==="user"?"user-message":"genie-message";p.textContent=item.text;$("conversationMessages").append(p);});
+ if(!chat.messages.length){const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);}
  previousView="home";openConversation();
 }
 function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();$("accountView").hidden=true;$("inboxView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
