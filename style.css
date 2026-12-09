@@ -577,3 +577,22 @@ body.theme-light .app-subview{--page-bg:#fff}
  #accountView .profile-messaging .messenger-layout{display:block!important;min-height:0!important}
  #accountView .profile-messaging .messenger-rail{max-height:none!important;overflow:visible!important}
 }
+
+/* Standalone Messages destination: visually separate from the friend directory. */
+.messages-view{position:fixed!important;z-index:75!important;inset:65px 0 0!important;display:flex;flex-direction:column;overflow-y:auto!important;padding:18px 16px max(24px,env(safe-area-inset-bottom))!important;background:var(--page-bg,#080f1c)!important}
+.messages-view[hidden]{display:none!important}
+.messages-heading{display:flex;align-items:center;gap:14px;max-width:900px;width:100%;margin:0 auto 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.messages-heading>div{flex:1;min-width:0}.messages-heading h2{margin:3px 0 0;font-size:25px}
+.new-message-button{border:1px solid rgba(22,135,255,.5);border-radius:22px;background:rgba(22,135,255,.15);color:#65b5ff;padding:10px 14px;font-weight:750;white-space:nowrap}
+.messages-content{width:100%;max-width:900px;margin:0 auto}
+.messages-search-panel{padding:15px;margin:0 0 18px;border:1px solid var(--line);border-radius:16px;background:rgba(35,75,120,.10)}
+.messages-search-panel[hidden]{display:none!important}.messages-search-panel label{display:block;margin-bottom:8px;font-size:13px;font-weight:700}
+.messages-list-heading{display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line)}
+.messages-conversation-list{display:flex;flex-direction:column;gap:7px;padding:10px 0}
+.messages-conversation-row{display:flex;align-items:center;gap:12px;width:100%;padding:13px;border:1px solid var(--line);border-radius:15px;background:rgba(40,80,130,.10);color:inherit;text-align:left}
+.messages-person-avatar{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:rgba(22,135,255,.16);font-weight:800}
+.messages-person-avatar img{width:100%;height:100%;object-fit:cover}
+.messages-person-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.messages-person-copy b,.messages-person-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.messages-person-copy small,.messages-date{color:var(--muted);font-size:11px}
+@media(max-width:600px){.messages-heading{gap:9px}.messages-heading h2{font-size:22px}.new-message-button{padding:9px 10px;font-size:12px}}
