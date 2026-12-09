@@ -20,11 +20,7 @@ document.addEventListener("click",event=>{
  event.preventDefault();
  event.stopImmediatePropagation();
  try{
-  if(button.matches("#spaceCategoryGrid [data-space-kind]")){
-   const kind=button.dataset.spaceKind;
-   if(typeof openSpaceCategory!=="function"){toast("My Space is still loading. Please try again.");return;}
-   openSpaceCategory(kind);
-  }else if(button.id==="spaceHomeButton")openSpaceView();
+  if(button.id==="spaceHomeButton")openSpaceView();
   else if(button.id==="spaceBack")closeAppSubview();
   else if(button.id==="backHome"){
    detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";
