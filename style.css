@@ -835,7 +835,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .art-people{background-image:url("https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=700&q=85")!important}
 .art-family{background-image:url("https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=700&q=85")!important}
 .art-children{background-image:url("https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=700&q=85")!important}
-.art-documents{background-image:url("https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=700&q=85")!important}
+.art-documents{background-image:url("https://images.unsplash.com/photo-1455390582262-044c127a236e?auto=format&fit=crop&w=700&q=85")!important}
 .art-stories{background-image:url("https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=700&q=85")!important}
 .art-memories{background-image:url("https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=700&q=85")!important}
 .art-personal{background-image:url("https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=700&q=85")!important}
@@ -901,3 +901,10 @@ body.theme-light .toast{background:#fff!important;color:#111!important;border-co
 .genie-vision-preview{width:min(100%,340px);max-height:32vh;object-fit:cover;border-radius:16px;border:1px solid rgba(255,255,255,.25);margin:12px auto}
 .genie-vision-toggle{display:block;margin:8px auto 14px;padding:11px 18px;border-radius:22px;border:1px solid rgba(130,195,255,.5);background:#163b60;color:#fff;font-weight:800}
 body.theme-light .genie-vision-toggle{background:#111;color:#fff}
+
+body.theme-light .space-category-card{background:#fff!important;color:#111!important;border-color:#dedede!important}
+body.theme-light .space-prompt{background:#f5f5f5!important;color:#111!important;border-color:#ddd!important;font-weight:700!important}
+body.theme-light .space-quick-form input,body.theme-light .space-quick-form textarea{background:#fff!important;color:#111!important;border-color:#ccc!important}
+body.theme-light .space-items .space-item{background:#fff!important;color:#111!important;border-color:#ddd!important}
+body.theme-light .space-items .space-item p,body.theme-light .space-detail-hero p,body.theme-light .space-items-heading{color:#333!important}
+body.theme-light .detail-subcategory-card b,body.theme-light .detail-subcategory-card small,body.theme-light .detail-subcategory-card .detail-subcategory-action{color:#fff!important}
