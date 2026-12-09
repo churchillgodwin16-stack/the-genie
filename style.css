@@ -541,3 +541,38 @@ body.theme-light .app-subview{--page-bg:#fff}
  #accountView .profile-messaging .active-chat-panel{display:flex!important;width:100%!important;height: min(54vh,500px)!important;min-height:390px!important;max-height:500px!important;padding:0 0 66px!important;border:0!important}
  #accountView .profile-messaging form.active-chat-compose{left:0!important;right:0!important;bottom:0!important}
 }
+
+
+/* Composer is portalled to BODY so profile scroll/overflow cannot hide it. */
+body > form.active-chat-compose.direct-chat-compose-global{
+ display:flex!important;visibility:visible!important;opacity:1!important;
+ position:fixed!important;z-index:1000!important;left:0!important;right:0!important;
+ bottom:0!important;width:100%!important;min-height:68px!important;height:auto!important;
+ box-sizing:border-box!important;align-items:center!important;gap:8px!important;
+ margin:0!important;padding:10px 12px max(10px,env(safe-area-inset-bottom))!important;
+ border-top:1px solid var(--line)!important;background:var(--page-bg,#080f1c)!important;
+}
+body > form.active-chat-compose.direct-chat-compose-global textarea#directMessageInput{
+ display:block!important;visibility:visible!important;opacity:1!important;
+ flex:1 1 auto!important;width:1px!important;min-width:0!important;
+ height:44px!important;min-height:44px!important;max-height:44px!important;
+ box-sizing:border-box!important;border:1px solid var(--line)!important;
+ border-radius:24px!important;background:rgba(100,140,190,.16)!important;
+ color:inherit!important;padding:11px 14px!important;font:400 16px/20px sans-serif!important;
+}
+body > form.active-chat-compose.direct-chat-compose-global button{
+ display:grid!important;visibility:visible!important;opacity:1!important;
+ place-items:center!important;flex:0 0 40px!important;width:40px!important;
+ height:40px!important;min-width:40px!important;border-radius:50%!important;
+}
+body > form.active-chat-compose.direct-chat-compose-global #directAttachButton,
+body > form.active-chat-compose.direct-chat-compose-global #directVoiceButton{
+ background:rgba(22,135,255,.16)!important;color:#1687ff!important;
+ border:1px solid rgba(22,135,255,.4)!important;
+}
+body > form.active-chat-compose.direct-chat-compose-global button[type=submit]{
+ background:#1687ff!important;color:#fff!important;border:0!important;
+}
+body > form.active-chat-compose.direct-chat-compose-global input[type=file]{display:none!important}
+body:has(form.direct-chat-compose-global) #accountView .active-chat-messages{padding-bottom:24px!important}
+body:has(form.direct-chat-compose-global) #accountView{padding-bottom:90px!important}
