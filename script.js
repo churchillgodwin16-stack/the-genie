@@ -564,7 +564,7 @@ async function openDirectChat(conversationId,person){
  const panel=$("activeChatPanel");panel.replaceChildren();
  const head=document.createElement("div");head.className="active-chat-head";const face=document.createElement("span");face.className="person-avatar chat-head-avatar";if(person.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";face.append(photo)}else face.textContent=(person.username||"G")[0].toUpperCase();const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);const identity=document.createElement("small");identity.textContent=person.genie_id||"";head.append(face,title,identity);
  const messages=document.createElement("div");messages.className="active-chat-messages";messages.id="directMessages";
- const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input type="file" id="directMediaInput" accept="image/*,video/*" hidden><button type="button" id="directAttachButton" aria-label="Attach photo or video">＋</button><input id="directMessageInput" placeholder="Write a message…" autocomplete="off"><button type="submit" aria-label="Send">↑</button>';
+ const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input type="file" id="directMediaInput" accept="image/*,video/*" hidden><button type="button" id="directAttachButton" aria-label="Attach photo or video">＋</button><textarea id="directMessageInput" rows="1" placeholder="Write a message…" autocomplete="off" aria-label="Write a message"></textarea><button type="button" id="directVoiceButton" aria-label="Dictate a message" title="Dictate a message">🎙</button><button type="submit" aria-label="Send message">↑</button>';
  panel.append(head,messages,compose);
  const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
  if(error){messages.textContent=error.message;return;}
@@ -576,6 +576,10 @@ async function openDirectChat(conversationId,person){
  }
  await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
  $("directAttachButton").addEventListener("click",()=>$("directMediaInput").click());
+ const directInput=$("directMessageInput");
+ directInput.addEventListener("input",()=>{directInput.style.height="42px";directInput.style.height=Math.min(directInput.scrollHeight,120)+"px";});
+ directInput.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();compose.requestSubmit();}});
+ $("directVoiceButton").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast("Voice dictation is not supported here. You can use your keyboard microphone.");return;}const rec=new SR();rec.lang=navigator.language||"en-US";rec.interimResults=true;rec.onresult=e=>{let text="";for(let i=e.resultIndex;i<e.results.length;i++)text+=e.results[i][0].transcript;directInput.value=(directInput.value+" "+text).trim();directInput.dispatchEvent(new Event("input"));};rec.onerror=()=>toast("Microphone unavailable. Check browser permission.");try{rec.start();toast("Speak your message, then send it.");}catch(e){toast("Could not start dictation.");}});
  $("directMediaInput").addEventListener("change",e=>{activeDirectUpload=e.target.files?.[0]||null;if(activeDirectUpload)toast(activeDirectUpload.name+" ready to send.");});
  compose.addEventListener("submit",async e=>{
   e.preventDefault();const input=$("directMessageInput"),typed=input.value.trim(),file=activeDirectUpload;if(!typed&&!file)return;const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");input.value="";activeDirectUpload=null;
