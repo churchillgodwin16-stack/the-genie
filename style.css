@@ -493,3 +493,31 @@ body.theme-light .app-subview{--page-bg:#fff}
 .profile-messaging .friend-card{cursor:pointer}
 .profile-messaging .friend-card .friend-remove-button{margin-left:auto}
 @media(max-width:680px){.profile-messaging .active-chat-panel{min-height:460px!important}.profile-messaging .active-chat-compose{position:relative!important}.active-chat-compose textarea{font-size:16px;min-height:44px}.profile-messaging .friend-card{gap:7px}.friend-remove-button{padding:6px 7px}}
+
+
+/* Profile and private chat: give the friend list and composer real mobile space. */
+#accountView{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:30px!important}
+#accountView .profile-card{width:min(920px,100%);max-width:920px;margin:12px auto 28px;padding:0 4px 24px;min-height:calc(100dvh - 150px)}
+#accountView .profile-friends{margin-top:18px}
+#accountView .messenger-layout{height:auto;min-height:480px;grid-template-columns:minmax(150px,32%) minmax(0,1fr);align-items:stretch}
+#accountView .messenger-rail{min-height:480px;max-height:calc(100dvh - 310px)}
+#accountView .chat-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#accountView .active-chat-panel{height:480px;min-height:480px;max-height:calc(100dvh - 310px);border-left:1px solid var(--line);padding-left:12px}
+#accountView .active-chat-messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#accountView .active-chat-compose{display:flex!important;flex:0 0 auto;align-items:center;gap:6px;padding:9px 0 max(9px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--page-bg,#000)}
+#accountView .active-chat-compose input[type=file]{display:none}
+#accountView .active-chat-compose textarea{display:block!important;flex:1 1 auto;min-width:0;min-height:42px;max-height:120px;resize:none;overflow-y:auto;border:1px solid var(--line);border-radius:22px;background:transparent;color:inherit;padding:10px 12px;font:400 16px/1.35 'DM Sans',sans-serif;outline:none}
+#accountView .active-chat-compose button{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-width:38px;border:0;border-radius:50%;background:#1687ff;color:#fff;font-size:19px}
+#accountView .active-chat-compose button:disabled{opacity:.5}
+#accountView .active-chat-head{flex:0 0 auto;min-height:54px}
+#accountView .chat-empty{min-height:180px}
+@media(max-width:600px){
+ #accountView{padding:10px 10px 28px}
+ #accountView .profile-card{margin:8px auto 24px;min-height:0}
+ #accountView .messenger-layout{display:flex;flex-direction:column;min-height:0;height:auto;gap:10px}
+ #accountView .messenger-rail{min-height:0;max-height:230px;border-right:0;border-bottom:1px solid var(--line);padding:0 0 8px}
+ #accountView .chat-list{max-height:180px;min-height:70px;overflow-y:auto}
+ #accountView .active-chat-panel{height:430px;min-height:430px;max-height:none;border-left:0;padding-left:0}
+ #accountView .active-chat-compose{position:sticky;bottom:0}
+ #accountView .active-chat-compose textarea{font-size:16px}
+}
