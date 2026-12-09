@@ -786,3 +786,20 @@ button { -webkit-tap-highlight-color: transparent; }
 .space-delete{min-height:38px;padding:6px 10px;touch-action:manipulation}
 .space-content-collapsed{-webkit-line-clamp:3}
 .space-item-open .space-item-content{display:block;-webkit-line-clamp:unset;overflow:visible}
+
+
+/* Real category photography in the eight home tiles. */
+.category-visual{background-size:cover;background-position:center;background-repeat:no-repeat;isolation:isolate}
+.category-visual:before{inset:0;width:auto;height:auto;right:0;top:0;bottom:0;left:0;border-radius:0;background:linear-gradient(90deg,rgba(3,12,26,.72),rgba(5,17,35,.18))}
+.category-visual:after{display:none}
+.category-visual i{font-size:29px;color:#fff;text-shadow:0 2px 12px #00152c}
+.category-visual b{inset:7px;border-color:rgba(225,242,255,.24);transform:none}
+.visual-memory{background-image:url("https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=420&q=80")}
+.visual-vision{background-image:url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=420&q=80")}
+.visual-read{background-image:url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=420&q=80")}
+.visual-search{background-image:url("https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=420&q=80")}
+.visual-learn{background-image:url("https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=420&q=80")}
+.visual-detail{background-image:url("https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=420&q=80")}
+.visual-chat{background-image:url("https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=420&q=80")}
+.visual-save{background-image:url("https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=420&q=80")}
+@media(max-width:600px){.category-visual{flex-basis:92px;width:92px;height:80px}}
