@@ -359,6 +359,20 @@ async function openDirectVoiceMode(){
       if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
       if(data.type==="input_audio_buffer.speech_started")showGenieVoiceStage("speaking","I hear you…");
       if(data.type==="response.created")showGenieVoiceStage("thinking","Thinking…");
+      if(data.type==="response.done"){
+        const call=(data.response?.output||[]).find(item=>item.type==="function_call"&&item.name==="prepare_message_for_confirmation");
+        if(call){
+          try{
+            const args=JSON.parse(call.arguments||"{}");
+            renderPendingMessageAction({type:"send_message",recipient_identifier:args.recipient_identifier,message:args.message}).then(()=>{
+              if(genieVoiceChannel?.readyState==="open"){
+                genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:JSON.stringify({status:"confirmation_prepared",message:"The app has displayed the exact recipient and message for the user to review. No message has been sent. Ask the user to confirm in the app."})}}));
+                genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
+              }
+            }).catch(error=>toast("Could not prepare the voice message: "+(error.message||"Try again.")));
+          }catch(error){toast("The voice message could not be prepared. Please repeat the recipient and message.");}
+        }
+      }
       if(data.type==="response.audio.delta")showGenieVoiceStage("speaking","Genie is speaking…");
       if(data.type==="response.audio.done")showGenieVoiceStage("listening","I'm listening. You can speak again.");
       if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";showGenieVoiceStage("error",message);toast(message);}
