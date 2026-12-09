@@ -173,7 +173,7 @@ function renderCategorySavedChats(categoryKey){
  saved.slice(0,12).forEach(chat=>{const b=document.createElement("button");b.type="button";b.className="category-saved-chat";const t=document.createElement("b");t.textContent=chat.topic||chat.title||"Conversation";const d=document.createElement("small");d.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();b.append(t,d);b.addEventListener("click",()=>openCategoryConversation(categoryKey,chat.topic||"Conversation","",chat.id));host.append(b);});
 }
 $("backHome").addEventListener("click",()=>{detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";window.scrollTo({top:0,behavior:"smooth"})});
-$("startChat").addEventListener("click",openConversation);
+// No #startChat control exists in the current page; do not abort app initialisation.
 $("closeConversation").addEventListener("click",showPreviousView);
 $("inboxButton").addEventListener("click",openInboxView);
 $("profileButton").addEventListener("click",openAccountView);
