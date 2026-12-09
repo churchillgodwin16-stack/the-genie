@@ -36,18 +36,38 @@ themeButton.addEventListener("click",()=>{const next=document.body.classList.con
 $("uploadButton").addEventListener("click",()=>$("mediaInput").click());
 $("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;const url=URL.createObjectURL(file);let media;if(file.type.startsWith("image/")){media=document.createElement("img");media.alt="Selected image preview";}else if(file.type.startsWith("video/")){media=document.createElement("video");media.controls=true;media.playsInline=true;}else{toast("Choose an image or video.");return}media.src=url;media.className="preview-media";$("previewContent").replaceChildren(media);$("previewArea").hidden=false;toast("Preview ready: "+file.name)});
 $("clearPreview").addEventListener("click",()=>{$("previewContent").replaceChildren();$("previewArea").hidden=true;$("mediaInput").value=""});
-$("openCamera").addEventListener("click",async()=>{if(!navigator.mediaDevices?.getUserMedia){toast("Camera unavailable here. Please use the + button to upload.");return}let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});const video=document.createElement("video");video.className="preview-media";video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;$("previewContent").replaceChildren(video);const controls=document.createElement("div");controls.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px";const voiceOnly=document.createElement("button");voiceOnly.className="primary-button";voiceOnly.textContent="Use voice only";voiceOnly.onclick=()=>{stream.getTracks().forEach(track=>track.stop());$("previewContent").replaceChildren();$("previewArea").hidden=true;previousView="home";openConversation();$("messageInput").placeholder="Speak or type to your Genie…";$("voiceButton").click()};const capture=document.createElement("button");capture.className="primary-button";capture.textContent="Take photo";capture.style.marginTop="0";capture.onclick=()=>{if(!video.videoWidth){toast("Camera is still starting. Try again in a moment.");return}const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0);const image=document.createElement("img");image.className="preview-media";image.alt="Captured photo";image.src=canvas.toDataURL("image/jpeg",.9);$("previewContent").replaceChildren(image);stream.getTracks().forEach(track=>track.stop());toast("Photo captured on this device.")};controls.append(capture,voiceOnly);$("previewContent").append(controls);$("previewArea").hidden=false;await video.play().catch(()=>{});toast("Camera opened. Allow camera permission if asked.");}catch(error){if(stream)stream.getTracks().forEach(track=>track.stop());toast(error.name==="NotAllowedError"?"Camera permission was blocked. Allow it in your browser settings and try again.":"Could not open the camera here. Use + to upload a picture.");}});
+$("openCamera").addEventListener("click",async()=>{if(!navigator.mediaDevices?.getUserMedia){toast("Camera unavailable here. Please use the + button to upload.");return}let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});const video=document.createElement("video");video.className="preview-media";video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;$("previewContent").replaceChildren(video);const controls=document.createElement("div");controls.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px";const voiceOnly=document.createElement("button");voiceOnly.className="primary-button";voiceOnly.textContent="Use voice only";voiceOnly.onclick=()=>{stream.getTracks().forEach(track=>track.stop());$("previewContent").replaceChildren();$("previewArea").hidden=true;openDirectVoiceMode()};const capture=document.createElement("button");capture.className="primary-button";capture.textContent="Take photo";capture.style.marginTop="0";capture.onclick=()=>{if(!video.videoWidth){toast("Camera is still starting. Try again in a moment.");return}const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0);const image=document.createElement("img");image.className="preview-media";image.alt="Captured photo";image.src=canvas.toDataURL("image/jpeg",.9);$("previewContent").replaceChildren(image);stream.getTracks().forEach(track=>track.stop());toast("Photo captured on this device.")};controls.append(capture,voiceOnly);$("previewContent").append(controls);$("previewArea").hidden=false;await video.play().catch(()=>{});toast("Camera opened. Allow camera permission if asked.");}catch(error){if(stream)stream.getTracks().forEach(track=>track.stop());toast(error.name==="NotAllowedError"?"Camera permission was blocked. Allow it in your browser settings and try again.":"Could not open the camera here. Use + to upload a picture.");}});
 let activeRecognition=null;
 $("voiceButton").addEventListener("click",()=>{
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){toast("Voice dictation is not supported in this browser. Please type your message.");return}
-  if(activeRecognition){activeRecognition.stop();activeRecognition=null;return}
+  if(activeRecognition){activeRecognition.stop();return}
   const recognition=new SpeechRecognition();activeRecognition=recognition;
-  recognition.lang=navigator.language||"en-US";recognition.interimResults=true;recognition.continuous=false;
-  recognition.onresult=e=>{let transcript="";for(let i=e.resultIndex;i<e.results.length;i++)transcript+=e.results[i][0].transcript;$("messageInput").value=($("messageInput").value+" "+transcript).trim();resizeDraft()};
-  recognition.onerror=()=>toast("Microphone access was unavailable. Check browser permission.");
-  recognition.onend=()=>{activeRecognition=null;$("voiceButton").classList.remove("recording");$("voiceButton").setAttribute("aria-label","Start voice dictation");};
-  recognition.start();$("voiceButton").classList.add("recording");$("voiceButton").setAttribute("aria-label","Stop voice dictation");toast("Listening. Your words will appear in the message box.");
+  const originalDraft=$("messageInput").value.trim();
+  recognition.lang=navigator.language||"en-US";
+  recognition.interimResults=false;
+  recognition.continuous=false;
+  recognition.maxAlternatives=1;
+  recognition.onresult=e=>{
+    let finalText="";
+    for(let i=0;i<e.results.length;i++){
+      if(e.results[i].isFinal) finalText=e.results[i][0].transcript.trim();
+    }
+    if(finalText){
+      $("messageInput").value=[originalDraft,finalText].filter(Boolean).join(originalDraft?" ":"");
+      resizeDraft();
+    }
+  };
+  recognition.onerror=e=>toast(e.error==="no-speech"?"No speech was detected. Tap the microphone and try again.":"Microphone access or speech recognition failed. Check microphone permission.");
+  recognition.onend=()=>{activeRecognition=null;$("voiceButton").classList.remove("recording");$("voiceButton").setAttribute("aria-label","Dictate a message");};
+  try{recognition.start();$("voiceButton").classList.add("recording");$("voiceButton").setAttribute("aria-label","Stop dictation");toast("Listening for one spoken message. Pause when you finish.");}
+  catch(e){activeRecognition=null;toast("Could not start the microphone. Try again.");}
 });
+function openDirectVoiceMode(){
+  if(activeRecognition){activeRecognition.stop();activeRecognition=null;}
+  previousView="home";openConversation();
+  toast("Live voice conversation will be activated when the Genie AI voice service is connected. You can dictate a message with the microphone beside the message box.");
+}
+$("directVoiceButton").addEventListener("click",openDirectVoiceMode);
 $("messageForm").addEventListener("submit",e=>{e.preventDefault();const value=$("messageInput").value.trim();if(!value)return;if(!conversation.hidden){addUserMessage(value)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value)}$("messageInput").value="";resizeDraft();toast("Message displayed. AI service is not connected yet.")});
 function addUserMessage(value){const msg=document.createElement("p");msg.className="user-message";msg.textContent=value;$("conversationMessages").append(msg);requestAnimationFrame(()=>{$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight})}
