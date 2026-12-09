@@ -439,3 +439,26 @@ body.theme-light .app-subview{--page-bg:#fff}
 .chat-head-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .active-chat-head small{font-size:10px;color:var(--muted);margin-left:auto}
 .notification-button{font-size:20px!important}
+
+/* Profile-centred friend directory and two-pane messaging */
+.profile-messaging{width:100%;margin-top:26px;text-align:left}
+.profile-messaging .friend-search{display:flex;gap:8px;margin:14px 0}
+.profile-messaging .friend-search input{flex:1;min-width:0}
+.profile-messaging .messenger-layout{display:grid;grid-template-columns:minmax(190px,0.8fr) minmax(0,1.6fr);gap:14px;min-height:420px;width:100%;margin-top:12px}
+.profile-messaging .messenger-rail,.profile-messaging .active-chat-panel{min-width:0;max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:18px;padding:12px;background:rgba(30,55,90,.12)}
+.profile-messaging .chat-person{width:100%;text-align:left}
+.profile-messaging .friend-card{display:flex;align-items:center;gap:10px}
+.profile-messaging .person-copy{min-width:0;display:flex;flex-direction:column;gap:3px}
+.profile-messaging .person-copy b,.profile-messaging .friend-last-message{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-messaging .person-avatar,.profile-messaging .search-person-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;position:relative}
+.profile-messaging .person-avatar img,.profile-messaging .search-person-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.profile-messaging .active-chat-panel{display:flex;flex-direction:column;min-height:420px}
+.profile-messaging .active-chat-messages{flex:1;min-height:230px;overflow:auto}
+.profile-messaging .active-chat-compose{position:sticky;bottom:0;display:flex;gap:8px;padding-top:12px;background:var(--surface,transparent)}
+.profile-messaging .active-chat-compose input:not([type=file]){flex:1;min-width:0}
+.profile-messaging .active-chat-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.notification-feed{display:flex;flex-direction:column;gap:10px;padding:16px 0}
+.notification-row{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.notification-row .search-person{display:flex;flex-direction:column;gap:4px;min-width:0}
+.notification-row small{opacity:.7}
+@media(max-width:680px){.profile-messaging .messenger-layout{grid-template-columns:1fr;min-height:0}.profile-messaging .messenger-rail{max-height:260px}.profile-messaging .active-chat-panel{min-height:440px;max-height:none}.profile-messaging .active-chat-compose{position:sticky}.profile-card{width:100%}}
