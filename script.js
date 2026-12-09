@@ -222,7 +222,7 @@ function addUserMessage(value,file=null,mediaUrl=null){
 const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY);
-let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null;
+let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null;
 function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");}
 function openAccountView(){hideMainViews();$("inboxView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();}
 function openInboxView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadGenieInbox();}
@@ -342,24 +342,49 @@ async function openDirectChat(conversationId,person){
  const panel=$("activeChatPanel");panel.replaceChildren();
  const head=document.createElement("div");head.className="active-chat-head";const title=document.createElement("b");title.textContent="@"+(person.username||person.genie_id);head.append(title);
  const messages=document.createElement("div");messages.className="active-chat-messages";messages.id="directMessages";
- const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input id="directMessageInput" placeholder="Write a message…" autocomplete="off"><button type="submit" aria-label="Send">↑</button>';
+ const compose=document.createElement("form");compose.className="active-chat-compose";compose.innerHTML='<input type="file" id="directMediaInput" accept="image/*,video/*" hidden><button type="button" id="directAttachButton" aria-label="Attach photo or video">＋</button><input id="directMessageInput" placeholder="Write a message…" autocomplete="off"><button type="submit" aria-label="Send">↑</button>';
  panel.append(head,messages,compose);
  const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
  if(error){messages.textContent=error.message;return;}
- (items||[]).forEach(m=>appendDirectMessage(m));
+ for(const m of (items||[])){
+  const {data:attachments}=await genieDb.from("message_attachments").select("*").eq("message_id",m.id);
+  const enriched=[];
+  for(const att of attachments||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}
+  appendDirectMessage(m,enriched);
+ }
  await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
+ $("directAttachButton").addEventListener("click",()=>$("directMediaInput").click());
+ $("directMediaInput").addEventListener("change",e=>{activeDirectUpload=e.target.files?.[0]||null;if(activeDirectUpload)toast(activeDirectUpload.name+" ready to send.");});
  compose.addEventListener("submit",async e=>{
-  e.preventDefault();const input=$("directMessageInput"),body=input.value.trim();if(!body)return;input.value="";
+  e.preventDefault();const input=$("directMessageInput"),typed=input.value.trim(),file=activeDirectUpload;if(!typed&&!file)return;const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");input.value="";activeDirectUpload=null;
   const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body}).select().single();
   if(error){toast(error.message);input.value=body;return;}
-  appendDirectMessage(data);await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);loadGenieInbox();
+  if(file){
+   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=conversationId+"/"+genieUser.id+"/"+Date.now()+"-"+safeName;
+   const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file);
+   if(uploadError){toast("Message sent, but media upload failed: "+uploadError.message);}
+   else {const {error:metaError}=await genieDb.from("message_attachments").insert({message_id:data.id,storage_path:path,media_type:file.type.startsWith("video/")?"video":"image",file_name:file.name,mime_type:file.type,file_size:file.size});if(metaError)toast(metaError.message);}
+  }
+  const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",data.id);const enriched=[];
+  for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}
+  appendDirectMessage(data,enriched);await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);loadGenieInbox();
  });
- const channel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},payload=>{
-  if(payload.new.sender_id!==genieUser.id)appendDirectMessage(payload.new);
+ if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);
+ activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{
+  if(payload.new.sender_id!==genieUser.id){const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}appendDirectMessage(payload.new,enriched);loadGenieInbox();}
  }).subscribe();
  panel.dataset.channel="conversation-"+conversationId;
 }
-function appendDirectMessage(m){const host=$("directMessages");if(!host||host.querySelector('[data-message-id="'+m.id+'"]'))return;const bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;bubble.textContent=m.body;host.append(bubble);host.scrollTop=host.scrollHeight;}
+function appendDirectMessage(m,attachments=[]){
+ const host=$("directMessages");if(!host||host.querySelector('[data-message-id="'+m.id+'"]'))return;
+ const bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;
+ const body=document.createElement("div");body.textContent=m.body;bubble.append(body);
+ attachments.forEach(att=>{const media=document.createElement(att.media_type==="video"?"video":"img");media.src=att.url;media.className="chat-attachment";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";}else media.alt=att.file_name||"Shared photo";bubble.append(media);
+  const ask=document.createElement("button");ask.type="button";ask.className="ask-genie-forward";ask.textContent="Ask Genie to analyse";ask.onclick=async()=>{try{const response=await fetch(att.url);const blob=await response.blob();selectedMediaFile=new File([blob],att.file_name||"shared-media",{type:blob.type||att.mime_type});selectedMediaUrl=URL.createObjectURL(selectedMediaFile);const preview=document.createElement(selectedMediaFile.type.startsWith("video/")?"video":"img");preview.src=selectedMediaUrl;preview.className="preview-media";if(preview.tagName==="VIDEO"){preview.controls=true;preview.playsInline=true;preview.muted=true;preview.preload="metadata";applyVideoPoster(preview,selectedMediaUrl);} $("previewContent").replaceChildren(preview);$("inlineMediaPreview").hidden=false;openConversation();$("messageInput").value="Please analyse this item that was shared with me. Tell me what you observe.";resizeDraft();updateComposerState();toast("Shared media forwarded to your Genie composer.");}catch(e){toast("Could not forward this attachment to Genie.");}};
+  bubble.append(ask);
+ });
+ host.append(bubble);host.scrollTop=host.scrollHeight;
+}
 async function startDirectConversation(person){
  const {data:conv,error}=await genieDb.from("conversations").insert({created_by:genieUser.id,is_group:false}).select().single();
  if(error){toast(error.message);return;}
