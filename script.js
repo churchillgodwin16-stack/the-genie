@@ -40,7 +40,7 @@ let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
 function saveChatHistory(){
- try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,40)));}catch(e){toast("This browser could not save conversation history.");}
+ try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,100)));}catch(e){toast("This browser could not save conversation history.");}
  syncAiChatsToCloud();
 }
 let cloudChatSyncBusy=false;
@@ -48,7 +48,7 @@ async function syncAiChatsToCloud(){
  if(!genieDb||!genieUser||cloudChatSyncBusy)return;
  cloudChatSyncBusy=true;
  try{
-  const rows=chatHistory.slice(0,40).map(chat=>({id:String(chat.id),user_id:genieUser.id,title:String(chat.title||"New conversation").slice(0,100),messages:Array.isArray(chat.messages)?chat.messages:[],updated_at:new Date(chat.updatedAt||Date.now()).toISOString()}));
+  const rows=chatHistory.slice(0,200).map(chat=>({id:String(chat.id),user_id:genieUser.id,title:String(chat.title||"New conversation").slice(0,100),messages:Array.isArray(chat.messages)?chat.messages:[],updated_at:new Date(chat.updatedAt||Date.now()).toISOString()}));
   if(rows.length){
    const {error}=await genieDb.from("genie_ai_conversations").upsert(rows,{onConflict:"user_id,id"});
    if(error)console.warn("Cloud conversation save:",error.message);
@@ -58,7 +58,7 @@ async function syncAiChatsToCloud(){
 }
 async function loadAiChatsFromCloud(){
  if(!genieDb||!genieUser)return;
- const {data,error}=await genieDb.from("genie_ai_conversations").select("id,title,messages,updated_at").eq("user_id",genieUser.id).order("updated_at",{ascending:false}).limit(40);
+ const {data,error}=await genieDb.from("genie_ai_conversations").select("id,title,messages,updated_at").eq("user_id",genieUser.id).order("updated_at",{ascending:false}).limit(200);
  if(error){console.warn("Cloud history load:",error.message);return;}
  const merged=new Map(chatHistory.map(c=>[String(c.id),c]));
  for(const row of data||[]){
@@ -66,8 +66,8 @@ async function loadAiChatsFromCloud(){
   const local=merged.get(String(row.id));
   if(!local||cloud.updatedAt>(local.updatedAt||0))merged.set(String(row.id),cloud);
  }
- chatHistory=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,40);
- try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory));}catch(e){}
+ chatHistory=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,200);
+ try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,100)));}catch(e){}
  renderChatHistory();
  syncAiChatsToCloud();
 }
@@ -889,7 +889,7 @@ async function renderAiLibraryContents(host){
  if(authError||!user){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view your private Genie Library.";host.append(p);return;}
  const loading=document.createElement("p");loading.className="empty-note";loading.textContent="Loading your conversations and files…";host.append(loading);
  const [{data:cloudChats,error:chatError},{data:attachments,error:attachmentError}]=await Promise.all([
-  genieDb.from("genie_ai_conversations").select("id,title,messages,updated_at").eq("user_id",user.id).order("updated_at",{ascending:false}).limit(100),
+  genieDb.from("genie_ai_conversations").select("id,title,messages,updated_at").eq("user_id",user.id).order("updated_at",{ascending:false}).limit(200),
   genieDb.from("genie_ai_attachments").select("id,conversation_id,message_index,storage_path,media_type,file_name,mime_type,file_size,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(300)
  ]);
  loading.remove();
@@ -897,7 +897,7 @@ async function renderAiLibraryContents(host){
  const merged=new Map(chatHistory.map(c=>[String(c.id),c]));
  for(const row of cloudChats||[]){const item={id:row.id,title:row.title,updatedAt:new Date(row.updated_at).getTime(),messages:Array.isArray(row.messages)?row.messages:[]};const local=merged.get(String(row.id));if(!local||item.updatedAt>(local.updatedAt||0))merged.set(String(row.id),item);}
  const chats=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
- chatHistory=chats.slice(0,100);
+ chatHistory=chats.slice(0,200);
  const filesHeading=document.createElement("h3");filesHeading.className="history-tool-heading";filesHeading.textContent="Files from your Genie conversations";host.append(filesHeading);
  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Saved files could not load: "+attachmentError.message;host.append(p);}
  else if(!attachments?.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Images and videos you share with Genie will be kept here, separately from My Space.";host.append(p);}
