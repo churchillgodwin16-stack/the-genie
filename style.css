@@ -971,3 +971,30 @@ body.theme-light .direct-chat-page-messages .chat-bubble.mine{background:#dceaff
 body.theme-light .message-action-menu{background:#fff;border-color:#ddd;box-shadow:0 8px 28px #0002}
 body.theme-light .message-action-menu button{color:#222}
 body.theme-light .message-reaction-chip{background:#fff;color:#222;border-color:#ddd}
+
+/* Consistent messaging interaction: compact, readable bubbles; actions appear only on hold. */
+.conversation-messages .message-entry{box-sizing:border-box!important;position:relative!important;width:fit-content!important;max-width:min(88%,440px)!important;padding:11px 14px!important;border-radius:16px!important;font-size:15.5px!important;font-weight:600!important;line-height:1.5!important;overflow-wrap:anywhere!important;box-shadow:0 1px 2px rgba(0,0,0,.10)!important}
+.conversation-messages .genie-message.message-entry{align-self:flex-start!important;background:#2b3038!important;color:#f5f7fa!important;border:1px solid rgba(255,255,255,.07)!important;border-bottom-left-radius:5px!important}
+.conversation-messages .user-message.message-entry{align-self:flex-end!important;background:#24465d!important;color:#fff!important;border:1px solid rgba(120,190,235,.12)!important;border-bottom-right-radius:5px!important}
+.conversation-messages .message-entry .sent-media{max-width:100%;height:auto}
+.message-actions{display:none!important}
+.ai-message-action-menu{display:none;position:absolute;z-index:40;right:7px;top:-43px;gap:3px;padding:5px;border:1px solid rgba(150,170,195,.25);border-radius:13px;background:#151d28;box-shadow:0 8px 28px #0006;white-space:nowrap}
+.ai-message-action-menu.is-open{display:flex}
+.ai-message-action-menu button{border:0;border-radius:8px;background:transparent;color:#f5f7fa;padding:8px 9px;font-size:12px;font-weight:700}
+.message-reaction-picker{display:flex;position:absolute;z-index:50;right:8px;top:-47px;gap:5px;padding:6px 8px;border:1px solid rgba(150,170,195,.25);border-radius:22px;background:#151d28;box-shadow:0 8px 28px #0006}
+.message-reaction-picker button{border:0;background:transparent;padding:2px;font-size:21px;line-height:1}
+.ai-message-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.ai-message-reply-quote,.chat-reply-quote{display:flex;flex-direction:column;gap:2px;margin:0 0 7px;padding:6px 9px;border-left:3px solid #57aef3;border-radius:5px;background:rgba(4,12,22,.28);font-size:12px;max-width:100%;overflow:hidden}
+.ai-message-reply-quote small,.chat-reply-quote small{opacity:.75;font-weight:700}
+.ai-message-reply-quote strong,.chat-reply-quote strong{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-reply-preview,.message-reply-preview{display:flex;align-items:center;gap:8px;grid-column:1/-1;width:100%;box-sizing:border-box;padding:8px 12px;border-left:3px solid #1687ff;border-radius:9px;background:#172c42;color:#f4f8ff}
+.ai-reply-preview span,.message-reply-preview span{font-size:11px;opacity:.8}
+.ai-reply-preview strong,.message-reply-preview strong{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-reply-preview button,.message-reply-preview button{border:0;background:transparent;color:inherit;font-size:20px}
+.direct-chat-page-messages .chat-bubble{font-size:15.5px!important;line-height:1.5!important;font-weight:600!important}
+.direct-chat-page-messages .chat-reply-quote{background:rgba(0,0,0,.16)}
+body.theme-light .conversation-messages .genie-message.message-entry{background:#eeeeef!important;color:#222!important;border-color:#e1e1e1!important}
+body.theme-light .conversation-messages .user-message.message-entry{background:#dceaff!important;color:#142538!important;border-color:#c8dcf6!important}
+body.theme-light .ai-message-action-menu,body.theme-light .message-reaction-picker{background:#fff;border-color:#ddd;box-shadow:0 8px 28px #0002}
+body.theme-light .ai-message-action-menu button{color:#222}
+body.theme-light .ai-reply-preview,body.theme-light .message-reply-preview{background:#e9f2fc;color:#182b3e}
