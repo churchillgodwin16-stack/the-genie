@@ -88,8 +88,17 @@ function getContextualWelcome(categoryKey,topic){
  if(!categoryKey)return "✦ Hello! What would you like me to help you explore today?";
  if(categoryKey==="remember"&&topicLower==="quick notes")return "✦ Hello! What would you like to save in your notes today? You can capture an idea, a useful detail, a thought or something you do not want to forget.";
  if(categoryKey==="space"){
-  const item=typeof spaceKinds!=="undefined"?Object.values(spaceKinds).find(entry=>entry.title===topicName):null;
-  return "✦ Hello! You're in My Space · "+(topicName||"Your private space")+". "+(item?.description||"What would you like to organise or keep here?")+" Tell me what you would like to add, update or remember.";
+  const prompts={
+   "People & contacts":"Which person's name and phone number would you like me to save today?",
+   "My family":"Which family member would you like me to know or save today?",
+   "My children":"What would you like me to know or keep about your child today?",
+   "Documents":"Which document would you like me to keep or organise today?",
+   "My stories":"What story would you like to tell me today?",
+   "Memories":"What memory would you like me to keep for you today?",
+   "About me":"What would you like me to know about you today?",
+   "Everything else":"What would you like me to keep or organise today?"
+  };
+  return "✦ "+(prompts[topicName]||"What would you like to keep in your private space today?");
  }
  const item=categories[categoryKey];
  const area=item?.areas?.find(area=>String(area[0]).toLowerCase()===topicLower);
@@ -136,7 +145,15 @@ function loadChat(id){
  if(!chat.messages.length){const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);}
  previousView="home";openConversation();
 }
-function openConversation(){if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;document.body.classList.add("conversation-mode");$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight}
+function openConversation(){
+ if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();
+ $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;
+ document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;
+ document.body.classList.add("conversation-mode");
+ if(activeCategoryKey==="space"&&activeCategoryTopic)loadSpaceConversationItems(activeCategoryTopic);
+ else $("spaceConversationItems")?.setAttribute("hidden","");
+ $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+}
 renderChatHistory();
 
 function updateKeyboardInset(){const viewport=window.visualViewport;let inset=0;if(viewport){inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);if(inset<100)inset=0}document.documentElement.style.setProperty("--keyboard-inset",inset+"px")}
@@ -148,35 +165,22 @@ $("messageInput").addEventListener("input",resizeDraft);
 $("messageInput").addEventListener("focus",()=>{if(conversation.hidden)openConversation();requestAnimationFrame(()=>{updateKeyboardInset();const messages=$("conversationMessages");messages.scrollTop=messages.scrollHeight})});
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("messageForm").requestSubmit()}});
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
- const item=categories[button.dataset.category];if(!item)return;previousView="detail";
- $("detailIcon").textContent=item.icon;$("detailTitle").textContent=item.title;$("detailDescription").textContent=item.description;
- const grid=$("detailSubcategoryGrid");grid.replaceChildren(...item.areas.map(([title,description,prompt],index)=>{
-  const card=document.createElement("button");card.type="button";card.className="detail-subcategory-card";
-   const categoryPhotos={
-    see:["photo-1518005020951-eccb494ad742","photo-1600607687939-ce8a6c25118c","photo-1500530855697-b586d89ba3ee","photo-1472396961693-142e6e269027","photo-1547592180-85f173990554","photo-1516321318423-f06f85e504b3","photo-1500534623283-312aade485b7","photo-1511818966892-d7d671e672a2"],
-    read:["photo-1455390582262-044c127a236e","photo-1457369804613-52c61a468e7d","photo-1544716278-ca5e3f4abd8c","photo-1455885666463-3a2e3b7b2f45","photo-1519682337058-a94d519337bc","photo-1456513080510-7bf3a84b82f8","photo-1516979187457-637abb4f9353","photo-1497633762265-9d179a990aa6"],
-    find:["photo-1523275335684-37898b6baf30","photo-1542291026-7eec264c27ff","photo-1505740420928-5e560c06d30e","photo-1526170375885-4d8ecf77b99f","photo-1523381210434-271e8be1f52b","photo-1581235720704-06d3acfcb36f","photo-1503602642458-232111445657","photo-1491553895911-0055eca6402d"],
-    understand:["photo-1522202176988-66273c2fd55f","photo-1509062522246-3755977927d7","photo-1434030216411-0b793f4b4173","photo-1523240795612-9a054b0db644","photo-1531482615713-2afd69097998","photo-1516321318423-f06f85e504b3","photo-1503676260728-1c00da094a0b","photo-1497366754035-f200968a6e72"],
-    clear:["photo-1516035069371-29a1b244cc32","photo-1510127034890-ba27508e9f1c","photo-1502920917128-1aa500764cbd","photo-1470252649378-9c29740c9fa8","photo-1518837695005-2083093ee35b","photo-1494438639946-1ebd1d20bf85","photo-1534528741775-53994a69daeb","photo-1500534623283-312aade485b7"],
-    ask:["photo-1521737711867-e3b97375f902","photo-1528605248644-14dd04022da1","photo-1529156069898-49953e39b3ac","photo-1527529482837-4698179dc6ce","photo-1511632765486-a01980e01a18","photo-1529333166437-7750a6dd5a70","photo-1524504388940-b1c1722653e1","photo-1517248135467-4c7edcad34c4"],
-    calculate:["photo-1509228468518-180dd4864904","photo-1509866505-3b3d4e2a4e13","photo-1635070041078-e363dbe005cb","photo-1509228627152-72ae9ae6848d","photo-1518770660439-4636190af475","photo-1519389950473-47ba0277781c","photo-1454165804606-c3d57bc86b40","photo-1504639725590-34d0984388bd"],
-    remember:["photo-1455390582262-044c127a236e","photo-1470252649378-9c29740c9fa8","photo-1511895426328-dc8714191300","photo-1500530855697-b586d89ba3ee","photo-1470770841072-f978cf4d019e","photo-1490730141103-6cac27aaab94","photo-1500534623283-312aade485b7","photo-1473448912268-2022ce9509d8"],
-    space:["photo-1511895426328-dc8714191300","photo-1511895426328-dc8714191300","photo-1504150558240-0efc55b9d1f0","photo-1511895426328-dc8714191300","photo-1455390582262-044c127a236e","photo-1470252649378-9c29740c9fa8","photo-1497366754035-f200968a6e72","photo-1511895426328-dc8714191300"]
-   };
-   const photo=(categoryPhotos[button.dataset.category]||categoryPhotos.ask)[index%8];card.style.backgroundImage="linear-gradient(180deg,rgba(4,12,24,.12),rgba(4,12,24,.88)),url(https://images.unsplash.com/"+photo+"?auto=format&fit=crop&w=900&q=80)";
-  const art=document.createElement("span");art.className="detail-subcategory-art art-tone-"+(index+1);art.textContent=["✦","◉","▤","⌕","⌂","◇","✧","◷"][index];art.setAttribute("aria-hidden","true");
-  const name=document.createElement("b");name.textContent=title;const copy=document.createElement("small");copy.textContent=description;
-  const action=document.createElement("span");action.className="detail-subcategory-action";action.textContent="Open this space →";card.append(art,name,copy,action);
-  card.addEventListener("click",()=>openCategoryConversation(button.dataset.category,title,prompt));return card;
- }));
- home.hidden=true;categorySection.hidden=true;conversation.hidden=true;detail.hidden=false;renderCategorySavedChats(button.dataset.category);window.scrollTo({top:0,behavior:"smooth"});
+ const key=button.dataset.category;
+ if(key==="space"){openSpaceView();return;}
+ const item=categories[key];if(!item)return;
+ activeCategoryKey=key;activeCategoryTopic=null;previousView="home";
+ startNewChat();
+ $("conversationSection").querySelector("h2").textContent=item.title;
+ $("messageInput").value="";resizeDraft();updateComposerState();
+ openConversation();
 }));
 function openCategoryConversation(categoryKey,topic,prompt,existingChatId=null){
- activeCategoryKey=categoryKey;activeCategoryTopic=topic;previousView="detail";
+ activeCategoryKey=categoryKey;activeCategoryTopic=topic;previousView="home";
  if(existingChatId){loadChat(existingChatId);const chat=chatHistory.find(c=>c.id===existingChatId);if(chat){chat.category=categoryKey;chat.topic=topic;}}
- else{startNewChat();}
- $("conversationSection").querySelector("h2").textContent=(categories[categoryKey]?.title||"Talk to your Genie")+" · "+topic;
- openConversation();if(prompt){messageInput.value=prompt;resizeDraft();updateComposerState();messageInput.focus();}
+ else startNewChat();
+ $("conversationSection").querySelector("h2").textContent=categories[categoryKey]?.title||"Talk to your Genie";
+ openConversation();
+ if(prompt){messageInput.value=prompt;resizeDraft();updateComposerState();messageInput.focus();}
 }
 function renderCategorySavedChats(categoryKey){
  const host=$("categorySavedChats");if(!host)return;host.replaceChildren();
@@ -967,11 +971,11 @@ $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
 function openSpaceCategory(kind){
  const item=spaceKinds[kind];if(!item)return;activeSpaceKind=kind;
- $("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
- $("spaceDetailArt").textContent=item.art;$("spaceDetailArt").className="space-art art-"+kind;
- $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;
- $("spacePromptList").replaceChildren(...item.prompts.map(prompt=>{const button=document.createElement("button");button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";startNewChat();const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.category="space";chat.topic=item.title;chat.title="My Space · "+item.title;saveChatHistory();renderChatHistory();}$("conversationSection").querySelector("h2").textContent="My Space · "+item.title;$("messageInput").value=prompt;openConversation();$("messageInput").focus();});return button;}));
- loadSpaceItems(kind);
+ activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";
+ startNewChat();
+ $("conversationSection").querySelector("h2").textContent=item.title;
+ $("messageInput").value="";resizeDraft();updateComposerState();
+ openConversation();
 }
  // My Space tile navigation is delegated directly to its own grid.
  const spaceGrid=$("spaceCategoryGrid");
@@ -987,6 +991,22 @@ function openSpaceCategory(kind){
  },true);
 
 $("spaceCategoryBack").addEventListener("click",()=>{$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
+async function loadSpaceConversationItems(topic){
+ const kind=Object.entries(spaceKinds).find(([,item])=>item.title===topic)?.[0];if(!kind)return;
+ let host=$("spaceConversationItems");
+ if(!host){host=document.createElement("section");host.id="spaceConversationItems";host.className="space-conversation-items";$("conversationMessages").before(host);}
+ host.hidden=false;host.replaceChildren();
+ const heading=document.createElement("h3");heading.textContent="Saved in "+topic;host.append(heading);
+ if(!genieDb){const note=document.createElement("p");note.textContent="Your saved items will appear here.";host.append(note);return;}
+ try{
+  const {data:{user},error:authError}=await genieDb.auth.getUser();
+  if(authError||!user){const note=document.createElement("p");note.textContent="Sign in to see your saved items.";host.append(note);return;}
+  const {data,error}=await genieDb.from("genie_space_items").select("id,title,content,created_at").eq("user_id",user.id).eq("item_type","space:"+kind).order("created_at",{ascending:false});
+  if(error)throw error;
+  if(!data?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="Nothing saved here yet. Tell your Genie what you want to keep.";host.append(note);return;}
+  data.forEach(item=>{const card=document.createElement("article");card.className="space-item";const title=document.createElement("h4");title.textContent=item.title||topic;const body=document.createElement("p");body.textContent=item.content||"";const date=document.createElement("small");date.textContent=item.created_at?new Date(item.created_at).toLocaleDateString():"";card.append(title,body,date);host.append(card);});
+ }catch(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Saved items could not load right now.";host.append(note);console.warn("My Space saved items:",error);}
+}
 async function loadSpaceItems(kind=activeSpaceKind){
  const host=$("spaceItems");host.replaceChildren();
  if(!genieDb){host.textContent="Your private space is temporarily unavailable.";return;}
