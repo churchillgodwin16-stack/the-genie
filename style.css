@@ -1228,3 +1228,56 @@ body.theme-light .genie-voice-halo{border:0!important;box-shadow:none!important;
 body.theme-light .genie-voice-stage{
  background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important
 }
+
+
+/* Final light-theme readability pass: nested category descriptions and message actions. */
+body.theme-light .category-card .category-copy>b,
+body.theme-light .category-card .category-copy>span,
+body.theme-light .category-card .category-copy *,
+body.theme-light .space-category-card>b,
+body.theme-light .space-category-card small,
+body.theme-light .space-view .space-intro,
+body.theme-light .space-detail-hero p,
+body.theme-light .space-items .space-item p,
+body.theme-light .detail-subcategory-card small,
+body.theme-light .detail-subcategory-card .detail-subcategory-action,
+body.theme-light .messages-person-copy small,
+body.theme-light .messages-date,
+body.theme-light .friend-last-message,
+body.theme-light .messages-conversation-row .messages-person-copy b,
+body.theme-light .direct-chat-page-head .direct-chat-person,
+body.theme-light .messages-conversation-row>button,
+body.theme-light .history-item small,
+body.theme-light .notification-row small,
+body.theme-light .notification-item small,
+body.theme-light .friend-request-item small,
+body.theme-light .empty-note,
+body.theme-light .connection-notice,
+body.theme-light .privacy-note,
+body.theme-light .preview-note {
+ color:#263f5c!important;opacity:1!important;font-weight:700!important;text-shadow:none!important
+}
+body.theme-light .category-card .category-copy>b,
+body.theme-light .space-category-card>b,
+body.theme-light .messages-person-copy b,
+body.theme-light .direct-chat-page-head .direct-chat-person{
+ color:#102f52!important;font-weight:850!important
+}
+body.theme-light .category-card .category-copy>span,
+body.theme-light .space-category-card small,
+body.theme-light .detail-subcategory-card small,
+body.theme-light .messages-person-copy small,
+body.theme-light .messages-date,
+body.theme-light .friend-last-message{
+ color:#3c526d!important;font-size:13px!important;line-height:1.55!important;font-weight:650!important
+}
+body.theme-light .messages-conversation-row>button{
+ color:#075fca!important;background:#e8f2ff!important;border:1px solid #9fc7f5!important;
+ font-size:13px!important;font-weight:850!important;opacity:1!important
+}
+body.theme-light .messages-conversation-row{
+ background:#fff!important;border-color:#d2deeb!important;color:#172b43!important
+}
+body.theme-light .direct-chat-page-head .direct-chat-person{color:#075fca!important}
+body.theme-light .space-category-card small,
+body.theme-light .category-card .category-copy>span{-webkit-text-fill-color:#3c526d!important}
