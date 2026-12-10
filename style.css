@@ -1291,3 +1291,14 @@ body.theme-light .category-card .category-copy>span{-webkit-text-fill-color:#3c5
 body.theme-light .space-conversation-items{background:#f5f9ff;border-color:#d6e3f2}
 body.theme-light .space-conversation-items h3,body.theme-light .space-conversation-items .space-item h4{color:#16395e}
 body.theme-light .space-conversation-items .space-item p{color:#263f5c}
+
+
+/* My Space browse-first flow: saved items stay visible until the user starts composing. */
+.space-category-detail .space-detail-hero,
+.space-category-detail .space-prompt-list,
+.space-category-detail #spaceQuickForm{display:none!important}
+.space-category-detail .space-items-heading{margin:14px 0 10px}
+.space-category-detail #spaceItems{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.space-browse-mode .composer-dock{display:flex!important;position:fixed!important;z-index:80!important}
+.space-browse-mode #spaceView{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.space-browse-mode .space-category-detail{display:block}
