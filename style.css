@@ -1088,3 +1088,8 @@ body.theme-light .direct-media-preview{background:#f2f7fd;border-color:#cbd8e7}
 /* Keep file inputs accessible to iOS Safari's native photo/video picker while visually hidden. */
 .file-picker-input{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;opacity:0!important;pointer-events:none!important}
 .conversation-loading{padding:12px 14px!important;font-size:14px!important;font-weight:700!important}
+
+/* Preserve readable white labels over photographic Explore cards in light mode. */
+body.theme-light .detail-subcategory-card[style*="background-image"] b,
+body.theme-light .detail-subcategory-card[style*="background-image"] small,
+body.theme-light .detail-subcategory-card[style*="background-image"] .detail-subcategory-action{color:#fff!important}
