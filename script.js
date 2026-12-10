@@ -816,7 +816,8 @@ async function extractGenieDocumentText(file){
   return {text:extracted.slice(0,90000),images:[]};
  }
  if(type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||name.endsWith(".docx")){
-  const mammoth=await import("https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm");
+  const mammothModule=await import("https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm");
+  const mammoth=mammothModule.default||mammothModule;
   const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
   const extracted=String(result.value||"").trim();
   if(!extracted)throw new Error("I couldn't find readable text in this Word document.");
