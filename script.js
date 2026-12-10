@@ -858,8 +858,9 @@ function appendGenieReply(reply){
 }
 async function persistAiAttachment(conversationId,messageIndex,file){
  if(!genieDb)throw new Error("Account storage is unavailable.");
- const mediaType=file?.type?.startsWith("image/")?"image":file?.type?.startsWith("video/")?"video":null;
- if(!mediaType)throw new Error("Only image and video files can currently be kept in the AI Library.");
+ const kind=getGenieAttachmentKind(file),mediaType=kind==="document"?"document":kind;
+ if(!mediaType)throw new Error("Choose an image, video, PDF or Word document (.docx).");
+ if(file.size>20*1024*1024)throw new Error("Please choose a file smaller than 20 MB.");
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user)throw new Error("Sign in to keep this file in your Library.");
  const safeConversation=String(conversationId).replace(/[^a-zA-Z0-9_-]/g,"_");
