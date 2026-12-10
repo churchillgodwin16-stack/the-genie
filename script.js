@@ -144,16 +144,48 @@ function startNewChat(){
  const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);
 }
 function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
-function loadChat(id){
+async function loadChat(id){
  closeHistoryDrawer();
  const chat=chatHistory.find(item=>item.id===id);if(!chat)return;
  const categoryMatch=Object.entries(categories).find(([key,value])=>String(chat.title||"").startsWith(value.title+" · "));
  chat.category=chat.category||(categoryMatch?.[0]||null);chat.topic=chat.topic||(categoryMatch?String(chat.title).slice(categoryMatch[1].title.length+3):null);
  activeCategoryKey=chat.category;activeCategoryTopic=chat.topic;
  activeChatId=id;$("conversationMessages").replaceChildren();
- chat.messages.forEach((item,index)=>{const p=document.createElement("p");p.className=item.role==="user"?"user-message message-entry":"genie-message message-entry";p.textContent=item.text;addAiMessageActions(p,index,item.role);$("conversationMessages").append(p);});
+ const messageNodes=[];
+ chat.messages.forEach((item,index)=>{
+  const p=document.createElement("div");p.className=item.role==="user"?"user-message message-entry":"genie-message message-entry";
+  if(item.text){const text=document.createElement("span");text.className="message-text";text.textContent=item.text;p.append(text);}
+  addAiMessageActions(p,index,item.role);$("conversationMessages").append(p);messageNodes[index]=p;
+ });
  if(!chat.messages.length){const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);}
  previousView="home";openConversation();
+ // Restore attachments in place, attached to their original message index.
+ if(genieDb&&genieUser&&messageNodes.length){
+  try{
+   const {data:attachments,error}=await genieDb.from("genie_ai_attachments")
+    .select("id,message_index,storage_path,media_type,file_name,mime_type")
+    .eq("user_id",genieUser.id).eq("conversation_id",String(id)).order("message_index",{ascending:true});
+   if(error)throw error;
+   for(const att of attachments||[]){
+    const target=messageNodes[Number(att.message_index)];
+    if(!target||target.querySelector('[data-ai-attachment-id="'+att.id+'"]'))continue;
+    const {data:signed,error:signedError}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);
+    if(signedError||!signed?.signedUrl)continue;
+    let node;
+    if(att.media_type==="document"){
+     node=document.createElement("a");node.className="sent-document-card";node.href=signed.signedUrl;node.target="_blank";node.rel="noopener noreferrer";
+     const icon=document.createElement("span");icon.className="document-file-icon";icon.textContent=(att.file_name||"").toLowerCase().endsWith(".pdf")?"PDF":"DOCX";
+     const name=document.createElement("strong");name.textContent=att.file_name||"Saved document";node.append(icon,name);
+    }else{
+     node=document.createElement(att.media_type==="video"?"video":"img");node.className="sent-media";node.src=signed.signedUrl;
+     if(node.tagName==="VIDEO"){node.controls=true;node.playsInline=true;node.preload="metadata";}
+     else node.alt=att.file_name||"Image attached to this conversation";
+    }
+    node.dataset.aiAttachmentId=att.id;target.append(node);
+   }
+   $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+  }catch(error){console.warn("Conversation attachments could not be restored:",error);toast("This conversation's attachments could not be loaded. Your saved files remain in Library.");}
+ }
 }
 function openConversation(){
  if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();
