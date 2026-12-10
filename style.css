@@ -959,7 +959,7 @@ body.theme-light .attachment-menu button:active,body.theme-light .attachment-men
 .direct-chat-page-messages .chat-message-text{white-space:pre-wrap!important;font-weight:600!important}
 .direct-chat-page-messages .message-attachments{display:flex;flex-direction:column;gap:5px;max-width:100%;margin-top:5px}
 .direct-chat-page-messages .message-attachment-item{display:block;width:fit-content;max-width:100%;margin:0}
-.direct-chat-page-messages .chat-attachment{display:block;width:auto!important;max-width:min(72vw,300px)!important;max-height:230px!important;height:auto!important;object-fit:contain!important;margin:0!important;border-radius:10px!important}
+/* Keep the existing image/video thumbnail sizing unchanged; only shrink the surrounding bubble. */
 .direct-chat-page-messages .ask-genie-forward{margin-top:6px!important}
 .message-action-menu{display:none;position:absolute;z-index:30;right:8px;top:-42px;gap:3px;padding:5px;border:1px solid rgba(150,170,195,.25);border-radius:13px;background:#151d28;box-shadow:0 8px 28px #0006;white-space:nowrap}
 .message-action-menu.is-open{display:flex}
