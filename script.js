@@ -245,7 +245,7 @@ function closeGenieCamera(discard=false){
 function prepareCameraAttachment(file){
  if(!file)return;selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);
  const media=document.createElement(file.type.startsWith("video/")?"video":"img");media.src=selectedMediaUrl;media.className="preview-media";media.alt=file.type.startsWith("video/")?"Recorded video preview":"Camera photo preview";
- if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl);}
+ if(media.tagName==="VIDEO"){media.controls=false;media.playsInline=true;media.muted=true;media.preload="auto";media.setAttribute("aria-label","Video attachment thumbnail");applyVideoPoster(media,selectedMediaUrl);}
  media.addEventListener("click",()=>openMediaViewer(media));$("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;updateComposerState();
  $("messageInput").placeholder=file.type.startsWith("video/")?"Add a message about this video…":"Ask Genie about this photo…";closeGenieCamera(true);toast(file.type.startsWith("video/")?"Video ready. Review it before sending.":"Photo ready. Review it before sending.");
 }
@@ -1276,7 +1276,7 @@ async function openDirectChat(conversationId,person){
  activeDirectUpload=file;
  const preview=document.createElement(file.type.startsWith("video/")?"video":"img");
  preview.src=url;preview.className="direct-attachment-preview-media";preview.alt="Attachment preview";
- if(preview.tagName==="VIDEO"){preview.controls=true;preview.playsInline=true;preview.muted=true;preview.preload="metadata";}
+ if(preview.tagName==="VIDEO"){preview.controls=false;preview.playsInline=true;preview.muted=true;preview.preload="auto";preview.setAttribute("aria-label","Video attachment thumbnail");applyVideoPoster(preview,url);}
  const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.className="text-button";remove.onclick=clearDirectAttachmentPreview;
  mediaPreviewContent.replaceChildren(preview,remove);mediaPreview.hidden=false;
  toast(file.name+" ready to send.");
