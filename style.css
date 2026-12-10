@@ -1365,3 +1365,97 @@ footer{display:none!important}
 .space-category-card>small{font-size:11px!important;line-height:1.4!important;color:#d2d8e1!important}
 @media(min-width:760px){.category-grid,.space-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}.category-card{min-height:205px!important}.category-visual{inset:0 0 54px!important}.category-visual i{font-size:62px!important}}
 @media(max-width:390px){.category-section{padding-left:13px!important;padding-right:13px!important}.category-grid{gap:9px!important}.category-card{min-height:166px!important}.category-copy{padding:10px!important}.category-copy>b{font-size:13px!important}.category-copy>span{font-size:10px!important}}
+
+
+
+/* CAM ERA category cards: compact photo-left, description-right layout. */
+.category-section{
+  width:100%!important;max-width:760px!important;margin:0 auto!important;
+  padding:10px 16px calc(120px + env(safe-area-inset-bottom))!important;
+}
+.section-heading{margin:0 0 12px!important}
+.category-grid{
+  display:flex!important;flex-direction:column!important;gap:10px!important;
+  width:100%!important;
+}
+.category-card{
+  display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;
+  align-items:stretch!important;gap:13px!important;
+  width:100%!important;min-height:104px!important;height:auto!important;
+  padding:0 12px 0 0!important;overflow:hidden!important;
+  border:1px solid rgba(255,255,255,.13)!important;border-radius:13px!important;
+  background:#101318!important;text-align:left!important;
+}
+.category-card:before{display:none!important}
+.category-visual{
+  position:relative!important;inset:auto!important;display:block!important;
+  width:104px!important;min-width:104px!important;height:104px!important;
+  border:0!important;border-radius:0!important;background-color:#171c24!important;
+  background-size:cover!important;background-position:center!important;
+}
+.category-visual i{display:none!important}
+.category-copy{
+  position:relative!important;z-index:1!important;align-self:center!important;
+  display:flex!important;flex-direction:column!important;justify-content:center!important;
+  gap:5px!important;min-width:0!important;padding:10px 0!important;
+  background:none!important;
+}
+.category-copy>b{font-size:14px!important;line-height:1.25!important;font-weight:800!important;color:#fff!important}
+.category-copy>span{font-size:12px!important;line-height:1.45!important;color:#cbd3df!important;font-weight:450!important}
+.category-card.featured{background:#101318!important;border-color:rgba(255,255,255,.17)!important}
+.category-card:hover{transform:none!important;border-color:rgba(255,255,255,.3)!important;background:#151a21!important}
+.category-card:active{transform:scale(.992)!important}
+.category-visual.visual-space{background-image:url("https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-vision{background-image:url("https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-read{background-image:url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-find{background-image:url("https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-understand{background-image:url("https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-calculate{background-image:url("https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-learn{background-image:url("https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-design{background-image:url("https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-remember{background-image:url("https://images.unsplash.com/photo-1455390582262-044c127a236e?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-track{background-image:url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-write{background-image:url("https://images.unsplash.com/photo-1455390582262-044c127a236e?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-communicate{background-image:url("https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-create{background-image:url("https://images.unsplash.com/photo-1492619375914-88005aa9e8fb?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-plan{background-image:url("https://images.unsplash.com/photo-1506784983877-45594f0b2f5c?auto=format&fit=crop&w=420&q=85")!important}
+.category-visual.visual-technology{background-image:url("https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=420&q=85")!important}
+
+/* My Space tiles use real photographs, not emoji or symbol artwork. */
+.space-category-grid{display:flex!important;flex-direction:column!important;gap:10px!important}
+.space-category-card{
+  display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;
+  align-items:center!important;gap:13px!important;min-height:104px!important;height:auto!important;
+  padding:0 12px 0 0!important;overflow:hidden!important;
+  background:#101318!important;border:1px solid rgba(255,255,255,.13)!important;
+}
+.space-art{
+  position:relative!important;inset:auto!important;display:block!important;
+  width:104px!important;min-width:104px!important;height:104px!important;
+  font-size:0!important;background-size:cover!important;background-position:center!important;
+}
+.space-category-card>b,.space-category-card>small{
+  position:relative!important;z-index:1!important;grid-column:2!important;
+  align-self:end!important;margin:0!important;
+}
+.space-category-card>b{font-size:14px!important;align-self:end!important}
+.space-category-card>small{font-size:12px!important;line-height:1.45!important;align-self:start!important}
+.space-art.art-people{background-image:url("https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=420&q=85")!important}
+.space-art.art-family{background-image:url("https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=420&q=85")!important}
+.space-art.art-children{background-image:url("https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=420&q=85")!important}
+.space-art.art-documents{background-image:url("https://images.unsplash.com/photo-1455390582262-044c127a236e?auto=format&fit=crop&w=420&q=85")!important}
+.space-art.art-stories{background-image:url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=420&q=85")!important}
+.space-art.art-memories{background-image:url("https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=420&q=85")!important}
+.space-art.art-personal{background-image:url("https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=420&q=85")!important}
+.space-art.art-other{background-image:url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=420&q=85")!important}
+@media(max-width:390px){
+ .category-section{padding-left:12px!important;padding-right:12px!important}
+ .category-card,.space-category-card{grid-template-columns:92px minmax(0,1fr)!important;min-height:96px!important;gap:11px!important}
+ .category-visual,.space-art{width:92px!important;min-width:92px!important;height:96px!important}
+ .category-copy{padding:8px 0!important}
+ .category-copy>span,.space-category-card>small{font-size:11px!important}
+}
+@media(min-width:760px){
+ .category-card,.space-category-card{grid-template-columns:120px minmax(0,1fr)!important;min-height:112px!important}
+ .category-visual,.space-art{width:120px!important;min-width:120px!important;height:112px!important}
+}
