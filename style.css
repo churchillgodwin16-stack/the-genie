@@ -939,3 +939,14 @@ body.theme-light .connection-notice,body.theme-light .conversation-section .eyeb
 .genie-camera-conversation .genie-voice-orb{width:64px;height:64px}
 .genie-camera-conversation .genie-voice-title,.genie-camera-conversation .genie-voice-status{color:#fff!important;text-shadow:0 1px 5px #000}
 .genie-camera-conversation .genie-voice-end{margin-top:8px;background:#111b;border-color:#ffffff70;color:#fff}
+
+
+/* Compact attachment choices anchored to the composer plus button. */
+.composer-dock{position:relative}
+.attachment-menu{position:absolute;left:8px;bottom:calc(100% + 10px);z-index:90;display:flex;flex-direction:column;gap:4px;min-width:210px;padding:8px;border:1px solid #777;border-radius:16px;background:#171717;box-shadow:0 10px 34px #0008}
+.attachment-menu[hidden]{display:none!important}
+.attachment-menu button{border:0;border-radius:10px;padding:12px 13px;background:transparent;color:#fff;text-align:left;font-size:13px;font-weight:700}
+.attachment-menu button:active,.attachment-menu button:hover{background:#303030}
+body.theme-light .attachment-menu{background:#fff;border-color:#ccc;box-shadow:0 10px 34px #0002}
+body.theme-light .attachment-menu button{color:#111}
+body.theme-light .attachment-menu button:active,body.theme-light .attachment-menu button:hover{background:#eee}
