@@ -1473,3 +1473,21 @@ footer{display:none!important}
 .conversation-camera-button:active{transform:scale(.95)!important}
 .conversation-section{min-height:calc(100dvh - 72px)!important}.conversation-messages{min-height:42vh!important;padding-bottom:110px!important}
 @media(max-width:390px){.brand-caption{font-size:8px!important}.brand>b{font-size:16px!important}}
+
+/* CAM ERA polish pass: brighter, cleaner category cards while preserving photo-left layout. */
+body{background:radial-gradient(ellipse at 50% 0%,#10243a 0%,#070d16 42%,#05080e 100%)!important;color:#f8fbff!important}
+.topbar{background:rgba(5,10,18,.94)!important;border-bottom:1px solid rgba(108,190,255,.22)!important;box-shadow:0 5px 24px rgba(0,0,0,.28)!important}
+.category-section{background:transparent!important}
+.section-heading .eyebrow{color:#d5e7fb!important;font-weight:650!important;letter-spacing:.35px!important}
+.category-grid{gap:12px!important}
+.category-card{background:linear-gradient(110deg,rgba(18,35,55,.98),rgba(12,23,38,.98))!important;border:1px solid rgba(116,190,255,.3)!important;box-shadow:0 5px 18px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.08)!important}
+.category-card:after{content:""!important;position:absolute!important;inset:0!important;pointer-events:none!important;background:linear-gradient(110deg,transparent 0%,rgba(85,175,255,.055) 42%,rgba(255,255,255,.035) 100%)!important}
+.category-visual{filter:brightness(1.22) saturate(1.22)!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.2)!important}
+.category-copy>b{color:#fff!important;text-shadow:0 1px 10px rgba(74,167,255,.18)!important}
+.category-copy>span{color:#e0eaf7!important}
+.category-card:hover,.category-card:focus-visible{border-color:rgba(104,199,255,.72)!important;box-shadow:0 0 0 1px rgba(70,173,255,.18),0 8px 26px rgba(28,125,210,.18)!important}
+.category-card:focus-visible{outline:2px solid #70c8ff!important;outline-offset:3px!important}
+.category-card.featured{background:linear-gradient(110deg,#142b43,#101f32)!important;border-color:rgba(116,190,255,.42)!important}
+@media(prefers-reduced-motion:no-preference){.category-card{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease!important}.category-card:active{transform:scale(.994)!important}}
+.auth-google{background:linear-gradient(110deg,#fff,#eaf4ff)!important;color:#15283d!important;border:1px solid #b8d8f5!important;box-shadow:0 5px 18px rgba(47,143,222,.18)!important;font-weight:800!important}
+.auth-google:disabled{opacity:.7!important}
