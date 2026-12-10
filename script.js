@@ -214,13 +214,13 @@ let selectedMediaFile=null;let selectedMediaUrl=null;const sentMediaFiles=new We
 function normalizeChatMediaFile(file){
  if(!file)return null;
  const name=String(file.name||"").toLowerCase(),type=String(file.type||"").toLowerCase();
- if(type.startsWith("image/")||type.startsWith("video/"))return file;
+ if(type.startsWith("image/")||type.startsWith("video/")||type==="application/pdf"||type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document")return file;
  const ext=name.includes(".")?name.split(".").pop():"";
- const mime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",heic:"image/heic",heif:"image/heif",avif:"image/avif",mp4:"video/mp4",m4v:"video/mp4",mov:"video/quicktime",webm:"video/webm","3gp":"video/3gpp",mkv:"video/x-matroska"}[ext];
+ const mime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",heic:"image/heic",heif:"image/heif",avif:"image/avif",mp4:"video/mp4",m4v:"video/mp4",mov:"video/quicktime",webm:"video/webm","3gp":"video/3gpp",mkv:"video/x-matroska",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}[ext];
  return mime?new File([file],file.name||("attachment."+ext),{type:mime,lastModified:file.lastModified||Date.now()}):file;
 }
 function openGenieMediaPicker(){
- const input=$("mediaInput");input.value="";input.accept="image/*,video/*";
+ const input=$("mediaInput");input.value="";input.accept="image/*,video/*,.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
  $("attachmentMenu").hidden=true;
  try{if(typeof input.showPicker==="function")input.showPicker();else input.click();}
  catch(error){input.click();}
