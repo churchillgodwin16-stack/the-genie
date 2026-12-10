@@ -150,7 +150,7 @@ function openConversation(){
  $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;
  document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;
  document.body.classList.add("conversation-mode");
- if(activeCategoryKey==="space"&&activeCategoryTopic)loadSpaceConversationItems(activeCategoryTopic);
+ $("spaceConversationItems")?.setAttribute("hidden","");
  else $("spaceConversationItems")?.setAttribute("hidden","");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
 }
@@ -162,7 +162,16 @@ window.addEventListener("resize",updateKeyboardInset);
 updateKeyboardInset();
 function resizeDraft(){const field=$("messageInput");const limit=Math.min(window.innerHeight*.38,220);field.style.height="42px";field.style.height=Math.min(field.scrollHeight,limit)+"px";field.style.overflowY=field.scrollHeight>limit?"auto":"hidden"}
 $("messageInput").addEventListener("input",resizeDraft);
-$("messageInput").addEventListener("focus",()=>{if(conversation.hidden)openConversation();requestAnimationFrame(()=>{updateKeyboardInset();const messages=$("conversationMessages");messages.scrollTop=messages.scrollHeight})});
+$("messageInput").addEventListener("focus",()=>{
+ if(document.body.classList.contains("space-browse-mode")){
+  document.body.classList.remove("space-browse-mode");
+  startNewChat();
+  $("conversationSection").querySelector("h2").textContent=spaceKinds[activeSpaceKind]?.title||"Talk to your Genie";
+  $("messageInput").value="";resizeDraft();updateComposerState();
+  openConversation();
+ }else if(conversation.hidden)openConversation();
+ requestAnimationFrame(()=>{updateKeyboardInset();const messages=$("conversationMessages");messages.scrollTop=messages.scrollHeight});
+});
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("messageForm").requestSubmit()}});
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
  const key=button.dataset.category;
@@ -972,10 +981,14 @@ $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try
 function openSpaceCategory(kind){
  const item=spaceKinds[kind];if(!item)return;activeSpaceKind=kind;
  activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";
- startNewChat();
- $("conversationSection").querySelector("h2").textContent=item.title;
+ hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;
+ $("spaceView").hidden=false;$("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
+ $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;$("spaceDetailArt").textContent=item.art;
+ $("spaceItems").replaceChildren();$("spaceItemCount").textContent="Loading saved items…";
+ $("spaceCategoryDetail").querySelector(".space-items-heading b").textContent="Your "+item.title;
+ document.body.classList.add("app-view-open","space-browse-mode");
  $("messageInput").value="";resizeDraft();updateComposerState();
- openConversation();
+ loadSpaceItems(kind);window.scrollTo({top:0,behavior:"smooth"});
 }
  // My Space tile navigation is delegated directly to its own grid.
  const spaceGrid=$("spaceCategoryGrid");
