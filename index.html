@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=camera-era-horizontal-photo-cards-2">
+  <link rel="stylesheet" href="style.css?v=camera-era-navigation-voice-camera-3">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand" href="#" aria-label="CAM ERA home"><span class="brand-mark camera-brand-mark" aria-hidden="true"><i></i></span><b>CAM ERA</b></a></div>
+    <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand" href="#" aria-label="CAM ERA home"><span class="brand-mark camera-brand-mark" aria-hidden="true"><i></i></span><b><span class="brand-cam">CAM</span><span class="brand-divider">·</span><span class="brand-era">ERA</span></b><small class="brand-caption">An era of seeing more.</small></a></div>
     <div class="top-actions"><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="icon-button messages-button" id="messagesButton" type="button" aria-label="Messages" title="Messages">✉</button><button class="icon-button notification-button" id="inboxButton" aria-label="Notifications">🔔<span class="notification-count" id="notificationCount" hidden>0</span></button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
@@ -37,7 +37,7 @@
       </div>
     </section>
     <section class="detail-view" id="detailView" hidden><button class="back-button" id="backHome">← Back to home</button><div class="detail-heading"><span class="detail-icon" id="detailIcon">✦</span><div><span class="eyebrow">EXPLORE THIS AREA</span><h2 id="detailTitle"></h2><p id="detailDescription"></p></div></div><div class="detail-subcategory-grid" id="detailSubcategoryGrid"></div><section class="category-saved"><h3>Your conversations in this area</h3><div id="categorySavedChats" class="category-saved-list"><p class="empty-note">Your conversations will appear here.</p></div></section></section>
-    <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><div class="conversation-actions"><button class="new-chat-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat">＋</button><button class="history-button" id="historyButton" type="button" aria-label="Conversation history">☰</button></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
+    <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><div class="conversation-actions"><button class="conversation-camera-button" id="conversationCameraButton" type="button" aria-label="Open live camera" title="Talk with Genie using live camera">◉</button><button class="new-chat-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat">＋</button><button class="history-button" id="historyButton" type="button" aria-label="Conversation history">☰</button></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
 
     <section class="account-view app-subview" id="accountView" hidden>
       <div class="subview-heading"><button class="back-button" id="accountBack">← Back</button><h2>Your profile</h2></div>
@@ -117,5 +117,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=camera-era-dashboard-1"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=camera-era-navigation-voice-camera-3"></script>
 </body></html>
