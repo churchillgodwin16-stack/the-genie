@@ -916,3 +916,26 @@ body.theme-light .connection-notice,body.theme-light .conversation-section .eyeb
 
 /* The composer plus opens the phone's media chooser. The Genie camera is the dedicated home camera. */
 #composerCameraButton{display:none!important}
+
+
+/* Live Genie camera: immersive view, not a photo/video capture screen. */
+.genie-camera-conversation{
+ position:fixed!important;z-index:40!important;top:65px!important;left:0!important;right:0!important;
+ bottom:calc(92px + env(safe-area-inset-bottom) + var(--keyboard-inset,0px))!important;
+ width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:16px 18px 20px!important;
+ border:0!important;border-radius:0!important;background:#000!important;overflow:hidden!important;
+ display:flex!important;flex-direction:column!important;justify-content:flex-end!important;gap:9px!important;
+}
+.genie-camera-conversation .genie-vision-preview{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ object-fit:cover!important;border:0!important;border-radius:0!important;margin:0!important;z-index:0!important;
+}
+.genie-camera-conversation:after{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+ background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 38%,rgba(0,0,0,.76));
+}
+.genie-camera-conversation>:not(.genie-vision-preview){position:relative;z-index:1}
+.genie-camera-conversation .genie-voice-orb-wrap{width:82px;height:82px;flex:0 0 82px}
+.genie-camera-conversation .genie-voice-orb{width:64px;height:64px}
+.genie-camera-conversation .genie-voice-title,.genie-camera-conversation .genie-voice-status{color:#fff!important;text-shadow:0 1px 5px #000}
+.genie-camera-conversation .genie-voice-end{margin-top:8px;background:#111b;border-color:#ffffff70;color:#fff}
