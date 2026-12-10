@@ -74,11 +74,21 @@ async function loadAiChatsFromCloud(){
 function renderChatHistory(){
  const host=$("conversationHistory");if(!host)return;
  host.replaceChildren();
- if(!chatHistory.length){const p=document.createElement("p");p.className="history-empty";p.textContent="Your conversations will appear here.";host.append(p);return;}
- chatHistory.slice().sort((a,b)=>b.updatedAt-a.updatedAt).forEach(chat=>{
+ // The History drawer is a conversation archive, not a list of feature/category shortcuts.
+ // Category entry screens create empty draft chats; keep those out until a real message exists.
+ const realChats=chatHistory.filter(chat=>Array.isArray(chat.messages)&&chat.messages.some(message=>
+  message&&typeof message==="object"&&(
+   String(message.text||"").trim().length>0||
+   (message.role==="user"&&message.replyTo)
+  )
+ ));
+ if(!realChats.length){const p=document.createElement("p");p.className="history-empty";p.textContent="Your conversations with Genie will appear here.";host.append(p);return;}
+ realChats.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).forEach(chat=>{
   const b=document.createElement("button");b.className="history-item";b.type="button";
-  const title=document.createElement("span");title.textContent=chat.title||"New conversation";
-  const date=document.createElement("small");date.textContent=new Date(chat.updatedAt).toLocaleDateString();
+  const firstUserMessage=chat.messages.find(message=>message?.role==="user"&&String(message.text||"").trim());
+  const title=document.createElement("span");
+  title.textContent=firstUserMessage?String(firstUserMessage.text).trim().replace(/\\s+/g," ").slice(0,90):"Conversation with Genie";
+  const date=document.createElement("small");date.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();
   b.append(title,date);b.addEventListener("click",()=>loadChat(chat.id));host.append(b);
  });
 }
@@ -622,7 +632,6 @@ function openMediaViewer(media){
 $("closeMediaViewer")?.addEventListener("click",()=>{$("mediaViewer").hidden=true;});
 $("historyButton").addEventListener("click",openHistoryPage);
 $("newChatButton").addEventListener("click",beginFreshChat);
-$("historyNewChatButton").addEventListener("click",beginFreshChat);
 $("openHistoryButton").addEventListener("click",openHistoryPage);
 $("closeHistoryPage").addEventListener("click",closeHistoryDrawer);
 $("historyScrim").addEventListener("click",closeHistoryDrawer);
