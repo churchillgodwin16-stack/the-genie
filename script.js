@@ -1227,11 +1227,11 @@ async function openDirectChat(conversationId,person){
   const send=compose.querySelector('button[type="submit"]');send.disabled=true;
   try{
    const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");
-   const optimisticId="pending-"+Date.now();appendDirectMessage({id:optimisticId,sender_id:genieUser.id,body});
-    input.value="";input.style.height="44px";activeDirectUpload=null;media.value="";clearDirectReplyTarget();
-    const replySnapshot=activeDirectReplyTo;const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body,reply_to_message_id:replySnapshot?.id||null,reply_to_body:replySnapshot?.body||null}).select().single();
+   const replySnapshot=activeDirectReplyTo;const optimisticId="pending-"+Date.now();appendDirectMessage({id:optimisticId,sender_id:genieUser.id,body,reply_to_body:replySnapshot?.body||null});
+    input.value="";input.style.height="44px";activeDirectUpload=null;media.value="";
+    const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body,reply_to_message_id:replySnapshot?.id||null,reply_to_body:replySnapshot?.body||null}).select().single();
     if(error){$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();throw error;}
-    $("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();appendDirectMessage(data,[]);
+    clearDirectReplyTarget();$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();appendDirectMessage(data,[]);
     ensureFirstMessageFriendRequest(activeDirectFriend).catch(e=>console.warn("Friend request follow-up:",e));
     if(file){const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=conversationId+"/"+genieUser.id+"/"+Date.now()+"-"+safeName;const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file);if(uploadError)toast("Message sent, but attachment failed: "+uploadError.message);else{const {error:metaError}=await genieDb.from("message_attachments").insert({message_id:data.id,storage_path:path,media_type:file.type.startsWith("video/")?"video":"image",file_name:file.name,mime_type:file.type,file_size:file.size});if(metaError)toast(metaError.message);}}
     const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",data.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}
