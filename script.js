@@ -160,11 +160,13 @@ async function loadChat(id){
  if(!chat.messages.length){const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);}
  previousView="home";openConversation();
  // Restore attachments in place, attached to their original message index.
- if(genieDb&&genieUser&&messageNodes.length){
+ if(genieDb&&messageNodes.length){
   try{
+   const {data:{user},error:authError}=await genieDb.auth.getUser();
+   if(authError||!user)throw new Error("Sign in to restore this conversation's attachments.");
    const {data:attachments,error}=await genieDb.from("genie_ai_attachments")
     .select("id,message_index,storage_path,media_type,file_name,mime_type")
-    .eq("user_id",genieUser.id).eq("conversation_id",String(id)).order("message_index",{ascending:true});
+    .eq("user_id",user.id).eq("conversation_id",String(id)).order("message_index",{ascending:true});
    if(error)throw error;
    for(const att of attachments||[]){
     const target=messageNodes[Number(att.message_index)];
