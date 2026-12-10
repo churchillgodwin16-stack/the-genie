@@ -445,6 +445,7 @@ async function openDirectVoiceMode(options={}){
           await startGenieVision();
           if(genieVisionStream&&genieVoiceChannel?.readyState==="open"){
             const visionButton=$("genieVisionToggle");if(visionButton)visionButton.hidden=true;
+            $("genieVoiceStage")?.classList.add("genie-camera-conversation");
             genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened THE GENIE camera. Greet them warmly and ask what they would like you to see. You can now use the live camera images supplied in this conversation."}]}}));
             genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
           }
