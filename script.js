@@ -151,7 +151,6 @@ function openConversation(){
  document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;
  document.body.classList.add("conversation-mode");
  $("spaceConversationItems")?.setAttribute("hidden","");
- else $("spaceConversationItems")?.setAttribute("hidden","");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
 }
 renderChatHistory();
