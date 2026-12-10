@@ -1281,3 +1281,13 @@ body.theme-light .messages-conversation-row{
 body.theme-light .direct-chat-page-head .direct-chat-person{color:#075fca!important}
 body.theme-light .space-category-card small,
 body.theme-light .category-card .category-copy>span{-webkit-text-fill-color:#3c526d!important}
+
+.space-conversation-items{margin:8px 0 14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:rgba(50,110,180,.07)}
+.space-conversation-items h3{font-size:14px;margin:0 0 10px}
+.space-conversation-items .space-item{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+.space-conversation-items .space-item h4{margin:0 0 5px;font-size:13px}
+.space-conversation-items .space-item p{margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.space-conversation-items .space-item small{color:var(--muted);font-size:11px}
+body.theme-light .space-conversation-items{background:#f5f9ff;border-color:#d6e3f2}
+body.theme-light .space-conversation-items h3,body.theme-light .space-conversation-items .space-item h4{color:#16395e}
+body.theme-light .space-conversation-items .space-item p{color:#263f5c}
