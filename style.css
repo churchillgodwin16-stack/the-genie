@@ -912,3 +912,7 @@ body.theme-light .detail-subcategory-card b,body.theme-light .detail-subcategory
 body.theme-light .conversation-section,body.theme-light .history-drawer,body.theme-light .history-page,body.theme-light .detail-view{background:#fff!important;color:#171717!important}
 body.theme-light .conversation-messages,body.theme-light .conversation-top,body.theme-light .history-heading{background:#fff!important;color:#171717!important}
 body.theme-light .connection-notice,body.theme-light .conversation-section .eyebrow{color:#444!important}
+
+
+/* The composer plus opens the phone's media chooser. The Genie camera is the dedicated home camera. */
+#composerCameraButton{display:none!important}
