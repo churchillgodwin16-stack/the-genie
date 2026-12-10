@@ -612,7 +612,7 @@ async function showHistoryTool(tool){
  const host=$("conversationHistory");host.replaceChildren();
  const back=document.createElement("button");back.type="button";back.className="text-button";back.textContent="← Back to conversations";back.addEventListener("click",renderChatHistory);host.append(back);
  const heading=document.createElement("h3");heading.textContent=tool;heading.className="history-tool-heading";host.append(heading);
- if(tool==="Library"){closeHistoryDrawer();openSpaceView();return;}
+ if(tool==="Library"){await renderAiLibraryContents(host);return;}
  if(tool==="Explore"){closeHistoryDrawer();home.hidden=false;detail.hidden=true;conversation.hidden=true;categorySection.hidden=false;document.body.classList.remove("conversation-mode");window.scrollTo({top:0,behavior:"smooth"});return;}
  if(tool==="Customize"){
   const p=document.createElement("p");p.className="empty-note";p.textContent="Choose how THE GENIE looks on this device.";host.append(p);
@@ -621,17 +621,26 @@ async function showHistoryTool(tool){
   const note=document.createElement("p");note.className="empty-note";note.textContent="Your appearance choice is saved on this device.";host.append(note);return;
  }
  if(tool==="Images"){
-  if(!genieDb){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view images shared in your conversations.";host.append(p);return;}
-  const {data:{user}}=await genieDb.auth.getUser();if(!user){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view your conversation images.";host.append(p);return;}
+  if(!genieDb){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view images from your Genie conversations.";host.append(p);return;}
+  const {data:{user},error:authError}=await genieDb.auth.getUser();
+  if(authError||!user){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view your conversation images.";host.append(p);return;}
+  const heading=document.createElement("h3");heading.className="history-tool-heading";heading.textContent="Images from your conversations with Genie";host.append(heading);
+  const {data:aiImages,error:aiImageError}=await genieDb.from("genie_ai_attachments").select("id,conversation_id,storage_path,media_type,file_name,created_at").eq("user_id",user.id).eq("media_type","image").order("created_at",{ascending:false}).limit(300);
+  if(aiImageError){const p=document.createElement("p");p.className="empty-note";p.textContent="Your Genie images could not load: "+aiImageError.message;host.append(p);}
+  else if(aiImages?.length)await renderAiAttachmentCards(host,aiImages,{imagesOnly:true});
+  else{const p=document.createElement("p");p.className="empty-note";p.textContent="Images you share with Genie in any conversation will appear here, whether or not you save them to My Space.";host.append(p);}
+  const privateHeading=document.createElement("h3");privateHeading.className="history-tool-heading";privateHeading.textContent="Images from private messages";host.append(privateHeading);
   const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
-  if(memberError){const p=document.createElement("p");p.className="empty-note";p.textContent="Images could not load: "+memberError.message;host.append(p);return;}
-  const ids=(members||[]).map(x=>x.conversation_id);if(!ids.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Images shared in your conversations will appear here.";host.append(p);return;}
+  if(memberError){const p=document.createElement("p");p.className="empty-note";p.textContent="Private message images could not load: "+memberError.message;host.append(p);return;}
+  const ids=(members||[]).map(x=>x.conversation_id);
+  if(!ids.length){const p=document.createElement("p");p.className="empty-note";p.textContent="No private-message images yet.";host.append(p);return;}
   const {data:messages,error:messageError}=await genieDb.from("messages").select("id,conversation_id,body,created_at").in("conversation_id",ids).order("created_at",{ascending:false}).limit(250);
-  if(messageError){const p=document.createElement("p");p.className="empty-note";p.textContent="Images could not load: "+messageError.message;host.append(p);return;}
-  const messageIds=(messages||[]).map(x=>x.id);if(!messageIds.length){const p=document.createElement("p");p.className="empty-note";p.textContent="No shared images yet.";host.append(p);return;}
+  if(messageError){const p=document.createElement("p");p.className="empty-note";p.textContent="Private message images could not load: "+messageError.message;host.append(p);return;}
+  const messageIds=(messages||[]).map(x=>x.id);
+  if(!messageIds.length){const p=document.createElement("p");p.className="empty-note";p.textContent="No private-message images yet.";host.append(p);return;}
   const {data:attachments,error:attachmentError}=await genieDb.from("message_attachments").select("id,message_id,storage_path,media_type,file_name,mime_type").in("message_id",messageIds).eq("media_type","image");
-  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Images could not load: "+attachmentError.message;host.append(p);return;}
-  if(!(attachments||[]).length){const p=document.createElement("p");p.className="empty-note";p.textContent="No shared images yet. Photos sent in your private chats will appear here.";host.append(p);return;}
+  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Private message images could not load: "+attachmentError.message;host.append(p);return;}
+  if(!(attachments||[]).length){const p=document.createElement("p");p.className="empty-note";p.textContent="No images in private messages yet.";host.append(p);return;}
   for(const att of attachments){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(!signed?.signedUrl)continue;const item=document.createElement("button");item.type="button";item.className="history-image-item";const img=document.createElement("img");img.src=signed.signedUrl;img.alt=att.file_name||"Shared conversation image";const label=document.createElement("small");label.textContent=att.file_name||"Shared image";item.append(img,label);item.addEventListener("click",()=>{const viewer=$("mediaViewer"),stage=$("mediaViewerStage");stage.replaceChildren(img.cloneNode());viewer.hidden=false;});host.append(item);}
  }
 }
@@ -657,7 +666,7 @@ async function extractVideoFrames(file,maxFrames=8){
   return frames;
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
-$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();await requestGenieReply(value,file);});
+$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}const savedChat=chatHistory.find(c=>c.id===activeChatId);const savedMessageIndex=(savedChat?.messages?.length||1)-1;if(file&&savedChat){try{await persistAiAttachment(savedChat.id,savedMessageIndex,file);}catch(error){console.warn("AI library attachment save:",error);toast("Message will continue, but this file could not be kept in your Library: "+(error.message||"Upload failed."));}}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();await requestGenieReply(value,file);});
 async function renderPendingSpaceAction(action){
  const kinds=["people","family","children","documents","stories","memories","personal","other"];
  const titles={people:"People & contacts",family:"My family",children:"My children",documents:"Documents",stories:"My stories",memories:"Memories",personal:"About me",other:"Everything else"};
@@ -828,6 +837,82 @@ function appendGenieReply(reply){
  const p=document.createElement("p");p.className="genie-message message-entry";p.textContent="✦ "+reply;
  const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.messages.push({role:"assistant",text:reply});addAiMessageActions(p,chat.messages.length-1,"assistant");chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+}
+async function persistAiAttachment(conversationId,messageIndex,file){
+ if(!genieDb)throw new Error("Account storage is unavailable.");
+ const mediaType=file?.type?.startsWith("image/")?"image":file?.type?.startsWith("video/")?"video":null;
+ if(!mediaType)throw new Error("Only image and video files can currently be kept in the AI Library.");
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user)throw new Error("Sign in to keep this file in your Library.");
+ const safeConversation=String(conversationId).replace(/[^a-zA-Z0-9_-]/g,"_");
+ const safeName=String(file.name||("genie-"+mediaType)).replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
+ const path="ai/"+user.id+"/"+safeConversation+"/"+Date.now()+"-"+safeName;
+ const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+ if(uploadError)throw uploadError;
+ const {data,error:rowError}=await genieDb.from("genie_ai_attachments").insert({
+  user_id:user.id,conversation_id:String(conversationId),message_index:messageIndex,
+  storage_path:path,media_type:mediaType,file_name:file.name||safeName,mime_type:file.type||null,file_size:file.size||null
+ }).select("id").single();
+ if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
+ const chat=chatHistory.find(item=>String(item.id)===String(conversationId));
+ if(chat?.messages?.[messageIndex]){chat.messages[messageIndex].attachmentId=data.id;chat.messages[messageIndex].fileName=file.name||safeName;chat.messages[messageIndex].mediaType=mediaType;saveChatHistory();}
+ return data;
+}
+async function renderAiAttachmentCards(host,attachments,{imagesOnly=false}={}){
+ if(!attachments?.length)return 0;
+ let shown=0;
+ for(const att of attachments){
+  if(imagesOnly&&att.media_type!=="image")continue;
+  const {data:signed,error}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);
+  if(error||!signed?.signedUrl)continue;
+  const item=document.createElement("button");item.type="button";item.className="history-image-item";
+  const media=document.createElement(att.media_type==="video"?"video":"img");
+  media.src=signed.signedUrl;media.className="library-media-preview";
+  if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";media.muted=true;}
+  else media.alt=att.file_name||"Image from your Genie conversation";
+  const label=document.createElement("small");label.textContent=(att.file_name||("Conversation "+att.conversation_id))+" · "+new Date(att.created_at).toLocaleDateString();
+  item.append(media,label);
+  item.addEventListener("click",event=>{
+   if(event.target===media&&media.tagName==="VIDEO")return;
+   const viewer=$("mediaViewer"),stage=$("mediaViewerStage");
+   const copy=document.createElement(att.media_type==="video"?"video":"img");copy.src=signed.signedUrl;copy.className="viewer-media";
+   if(copy.tagName==="VIDEO"){copy.controls=true;copy.playsInline=true;copy.preload="metadata";}else copy.alt=att.file_name||"Saved conversation image";
+   stage.replaceChildren(copy);viewer.hidden=false;
+  });
+  host.append(item);shown++;
+ }
+ return shown;
+}
+async function renderAiLibraryContents(host){
+ if(!genieDb){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view your private Genie Library.";host.append(p);return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){const p=document.createElement("p");p.className="empty-note";p.textContent="Sign in to view your private Genie Library.";host.append(p);return;}
+ const loading=document.createElement("p");loading.className="empty-note";loading.textContent="Loading your conversations and files…";host.append(loading);
+ const [{data:cloudChats,error:chatError},{data:attachments,error:attachmentError}]=await Promise.all([
+  genieDb.from("genie_ai_conversations").select("id,title,messages,updated_at").eq("user_id",user.id).order("updated_at",{ascending:false}).limit(100),
+  genieDb.from("genie_ai_attachments").select("id,conversation_id,message_index,storage_path,media_type,file_name,mime_type,file_size,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(300)
+ ]);
+ loading.remove();
+ if(chatError){const p=document.createElement("p");p.className="empty-note";p.textContent="Conversations could not load: "+chatError.message;host.append(p);return;}
+ const merged=new Map(chatHistory.map(c=>[String(c.id),c]));
+ for(const row of cloudChats||[]){const item={id:row.id,title:row.title,updatedAt:new Date(row.updated_at).getTime(),messages:Array.isArray(row.messages)?row.messages:[]};const local=merged.get(String(row.id));if(!local||item.updatedAt>(local.updatedAt||0))merged.set(String(row.id),item);}
+ const chats=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ chatHistory=chats.slice(0,100);
+ const filesHeading=document.createElement("h3");filesHeading.className="history-tool-heading";filesHeading.textContent="Files from your Genie conversations";host.append(filesHeading);
+ if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Saved files could not load: "+attachmentError.message;host.append(p);}
+ else if(!attachments?.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Images and videos you share with Genie will be kept here, separately from My Space.";host.append(p);}
+ else await renderAiAttachmentCards(host,attachments);
+ const chatsHeading=document.createElement("h3");chatsHeading.className="history-tool-heading";chatsHeading.textContent="Your conversations with Genie";host.append(chatsHeading);
+ if(!chats.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Your project discussions and conversations will appear here.";host.append(p);return;}
+ chats.forEach(chat=>{
+  const button=document.createElement("button");button.type="button";button.className="history-item";
+  const title=document.createElement("span");title.textContent=chat.title||"New conversation";
+  const messages=Array.isArray(chat.messages)?chat.messages:[];
+  const last=[...messages].reverse().find(m=>m?.text)?.text||"Open this conversation";
+  const preview=document.createElement("small");preview.textContent=String(last).slice(0,120);
+  const date=document.createElement("small");date.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();
+  button.append(title,preview,date);button.addEventListener("click",()=>loadChat(chat.id));host.append(button);
+ });
 }
 function addUserMessage(value,file=null,mediaUrl=null){
  const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);} $("conversationMessages").append(msg);
