@@ -700,19 +700,8 @@ async function showHistoryTool(tool){
   if(aiImageError){const p=document.createElement("p");p.className="empty-note";p.textContent="Your Genie images could not load: "+aiImageError.message;host.append(p);}
   else if(aiImages?.length)await renderAiAttachmentCards(host,aiImages,{imagesOnly:true});
   else{const p=document.createElement("p");p.className="empty-note";p.textContent="Images you share with Genie in any conversation will appear here, whether or not you save them to My Space.";host.append(p);}
-  const privateHeading=document.createElement("h3");privateHeading.className="history-tool-heading";privateHeading.textContent="Images from private messages";host.append(privateHeading);
-  const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
-  if(memberError){const p=document.createElement("p");p.className="empty-note";p.textContent="Private message images could not load: "+memberError.message;host.append(p);return;}
-  const ids=(members||[]).map(x=>x.conversation_id);
-  if(!ids.length){const p=document.createElement("p");p.className="empty-note";p.textContent="No private-message images yet.";host.append(p);return;}
-  const {data:messages,error:messageError}=await genieDb.from("messages").select("id,conversation_id,body,created_at").in("conversation_id",ids).order("created_at",{ascending:false}).limit(250);
-  if(messageError){const p=document.createElement("p");p.className="empty-note";p.textContent="Private message images could not load: "+messageError.message;host.append(p);return;}
-  const messageIds=(messages||[]).map(x=>x.id);
-  if(!messageIds.length){const p=document.createElement("p");p.className="empty-note";p.textContent="No private-message images yet.";host.append(p);return;}
-  const {data:attachments,error:attachmentError}=await genieDb.from("message_attachments").select("id,message_id,storage_path,media_type,file_name,mime_type").in("message_id",messageIds).eq("media_type","image");
-  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Private message images could not load: "+attachmentError.message;host.append(p);return;}
-  if(!(attachments||[]).length){const p=document.createElement("p");p.className="empty-note";p.textContent="No images in private messages yet.";host.append(p);return;}
-  for(const att of attachments){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(!signed?.signedUrl)continue;const item=document.createElement("button");item.type="button";item.className="history-image-item";const img=document.createElement("img");img.src=signed.signedUrl;img.alt=att.file_name||"Shared conversation image";const label=document.createElement("small");label.textContent=att.file_name||"Shared image";item.append(img,label);item.addEventListener("click",()=>{const viewer=$("mediaViewer"),stage=$("mediaViewerStage");stage.replaceChildren(img.cloneNode());viewer.hidden=false;});host.append(item);}
+  // Private-message media is deliberately excluded from the Genie Images archive.
+
  }
 }
 document.querySelectorAll("[data-history-tool]").forEach(button=>button.addEventListener("click",()=>showHistoryTool(button.dataset.historyTool)));
