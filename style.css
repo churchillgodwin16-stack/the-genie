@@ -998,3 +998,89 @@ body.theme-light .conversation-messages .user-message.message-entry{background:#
 body.theme-light .ai-message-action-menu,body.theme-light .message-reaction-picker{background:#fff;border-color:#ddd;box-shadow:0 8px 28px #0002}
 body.theme-light .ai-message-action-menu button{color:#222}
 body.theme-light .ai-reply-preview,body.theme-light .message-reply-preview{background:#e9f2fc;color:#182b3e}
+
+
+/* White theme refinement: stronger hierarchy, crisp text, and a confident blue active state. */
+body.theme-light{--muted:#465365;--line:#d3dce7;background:#f4f7fb!important;color:#142236!important}
+body.theme-light main,body.theme-light .hero,body.theme-light .category-section,body.theme-light .detail-view,
+body.theme-light .conversation-section,body.theme-light .messages-view,body.theme-light .account-view,
+body.theme-light .inbox-view,body.theme-light .space-view,body.theme-light .history-page,
+body.theme-light .direct-chat-page{background:#f4f7fb!important;color:#142236!important}
+body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .direct-chat-page-head{
+ background:#fff!important;border-color:#d8e1ec!important;box-shadow:0 2px 12px rgba(22,48,78,.06)!important
+}
+body.theme-light h1,body.theme-light h2,body.theme-light h3,body.theme-light h4,
+body.theme-light .brand,body.theme-light .brand b,body.theme-light .section-heading,
+body.theme-light .messages-list-heading,body.theme-light .space-items-heading{
+ color:#10243b!important;font-weight:850!important
+}
+body.theme-light p,body.theme-light small,body.theme-light li,body.theme-light label,
+body.theme-light .hero-copy,body.theme-light .privacy-note,body.theme-light .space-intro,
+body.theme-light .space-category-card small,body.theme-light .space-items .space-item p,
+body.theme-light .messages-heading,body.theme-light .empty-note,body.theme-light .connection-notice{
+ color:#40516a!important;font-weight:600!important
+}
+body.theme-light .category-card,body.theme-light .detail-subcategory-card:not([style*="background-image"]),
+body.theme-light .space-category-card,body.theme-light .prompt-item,body.theme-light .history-drawer,
+body.theme-light .space-category-detail,body.theme-light .space-item-card{
+ background:#fff!important;border:1px solid #dce5ef!important;color:#172a42!important;
+ box-shadow:0 4px 16px rgba(25,54,86,.055)!important
+}
+body.theme-light .category-card b,body.theme-light .space-category-card b,
+body.theme-light .detail-subcategory-card b{color:#142b46!important;font-weight:850!important}
+body.theme-light .category-card>span:last-child,body.theme-light .space-category-card small,
+body.theme-light .detail-subcategory-card small{color:#465970!important;font-size:13.5px!important;font-weight:650!important;line-height:1.55!important}
+body.theme-light .messages-tab{color:#43556c!important;border:1px solid transparent!important;font-weight:750!important}
+body.theme-light .messages-tab.is-active{
+ color:#fff!important;background:#126fe5!important;border-color:#126fe5!important;
+ box-shadow:0 4px 13px rgba(18,111,229,.25)!important
+}
+body.theme-light .messages-tabs{border-bottom:1px solid #d5dfeb!important}
+body.theme-light .messages-list-heading b{color:#172b44!important;font-size:15px!important;font-weight:850!important}
+body.theme-light .history-item,body.theme-light .notification-item,body.theme-light .friend-request-item{
+ color:#172b44!important;border-color:#dce4ee!important;font-weight:650!important
+}
+body.theme-light .composer-dock,body.theme-light .active-chat-compose,body.theme-light .direct-chat-page-compose{
+ background:#fff!important;border:1px solid #cbd8e7!important;box-shadow:0 6px 24px rgba(20,46,78,.12)!important
+}
+body.theme-light .composer-dock textarea,body.theme-light #directMessageInput{
+ color:#14263d!important;font-weight:650!important;font-size:16px!important
+}
+body.theme-light .composer-icon,body.theme-light .icon-button,body.theme-light .back-button,
+body.theme-light .text-button{color:#173a61!important;font-weight:800!important}
+body.theme-light .conversation-messages .message-entry,
+body.theme-light .direct-chat-page-messages .chat-bubble{
+ font-size:16px!important;font-weight:650!important;line-height:1.55!important
+}
+body.theme-light .conversation-messages .genie-message.message-entry,
+body.theme-light .direct-chat-page-messages .chat-bubble:not(.mine){
+ background:#fff!important;color:#182b42!important;border:1px solid #d8e2ed!important;
+ box-shadow:0 2px 9px rgba(20,48,78,.06)!important
+}
+body.theme-light .conversation-messages .user-message.message-entry,
+body.theme-light .direct-chat-page-messages .chat-bubble.mine{
+ background:#e1efff!important;color:#12375e!important;border:1px solid #c2dcf8!important;
+ box-shadow:0 2px 9px rgba(20,90,160,.07)!important
+}
+body.theme-light .message-reaction-picker,body.theme-light .ai-message-action-menu,
+body.theme-light .message-action-menu{background:#fff!important;border:1px solid #cbd8e7!important;box-shadow:0 10px 28px rgba(20,46,78,.16)!important}
+body.theme-light .message-reaction-picker button,body.theme-light .ai-message-action-menu button,
+body.theme-light .message-action-menu button{color:#172b44!important}
+body.theme-light .genie-camera-conversation{
+ background:#f4f7fb!important;border:0!important;border-radius:0!important;box-shadow:none!important
+}
+body.theme-light .genie-camera-conversation .genie-voice-title,
+body.theme-light .genie-camera-conversation .genie-voice-status{color:#fff!important}
+body.theme-light .genie-camera-conversation .genie-voice-orb-wrap{filter:drop-shadow(0 5px 16px rgba(0,0,0,.28))}
+body.theme-light .genie-camera-conversation .genie-voice-end{background:#172b44!important;color:#fff!important}
+body.theme-light .camera-orb-wrap{background:transparent!important;border:0!important;box-shadow:none!important}
+body.theme-light .space-view .space-intro,body.theme-light .space-category-card small,
+body.theme-light .space-items .space-item p{color:#3c4f67!important;font-weight:650!important}
+
+/* Attachment preview for both private chat and Genie chat. */
+.direct-media-preview{grid-column:1/-1;width:100%;padding:8px 10px;border:1px solid #52677d55;border-radius:12px;background:rgba(100,130,160,.08)}
+.direct-media-preview[hidden]{display:none!important}
+.direct-media-preview-content{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.direct-attachment-preview-media{display:block;max-width:min(62vw,240px);max-height:150px;object-fit:contain;border-radius:10px}
+body.theme-light .direct-media-preview{background:#f2f7fd;border-color:#cbd8e7}
+.reply-swipe-active{transition:transform .18s ease;transform:translateX(5px)}
