@@ -822,7 +822,7 @@ async function requestGenieReply(value,file){
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your THE GENIE account first.");
   const category=chat.category&&categories[chat.category];
   const categoryInstruction=chat.category==="space"?"You are THE GENIE assisting with the user’s private My Space area: "+(chat.topic||"personal information")+". Treat this category as context, never as a restriction on your capabilities. You remain the same full-capability Genie. Be a natural, patient conversational organiser: do not require a completed form or all details at once. For People & contacts, when the user starts with a name, phone number or a request to save a contact, ask for whichever of the person’s name, phone number and relationship/context is missing, one question at a time; do not invent a number or person. For My family, ask the person’s name and how they are related if either is missing. For My children, ask the child’s name and the detail the user wants to organise. For Documents, ask what document it is and what detail they want kept. For Stories, invite them to tell the story in their own words. For Memories, if they say they want to remember something that happened today, treat that as their intention and ask what happened or what date they want recorded; do not assume a date or event. For About me and Everything else, ask a simple follow-up to understand what they want kept. When enough information is supplied, offer to save it privately using the confirmation action; never claim it is saved before confirmation. Never expose private space content to another person.":category?"You are THE GENIE working with the user’s selected context: "+category.title+". The selected topic is "+(chat.topic||"general exploration")+". This category is a starting point, not a capability boundary. Remain fully capable across every feature actually available in the app, including typed conversation, image understanding, camera photos, voice input, calculations, writing, and other supported tasks. Follow the user’s actual request even when it crosses categories. If an image is shared, inspect it; explain clearly; show calculations when relevant. Never claim to see a live camera feed unless one is actually supplied.":"";
-  const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"THE GENIE":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
+  const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"THE GENIE":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(getGenieAttachmentKind(file)==="document"?"Please read and analyse this document.":file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&getGenieAttachmentKind(file)==="document"){
    const documentText=await extractGenieDocumentText(file);
@@ -914,20 +914,22 @@ async function renderAiAttachmentCards(host,attachments,{imagesOnly=false}={}){
   if(imagesOnly&&att.media_type!=="image")continue;
   const {data:signed,error}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);
   if(error||!signed?.signedUrl)continue;
-  const item=document.createElement("button");item.type="button";item.className="history-image-item";
-  const media=document.createElement(att.media_type==="video"?"video":"img");
-  media.src=signed.signedUrl;media.className="library-media-preview";
-  if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";media.muted=true;}
-  else media.alt=att.file_name||"Image from your Genie conversation";
-  const label=document.createElement("small");label.textContent=(att.file_name||("Conversation "+att.conversation_id))+" · "+new Date(att.created_at).toLocaleDateString();
-  item.append(media,label);
-  item.addEventListener("click",event=>{
-   if(event.target===media&&media.tagName==="VIDEO")return;
-   const viewer=$("mediaViewer"),stage=$("mediaViewerStage");
-   const copy=document.createElement(att.media_type==="video"?"video":"img");copy.src=signed.signedUrl;copy.className="viewer-media";
-   if(copy.tagName==="VIDEO"){copy.controls=true;copy.playsInline=true;copy.preload="metadata";}else copy.alt=att.file_name||"Saved conversation image";
-   stage.replaceChildren(copy);viewer.hidden=false;
-  });
+  const item=document.createElement(att.media_type==="document"?"a":"button");
+  if(att.media_type!=="document")item.type="button";
+  item.className="history-image-item";
+  if(att.media_type==="document"){
+   item.href=signed.signedUrl;item.target="_blank";item.rel="noopener noreferrer";
+   const icon=document.createElement("span");icon.className="document-file-icon library-document-icon";icon.textContent=(att.file_name||"").toLowerCase().endsWith(".pdf")?"PDF":"DOCX";
+   const details=document.createElement("span");details.className="library-document-details";
+   const name=document.createElement("strong");name.textContent=att.file_name||"Saved document";
+   const hint=document.createElement("small");hint.textContent="Open document · "+(att.file_size?((att.file_size/1024/1024).toFixed(2)+" MB · "):"")+new Date(att.created_at).toLocaleDateString();
+   details.append(name,hint);item.append(icon,details);
+  }else{
+   const media=document.createElement(att.media_type==="video"?"video":"img");media.src=signed.signedUrl;media.className="library-media-preview";
+   if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";media.muted=true;}else media.alt=att.file_name||"Image from your Genie conversation";
+   const label=document.createElement("small");label.textContent=(att.file_name||("Conversation "+att.conversation_id))+" · "+new Date(att.created_at).toLocaleDateString();item.append(media,label);
+   item.addEventListener("click",event=>{if(event.target===media&&media.tagName==="VIDEO")return;const viewer=$("mediaViewer"),stage=$("mediaViewerStage"),copy=document.createElement(att.media_type==="video"?"video":"img");copy.src=signed.signedUrl;copy.className="viewer-media";if(copy.tagName==="VIDEO"){copy.controls=true;copy.playsInline=true;copy.preload="metadata";}else copy.alt=att.file_name||"Saved conversation image";stage.replaceChildren(copy);viewer.hidden=false;});
+  }
   host.append(item);shown++;
  }
  return shown;
@@ -949,7 +951,7 @@ async function renderAiLibraryContents(host){
  chatHistory=chats.slice(0,200);
  const filesHeading=document.createElement("h3");filesHeading.className="history-tool-heading";filesHeading.textContent="Files from your Genie conversations";host.append(filesHeading);
  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Saved files could not load: "+attachmentError.message;host.append(p);}
- else if(!attachments?.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Images and videos you share with Genie will be kept here, separately from My Space.";host.append(p);}
+ else if(!attachments?.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Images, videos, PDFs and Word documents you share with Genie will be kept here, separately from My Space.";host.append(p);}
  else await renderAiAttachmentCards(host,attachments);
  const chatsHeading=document.createElement("h3");chatsHeading.className="history-tool-heading";chatsHeading.textContent="Your conversations with Genie";host.append(chatsHeading);
  if(!chats.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Your project discussions and conversations will appear here.";host.append(p);return;}
@@ -964,7 +966,7 @@ async function renderAiLibraryContents(host){
  });
 }
 function addUserMessage(value,file=null,mediaUrl=null){
- const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);} $("conversationMessages").append(msg);
+ const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){if(getGenieAttachmentKind(file)==="document"){const card=document.createElement("div");card.className="sent-document-card";const icon=document.createElement("span");icon.className="document-file-icon";icon.textContent=file.name.toLowerCase().endsWith(".pdf")?"PDF":"DOCX";const name=document.createElement("strong");name.textContent=file.name;card.append(icon,name);msg.append(card);}else{const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);}} $("conversationMessages").append(msg);
  let chat=chatHistory.find(c=>c.id===activeChatId);
  if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
  const replyTo=pendingAiReply?{role:pendingAiReply.role,text:pendingAiReply.text}:null;chat.messages.push({role:"user",text:value,replyTo});addAiMessageActions(msg,chat.messages.length-1,"user");
