@@ -87,7 +87,7 @@ function renderChatHistory(){
   const b=document.createElement("button");b.className="history-item";b.type="button";
   const firstUserMessage=chat.messages.find(message=>message?.role==="user"&&String(message.text||"").trim());
   const title=document.createElement("span");
-  title.textContent=firstUserMessage?String(firstUserMessage.text).trim().replace(/\\s+/g," ").slice(0,90):"Conversation with Genie";
+  title.textContent=firstUserMessage?String(firstUserMessage.text).trim().replace(/\s+/g," ").slice(0,90):"Conversation with Genie";
   const date=document.createElement("small");date.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();
   b.append(title,date);b.addEventListener("click",()=>loadChat(chat.id));host.append(b);
  });
