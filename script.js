@@ -1228,6 +1228,7 @@ async function openDirectChat(conversationId,person){
  page.hidden=false;document.body.classList.add("app-view-open");
  const label=$("directChatPerson");label.textContent="@"+(person.username||person.genie_id||"Friend");
  panel.replaceChildren();
+ const loadingNote=document.createElement("p");loadingNote.className="empty-note conversation-loading";loadingNote.textContent="Loading conversation…";panel.append(loadingNote);
  const input=$("directMessageInput"),media=$("directMediaInput"),mediaPreview=$("directMediaPreview"),mediaPreviewContent=$("directMediaPreviewContent");
  input.value="";media.value="";activeDirectUpload=null;
  const clearDirectAttachmentPreview=()=>{if(activeDirectUpload?.__previewUrl)URL.revokeObjectURL(activeDirectUpload.__previewUrl);activeDirectUpload=null;media.value="";mediaPreview.hidden=true;mediaPreviewContent.replaceChildren();};
@@ -1299,6 +1300,7 @@ async function openDirectChat(conversationId,person){
   finally{send.disabled=false;}
  };
  const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at,edited_at,deleted_at,pinned_at,reply_to_message_id,reply_to_body").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
+ loadingNote.remove();
  if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Message history could not load: "+error.message+" You can still send a message.";panel.append(note);}
  else {
   const messageRows=items||[];
@@ -1316,7 +1318,7 @@ async function openDirectChat(conversationId,person){
  await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
  if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);
  activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{if(payload.new.sender_id!==genieUser.id){appendDirectMessage(payload.new,[]);const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}if(enriched.length)appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}}).on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},payload=>{const messageId=payload.new?.message_id||payload.old?.message_id;const bubble=messageId?$("directMessages").querySelector('[data-message-id="'+messageId+'"]'):null;if(bubble)refreshMessageReactions({id:messageId},bubble);}).subscribe();
- input.focus({preventScroll:true});
+ // Keep the chat opening lightweight; only show the keyboard when the user taps the composer.
 }
 $("directChatBack").addEventListener("click",()=>{if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;$("directChatView").hidden=true;openMessagesView();});
 function openMessageReactionPicker(bubble,m,onPick){
