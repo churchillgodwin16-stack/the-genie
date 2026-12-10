@@ -202,9 +202,8 @@ let selectedMediaFile=null;let selectedMediaUrl=null;const sentMediaFiles=new We
 $("uploadButton").addEventListener("click",()=>$("mediaInput").click());
 let genieCameraStream=null,genieCameraRecorder=null,genieCameraChunks=[],genieCameraMode="photo",genieCameraFacing="environment",genieCameraLimit=null,genieCameraDiscardOnStop=false;
 async function openGenieCamera(){
- const panel=$("genieCamera");panel.hidden=false;document.body.classList.add("camera-open");
- try{if(!navigator.mediaDevices?.getUserMedia)throw new Error("Live camera is not supported.");await startGenieCameraStream();}
- catch(error){console.warn("Live camera unavailable:",error);panel.hidden=true;document.body.classList.remove("camera-open");const picker=$("cameraInput");picker.accept=genieCameraMode==="video"?"video/*":"image/*";if(genieCameraMode==="photo")picker.setAttribute("capture","environment");else picker.removeAttribute("capture");picker.click();toast("Choose photo or video from your phone camera picker.");}
+ // The Genie camera is a live seeing-and-speaking session, never a capture screen.
+ await openDirectVoiceMode({withCamera:true});
 }
 async function startGenieCameraStream(){
  if(genieCameraStream)genieCameraStream.getTracks().forEach(track=>track.stop());
@@ -247,8 +246,8 @@ function toggleGenieVideoRecording(){
  genieCameraRecorder.start(500);$("cameraRecordingIndicator").hidden=false;setGenieCameraMode("video");$("cameraCaptureHint").textContent="Tap to stop recording · up to 3 minutes";
  genieCameraLimit=setTimeout(()=>{if(genieCameraRecorder?.state==="recording"){toast("Three-minute recording limit reached.");genieCameraRecorder.stop();}},180000);
 }
-$("composerCameraButton").addEventListener("click",()=>{setGenieCameraMode("photo");openGenieCamera();});
-$("openCamera").addEventListener("click",()=>{setGenieCameraMode("photo");openGenieCamera();});
+$("composerCameraButton").addEventListener("click",()=>openGenieCamera());
+$("openCamera").addEventListener("click",()=>openGenieCamera());
 $("cameraPhotoMode").addEventListener("click",()=>setGenieCameraMode("photo"));
 $("cameraVideoMode").addEventListener("click",()=>setGenieCameraMode("video"));
 $("cameraCaptureButton").addEventListener("click",()=>genieCameraMode==="photo"?captureGeniePhoto():toggleGenieVideoRecording());
@@ -257,7 +256,7 @@ $("cameraFlipButton").addEventListener("click",async()=>{const old=genieCameraFa
 
 $("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){toast("Choose an image or video.");return}selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.alt="Selected attachment preview";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl)}media.src=selectedMediaUrl;media.className="preview-media";media.addEventListener("click",()=>openMediaViewer(media));$("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;updateComposerState();toast("Attachment ready. Add a message or tap send.");});
 $("clearPreview").addEventListener("click",()=>{document.body.classList.remove("camera-open");selectedMediaFile=null;selectedMediaUrl=null;$("messageInput").placeholder="Ask anything…";$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";updateComposerState()});
-$("openCamera").addEventListener("click",()=>{document.body.classList.add("camera-open");$("cameraInput").click();});
+
 $("cameraInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;prepareCameraAttachment(file);openConversation();e.target.value="";});
 let activeRecognition=null;
 let recognitionFinalText="";
@@ -427,8 +426,30 @@ function addVoiceTranscript(text,role){
   const chat=chatHistory.find(c=>c.id===activeChatId);
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
-async function openDirectVoiceMode(){
-  if(genieVoiceConnection){stopGenieVoice();return;}
+function waitForGenieVoiceChannel(){
+  const channel=genieVoiceChannel;
+  if(channel?.readyState==="open")return Promise.resolve(true);
+  if(!channel)return Promise.reject(new Error("The Genie voice channel was not created."));
+  return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error("The Genie voice channel took too long to open.")),10000);
+    channel.addEventListener("open",()=>{clearTimeout(timeout);resolve(true);},{once:true});
+    channel.addEventListener("close",()=>{clearTimeout(timeout);reject(new Error("The Genie voice channel closed before connecting."));},{once:true});
+  });
+}
+async function openDirectVoiceMode(options={}){
+  if(genieVoiceConnection){
+    if(options.withCamera&&!genieVisionStream){
+      try{
+        await startGenieVision();
+        if(genieVisionStream&&genieVoiceChannel?.readyState==="open"){
+          genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened THE GENIE camera. Greet them warmly and ask what they would like you to see. You can now use the live camera images supplied in this conversation."}]}}));
+          genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
+        }
+      }catch(error){toast("Could not open the live camera: "+(error.message||"Check camera permission."));}
+      return;
+    }
+    stopGenieVoice();return;
+  }
   if(genieVoiceStarting)return;
   if(activeRecognition){try{activeRecognition.stop()}catch(e){}activeRecognition=null;}
   if(!activeCategoryKey)previousView="home";openConversation();
@@ -476,8 +497,26 @@ async function openDirectVoiceMode(){
     const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls",{method:"POST",headers:{"Authorization":"Bearer "+tokenData.client_secret,"Content-Type":"application/sdp"},body:offer.sdp});
     if(!sdpResponse.ok){const detail=await sdpResponse.text();throw new Error("Voice connection ("+sdpResponse.status+"): "+detail.slice(0,240));}
     const answer=await sdpResponse.text();await pc.setRemoteDescription({type:"answer",sdp:answer});
-    genieVoiceConnection=pc;genieVoiceStarting=false;button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening","I'm listening. Speak naturally.");toast("You're connected. Speak naturally to your Genie.");
+    genieVoiceConnection=pc;genieVoiceStarting=false;button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening",options.withCamera?"Opening the Genie's eyes…":"I'm listening. Speak naturally.");
     pc.onconnectionstatechange=()=>{if(["failed","disconnected","closed"].includes(pc.connectionState)&&genieVoiceConnection){stopGenieVoice(false);toast("Live voice connection ended. Tap the voice button to reconnect.");}};
+    if(options.withCamera){
+      try{
+        await waitForGenieVoiceChannel();
+        await startGenieVision();
+        if(genieVisionStream&&genieVoiceChannel?.readyState==="open"){
+          const visionButton=$("genieVisionToggle");if(visionButton)visionButton.hidden=true;
+          showGenieVoiceStage("listening","I'm looking with you. What would you like me to see?");
+          genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened THE GENIE camera. Greet them warmly and ask: What would you like me to see? The live camera is now sharing sampled images. Start speaking immediately."}]}}));
+          genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
+        }
+      }catch(cameraError){
+        console.warn("Genie camera start issue:",cameraError);
+        showGenieVoiceStage("listening","I'm listening. Camera access may need permission.");
+        toast("Voice is connected, but the camera could not start. Check camera permission.");
+      }
+    }else{
+      toast("You're connected. Speak naturally to your Genie.");
+    }
   }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);showGenieVoiceStage("error",message);toast(message);}
 }
 $("voiceChatButton").addEventListener("click",openDirectVoiceMode);
