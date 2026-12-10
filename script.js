@@ -1056,7 +1056,9 @@ function addUserMessage(value,file=null,mediaUrl=null){
 /* CAM ERA account, profile, friends and private messaging connection. */
 const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
-const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY);
+const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY,{
+ auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce",storage:window.localStorage}
+});
 let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set();
 function updateGenieHeaderAvatar(profile){
  const button=$("profileButton");if(!button)return;
@@ -1300,8 +1302,19 @@ $("emailSignIn").addEventListener("click",async()=>{
  $("authStatus").textContent=error?error.message:"Check your email and open the sign-in link to continue.";
 });
 $("googleSignIn").addEventListener("click",async()=>{
- const {error}=await genieDb.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin + window.location.pathname}});
- if(error)$("authStatus").textContent=error.message;
+ const button=$("googleSignIn"),status=$("authStatus");
+ if(!genieDb){status.textContent="The sign-in service did not load. Refresh this page and try again.";return;}
+ button.disabled=true;button.textContent="Opening Google…";status.textContent="Connecting securely to Google…";
+ try{
+  const redirectTo=window.location.origin+window.location.pathname;
+  const {data,error}=await genieDb.auth.signInWithOAuth({provider:"google",options:{redirectTo,queryParams:{access_type:"offline",prompt:"select_account"}}});
+  if(error)throw error;
+  if(!data?.url)throw new Error("Google did not return a sign-in link. Please try again.");
+  window.location.assign(data.url);
+ }catch(error){
+  status.textContent="Google sign-in failed: "+(error?.message||"Please try again.");
+  button.disabled=false;button.textContent="Continue with Google";
+ }
 });
 async function startGeniePresence(user){
  if(geniePresenceChannel)await genieDb.removeChannel(geniePresenceChannel);
