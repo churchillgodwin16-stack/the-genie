@@ -207,7 +207,7 @@ document.addEventListener("click",event=>{if(!$("attachmentMenu").contains(event
 let genieCameraStream=null,genieCameraRecorder=null,genieCameraChunks=[],genieCameraMode="photo",genieCameraFacing="environment",genieCameraLimit=null,genieCameraDiscardOnStop=false;
 async function openGenieCamera(){
  // Open the voice conversation first. The user chooses separately when to share live camera frames.
- await openDirectVoiceMode({withCamera:false});
+ if(!genieVoiceConnection)await openDirectVoiceMode({withCamera:false});
  const toggle=$("genieVisionToggle");if(toggle){toggle.hidden=false;toggle.textContent=genieVisionStream?"Stop live camera":"Start live camera";}
 }
 async function startGenieCameraStream(){
@@ -743,7 +743,7 @@ async function requestGenieReply(value,file){
 let pendingAiReply=null;
 function setAiReplyTarget(index){const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;pendingAiReply={index,role:item.role,text:item.text||""};const form=$("messageForm"),input=$("messageInput");let preview=form.querySelector(".ai-reply-preview");if(!preview){preview=document.createElement("div");preview.className="ai-reply-preview";form.insertBefore(preview,input);}preview.replaceChildren();const label=document.createElement("span");label.textContent="Replying to "+(item.role==="assistant"?"THE GENIE":"your message");const body=document.createElement("strong");body.textContent=(item.text||"Media message").slice(0,150);const close=document.createElement("button");close.type="button";close.textContent="×";close.onclick=clearAiReplyTarget;preview.append(label,body,close);input.focus();}
 function clearAiReplyTarget(){pendingAiReply=null;document.querySelector("#messageForm .ai-reply-preview")?.remove();}
-function addAiReplyQuote(node,reply){if(!reply)return;const quote=document.createElement("div");quote.className="ai-message-reply-quote";const label=document.createElement("small");label.textContent="Replying to "+(reply.role==="assistant"?"THE GENIE":"your message");const text=document.createElement("strong");text.textContent=String(reply.text||"").slice(0,150);quote.append(label,text);node.append(quote);}
+function addAiReplyQuote(node,reply){if(!reply)return;const quote=document.createElement("div");quote.className="ai-message-reply-quote";const label=document.createElement("small");label.textContent="Replying to "+(reply.role==="assistant"?"THE GENIE":"your message");const text=document.createElement("strong");text.textContent=String(reply.text||"").slice(0,150);quote.append(label,text);node.prepend(quote);}
 function renderAiReactionChips(node,item){if(!Array.isArray(item.reactions)||!item.reactions.length)return;const counts={};item.reactions.forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);const host=document.createElement("div");host.className="ai-message-reactions";Object.entries(counts).forEach(([emoji,count])=>{const chip=document.createElement("span");chip.className="message-reaction-chip";chip.textContent=emoji+" "+count;host.append(chip);});node.append(host);}
 function toggleAiReaction(index,emoji){const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;item.reactions=Array.isArray(item.reactions)?item.reactions:[];const found=item.reactions.findIndex(r=>r.emoji===emoji&&r.user==="me");if(found>=0)item.reactions.splice(found,1);else item.reactions.push({emoji,user:"me"});chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);}
 function addAiMessageActions(node,index,role){
@@ -1268,11 +1268,11 @@ function openMessageReactionPicker(bubble,m,onPick){
 }
 function setDirectReplyTarget(m){
  activeDirectReplyTo={id:m.id,body:m.body||"",sender_id:m.sender_id};
- const form=$("directMessageForm"),input=$("directMessageInput");if(!form||!input)return;
+ const form=$("directChatCompose"),input=$("directMessageInput");if(!form||!input)return;
  let preview=form.querySelector(".message-reply-preview");if(!preview){preview=document.createElement("div");preview.className="message-reply-preview";form.insertBefore(preview,input);}
  preview.replaceChildren();const label=document.createElement("span");label.textContent="Replying to "+(m.sender_id===genieUser.id?"your message":"message");const body=document.createElement("strong");body.textContent=(m.body||"Media message").slice(0,140);const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Cancel reply");close.onclick=clearDirectReplyTarget;preview.append(label,body,close);input.focus();
 }
-function clearDirectReplyTarget(){activeDirectReplyTo=null;document.querySelector("#directMessageForm .message-reply-preview")?.remove();}
+function clearDirectReplyTarget(){activeDirectReplyTo=null;document.querySelector("#directChatCompose .message-reply-preview")?.remove();}
 function refreshMessageReactions(m,bubble){
  genieDb.from("message_reactions").select("emoji").eq("message_id",m.id).then(({data,error})=>{if(error)return;let host=bubble.querySelector(".message-reactions");if(!host){host=document.createElement("div");host.className="message-reactions";bubble.append(host);}host.replaceChildren();const counts={};(data||[]).forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);Object.entries(counts).forEach(([emoji,count])=>{const chip=document.createElement("span");chip.className="message-reaction-chip";chip.textContent=emoji+" "+count;host.append(chip);});if(!host.children.length)host.remove();});
 }
