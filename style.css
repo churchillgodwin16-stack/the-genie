@@ -1093,3 +1093,134 @@ body.theme-light .direct-media-preview{background:#f2f7fd;border-color:#cbd8e7}
 body.theme-light .detail-subcategory-card[style*="background-image"] b,
 body.theme-light .detail-subcategory-card[style*="background-image"] small,
 body.theme-light .detail-subcategory-card[style*="background-image"] .detail-subcategory-action{color:#fff!important}
+
+/* Attachment previews must never cover the message composer or typing field. */
+.composer-dock{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;min-height:58px!important}
+.composer-dock #messageInput{flex:1 1 0!important;min-width:0!important;width:1px!important;min-height:42px!important;max-height:112px!important;position:relative!important;z-index:1!important}
+.composer-dock .inline-media-preview{
+ position:absolute!important;left:8px!important;right:8px!important;bottom:calc(100% + 8px)!important;
+ top:auto!important;width:auto!important;max-width:none!important;max-height:112px!important;height:auto!important;
+ display:flex!important;align-items:center!important;gap:10px!important;padding:7px 10px!important;
+ overflow:hidden!important;border-radius:14px!important;z-index:61!important
+}
+.composer-dock .inline-media-preview[hidden]{display:none!important}
+.composer-dock .inline-media-preview .preview-heading{
+ flex:0 0 auto!important;display:flex!important;flex-direction:column!important;gap:4px!important;
+ align-items:flex-start!important;margin:0!important;font-size:9px!important;letter-spacing:1px!important
+}
+.composer-dock .inline-media-preview #previewContent{
+ flex:1 1 auto!important;min-width:0!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ max-height:92px!important;overflow:hidden!important
+}
+.composer-dock .inline-media-preview .preview-media,
+.composer-dock .inline-media-preview img.preview-media,
+.composer-dock .inline-media-preview video.preview-media{
+ display:block!important;flex:0 0 auto!important;width:auto!important;max-width:min(38vw,132px)!important;
+ height:76px!important;max-height:76px!important;min-height:0!important;object-fit:cover!important;
+ object-position:center!important;margin:0!important;border-radius:9px!important;background:#15243a!important
+}
+.composer-dock .inline-media-preview video.preview-media{width:124px!important;max-width:min(38vw,132px)!important}
+.composer-dock .inline-media-preview .preview-heading .text-button{font-size:12px!important;padding:2px 0!important}
+.direct-chat-page-compose{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:8px!important}
+.direct-chat-page-compose .direct-media-preview{
+ order:0!important;flex:0 0 100%!important;max-width:100%!important;max-height:108px!important;
+ display:flex!important;align-items:center!important;overflow:hidden!important;padding:6px 9px!important
+}
+.direct-chat-page-compose .direct-media-preview[hidden]{display:none!important}
+.direct-chat-page-compose .direct-media-preview-content{display:flex!important;align-items:center!important;gap:9px!important;max-height:94px!important;overflow:hidden!important}
+.direct-chat-page-compose .direct-attachment-preview-media{
+ width:auto!important;max-width:128px!important;height:76px!important;max-height:76px!important;
+ object-fit:cover!important;border-radius:9px!important
+}
+.direct-chat-page-compose .direct-attachment-preview-media[controls]{width:128px!important}
+.direct-chat-page-compose #directMessageInput{flex:1 1 120px!important;min-width:0!important;min-height:42px!important;max-height:110px!important}
+.direct-chat-page-compose #directAttachButton,
+.direct-chat-page-compose button[type="submit"]{flex:0 0 40px!important}
+
+/* A stronger, more mature light theme across all labels and controls. */
+body.theme-light{background:#f2f5f9!important;color:#17263a!important}
+body.theme-light .space-view,
+body.theme-light .messages-view,
+body.theme-light .inbox-view,
+body.theme-light .direct-chat-page,
+body.theme-light .account-view{background:#f2f5f9!important;color:#17263a!important}
+body.theme-light .space-view .subview-heading h2,
+body.theme-light .space-view .space-intro,
+body.theme-light .space-category-card b,
+body.theme-light .space-category-card small,
+body.theme-light .space-detail-hero h3,
+body.theme-light .space-detail-hero p,
+body.theme-light .space-items-heading b,
+body.theme-light .space-items-heading span,
+body.theme-light .space-items .space-item,
+body.theme-light .space-items .space-item p,
+body.theme-light .space-quick-form label,
+body.theme-light .messages-heading h2,
+body.theme-light .messages-list-heading b,
+body.theme-light .messages-search-panel label,
+body.theme-light .messages-tab,
+body.theme-light .new-message-button,
+body.theme-light .inbox-heading h2,
+body.theme-light .notification-item,
+body.theme-light .friend-search-results,
+body.theme-light .empty-note{
+ color:#172b43!important;opacity:1!important;font-weight:700!important
+}
+body.theme-light .space-view .space-intro,
+body.theme-light .space-category-card small,
+body.theme-light .space-detail-hero p,
+body.theme-light .space-items .space-item p,
+body.theme-light .messages-search-panel label,
+body.theme-light .empty-note{color:#3e5068!important;font-size:14px!important;line-height:1.55!important;font-weight:650!important}
+body.theme-light .space-category-card{
+ background:#fff!important;border:1px solid #d5dfeb!important;
+ box-shadow:0 4px 14px rgba(23,48,78,.07)!important
+}
+body.theme-light .space-category-card b{font-size:16px!important;font-weight:850!important}
+body.theme-light .messages-heading,
+body.theme-light .messages-list-heading,
+body.theme-light .messages-tabs,
+body.theme-light .subview-heading,
+body.theme-light .inbox-heading{border-color:#cbd7e5!important}
+body.theme-light .new-message-button{
+ background:#126fe5!important;color:#fff!important;border:1px solid #126fe5!important;
+ font-weight:800!important;box-shadow:0 4px 12px rgba(18,111,229,.22)!important
+}
+body.theme-light .messages-tab{font-size:14px!important;font-weight:800!important;padding:10px 13px!important}
+body.theme-light .messages-tab.is-active{background:#126fe5!important;color:#fff!important;border-color:#126fe5!important}
+body.theme-light .friend-search input,
+body.theme-light .messages-search-panel input,
+body.theme-light .space-quick-form input,
+body.theme-light .space-quick-form textarea{
+ background:#fff!important;color:#17263a!important;border:1px solid #b9c8d9!important;
+ font-size:15px!important;font-weight:650!important
+}
+body.theme-light .friend-search input::placeholder,
+body.theme-light .space-quick-form input::placeholder,
+body.theme-light .space-quick-form textarea::placeholder{color:#65758a!important;opacity:1!important}
+body.theme-light .composer-dock{
+ background:#fff!important;border:1.5px solid #9eb4cc!important;
+ box-shadow:0 8px 28px rgba(19,45,76,.16)!important
+}
+body.theme-light .composer-dock #messageInput{
+ color:#142b45!important;font-size:16px!important;font-weight:650!important
+}
+body.theme-light .composer-dock #messageInput::placeholder{color:#65758a!important;opacity:1!important}
+body.theme-light .composer-dock .composer-icon{color:#145da8!important;background:#edf4fc!important;font-weight:850!important}
+body.theme-light .composer-dock #uploadButton{color:#075fca!important;background:#e6f1ff!important;border:1px solid #c3dcf8!important}
+body.theme-light .composer-dock .send-button{background:#126fe5!important;color:#fff!important;opacity:1!important}
+body.theme-light .composer-dock .inline-media-preview{background:#fff!important;border:1px solid #c8d7e8!important;box-shadow:0 5px 18px rgba(19,45,76,.14)!important}
+body.theme-light .composer-dock .inline-media-preview .preview-heading{color:#334b66!important;font-weight:850!important}
+body.theme-light .direct-chat-page-compose{
+ background:#fff!important;border:1.5px solid #9eb4cc!important;box-shadow:0 8px 24px rgba(19,45,76,.14)!important
+}
+body.theme-light .direct-chat-page-compose textarea{font-size:16px!important;font-weight:650!important;color:#142b45!important}
+body.theme-light .direct-chat-page-compose textarea::placeholder{color:#65758a!important;opacity:1!important}
+body.theme-light .genie-voice-orb-wrap{
+ background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;
+ border-radius:0!important;padding:0!important
+}
+body.theme-light .genie-voice-orb-wrap:before,
+body.theme-light .genie-voice-orb-wrap:after{border:0!important;box-shadow:none!important}
+body.theme-light .genie-voice-orb{border:0!important;box-shadow:0 8px 26px rgba(17,88,160,.2)!important}
+body.theme-light .genie-voice-halo{border:0!important;box-shadow:none!important;background:transparent!important}
