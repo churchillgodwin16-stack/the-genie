@@ -199,7 +199,11 @@ let savedTheme=null;try{savedTheme=localStorage.getItem("genie-theme")}catch(e){
 applyTheme(savedTheme||(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
 themeButton.addEventListener("click",()=>{const next=document.body.classList.contains("theme-light")?"dark":"light";applyTheme(next);try{localStorage.setItem("genie-theme",next)}catch(e){}});
 let selectedMediaFile=null;let selectedMediaUrl=null;const sentMediaFiles=new WeakMap();
-$("uploadButton").addEventListener("click",()=>$("mediaInput").click());
+$("uploadButton").addEventListener("click",()=>{$("attachmentMenu").hidden=!$("attachmentMenu").hidden;});
+$("attachLibraryButton").addEventListener("click",()=>{$("attachmentMenu").hidden=true;$("mediaInput").click();});
+$("attachPhotoButton").addEventListener("click",()=>{$("attachmentMenu").hidden=true;$("cameraInput").accept="image/*";$("cameraInput").setAttribute("capture","environment");$("cameraInput").click();});
+$("attachVideoButton").addEventListener("click",()=>{$("attachmentMenu").hidden=true;$("cameraInput").accept="video/*";$("cameraInput").setAttribute("capture","environment");$("cameraInput").click();});
+document.addEventListener("click",event=>{if(!$("attachmentMenu").contains(event.target)&&event.target!==$("uploadButton"))$("attachmentMenu").hidden=true;});
 let genieCameraStream=null,genieCameraRecorder=null,genieCameraChunks=[],genieCameraMode="photo",genieCameraFacing="environment",genieCameraLimit=null,genieCameraDiscardOnStop=false;
 async function openGenieCamera(){
  // The Genie camera is a live seeing-and-speaking session, never a capture screen.
