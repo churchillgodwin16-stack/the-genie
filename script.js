@@ -206,8 +206,9 @@ $("attachVideoButton").addEventListener("click",()=>{$("attachmentMenu").hidden=
 document.addEventListener("click",event=>{if(!$("attachmentMenu").contains(event.target)&&event.target!==$("uploadButton"))$("attachmentMenu").hidden=true;});
 let genieCameraStream=null,genieCameraRecorder=null,genieCameraChunks=[],genieCameraMode="photo",genieCameraFacing="environment",genieCameraLimit=null,genieCameraDiscardOnStop=false;
 async function openGenieCamera(){
- // The Genie camera is a live seeing-and-speaking session, never a capture screen.
- await openDirectVoiceMode({withCamera:true});
+ // Open the voice conversation first. The user chooses separately when to share live camera frames.
+ await openDirectVoiceMode({withCamera:false});
+ const toggle=$("genieVisionToggle");if(toggle){toggle.hidden=false;toggle.textContent=genieVisionStream?"Stop live camera":"Start live camera";}
 }
 async function startGenieCameraStream(){
  if(genieCameraStream)genieCameraStream.getTracks().forEach(track=>track.stop());
@@ -509,7 +510,7 @@ async function openDirectVoiceMode(options={}){
       if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";showGenieVoiceStage("error",message);toast(message);}
     });
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-    const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls?model=gpt-realtime-2.1",{method:"POST",headers:{"Authorization":"Bearer "+tokenData.client_secret,"Content-Type":"application/sdp"},body:offer.sdp});
+    const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls",{method:"POST",headers:{"Authorization":"Bearer "+tokenData.client_secret,"Content-Type":"application/sdp"},body:offer.sdp});
     if(!sdpResponse.ok){const detail=await sdpResponse.text();throw new Error("Voice connection ("+sdpResponse.status+"): "+detail.slice(0,240));}
     const answer=await sdpResponse.text();await pc.setRemoteDescription({type:"answer",sdp:answer});
     await configureGenieRealtimeSession();
@@ -611,7 +612,7 @@ async function extractVideoFrames(file,maxFrames=8){
   return frames;
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
-$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();await requestGenieReply(value,file);});
+$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();await requestGenieReply(value,file);});
 async function renderPendingSpaceAction(action){
  const kinds=["people","family","children","documents","stories","memories","personal","other"];
  const titles={people:"People & contacts",family:"My family",children:"My children",documents:"Documents",stories:"My stories",memories:"Memories",personal:"About me",other:"Everything else"};
@@ -723,7 +724,7 @@ async function requestGenieReply(value,file){
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your THE GENIE account first.");
   const category=chat.category&&categories[chat.category];
   const categoryInstruction=chat.category==="space"?"You are THE GENIE assisting with the user’s private My Space area: "+(chat.topic||"personal information")+". Treat this category as context, never as a restriction on your capabilities. You remain the same full-capability Genie. Be a natural, patient conversational organiser: do not require a completed form or all details at once. For People & contacts, when the user starts with a name, phone number or a request to save a contact, ask for whichever of the person’s name, phone number and relationship/context is missing, one question at a time; do not invent a number or person. For My family, ask the person’s name and how they are related if either is missing. For My children, ask the child’s name and the detail the user wants to organise. For Documents, ask what document it is and what detail they want kept. For Stories, invite them to tell the story in their own words. For Memories, if they say they want to remember something that happened today, treat that as their intention and ask what happened or what date they want recorded; do not assume a date or event. For About me and Everything else, ask a simple follow-up to understand what they want kept. When enough information is supplied, offer to save it privately using the confirmation action; never claim it is saved before confirmation. Never expose private space content to another person.":category?"You are THE GENIE working with the user’s selected context: "+category.title+". The selected topic is "+(chat.topic||"general exploration")+". This category is a starting point, not a capability boundary. Remain fully capable across every feature actually available in the app, including typed conversation, image understanding, camera photos, voice input, calculations, writing, and other supported tasks. Follow the user’s actual request even when it crosses categories. If an image is shared, inspect it; explain clearly; show calculations when relevant. Never claim to see a live camera feed unless one is actually supplied.":"";
-  const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:m.text||""})).filter(m=>m.content)];
+  const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"THE GENIE":"the user")+": "+m.replyTo.text+"]":"",m.text||"",Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&file.type.startsWith("image/")){
    if(file.size>5*1024*1024)throw new Error("Please use an image smaller than 5 MB for now.");
@@ -739,12 +740,33 @@ async function requestGenieReply(value,file){
   pending.remove();if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
+let pendingAiReply=null;
+function setAiReplyTarget(index){const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;pendingAiReply={index,role:item.role,text:item.text||""};const form=$("messageForm"),input=$("messageInput");let preview=form.querySelector(".ai-reply-preview");if(!preview){preview=document.createElement("div");preview.className="ai-reply-preview";form.insertBefore(preview,input);}preview.replaceChildren();const label=document.createElement("span");label.textContent="Replying to "+(item.role==="assistant"?"THE GENIE":"your message");const body=document.createElement("strong");body.textContent=(item.text||"Media message").slice(0,150);const close=document.createElement("button");close.type="button";close.textContent="×";close.onclick=clearAiReplyTarget;preview.append(label,body,close);input.focus();}
+function clearAiReplyTarget(){pendingAiReply=null;document.querySelector("#messageForm .ai-reply-preview")?.remove();}
+function addAiReplyQuote(node,reply){if(!reply)return;const quote=document.createElement("div");quote.className="ai-message-reply-quote";const label=document.createElement("small");label.textContent="Replying to "+(reply.role==="assistant"?"THE GENIE":"your message");const text=document.createElement("strong");text.textContent=String(reply.text||"").slice(0,150);quote.append(label,text);node.append(quote);}
+function renderAiReactionChips(node,item){if(!Array.isArray(item.reactions)||!item.reactions.length)return;const counts={};item.reactions.forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);const host=document.createElement("div");host.className="ai-message-reactions";Object.entries(counts).forEach(([emoji,count])=>{const chip=document.createElement("span");chip.className="message-reaction-chip";chip.textContent=emoji+" "+count;host.append(chip);});node.append(host);}
+function toggleAiReaction(index,emoji){const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;item.reactions=Array.isArray(item.reactions)?item.reactions:[];const found=item.reactions.findIndex(r=>r.emoji===emoji&&r.user==="me");if(found>=0)item.reactions.splice(found,1);else item.reactions.push({emoji,user:"me"});chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);}
 function addAiMessageActions(node,index,role){
- const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(item?.pinned)node.classList.add("message-pinned");
- const actions=document.createElement("div");actions.className="message-actions";
- if(role==="user"){const edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.onclick=()=>{const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;const revised=prompt("Edit your message",item.text||"");if(revised===null)return;if(!revised.trim()){toast("A message cannot be empty.");return;}item.text=revised.trim();chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);};actions.append(edit);}
- const pin=document.createElement("button");pin.type="button";pin.textContent=item?.pinned?"Unpin":"Pin";pin.onclick=()=>{const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;item.pinned=!item.pinned;chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);toast(item.pinned?"Message pinned in this conversation.":"Message unpinned.");};actions.append(pin);
- const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.onclick=()=>{const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat||!confirm("Delete this message from your conversation?"))return;chat.messages.splice(index,1);chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);};actions.append(remove);node.append(actions);
+ const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;
+ if(item.pinned)node.classList.add("message-pinned");
+ addAiReplyQuote(node,item.replyTo);renderAiReactionChips(node,item);
+ let timer=null,lastTap=0;const clear=()=>{if(timer)clearTimeout(timer);timer=null;};
+ node.addEventListener("pointerdown",e=>{if(e.target.closest("button,video,audio"))return;clear();timer=setTimeout(()=>{timer=null;showAiMessageActions(node,index,role);},520);});
+ ["pointerup","pointercancel","pointerleave"].forEach(n=>node.addEventListener(n,clear));
+ node.addEventListener("contextmenu",e=>{e.preventDefault();showAiMessageActions(node,index,role);});
+ node.addEventListener("click",e=>{if(e.target.closest(".ai-message-action-menu,.message-reaction-picker"))return;const now=Date.now();if(now-lastTap<340){lastTap=0;toggleAiReaction(index,"❤️");}else lastTap=now;});
+}
+function showAiMessageActions(node,index,role){
+ const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;
+ let menu=node.querySelector(".ai-message-action-menu");if(!menu){menu=document.createElement("div");menu.className="ai-message-action-menu";
+ const add=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=e=>{e.stopPropagation();menu.classList.remove("is-open");fn();};menu.append(b);};
+ add("Reply",()=>setAiReplyTarget(index));
+ add("React",()=>openMessageReactionPicker(node,item,emoji=>toggleAiReaction(index,emoji)));
+ if(role==="user")add("Edit",()=>{const revised=prompt("Edit your message",item.text||"");if(revised===null||!revised.trim())return;item.text=revised.trim();chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);});
+ add(item.pinned?"Unpin":"Pin",()=>{item.pinned=!item.pinned;chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);});
+ add("Delete",()=>{if(!confirm("Delete this message from your conversation?"))return;chat.messages.splice(index,1);chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);});
+ node.append(menu);}
+ document.querySelectorAll(".ai-message-action-menu.is-open").forEach(m=>{if(m!==menu)m.classList.remove("is-open");});menu.classList.add("is-open");
 }
 function appendGenieReply(reply){
  const p=document.createElement("p");p.className="genie-message message-entry";p.textContent="✦ "+reply;
@@ -755,7 +777,7 @@ function addUserMessage(value,file=null,mediaUrl=null){
  const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);} $("conversationMessages").append(msg);
  let chat=chatHistory.find(c=>c.id===activeChatId);
  if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
- chat.messages.push({role:"user",text:value});addAiMessageActions(msg,chat.messages.length-1,"user");
+ const replyTo=pendingAiReply?{role:pendingAiReply.role,text:pendingAiReply.text}:null;chat.messages.push({role:"user",text:value,replyTo});addAiMessageActions(msg,chat.messages.length-1,"user");
  if(chat.title==="New conversation")chat.title=value.length>48?value.slice(0,48)+"…":value;
  chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();
  requestAnimationFrame(()=>{$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight});
@@ -766,7 +788,7 @@ function addUserMessage(value,file=null,mediaUrl=null){
 const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY);
-let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set();
+let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set();
 function updateGenieHeaderAvatar(profile){
  const button=$("profileButton");if(!button)return;
  button.replaceChildren();
@@ -1206,8 +1228,8 @@ async function openDirectChat(conversationId,person){
   try{
    const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");
    const optimisticId="pending-"+Date.now();appendDirectMessage({id:optimisticId,sender_id:genieUser.id,body});
-    input.value="";input.style.height="44px";activeDirectUpload=null;media.value="";
-    const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body}).select().single();
+    input.value="";input.style.height="44px";activeDirectUpload=null;media.value="";clearDirectReplyTarget();
+    const replySnapshot=activeDirectReplyTo;const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body,reply_to_message_id:replySnapshot?.id||null,reply_to_body:replySnapshot?.body||null}).select().single();
     if(error){$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();throw error;}
     $("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();appendDirectMessage(data,[]);
     ensureFirstMessageFriendRequest(activeDirectFriend).catch(e=>console.warn("Friend request follow-up:",e));
@@ -1217,7 +1239,7 @@ async function openDirectChat(conversationId,person){
   }catch(error){toast("Message could not be sent: "+(error.message||"Please try again."));}
   finally{send.disabled=false;}
  };
- const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at,edited_at,deleted_at,pinned_at").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
+ const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at,edited_at,deleted_at,pinned_at,reply_to_message_id,reply_to_body").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
  if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Message history could not load: "+error.message+" You can still send a message.";panel.append(note);}
  else {
   const messageRows=items||[];
@@ -1238,23 +1260,59 @@ async function openDirectChat(conversationId,person){
  input.focus({preventScroll:true});
 }
 $("directChatBack").addEventListener("click",()=>{if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;$("directChatView").hidden=true;openMessagesView();});
+function openMessageReactionPicker(bubble,m,onPick){
+ let picker=bubble.querySelector(".message-reaction-picker");if(picker){picker.remove();return;}
+ picker=document.createElement("div");picker.className="message-reaction-picker";
+ ["❤️","😂","😮","😢","👏","👍"].forEach(emoji=>{const b=document.createElement("button");b.type="button";b.textContent=emoji;b.setAttribute("aria-label","React "+emoji);b.onclick=e=>{e.stopPropagation();picker.remove();onPick(emoji);};picker.append(b);});
+ bubble.append(picker);
+}
+function setDirectReplyTarget(m){
+ activeDirectReplyTo={id:m.id,body:m.body||"",sender_id:m.sender_id};
+ const form=$("directMessageForm"),input=$("directMessageInput");if(!form||!input)return;
+ let preview=form.querySelector(".message-reply-preview");if(!preview){preview=document.createElement("div");preview.className="message-reply-preview";form.insertBefore(preview,input);}
+ preview.replaceChildren();const label=document.createElement("span");label.textContent="Replying to "+(m.sender_id===genieUser.id?"your message":"message");const body=document.createElement("strong");body.textContent=(m.body||"Media message").slice(0,140);const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Cancel reply");close.onclick=clearDirectReplyTarget;preview.append(label,body,close);input.focus();
+}
+function clearDirectReplyTarget(){activeDirectReplyTo=null;document.querySelector("#directMessageForm .message-reply-preview")?.remove();}
 function refreshMessageReactions(m,bubble){
  genieDb.from("message_reactions").select("emoji").eq("message_id",m.id).then(({data,error})=>{if(error)return;let host=bubble.querySelector(".message-reactions");if(!host){host=document.createElement("div");host.className="message-reactions";bubble.append(host);}host.replaceChildren();const counts={};(data||[]).forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);Object.entries(counts).forEach(([emoji,count])=>{const chip=document.createElement("span");chip.className="message-reaction-chip";chip.textContent=emoji+" "+count;host.append(chip);});if(!host.children.length)host.remove();});
 }
-async function toggleDirectMessageHeart(m,bubble){if(!m?.id||String(m.id).startsWith("pending-"))return;const {data:existing,error}=await genieDb.from("message_reactions").select("id").eq("message_id",m.id).eq("user_id",genieUser.id).eq("emoji","❤️").maybeSingle();if(error)return toast("Reactions are not available right now.");const result=existing?await genieDb.from("message_reactions").delete().eq("id",existing.id):await genieDb.from("message_reactions").insert({message_id:m.id,user_id:genieUser.id,emoji:"❤️"});if(result.error&&result.error.code!=="23505")return toast("Could not update reaction.");refreshMessageReactions(m,bubble);}
+async function toggleDirectMessageReaction(m,bubble,emoji){
+ if(!m?.id||String(m.id).startsWith("pending-"))return;
+ const {data:existing,error}=await genieDb.from("message_reactions").select("id").eq("message_id",m.id).eq("user_id",genieUser.id).eq("emoji",emoji).maybeSingle();
+ if(error)return toast("Reactions are not available right now.");
+ const result=existing?await genieDb.from("message_reactions").delete().eq("id",existing.id):await genieDb.from("message_reactions").insert({message_id:m.id,user_id:genieUser.id,emoji});
+ if(result.error&&result.error.code!=="23505")return toast("Could not update reaction.");
+ refreshMessageReactions(m,bubble);
+}
 function showDirectMessageActions(bubble,m){
- if(m.sender_id!==genieUser.id||String(m.id).startsWith("pending-"))return;let menu=bubble.querySelector(".message-action-menu");
- if(!menu){menu=document.createElement("div");menu.className="message-action-menu";const add=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=async e=>{e.stopPropagation();menu.classList.remove("is-open");await fn(b);};menu.append(b);};
- const body=bubble.querySelector(".chat-message-text");
- add("Edit",async b=>{const v=prompt("Edit your message",m.body||"");if(v===null||!v.trim())return;b.disabled=true;const {error}=await genieDb.from("messages").update({body:v.trim(),edited_at:new Date().toISOString()}).eq("id",m.id).eq("sender_id",genieUser.id);b.disabled=false;if(error)return toast("Could not edit message: "+error.message);body.textContent=v.trim();m.body=v.trim();});
- add(m.pinned_at?"Unpin":"Pin",async b=>{const next=m.pinned_at?null:new Date().toISOString();b.disabled=true;const {error}=await genieDb.from("messages").update({pinned_at:next}).eq("id",m.id).eq("sender_id",genieUser.id);b.disabled=false;if(error)return toast("Could not change pin.");m.pinned_at=next;bubble.classList.toggle("message-pinned",!!next);});
- add("Delete",async b=>{if(!confirm("Delete this message?"))return;b.disabled=true;const {error}=await genieDb.from("messages").update({deleted_at:new Date().toISOString()}).eq("id",m.id).eq("sender_id",genieUser.id);if(error){b.disabled=false;return toast("Could not delete message.");}bubble.remove();});bubble.append(menu);}
+ let menu=bubble.querySelector(".message-action-menu");
+ if(!menu){menu=document.createElement("div");menu.className="message-action-menu";
+  const add=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=async e=>{e.stopPropagation();menu.classList.remove("is-open");await fn(b);};menu.append(b);};
+  add("Reply",()=>setDirectReplyTarget(m));
+  add("React",()=>openMessageReactionPicker(bubble,m,emoji=>toggleDirectMessageReaction(m,bubble,emoji)));
+  if(m.sender_id===genieUser.id&&!String(m.id).startsWith("pending-")){
+   const body=bubble.querySelector(".chat-message-text");
+   add("Edit",async b=>{const v=prompt("Edit your message",m.body||"");if(v===null||!v.trim())return;b.disabled=true;const {error}=await genieDb.from("messages").update({body:v.trim(),edited_at:new Date().toISOString()}).eq("id",m.id).eq("sender_id",genieUser.id);b.disabled=false;if(error)return toast("Could not edit message: "+error.message);body.textContent=v.trim();m.body=v.trim();});
+   add(m.pinned_at?"Unpin":"Pin",async b=>{const next=m.pinned_at?null:new Date().toISOString();b.disabled=true;const {error}=await genieDb.from("messages").update({pinned_at:next}).eq("id",m.id).eq("sender_id",genieUser.id);b.disabled=false;if(error)return toast("Could not change pin.");m.pinned_at=next;bubble.classList.toggle("message-pinned",!!next);});
+   add("Delete",async b=>{if(!confirm("Delete this message?"))return;b.disabled=true;const {error}=await genieDb.from("messages").update({deleted_at:new Date().toISOString()}).eq("id",m.id).eq("sender_id",genieUser.id);if(error){b.disabled=false;return toast("Could not delete message.");}bubble.remove();});
+  }
+  bubble.append(menu);
+ }
  document.querySelectorAll(".message-action-menu.is-open").forEach(openMenu=>{if(openMenu!==menu)openMenu.classList.remove("is-open");});menu.classList.add("is-open");
 }
 function appendDirectMessage(m,attachments=[]){
  const host=$("directMessages");if(!host)return;let bubble=host.querySelector('[data-message-id="'+m.id+'"]');
- if(!bubble){bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;const body=document.createElement("div");body.className="chat-message-text";body.textContent=m.body||"";bubble.append(body);if(m.pinned_at)bubble.classList.add("message-pinned");
- let timer=null,lastTap=0;const clear=()=>{if(timer)clearTimeout(timer);timer=null;};bubble.addEventListener("pointerdown",e=>{if(e.target.closest("button,video,audio"))return;clear();timer=setTimeout(()=>{timer=null;showDirectMessageActions(bubble,m);},520);});["pointerup","pointercancel","pointerleave"].forEach(n=>bubble.addEventListener(n,clear));bubble.addEventListener("contextmenu",e=>{if(m.sender_id===genieUser.id){e.preventDefault();showDirectMessageActions(bubble,m);}});bubble.addEventListener("click",e=>{if(e.target.closest(".message-action-menu"))return;const now=Date.now();if(now-lastTap<340){lastTap=0;toggleDirectMessageHeart(m,bubble);}else lastTap=now;});host.append(bubble);host.scrollTop=host.scrollHeight;refreshMessageReactions(m,bubble);}
+ if(!bubble){bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;
+  if(m.pinned_at)bubble.classList.add("message-pinned");
+  if(m.reply_to_body){const quote=document.createElement("div");quote.className="chat-reply-quote";const q=document.createElement("small");q.textContent="Replying to";const t=document.createElement("strong");t.textContent=m.reply_to_body.slice(0,160);quote.append(q,t);bubble.append(quote);}
+  const body=document.createElement("div");body.className="chat-message-text";body.textContent=m.body||"";bubble.append(body);
+  let timer=null,lastTap=0;const clear=()=>{if(timer)clearTimeout(timer);timer=null;};
+  bubble.addEventListener("pointerdown",e=>{if(e.target.closest("button,video,audio"))return;clear();timer=setTimeout(()=>{timer=null;showDirectMessageActions(bubble,m);},520);});
+  ["pointerup","pointercancel","pointerleave"].forEach(n=>bubble.addEventListener(n,clear));
+  bubble.addEventListener("contextmenu",e=>{e.preventDefault();showDirectMessageActions(bubble,m);});
+  bubble.addEventListener("click",e=>{if(e.target.closest(".message-action-menu,.message-reaction-picker"))return;const now=Date.now();if(now-lastTap<340){lastTap=0;toggleDirectMessageReaction(m,bubble,"❤️");}else lastTap=now;});
+  host.append(bubble);host.scrollTop=host.scrollHeight;refreshMessageReactions(m,bubble);
+ }
  if(attachments.length){let wrap=bubble.querySelector(".message-attachments");if(!wrap){wrap=document.createElement("div");wrap.className="message-attachments";bubble.append(wrap);}attachments.forEach(att=>{if(wrap.querySelector('[data-attachment-id="'+att.id+'"]'))return;const item=document.createElement("div");item.className="message-attachment-item";item.dataset.attachmentId=att.id;const media=document.createElement(att.media_type==="video"?"video":"img");media.src=att.url;media.className="chat-attachment";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";media.muted=true;media.crossOrigin="anonymous";applyVideoPoster(media,att.url);}else media.alt=att.file_name||"Shared photo";item.append(media);const ask=document.createElement("button");ask.type="button";ask.className="ask-genie-forward";ask.textContent="Ask Genie to analyse";ask.onclick=async()=>{try{const res=await fetch(att.url),blob=await res.blob();selectedMediaFile=new File([blob],att.file_name||"shared-media",{type:blob.type||att.mime_type});selectedMediaUrl=URL.createObjectURL(selectedMediaFile);const preview=document.createElement(selectedMediaFile.type.startsWith("video/")?"video":"img");preview.src=selectedMediaUrl;preview.className="preview-media";if(preview.tagName==="VIDEO"){preview.controls=true;preview.playsInline=true;preview.muted=true;applyVideoPoster(preview,selectedMediaUrl);} $("previewContent").replaceChildren(preview);$("inlineMediaPreview").hidden=false;openConversation();$("messageInput").value="Please analyse this item that was shared with me. Tell me what you observe.";resizeDraft();updateComposerState();}catch(e){toast("Could not forward this attachment to Genie.");}};item.append(ask);wrap.append(item);});}
 }
 async function ensureFirstMessageFriendRequest(person){
