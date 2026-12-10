@@ -1491,3 +1491,20 @@ body{background:radial-gradient(ellipse at 50% 0%,#10243a 0%,#070d16 42%,#05080e
 @media(prefers-reduced-motion:no-preference){.category-card{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease!important}.category-card:active{transform:scale(.994)!important}}
 .auth-google{background:linear-gradient(110deg,#fff,#eaf4ff)!important;color:#15283d!important;border:1px solid #b8d8f5!important;box-shadow:0 5px 18px rgba(47,143,222,.18)!important;font-weight:800!important}
 .auth-google:disabled{opacity:.7!important}
+
+/* User-approved CAM ERA appearance: pure black reading surfaces, no blue panels. */
+html,body,body:not(.theme-light){background:#000!important;color:#f5f5f5!important}
+.topbar,body:not(.theme-light) .topbar,body:not(.theme-light) .conversation-top{background:#000!important;border-color:#242424!important;box-shadow:none!important}
+.category-section,.detail-view,.conversation-section,.space-view,.messages-view,.account-view,.inbox-view,.direct-chat-page{background:#000!important}
+.category-card,.category-card.featured,.space-category-card,.detail-subcategory-card,.prompt-item,.space-category-detail,.space-quick-form,.profile-card,.messages-content,.messages-search-panel,.messages-conversation-list,.category-saved,.category-saved-list,.space-items,.history-page,.history-drawer,.history-item,.detail-subcategory-grid{background:#090909!important;background-image:none!important;color:#f5f5f5!important;border-color:#292929!important;box-shadow:none!important}
+.category-card:after{display:none!important}
+.category-copy>b,.space-category-card>b,.detail-view h2,.detail-view h3,.conversation-top h2,.space-view h2,.space-category-detail h3,.messages-view h2,.account-view h2{color:#f5f5f5!important;text-shadow:none!important}
+.category-copy>span,.space-category-card>small,.detail-view>p,.space-intro,.space-category-detail p,.hero-copy,.privacy-note,.preview-note{color:#bdbdbd!important}
+.conversation-messages p,.conversation-messages .genie-message,.conversation-messages .user-message{background:transparent!important;background-image:none!important;color:#f5f5f5!important;border:0!important;box-shadow:none!important}
+body:not(.theme-light) .genie-message,body:not(.theme-light) .user-message,body:not(.theme-light) .prompt-item{background:#090909!important;color:#f5f5f5!important}
+.composer-dock,.global-preview,.preview-area,.toast{background:#090909!important;color:#f5f5f5!important;border-color:#333!important;box-shadow:none!important}
+.composer-icon,.back-button,.text-button,.history-button{color:#eee!important}
+.primary-button,.send-button,.composer-dock.has-text .send-button{background:#eee!important;color:#111!important;box-shadow:none!important}
+.category-card:hover,.category-card:focus-visible,.space-category-card:hover{background:#111!important;border-color:#555!important;box-shadow:none!important}
+body.theme-light{background:#000!important;color:#f5f5f5!important;color-scheme:dark!important}
+body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .category-card,body.theme-light .space-category-card,body.theme-light .prompt-item,body.theme-light .composer-dock,body.theme-light .genie-message,body.theme-light .user-message{background:#090909!important;color:#f5f5f5!important;border-color:#292929!important}
