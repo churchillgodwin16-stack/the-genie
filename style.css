@@ -1305,3 +1305,14 @@ body.theme-light .space-conversation-items .space-item p{color:#263f5c}
 
 /* AI conversation Library media previews */
 .history-image-item .library-media-preview{display:block;width:100%;max-height:210px;object-fit:contain;border-radius:8px;background:#080808}
+
+/* PDF and Word attachment cards */
+.document-preview-card,.sent-document-card{display:flex;align-items:center;gap:12px;max-width:100%;padding:12px 14px;border:1px solid #70baff55;border-radius:12px;background:#0c2340;color:#eaf5ff;overflow-wrap:anywhere}
+.document-file-icon{display:inline-flex;flex:0 0 48px;width:48px;height:54px;align-items:center;justify-content:center;border-radius:9px;background:linear-gradient(145deg,#287bc0,#174b7b);color:#fff;font-size:12px;font-weight:900;letter-spacing:.5px}
+.document-preview-card>div,.library-document-details{display:flex;min-width:0;flex-direction:column;gap:5px;text-align:left}
+.document-preview-card strong,.sent-document-card strong,.library-document-details strong{font-size:13px;overflow-wrap:anywhere}
+.document-preview-card small,.library-document-details small{font-size:11px;color:#9db5d0}
+.sent-document-card{width:min(100%,310px);margin:8px 0}
+.history-image-item:has(.library-document-icon){display:flex;flex-direction:row;align-items:center;text-decoration:none;min-height:78px}
+.library-document-icon{flex-basis:46px;width:46px;height:50px}
+body.theme-light .document-preview-card,body.theme-light .sent-document-card{background:#f2f7fc;color:#1c3550;border-color:#b8cfe5}
