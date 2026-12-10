@@ -1177,7 +1177,7 @@ async function loadNotifications(){
  if(!host.children.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="You're all caught up. New friend requests and messages will appear here.";host.append(empty);}
 }
 async function openDirectChat(conversationId,person){
- activeDirectConversationId=conversationId;activeDirectFriend=person;
+ activeDirectConversationId=conversationId;activeDirectFriend=person;clearDirectReplyTarget();
  const page=$("directChatView"),panel=$("directMessages"),compose=$("directChatCompose");
  if(!page||!panel||!compose)throw new Error("Private chat page could not be found.");
  $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("messagesView").hidden=true;
@@ -1293,6 +1293,7 @@ async function toggleDirectMessagePin(m,bubble){
  const pin=bubble.querySelector(".message-action-menu [data-pin-action]");if(pin)pin.textContent=m.is_pinned?"Unpin":"Pin";
 }
 function showDirectMessageActions(bubble,m){
+ if(String(m.id).startsWith("pending-"))return;
  let menu=bubble.querySelector(".message-action-menu");
  if(!menu){menu=document.createElement("div");menu.className="message-action-menu";
   const add=(label,fn,attrs={})=>{const b=document.createElement("button");b.type="button";b.textContent=label;Object.entries(attrs).forEach(([k,v])=>b.setAttribute(k,v));b.onclick=async e=>{e.stopPropagation();menu.classList.remove("is-open");await fn(b);};menu.append(b);return b;};
