@@ -204,7 +204,7 @@ function normalizeChatMediaFile(file){
  const name=String(file.name||"").toLowerCase(),type=String(file.type||"").toLowerCase();
  if(type.startsWith("image/")||type.startsWith("video/"))return file;
  const ext=name.includes(".")?name.split(".").pop():"";
- const mime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",heic:"image/heic",heif:"image/heif",avif:"image/avif",mp4:"video/mp4",m4v:"video/mp4",mov:"video/quicktime",webm:"video/webm",3gp:"video/3gpp",mkv:"video/x-matroska"}[ext];
+ const mime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",heic:"image/heic",heif:"image/heif",avif:"image/avif",mp4:"video/mp4",m4v:"video/mp4",mov:"video/quicktime",webm:"video/webm","3gp":"video/3gpp",mkv:"video/x-matroska"}[ext];
  return mime?new File([file],file.name||("attachment."+ext),{type:mime,lastModified:file.lastModified||Date.now()}):file;
 }
 function openGenieMediaPicker(){
