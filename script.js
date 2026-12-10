@@ -199,8 +199,22 @@ let savedTheme=null;try{savedTheme=localStorage.getItem("genie-theme")}catch(e){
 applyTheme(savedTheme||(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
 themeButton.addEventListener("click",()=>{const next=document.body.classList.contains("theme-light")?"dark":"light";applyTheme(next);try{localStorage.setItem("genie-theme",next)}catch(e){}});
 let selectedMediaFile=null;let selectedMediaUrl=null;const sentMediaFiles=new WeakMap();
+function normalizeChatMediaFile(file){
+ if(!file)return null;
+ const name=String(file.name||"").toLowerCase(),type=String(file.type||"").toLowerCase();
+ if(type.startsWith("image/")||type.startsWith("video/"))return file;
+ const ext=name.includes(".")?name.split(".").pop():"";
+ const mime={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",heic:"image/heic",heif:"image/heif",avif:"image/avif",mp4:"video/mp4",m4v:"video/mp4",mov:"video/quicktime",webm:"video/webm",3gp:"video/3gpp",mkv:"video/x-matroska"}[ext];
+ return mime?new File([file],file.name||("attachment."+ext),{type:mime,lastModified:file.lastModified||Date.now()}):file;
+}
+function openGenieMediaPicker(){
+ const input=$("mediaInput");input.value="";input.accept="image/*,video/*";
+ $("attachmentMenu").hidden=true;
+ try{if(typeof input.showPicker==="function")input.showPicker();else input.click();}
+ catch(error){input.click();}
+}
 $("uploadButton").addEventListener("click",()=>{$("attachmentMenu").hidden=!$("attachmentMenu").hidden;});
-$("attachLibraryButton").addEventListener("click",()=>{$("attachmentMenu").hidden=true;$("mediaInput").click();});
+$("attachLibraryButton").addEventListener("click",openGenieMediaPicker);
 $("attachPhotoButton").addEventListener("click",()=>{$("attachmentMenu").hidden=true;$("cameraInput").accept="image/*";$("cameraInput").setAttribute("capture","environment");$("cameraInput").click();});
 $("attachVideoButton").addEventListener("click",()=>{$("attachmentMenu").hidden=true;$("cameraInput").accept="video/*";$("cameraInput").setAttribute("capture","environment");$("cameraInput").click();});
 document.addEventListener("click",event=>{if(!$("attachmentMenu").contains(event.target)&&event.target!==$("uploadButton"))$("attachmentMenu").hidden=true;});
@@ -259,7 +273,26 @@ $("cameraCaptureButton").addEventListener("click",()=>genieCameraMode==="photo"?
 $("cameraCloseButton").addEventListener("click",()=>closeGenieCamera(true));
 $("cameraFlipButton").addEventListener("click",async()=>{const old=genieCameraFacing;genieCameraFacing=old==="environment"?"user":"environment";try{await startGenieCameraStream();}catch(e){genieCameraFacing=old;toast("Could not switch camera.");}});
 
-$("mediaInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){toast("Choose an image or video.");return}selectedMediaFile=file;if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);selectedMediaUrl=URL.createObjectURL(file);const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.alt="Selected attachment preview";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl)}media.src=selectedMediaUrl;media.className="preview-media";media.addEventListener("click",()=>openMediaViewer(media));$("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;updateComposerState();toast("Attachment ready. Add a message or tap send.");});
+function showGenieAttachmentPreview(file){
+ const normalized=normalizeChatMediaFile(file);if(!normalized)return;
+ const isImage=normalized.type.startsWith("image/"),isVideo=normalized.type.startsWith("video/");
+ if(!isImage&&!isVideo){toast("This file type is not supported. Choose a photo or video.");return;}
+ selectedMediaFile=normalized;
+ if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);
+ selectedMediaUrl=URL.createObjectURL(normalized);
+ const media=document.createElement(isImage?"img":"video");media.alt="Selected attachment preview";media.src=selectedMediaUrl;media.className="preview-media";
+ if(isVideo){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl);}
+ media.addEventListener("click",()=>openMediaViewer(media));
+ $("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;
+ $("messageInput").placeholder=isVideo?"Add a message about this video…":"Ask Genie about this photo…";
+ updateComposerState();toast("Attachment ready. Review it, then tap send.");
+}
+$("mediaInput").addEventListener("change",e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ showGenieAttachmentPreview(file);
+ // Reset after capturing the File so selecting the same photo again still fires change.
+ e.target.value="";
+});
 $("clearPreview").addEventListener("click",()=>{document.body.classList.remove("camera-open");selectedMediaFile=null;selectedMediaUrl=null;$("messageInput").placeholder="Ask anything…";$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";updateComposerState()});
 
 $("cameraInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;prepareCameraAttachment(file);openConversation();e.target.value="";});
@@ -746,15 +779,26 @@ function clearAiReplyTarget(){pendingAiReply=null;document.querySelector("#messa
 function addAiReplyQuote(node,reply){if(!reply)return;const quote=document.createElement("div");quote.className="ai-message-reply-quote";const label=document.createElement("small");label.textContent="Replying to "+(reply.role==="assistant"?"THE GENIE":"your message");const text=document.createElement("strong");text.textContent=String(reply.text||"").slice(0,150);quote.append(label,text);node.prepend(quote);}
 function renderAiReactionChips(node,item){if(!Array.isArray(item.reactions)||!item.reactions.length)return;const counts={};item.reactions.forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);const host=document.createElement("div");host.className="ai-message-reactions";Object.entries(counts).forEach(([emoji,count])=>{const chip=document.createElement("span");chip.className="message-reaction-chip";chip.textContent=emoji+" "+count;host.append(chip);});node.append(host);}
 function toggleAiReaction(index,emoji){const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;item.reactions=Array.isArray(item.reactions)?item.reactions:[];const found=item.reactions.findIndex(r=>r.emoji===emoji&&r.user==="me");if(found>=0)item.reactions.splice(found,1);else item.reactions.push({emoji,user:"me"});chat.updatedAt=Date.now();saveChatHistory();loadChat(chat.id);}
+function attachSwipeToReply(node,reply){
+ let startX=0,startY=0,swiped=false;
+ node.addEventListener("pointerdown",e=>{if(e.target.closest("button,video,audio"))return;startX=e.clientX;startY=e.clientY;swiped=false;},{passive:true});
+ node.addEventListener("pointerup",e=>{
+  if(e.target.closest("button,video,audio"))return;
+  const dx=e.clientX-startX,dy=e.clientY-startY;
+  if(Math.abs(dx)>58&&Math.abs(dx)>Math.abs(dy)*1.35){swiped=true;node.classList.add("reply-swipe-active");setTimeout(()=>node.classList.remove("reply-swipe-active"),240);reply();node.dataset.swipeReply="1";}
+ });
+ node.addEventListener("click",()=>{if(node.dataset.swipeReply==="1"){delete node.dataset.swipeReply;}});
+}
 function addAiMessageActions(node,index,role){
  const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;
+ attachSwipeToReply(node,()=>setAiReplyTarget(index));
  if(item.pinned)node.classList.add("message-pinned");
  addAiReplyQuote(node,item.replyTo);renderAiReactionChips(node,item);
  let timer=null,lastTap=0;const clear=()=>{if(timer)clearTimeout(timer);timer=null;};
  node.addEventListener("pointerdown",e=>{if(e.target.closest("button,video,audio"))return;clear();timer=setTimeout(()=>{timer=null;showAiMessageActions(node,index,role);},520);});
  ["pointerup","pointercancel","pointerleave"].forEach(n=>node.addEventListener(n,clear));
  node.addEventListener("contextmenu",e=>{e.preventDefault();showAiMessageActions(node,index,role);});
- node.addEventListener("click",e=>{if(e.target.closest(".ai-message-action-menu,.message-reaction-picker"))return;const now=Date.now();if(now-lastTap<340){lastTap=0;toggleAiReaction(index,"❤️");}else lastTap=now;});
+ node.addEventListener("click",e=>{if(e.target.closest(".ai-message-action-menu,.message-reaction-picker"))return;const now=Date.now();if(now-lastTap<340){lastTap=0;openMessageReactionPicker(node,item,emoji=>toggleAiReaction(index,emoji));}else lastTap=now;});
 }
 function showAiMessageActions(node,index,role){
  const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;
@@ -1184,9 +1228,10 @@ async function openDirectChat(conversationId,person){
  page.hidden=false;document.body.classList.add("app-view-open");
  const label=$("directChatPerson");label.textContent="@"+(person.username||person.genie_id||"Friend");
  panel.replaceChildren();
- const input=$("directMessageInput"),media=$("directMediaInput");
+ const input=$("directMessageInput"),media=$("directMediaInput"),mediaPreview=$("directMediaPreview"),mediaPreviewContent=$("directMediaPreviewContent");
  input.value="";media.value="";activeDirectUpload=null;
- $("directAttachButton").onclick=()=>media.click();
+ const clearDirectAttachmentPreview=()=>{if(activeDirectUpload?.__previewUrl)URL.revokeObjectURL(activeDirectUpload.__previewUrl);activeDirectUpload=null;media.value="";mediaPreview.hidden=true;mediaPreviewContent.replaceChildren();};
+ $("directAttachButton").onclick=()=>{media.value="";media.accept="image/*,video/*";media.click();};
  input.oninput=()=>{input.style.height="44px";input.style.height=Math.min(input.scrollHeight,150)+"px";input.style.overflowY=input.scrollHeight>150?"auto":"hidden";};
  input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();compose.requestSubmit();}};
  let directRecognition=null,directDictationBase="",directFinalParts=[];
@@ -1221,14 +1266,28 @@ async function openDirectChat(conversationId,person){
   try{rec.start();$("directVoiceButton").setAttribute("aria-label","Stop voice dictation");toast("Dictation started. Tap the microphone again to stop.");}
   catch(e){directRecognition=null;toast("Could not start dictation.");}
  };
- media.onchange=()=>{activeDirectUpload=media.files?.[0]||null;if(activeDirectUpload)toast(activeDirectUpload.name+" ready to send.");};
+ media.onchange=()=>{
+ const picked=media.files?.[0];if(!picked)return;
+ const file=normalizeChatMediaFile(picked);
+ if(!file||(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))){toast("Choose a supported photo or video.");media.value="";return;}
+ clearDirectAttachmentPreview();
+ const url=URL.createObjectURL(file);try{Object.defineProperty(file,"__previewUrl",{value:url,configurable:true});}catch(e){}
+ activeDirectUpload=file;
+ const preview=document.createElement(file.type.startsWith("video/")?"video":"img");
+ preview.src=url;preview.className="direct-attachment-preview-media";preview.alt="Attachment preview";
+ if(preview.tagName==="VIDEO"){preview.controls=true;preview.playsInline=true;preview.muted=true;preview.preload="metadata";}
+ const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.className="text-button";remove.onclick=clearDirectAttachmentPreview;
+ mediaPreviewContent.replaceChildren(preview,remove);mediaPreview.hidden=false;
+ toast(file.name+" ready to send.");
+ media.value="";
+};
  compose.onsubmit=async e=>{
   e.preventDefault();const typed=input.value.trim(),file=activeDirectUpload;if(!typed&&!file)return;
   const send=compose.querySelector('button[type="submit"]');send.disabled=true;
   try{
    const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");
    const replySnapshot=activeDirectReplyTo;const optimisticId="pending-"+Date.now();appendDirectMessage({id:optimisticId,sender_id:genieUser.id,body,reply_to_body:replySnapshot?.body||null});
-    input.value="";input.style.height="44px";activeDirectUpload=null;media.value="";
+    input.value="";input.style.height="44px";clearDirectAttachmentPreview();
     const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body,reply_to_message_id:replySnapshot?.id||null,reply_to_body:replySnapshot?.body||null}).select().single();
     if(error){$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();throw error;}
     clearDirectReplyTarget();$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();appendDirectMessage(data,[]);
@@ -1317,11 +1376,12 @@ function appendDirectMessage(m,attachments=[]){
   if(m.pinned_at||m.is_pinned)bubble.classList.add("message-pinned");
   if(m.reply_to_body){const quote=document.createElement("div");quote.className="chat-reply-quote";const q=document.createElement("small");q.textContent="Replying to";const t=document.createElement("strong");t.textContent=m.reply_to_body.slice(0,160);quote.append(q,t);bubble.append(quote);}
   const body=document.createElement("div");body.className="chat-message-text";body.textContent=m.body||"";bubble.append(body);
+  attachSwipeToReply(bubble,()=>setDirectReplyTarget(m));
   let timer=null,lastTap=0;const clear=()=>{if(timer)clearTimeout(timer);timer=null;};
   bubble.addEventListener("pointerdown",e=>{if(e.target.closest("button,video,audio"))return;clear();timer=setTimeout(()=>{timer=null;showDirectMessageActions(bubble,m);},520);});
   ["pointerup","pointercancel","pointerleave"].forEach(n=>bubble.addEventListener(n,clear));
   bubble.addEventListener("contextmenu",e=>{e.preventDefault();showDirectMessageActions(bubble,m);});
-  bubble.addEventListener("click",e=>{if(e.target.closest(".message-action-menu,.message-reaction-picker"))return;const now=Date.now();if(now-lastTap<340){lastTap=0;toggleDirectMessageReaction(m,bubble,"❤️");}else lastTap=now;});
+  bubble.addEventListener("click",e=>{if(e.target.closest(".message-action-menu,.message-reaction-picker"))return;const now=Date.now();if(now-lastTap<340){lastTap=0;openMessageReactionPicker(bubble,m,emoji=>toggleDirectMessageReaction(m,bubble,emoji));}else lastTap=now;});
   host.append(bubble);host.scrollTop=host.scrollHeight;refreshMessageReactions(m,bubble);if(!String(m.id).startsWith("pending-"))genieDb.from("message_pins").select("id").eq("message_id",m.id).eq("user_id",genieUser.id).maybeSingle().then(({data})=>{m.is_pinned=!!data;bubble.classList.toggle("message-pinned",!!data);const pin=bubble.querySelector(".message-action-menu [data-pin-action]");if(pin)pin.textContent=m.is_pinned?"Unpin":"Pin";});
  }
  if(attachments.length){let wrap=bubble.querySelector(".message-attachments");if(!wrap){wrap=document.createElement("div");wrap.className="message-attachments";bubble.append(wrap);}attachments.forEach(att=>{if(wrap.querySelector('[data-attachment-id="'+att.id+'"]'))return;const item=document.createElement("div");item.className="message-attachment-item";item.dataset.attachmentId=att.id;const media=document.createElement(att.media_type==="video"?"video":"img");media.src=att.url;media.className="chat-attachment";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";media.muted=true;media.crossOrigin="anonymous";applyVideoPoster(media,att.url);}else media.alt=att.file_name||"Shared photo";item.append(media);const ask=document.createElement("button");ask.type="button";ask.className="ask-genie-forward";ask.textContent="Ask Genie to analyse";ask.onclick=async()=>{try{const res=await fetch(att.url),blob=await res.blob();selectedMediaFile=new File([blob],att.file_name||"shared-media",{type:blob.type||att.mime_type});selectedMediaUrl=URL.createObjectURL(selectedMediaFile);const preview=document.createElement(selectedMediaFile.type.startsWith("video/")?"video":"img");preview.src=selectedMediaUrl;preview.className="preview-media";if(preview.tagName==="VIDEO"){preview.controls=true;preview.playsInline=true;preview.muted=true;applyVideoPoster(preview,selectedMediaUrl);} $("previewContent").replaceChildren(preview);$("inlineMediaPreview").hidden=false;openConversation();$("messageInput").value="Please analyse this item that was shared with me. Tell me what you observe.";resizeDraft();updateComposerState();}catch(e){toast("Could not forward this attachment to Genie.");}};item.append(ask);wrap.append(item);});}
