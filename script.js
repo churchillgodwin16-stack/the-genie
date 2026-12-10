@@ -285,19 +285,37 @@ $("cameraCaptureButton").addEventListener("click",()=>genieCameraMode==="photo"?
 $("cameraCloseButton").addEventListener("click",()=>closeGenieCamera(true));
 $("cameraFlipButton").addEventListener("click",async()=>{const old=genieCameraFacing;genieCameraFacing=old==="environment"?"user":"environment";try{await startGenieCameraStream();}catch(e){genieCameraFacing=old;toast("Could not switch camera.");}});
 
+function getGenieAttachmentKind(file){
+ const type=String(file?.type||"").toLowerCase(),name=String(file?.name||"").toLowerCase();
+ if(type.startsWith("image/"))return "image";
+ if(type.startsWith("video/"))return "video";
+ if(type==="application/pdf"||name.endsWith(".pdf"))return "document";
+ if(type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||name.endsWith(".docx"))return "document";
+ return null;
+}
 function showGenieAttachmentPreview(file){
  const normalized=normalizeChatMediaFile(file);if(!normalized)return;
- const isImage=normalized.type.startsWith("image/"),isVideo=normalized.type.startsWith("video/");
- if(!isImage&&!isVideo){toast("This file type is not supported. Choose a photo or video.");return;}
+ const kind=getGenieAttachmentKind(normalized);
+ if(!kind){toast("Choose an image, video, PDF or Word document (.docx).");return;}
+ if(normalized.size>20*1024*1024){toast("Please choose a file smaller than 20 MB.");return;}
  selectedMediaFile=normalized;
  if(selectedMediaUrl)URL.revokeObjectURL(selectedMediaUrl);
  selectedMediaUrl=URL.createObjectURL(normalized);
- const media=document.createElement(isImage?"img":"video");media.alt="Selected attachment preview";media.src=selectedMediaUrl;media.className="preview-media";
- if(isVideo){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl);}
- media.addEventListener("click",()=>openMediaViewer(media));
+ let media;
+ if(kind==="document"){
+  media=document.createElement("div");media.className="document-preview-card";
+  const icon=document.createElement("span");icon.className="document-file-icon";icon.textContent=normalized.name.toLowerCase().endsWith(".pdf")?"PDF":"DOCX";
+  const details=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
+  title.textContent=normalized.name;meta.textContent=(normalized.size/1024/1024).toFixed(2)+" MB · Ready for Genie to read";
+  details.append(title,meta);media.append(icon,details);
+ }else{
+  media=document.createElement(kind==="image"?"img":"video");media.alt="Selected attachment preview";media.src=selectedMediaUrl;media.className="preview-media";
+  if(kind==="video"){media.controls=true;media.playsInline=true;media.muted=true;media.preload="metadata";applyVideoPoster(media,selectedMediaUrl);}
+  media.addEventListener("click",()=>openMediaViewer(media));
+ }
  $("previewContent").replaceChildren(media);$("inlineMediaPreview").hidden=false;
- $("messageInput").placeholder=isVideo?"Add a message about this video…":"Ask Genie about this photo…";
- updateComposerState();toast("Attachment ready. Review it, then tap send.");
+ $("messageInput").placeholder=kind==="document"?"Ask Genie about this document…":kind==="video"?"Add a message about this video…":"Ask Genie about this photo…";
+ updateComposerState();toast(kind==="document"?"Document ready. Genie will extract its text when you send it.":"Attachment ready. Review it, then tap send.");
 }
 $("mediaInput").addEventListener("change",e=>{
  const file=e.target.files?.[0];if(!file)return;
