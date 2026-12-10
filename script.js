@@ -1164,25 +1164,36 @@ async function loadGenieInbox(){
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  const list=$("chatList");if(!list)return;list.replaceChildren();
  if(!user){const note=document.createElement("p");note.className="empty-note";note.textContent="Sign in to see your friends and conversations.";list.append(note);return;}
- const {data:friendRows,error}=await genieDb.from("friendships").select("user_low,user_high").or("user_low.eq."+user.id+",user_high.eq."+user.id);
+ const [{data:friendRows,error},{data:requests,error:requestError}]=await Promise.all([
+  genieDb.from("friendships").select("user_low,user_high").or("user_low.eq."+user.id+",user_high.eq."+user.id),
+  genieDb.from("friend_requests").select("id,sender_id,created_at,viewed_at").eq("recipient_id",user.id).eq("status","pending").order("created_at",{ascending:false})
+ ]);
  if(error){list.textContent="Friends could not load: "+error.message;return;}
  const friendIds=[...new Set((friendRows||[]).map(r=>r.user_low===user.id?r.user_high:r.user_low))];
- const {data:requests,error:requestError}=await genieDb.from("friend_requests").select("id,sender_id,created_at,viewed_at").eq("recipient_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  if(requestError){const note=document.createElement("p");note.className="empty-note";note.textContent="Friend requests could not load: "+requestError.message;list.append(note);}
- const {data:senders}=requests?.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",requests.map(x=>x.sender_id)):{data:[]};
+ const senderIds=(requests||[]).map(x=>x.sender_id);
+ const [senderResult,peopleResult,membersResult]=await Promise.all([
+  senderIds.length?genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",senderIds):Promise.resolve({data:[]}),
+  friendIds.length?genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",friendIds):Promise.resolve({data:[]}),
+  genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id)
+ ]);
+ const senders=senderResult.data||[];
  if(requests?.length){
   const heading=document.createElement("div");heading.className="rail-label";heading.textContent="FRIEND REQUESTS";list.append(heading);
   requests.forEach(req=>{const person=(senders||[]).find(p=>p.user_id===req.sender_id);if(!person)return;const row=document.createElement("div");row.className="search-result genie-request-result";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img)}else avatar.textContent=(person.username||"G")[0].toUpperCase();const label=document.createElement("span");label.className="search-person";const name=document.createElement("b");name.textContent="@"+(person.username||person.genie_id);const id=document.createElement("small");id.textContent=person.genie_id;label.append(name,id);const btn=document.createElement("button");btn.type="button";btn.textContent="Accept";btn.onclick=()=>acceptGenieFriendRequest(req,person);const decline=document.createElement("button");decline.type="button";decline.className="friend-remove-button";decline.textContent="Delete";decline.onclick=async()=>{if(!confirm("Delete this friend request?"))return;decline.disabled=true;const {error}=await genieDb.from("friend_requests").delete().eq("id",req.id);if(error){decline.disabled=false;toast("Could not delete request: "+error.message);return;}toast("Friend request deleted.");await loadGenieInbox();await loadNotifications();};row.append(avatar,label,btn,decline);list.append(row);});
  }
- const {data:people}=friendIds.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",friendIds):{data:[]};
- const {data:members}=await genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id);
- const convIds=[...new Set((members||[]).map(m=>m.conversation_id))];
- const {data:convs}=convIds.length?await genieDb.from("conversations").select("id,updated_at").in("id",convIds).order("updated_at",{ascending:false}):{data:[]};
- const {data:otherMembers}=convIds.length?await genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):{data:[]};
+ const people=peopleResult.data||[],members=membersResult.data||[];
+ const convIds=[...new Set(members.map(m=>m.conversation_id))];
+ const [convsResult,otherMembersResult,latestResult,pendingResult]=await Promise.all([
+  convIds.length?genieDb.from("conversations").select("id,updated_at").in("id",convIds).order("updated_at",{ascending:false}):Promise.resolve({data:[]}),
+  convIds.length?genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):Promise.resolve({data:[]}),
+  convIds.length?genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(200):Promise.resolve({data:[]}),
+  genieDb.from("friend_requests").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null)
+ ]);
+ const convs=convsResult.data||[],otherMembers=otherMembersResult.data||[],latest=latestResult.data||[];
  const byConversation={};(otherMembers||[]).forEach(m=>byConversation[m.conversation_id]=m.user_id);
  const friendById={};(people||[]).forEach(p=>friendById[p.user_id]=p);
- const {data:latest}=convIds.length?await genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(200):{data:[]};
- const latestByConv={};(latest||[]).forEach(m=>{if(!latestByConv[m.conversation_id])latestByConv[m.conversation_id]=m});
+ const latestByConv={};latest.forEach(m=>{if(!latestByConv[m.conversation_id])latestByConv[m.conversation_id]=m});
  const convByFriend={};(convs||[]).forEach(conv=>{const fid=byConversation[conv.id];if(fid&&!convByFriend[fid])convByFriend[fid]=conv});
  const unreadByConv={};for(const member of members||[]){unreadByConv[member.conversation_id]=(latest||[]).filter(m=>m.conversation_id===member.conversation_id&&m.sender_id!==user.id&&m.created_at>(member.last_read_at||"1970-01-01")).length;}
  const heading=document.createElement("div");heading.className="rail-label";heading.textContent="YOUR FRIENDS · "+friendIds.length;list.append(heading);
@@ -1197,7 +1208,7 @@ async function loadGenieInbox(){
   const openFriendChat=async()=>{row.classList.add("chat-opening");try{const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in again to open this conversation.");genieUser=user;if(conv)await openDirectChat(conv.id,person);else await startDirectConversation(person);$("directChatView")?.scrollIntoView({behavior:"instant",block:"start"});}catch(error){toast("Could not open chat: "+(error.message||"Please try again."));}finally{row.classList.remove("chat-opening");}};row.addEventListener("click",openFriendChat);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openFriendChat();}});const remove=document.createElement("button");remove.type="button";remove.className="friend-remove-button";remove.textContent="Unfollow";remove.setAttribute("aria-label","Remove "+(person.username||"friend"));remove.addEventListener("click",async e=>{e.stopPropagation();if(!confirm("Remove this friend? They will disappear from your friend list. Your old messages will remain in the conversation history."))return;remove.disabled=true;const low=user.id<person.user_id?user.id:person.user_id,high=user.id<person.user_id?person.user_id:user.id;const {error}=await genieDb.from("friendships").delete().eq("user_low",low).eq("user_high",high);if(error){remove.disabled=false;toast("Could not remove friend: "+error.message);return;}if(activeDirectFriend?.user_id===person.user_id){if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;const panel=$("activeChatPanel");panel?.classList.remove("chat-active");if(panel){panel.replaceChildren();const empty=document.createElement("div");empty.className="chat-empty";empty.textContent="Select a friend to open your private conversation.";panel.append(empty);}}toast("Friend removed from your space.");await loadGenieInbox();});row.append(remove);list.append(row);
  });
  if(!friendIds.length){const note=document.createElement("p");note.className="empty-note";note.textContent="Your accepted friends will appear here with their photo, username and Genie ID. Use search above to find someone.";list.append(note);} $("friendCount").textContent=friendIds.length;
- const {count:pending}=await genieDb.from("friend_requests").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null);
+ const pending=pendingResult.count;
  totalUnread+=pending||0;$("notificationCount").textContent=totalUnread>99?"99+":totalUnread;$("notificationCount").hidden=totalUnread===0;$("inboxUnread").textContent=totalUnread?totalUnread+" unread":"";
 }
 async function loadNotifications(){
