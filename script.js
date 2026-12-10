@@ -416,6 +416,7 @@ function stopGenieVoice(showMessage=true){
   if(genieVoiceAudio){genieVoiceAudio.pause();genieVoiceAudio.srcObject=null;genieVoiceAudio.remove();}
   genieVoiceConnection=null;genieVoiceStream=null;genieVoicePeer=null;genieVoiceChannel=null;genieVoiceAudio=null;genieVoiceStarting=false;
   const button=$("voiceChatButton");if(button){button.classList.remove("voice-live-active");button.textContent="◖))";button.setAttribute("aria-label","Start voice conversation");button.title="Talk to the Genie";}
+  $("genieVoiceStage")?.classList.remove("genie-camera-conversation");
   hideGenieVoiceStage();
   if(showMessage)toast("Live voice conversation ended.");
 }
@@ -508,6 +509,7 @@ async function openDirectVoiceMode(options={}){
         await startGenieVision();
         if(genieVisionStream&&genieVoiceChannel?.readyState==="open"){
           const visionButton=$("genieVisionToggle");if(visionButton)visionButton.hidden=true;
+          $("genieVoiceStage")?.classList.add("genie-camera-conversation");
           showGenieVoiceStage("listening","I'm looking with you. What would you like me to see?");
           genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened THE GENIE camera. Greet them warmly and ask: What would you like me to see? The live camera is now sharing sampled images. Start speaking immediately."}]}}));
           genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
