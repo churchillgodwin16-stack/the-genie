@@ -1459,3 +1459,17 @@ footer{display:none!important}
  .category-card,.space-category-card{grid-template-columns:120px minmax(0,1fr)!important;min-height:112px!important}
  .category-visual,.space-art{width:120px!important;min-width:120px!important;height:112px!important}
 }
+
+/* CAM ERA wordmark and conversation camera action */
+.brand{position:relative!important;display:flex!important;align-items:center!important;gap:9px!important;flex-wrap:wrap!important;text-decoration:none!important}
+.brand>b{display:inline-flex!important;align-items:center!important;gap:5px!important;font-size:18px!important;letter-spacing:1.1px!important;line-height:1!important}
+.brand-cam{color:#55b8ff!important;font-weight:950!important}.brand-divider{color:#77889d!important;font-weight:400!important}.brand-era{color:#fff!important;font-weight:950!important}
+.brand-caption{flex-basis:100%!important;margin:-4px 0 0 37px!important;color:#aab8c9!important;font-size:9px!important;letter-spacing:.25px!important;line-height:1.1!important;font-weight:600!important}
+.camera-brand-mark{width:29px!important;height:23px!important;border:2px solid #64c3ff!important;border-radius:7px!important;background:linear-gradient(145deg,#143b5c,#071522)!important;box-shadow:0 0 0 2px rgba(66,174,255,.12),inset 0 0 0 1px rgba(255,255,255,.12)!important}
+.camera-brand-mark:before{left:6px!important;top:-6px!important;width:10px!important;height:5px!important;background:#64c3ff!important}
+.camera-brand-mark i{width:13px!important;height:13px!important;border:2px solid #fff!important;background:radial-gradient(circle,#54c5ff 0 25%,#163b5a 30% 60%,#071522 65%)!important;box-shadow:0 0 0 2px rgba(75,185,255,.25)!important}
+.conversation-actions{display:flex!important;align-items:center!important;gap:8px!important}
+.conversation-camera-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:38px!important;height:38px!important;border-radius:12px!important;border:1px solid rgba(80,185,255,.55)!important;background:linear-gradient(145deg,#173d5c,#0c1d2c)!important;color:#79ceff!important;font-size:21px!important;box-shadow:0 3px 14px rgba(0,0,0,.25)!important}
+.conversation-camera-button:active{transform:scale(.95)!important}
+.conversation-section{min-height:calc(100dvh - 72px)!important}.conversation-messages{min-height:42vh!important;padding-bottom:110px!important}
+@media(max-width:390px){.brand-caption{font-size:8px!important}.brand>b{font-size:16px!important}}
