@@ -1252,7 +1252,7 @@ async function loadUpdatesAreaLabel(requestedTown=""){
 async function loadLocalTownPosts(){
  const host=$("updatesFeed");host.replaceChildren();
  if(!activeUpdatesTown){const p=document.createElement("p");p.className="updates-empty";p.textContent="Add your current town in Profile to see and publish local updates.";host.append(p);return;}
- const {data:posts,error}=await genieDb.from("local_update_posts").select("id,user_id,town_name,local_government_name,country_name,title,description,media_path,media_type,created_at").ilike("town_name",activeUpdatesTown).order("created_at",{ascending:false}).limit(80);
+ let postsQuery=genieDb.from("local_update_posts").select("id,user_id,town_name,local_government_name,country_name,title,description,media_path,media_type,created_at").ilike("town_name",activeUpdatesTown);if(activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase()&&homeUpdatesLocalGovernment)postsQuery=postsQuery.ilike("local_government_name",homeUpdatesLocalGovernment);const {data:posts,error}=await postsQuery.order("created_at",{ascending:false}).limit(80);
  if(error){const p=document.createElement("p");p.className="updates-empty";p.textContent="Town updates could not load. Please try again.";host.append(p);console.error("Local Update feed:",error);return;}
  if(!posts?.length){const p=document.createElement("p");p.className="updates-empty";p.textContent="No posts in "+activeUpdatesTown+(homeUpdatesLocalGovernment?", "+homeUpdatesLocalGovernment:"")+" yet. Be the first to share a useful local update.";host.append(p);return;}
  const ids=[...new Set(posts.map(p=>p.user_id))];
@@ -1270,7 +1270,7 @@ async function loadLocalTownPosts(){
   const copy=document.createElement("div");copy.className="updates-card-copy";
   if(post.title){const title=document.createElement("b");title.textContent=post.title;copy.append(title);}
   const desc=document.createElement("p");desc.textContent=post.description||"";copy.append(desc);
-  const meta=document.createElement("small");meta.textContent=(person.username?"@"+person.username:"CAM ERA member")+" · "+new Date(post.created_at).toLocaleString();copy.append(meta);
+  const location=document.createElement("small");location.className="updates-post-location";location.textContent=[post.town_name,post.local_government_name,post.country_name].filter(Boolean).join(", ");copy.append(location);const meta=document.createElement("small");meta.textContent=(person.username?"@"+person.username:"CAM ERA member")+" · "+new Date(post.created_at).toLocaleString();copy.append(meta);
   card.append(media,copy);host.append(card);
  });
 }
@@ -1315,7 +1315,7 @@ $("publishLocalPost").addEventListener("click",async()=>{
   const {error}=await genieDb.from("local_update_posts").insert({user_id:user.id,town_name:homeUpdatesTown,local_government_name:homeUpdatesLocalGovernment||null,country_name:homeUpdatesCountry||null,title:title||null,description,media_path:mediaPath,media_type:mediaType});
   if(error){if(mediaPath)await genieDb.storage.from("local-update-media").remove([mediaPath]);throw error;}
   $("localPostTitle").value="";$("localPostDescription").value="";$("localPostFile").value="";$("localPostPreview").replaceChildren();$("localPostPreview").hidden=true;if(localPostPreviewUrl){URL.revokeObjectURL(localPostPreviewUrl);localPostPreviewUrl=null;}
-  $("localPostComposer").hidden=true;status.textContent="Your update is published.";toast("Local update published.");await loadLocalTownPosts();
+  status.textContent="Your update is published.";toast("Local update published.");await loadLocalTownPosts();
  }catch(error){status.textContent="Could not publish: "+(error.message||"Please try again.");}
  finally{button.disabled=false;}
 });
@@ -1492,7 +1492,7 @@ $("saveUsername").addEventListener("click",async()=>{
  if(existing&&existing.user_id!==genieUser.id){$("usernameStatus").textContent="That username is taken. Try another one.";return;}
  const {error}=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",genieUser.id);
  if(error){$("usernameStatus").textContent=error.code==="23505"?"That username was just taken. Try another.":error.message;return;}
- toast("Your username is ready.");refreshGenieAccount();
+ const country=$("setupCountry").value.trim(),stateRegion=$("setupStateRegion").value.trim(),localGovernment=$("setupLocalGovernment").value.trim(),town=$("setupTownName").value.trim();if(country||stateRegion||localGovernment||town){const savedLocation=await genieDb.from("profile_directory").upsert({user_id:genieUser.id,country_name:country||null,state_region_name:stateRegion||null,local_government_name:localGovernment||null,town_name:town||null,area_name:town||null,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(savedLocation.error){$("usernameStatus").textContent="Username saved, but location could not be saved: "+savedLocation.error.message;return;}}toast("Your username is ready.");refreshGenieAccount();
 });
 $("copyGenieId").addEventListener("click",async()=>{
  if(!genieProfile?.genie_id){toast("Your Genie ID is not ready yet.");return;}
