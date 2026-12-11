@@ -2074,3 +2074,36 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
 .visitor-profile-scroll{background:transparent!important}
 .visitor-profession-hero{background:rgba(7,19,32,.48)!important;border-color:color-mix(in srgb,var(--profession-accent) 55%,#fff)!important;backdrop-filter:blur(8px)!important}
 @media(max-width:600px){#accountView .profile-card{min-height:calc(100dvh - 90px)!important;padding:18px 12px 28px!important}#accountView .profile-card:before,.visitor-profile-view:before{background-size:100vw auto!important}}
+
+
+/* CAM ERA refinement: selected category follows the user and restores after returning. */
+.category-card.is-current-category{
+ border-color:rgba(112,190,255,.92)!important;
+ box-shadow:0 0 0 1px rgba(112,190,255,.46),0 0 17px rgba(67,160,239,.22),inset 0 0 0 1px rgba(112,190,255,.12)!important;
+}
+.category-card.is-current-category:before{opacity:1!important}
+.category-card.is-current-category .category-copy>b{color:#c9e8ff!important}
+.category-card.is-current-category .category-visual{filter:brightness(1.34) saturate(1.18)!important}
+/* Keep the Area / Work / Phone disclosure free of the unwanted outer rounded outline. */
+#accountView .profile-card .profile-discovery-settings{
+ border:0!important;border-radius:0!important;background:transparent!important;
+ padding:10px 0!important;box-shadow:none!important;
+}
+#accountView .profile-card .profile-discovery-settings>summary{
+ border:0!important;border-bottom:0!important;border-radius:22px!important;
+ box-shadow:none!important;
+}
+#accountView .profile-card .profile-discovery-settings[open]>summary{border-bottom:0!important}
+#accountView .profile-card .profile-discovery-inner{
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ background:rgba(4,13,23,.76)!important;
+}
+/* Give the two previously bare category boards proper visual artwork. */
+.category-visual.visual-plan{
+ background-image:linear-gradient(180deg,rgba(4,12,20,.04),rgba(4,12,20,.12)),url("https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=900&q=85")!important;
+ background-size:cover!important;background-position:center!important;
+}
+.category-visual.visual-write{
+ background-image:linear-gradient(180deg,rgba(4,12,20,.03),rgba(4,12,20,.16)),url("https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=85")!important;
+ background-size:cover!important;background-position:center!important;
+}
