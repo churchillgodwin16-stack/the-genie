@@ -59,15 +59,15 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
 let activeCategoryKey=null,activeCategoryTopic=null;
-function markActiveCategory(key,save=true){
- document.querySelectorAll(".category-grid [data-category]").forEach(card=>{
-  const active=card.dataset.category===key;
+function markActiveCategory(key){
+ document.querySelectorAll(".category-grid [data-category],#spaceHomeButton").forEach(card=>{
+  const active=card.id==="spaceHomeButton"?key==="space":card.dataset.category===key;
   card.classList.toggle("is-current-category",active);
   card.setAttribute("aria-current",active?"page":"false");
  });
- if(save&&key){try{localStorage.setItem("genie-last-category",key);}catch(e){}}
 }
-try{const rememberedCategory=localStorage.getItem("genie-last-category");if(rememberedCategory&&categories[rememberedCategory]){activeCategoryKey=rememberedCategory;markActiveCategory(rememberedCategory,false);}}catch(e){}
+activeCategoryKey="localupdate";
+markActiveCategory("localupdate");
 function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";$("updatesView").hidden=previousView!=="updates";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}if(previousView==="updates"){document.body.classList.add("app-view-open");loadUpdatesAreaLabel();}else document.body.classList.remove("app-view-open");window.scrollTo({top:0,behavior:"smooth"})}
 let chatHistory=[];
 let activeChatId=null;
@@ -1240,6 +1240,35 @@ function getSpaceItemTypes(kind){
  return aliases[kind]||["space:"+kind];
 }
 let activeUpdatesTown="",activeUpdatesLocalGovernment="",activeUpdatesStateRegion="",activeUpdatesCountry="",activeUpdatesArea="",homeUpdatesTown="",homeUpdatesLocalGovernment="",homeUpdatesStateRegion="",homeUpdatesCountry="",homeUpdatesArea="",localPostPreviewUrl=null;
+
+async function searchNearbyArtisans(event){
+ event?.preventDefault();
+ const input=$("artisanNearbyQuery"),host=$("artisanNearbyResults"),button=$("artisanNearbySearch")?.querySelector("button");
+ const term=(input?.value||"").trim();
+ if(!term){host.hidden=true;host.replaceChildren();return;}
+ host.hidden=false;host.replaceChildren();
+ const loading=document.createElement("p");loading.className="empty-note";loading.textContent="Looking for nearby services…";host.append(loading);
+ if(button)button.disabled=true;
+ try{
+  let query=genieDb.from("profile_directory").select("user_id,display_name,business_name,service_category,service_description,area_name,town_name,local_government_name,state_region_name,country_name").or(["service_category","service_description","business_name","display_name"].map(field=>field+".ilike.%"+term.replace(/[%,()]/g," ")+"%").join(",")).limit(30);
+  if(activeUpdatesArea)query=query.ilike("area_name","%"+activeUpdatesArea.replace(/[%,()]/g," ")+"%");
+  const {data,error}=await query;
+  if(error)throw error;
+  host.replaceChildren();
+  if(!data?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="No matching artisan services found in "+(activeUpdatesArea||"this area")+". Try another service name.";host.append(empty);return;}
+  data.forEach(person=>{
+   const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";
+   const name=document.createElement("strong");name.textContent=person.business_name||person.display_name||"Local service provider";
+   const work=document.createElement("span");work.textContent=person.service_category||person.service_description||"Service provider";
+   const place=document.createElement("small");place.textContent=[person.area_name,person.town_name,person.local_government_name].filter(Boolean).join(", ")||"Location not listed";
+   row.append(name,work,place);row.addEventListener("click",()=>openVisitorProfile(person.user_id));host.append(row);
+  });
+ }catch(error){host.replaceChildren();const note=document.createElement("p");note.className="empty-note";note.textContent="Could not search artisan services right now. Please try again.";host.append(note);console.warn("Nearby artisan search:",error);}
+ finally{if(button)button.disabled=false;}
+}
+$("artisanNearbySearch").addEventListener("submit",searchNearbyArtisans);
+$("artisanNearbyQuery").addEventListener("keydown",event=>{if(event.key==="Escape"){$("artisanNearbyResults").hidden=true;$("artisanNearbyResults").replaceChildren();}});
+
 function openUpdatesView(requestedTown=""){
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=true;
  $("updatesView").hidden=false;document.body.classList.add("app-view-open");document.body.classList.remove("space-browse-mode");
@@ -1674,7 +1703,7 @@ $("publishLocalPost").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 $("updatesBack").addEventListener("click",closeAppSubview);
-function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
+function openSpaceView(){activeCategoryKey="space";markActiveCategory("space");hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
 function openSpaceCategory(kind){
