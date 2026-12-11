@@ -1186,7 +1186,7 @@ async function searchMessagePeople(){
  if(authError||!user){host.textContent="Sign in from Profile before starting a message.";return;}
  const raw=$("messagePeopleSearch").value.trim().replace(/^@/,"");if(!raw){host.textContent="Enter a Genie ID or username.";return;}
  host.textContent="Searching…";const safe=raw.replace(/[%,()]/g,"");
- const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+safe+",username.ilike."+safe).neq("user_id",user.id).limit(10);
+ const {data:people,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike."+safe+"%,username.ilike."+safe+"%").neq("user_id",user.id).limit(10);
  host.replaceChildren();if(error){host.textContent="Search failed: "+error.message;return;}
  if(!people?.length){host.textContent="No Genie user found.";return;}
  const {data:requests}=await genieDb.from("friend_requests").select("sender_id,recipient_id,status").or("sender_id.eq."+user.id+",recipient_id.eq."+user.id).in("status",["pending","accepted"]);
