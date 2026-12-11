@@ -1789,3 +1789,17 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
 
 .updates-post-plus{width:30px;height:30px;flex:0 0 30px;border:1px solid #5d9bd5;border-radius:50%;background:#14375b;color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;padding:0}
 .updates-heading{gap:7px}
+
+/* Final correction: dedicated, matching photographs for See, Write, and Plan. */
+.visual-vision{
+  background-image:url("https://images.unsplash.com/photo-1568123267035-da21e55d2da6?auto=format&fit=crop&w=700&q=85")!important;
+  background-position:center 42%!important;
+}
+.visual-write{
+  background-image:url("https://images.unsplash.com/photo-1731963094554-c5c981ccdefd?auto=format&fit=crop&w=700&q=85")!important;
+  background-position:center 52%!important;
+}
+.visual-plan{
+  background-image:url("https://images.unsplash.com/photo-1761058556617-ddd0f3b9795e?auto=format&fit=crop&w=700&q=85")!important;
+  background-position:center 48%!important;
+}
