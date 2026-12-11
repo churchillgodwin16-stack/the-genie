@@ -1770,3 +1770,19 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .updates-area-label{cursor:pointer;background:transparent;color:#fff;font:inherit;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .updates-area-label small{font-size:8px;color:#9fcfff;font-weight:500;letter-spacing:0}
 .setup-location{display:grid;gap:7px;margin:14px 0;text-align:left}.setup-location p{font-weight:800;margin:0 0 3px}.setup-location label{font-size:11px;font-weight:700}.setup-location input{width:100%;padding:11px;border-radius:9px;border:1px solid #42566d;background:#101d2d;color:#fff;font:inherit;font-size:16px}
+
+/* Local Update: keep the global Ask Anything dock visible and controls pinned. */
+body.app-view-open:has(#updatesView:not([hidden])) .composer-dock{display:flex!important}
+body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-size:16px!important}
+.updates-town-switch{position:sticky!important;top:0!important;z-index:30!important;background:#080f1b!important;padding:8px 0!important}
+.updates-town-switch select{max-width:44%;min-width:0;flex:1;background:#101d2d;color:#fff;border:1px solid #52677e;border-radius:9px;padding:9px;font:inherit;font-size:12px}
+.updates-heading{position:sticky;top:0;z-index:35;background:#080f1b;padding:7px 0}
+.updates-play{pointer-events:none;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:44px!important;height:44px!important;border:2px solid #ffffffd9;box-shadow:0 3px 16px #0009;font-size:18px!important;padding:0!important;line-height:1!important}
+.updates-real-media{position:relative!important}.updates-media-thumb{background:#0b1420}
+.space-category-card{cursor:pointer!important;pointer-events:auto!important;position:relative!important;z-index:5!important}
+.space-category-grid [data-space-kind] *{pointer-events:none!important}
+.space-category-detail[hidden],.space-category-grid[hidden]{display:none!important}
+.category-visual.visual-write{background-image:linear-gradient(180deg,#0000,#0003),url("https://images.unsplash.com/photo-1455390582262-044c127a236e?auto=format&fit=crop&w=1000&q=88")!important;background-size:cover!important;background-position:center 42%!important}
+.category-visual.visual-plan{background-image:linear-gradient(180deg,#0000,#0003),url("https://images.unsplash.com/photo-1506784983877-45594f0b2f5c?auto=format&fit=crop&w=1000&q=88")!important;background-size:cover!important;background-position:center 45%!important}
+.category-visual.visual-vision{background-image:linear-gradient(180deg,#0000,#0003),url("https://images.unsplash.com/photo-1584697964358-3e14ca57658b?auto=format&fit=crop&w=1000&q=88")!important;background-size:cover!important;background-position:center!important}
+.category-visual.visual-write i,.category-visual.visual-plan i,.category-visual.visual-vision i{opacity:0!important}
