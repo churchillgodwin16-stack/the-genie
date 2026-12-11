@@ -2015,7 +2015,7 @@ $("publishLocalPost").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 $("updatesBack").addEventListener("click",closeAppSubview);
-function openSpaceView(){activeCategoryKey="space";markActiveCategory("space");hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
+function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space");hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
 function openSpaceCategory(kind){
@@ -2041,7 +2041,7 @@ function openSpaceCategory(kind){
  const spaceGrid=$("spaceCategoryGrid");
  if(spaceGrid){spaceGrid.querySelectorAll("[data-space-kind]").forEach(tile=>tile.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const kind=tile.getAttribute("data-space-kind");try{openSpaceCategory(kind);}catch(error){console.error("My Space category failed:",error);toast("This section could not open. Please try again.");}}));}
 
-$("spaceCategoryBack").addEventListener("click",()=>{$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
+$("spaceCategoryBack").addEventListener("click",()=>{activeCategoryKey="space";activeCategoryTopic=null;$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
 async function loadSpaceConversationItems(topic){
  const kind=Object.entries(spaceKinds).find(([,item])=>item.title===topic)?.[0];if(!kind)return;
  let host=$("spaceConversationItems");
