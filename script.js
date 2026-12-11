@@ -1343,6 +1343,29 @@ async function loadUpdatesAreaLabel(requestedArea=""){
  saveActiveUpdatesArea(initial);
 }
 let activeVisitorPerson=null;
+function professionTheme(value=""){
+ const v=String(value||"").toLowerCase();
+ if(/decor|interior|exterior|wallpaper|painting|pop|ceiling/.test(v))return {symbol:"✧",tone:"#2e8fc7"};
+ if(/barber|hair|beauty|stylist/.test(v))return {symbol:"✂",tone:"#bb78d5"};
+ if(/tailor|fashion|sew/.test(v))return {symbol:"✦",tone:"#ba8bdb"};
+ if(/plumb|pipe/.test(v))return {symbol:"⌁",tone:"#45a9c9"};
+ if(/electric|solar/.test(v))return {symbol:"ϟ",tone:"#d5a63c"};
+ if(/carpent|furniture|wood/.test(v))return {symbol:"⌂",tone:"#b9824a"};
+ if(/weld|metal/.test(v))return {symbol:"⚒",tone:"#8fa8bd"};
+ if(/mason|brick|builder|construction/.test(v))return {symbol:"▦",tone:"#c58b58"};
+ if(/mechanic|auto|vehicle/.test(v))return {symbol:"⚙",tone:"#8296b4"};
+ if(/phone|computer|tech|repair/.test(v))return {symbol:"⌘",tone:"#53a9d8"};
+ if(/food|cook|cater|restaurant|baker/.test(v))return {symbol:"♨",tone:"#d58a56"};
+ return {symbol:"✦",tone:"#4a9bdb"};
+}
+function applyProfessionBackdrop(element,profession){
+ if(!element)return;
+ const theme=professionTheme(profession);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" viewBox="0 0 420 420"><text x="210" y="290" text-anchor="middle" font-size="250" fill="#ffffff" fill-opacity=".13">'+theme.symbol+'</text></svg>';
+ element.style.setProperty("--profession-accent",theme.tone);
+ element.style.setProperty("--profession-mark",'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+ element.dataset.profession=String(profession||"");
+}
 function professionArt(value=""){
  const v=String(value).toLowerCase();
  if(/barber|hair|beauty|stylist/.test(v))return "✂";
@@ -1409,7 +1432,7 @@ async function openVisitorProfile(userId){
  }
  host.replaceChildren(hero,identity,actions,details);
 }
-$("visitorProfileBack").addEventListener("click",()=>{ $("visitorProfileView").hidden=true;openUpdatesView(); });
+$("visitorProfileBack").addEventListener("click",()=>{ $("visitorProfileView").hidden=true;$("updatesView").hidden=false;document.body.classList.add("app-view-open"); });
 async function loadLocalTownPosts(){
  const host=$("updatesFeed");host.replaceChildren();
  if(!activeUpdatesTown&&!activeUpdatesArea&&!activeUpdatesLocalGovernment){const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Add your current town</strong><span>Make your first local area post.</span><small>Share useful information, local services, safety notices, events and what is happening around your neighbourhood.</small>";host.append(empty);return;}
@@ -1423,8 +1446,12 @@ async function loadLocalTownPosts(){
  if(error){const p=document.createElement("p");p.className="updates-empty";p.textContent="Town updates could not load. Please try again.";host.append(p);console.error("Local Update feed:",error);return;}
  if(!posts?.length){const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Add your current town</strong><span>Make your first local area post.</span><small>Help people in your town know what is happening or find useful local information.</small>";host.append(empty);return;}
  const ids=[...new Set(posts.map(p=>p.user_id))];
- const [{data:people},{data:{user:viewer}}]=await Promise.all([genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids),genieDb.auth.getUser()]);
- const byId=Object.fromEntries((people||[]).map(p=>[p.user_id,p]));
+ const [peopleResult,directoryResult,authResult]=await Promise.all([genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids),genieDb.from("profile_directory").select("user_id,display_name,business_name").in("user_id",ids),genieDb.auth.getUser()]);
+ const people=peopleResult.data||[],directoryRows=directoryResult.data||[],viewer=authResult.data?.user||null;
+ if(peopleResult.error)console.warn("Local Update author profiles:",peopleResult.error);
+ if(directoryResult.error)console.warn("Local Update public names:",directoryResult.error);
+ const byId=Object.fromEntries(people.map(p=>[p.user_id,p]));
+ const directoryById=Object.fromEntries(directoryRows.map(p=>[p.user_id,p]));
  posts.forEach(post=>{
   const person=byId[post.user_id]||{},directory=directoryById[post.user_id]||{},publicName=directory.business_name||directory.display_name||"CAM ERA member",card=document.createElement("article");card.className="updates-card";
   const media=document.createElement("button");media.type="button";media.className="updates-card-media updates-real-media";media.setAttribute("aria-label","Open post media");
@@ -1759,6 +1786,7 @@ async function refreshGenieAccount(){
  $("profileCard").hidden=false;$("profileUsername").textContent=directory.business_name||directory.display_name;$("profileGenieId").textContent=profile.genie_id;
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
  await loadProfileDiscoveryDetails(user.id);
+ applyProfessionBackdrop($("profileCard"),directory.service_category||directory.service_description||$("profileServiceCategory").value||$("profileService").value||"");
 }
 $("emailSignIn").addEventListener("click",async()=>{
  const email=$("authEmail").value.trim();if(!email){$("authStatus").textContent="Enter your email address first.";return;}
