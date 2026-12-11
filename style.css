@@ -1626,3 +1626,14 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .visual-plan{background-image:url("https://www.meininger-hotels.com/blog/app/uploads/2024/11/monika-grabkowska-UqY39f05n9w-unsplash-scaled.jpg")!important}
 .visual-technology{background-image:url("https://ddhehamirpur.in/uploads/2025/01/thumbnail-mastering-coding-without-perfect-math-skills.webp")!important}
 @media(max-width:600px){.space-category-grid .space-category-card{min-height:202px!important}.space-category-grid .space-category-card>.space-art{height:116px!important;min-height:116px!important;flex-basis:116px!important}}
+
+/* Profile discovery fields */
+.profile-discovery-settings{margin:24px 0 18px;padding:18px 15px;border:1px solid var(--line);border-radius:16px;text-align:left;background:rgba(35,75,115,.10)}
+.profile-discovery-settings h3{margin:0 0 8px!important;text-align:left}
+.profile-discovery-settings p{font-size:13px;line-height:1.55;color:var(--muted)}
+.profile-discovery-settings label:not(.phone-visibility-choice){display:block;margin:17px 0 5px;font-size:14px;font-weight:800}
+.profile-discovery-settings small{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin:0 0 8px}
+.profile-discovery-settings>input{width:100%;min-height:45px;padding:12px;border:1px solid var(--line);border-radius:11px;background:transparent;color:inherit;font:inherit}
+.phone-visibility-choice{display:flex;align-items:center;gap:10px;margin:13px 0 7px;font-size:13px;font-weight:750}
+.phone-visibility-choice input{width:20px;height:20px;accent-color:#1687ff}
+.profile-discovery-settings .primary-button{width:100%;margin-top:15px;min-height:45px}
