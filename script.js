@@ -553,17 +553,20 @@ let genieVoicePeer=null;
 let genieVoiceChannel=null;
 let genieVoiceAudio=null;
 let genieVoiceStarting=false;
-let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionZoom=1;
+let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionZoom=1,genieVisionFacingMode="environment";
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
     $("conversationSection").append(stage);
     $("genieVoiceStart").addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
     $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
-    $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():startGenieVision());
+    $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():openDirectVoiceMode({withCamera:true,autoGreeting:true}));
+     $("genieCameraSwitch").addEventListener("click",()=>switchGenieCamera());
   }
   stage.dataset.state=state;
+  stage.classList.toggle("genie-camera-active",Boolean(genieVisionStream));
+  stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection)&&!genieVisionStream);
   $("genieVoiceStatus").textContent=message;
   stage.hidden=false;
 }
@@ -572,14 +575,14 @@ function stopGenieVision(){
  if(genieVisionTimer)clearInterval(genieVisionTimer);genieVisionTimer=null;
  if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
  const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
- const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";
+ const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}
 }
 async function startGenieVision(){
  if(!genieVoiceConnection||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){toast("Connect to live voice first.");return;}
  try{
-  genieVisionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:480}},audio:false});
+  genieVisionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieVisionFacingMode},width:{ideal:1280},height:{ideal:960}},audio:false});
   const preview=$("genieVisionPreview");preview.srcObject=genieVisionStream;preview.hidden=false;await preview.play().catch(()=>{});
-  const toggle=$("genieVisionToggle");toggle.textContent="Stop live camera";
+  const toggle=$("genieVisionToggle");toggle.textContent="Stop live camera";const switchButton=$("genieCameraSwitch");if(switchButton){switchButton.hidden=false;switchButton.textContent=genieVisionFacingMode==="environment"?"Switch to front camera":"Switch to back camera";}const stage=$("genieVoiceStage");if(stage)stage.classList.add("genie-camera-active");
   genieVisionCanvas=document.createElement("canvas");
   genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has enabled live camera sharing. Incoming images are recent sampled frames from the camera, in time order. Use the latest frames to answer what the user asks; describe visible details carefully, compare changes across frames when useful, and never imply you can see anything outside the supplied frames."}]}}));
   const sendFrame=()=>{
@@ -614,6 +617,27 @@ function addVoiceTranscript(text,role){
   const chat=chatHistory.find(c=>c.id===activeChatId);
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
+async function switchGenieCamera(){
+ const oldStream=genieVisionStream,oldFacing=genieVisionFacingMode;
+ if(!oldStream)throw new Error("Start the live camera before switching cameras.");
+ const nextFacing=oldFacing==="environment"?"user":"environment";
+ try{
+  oldStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
+  const nextStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:nextFacing},width:{ideal:1280},height:{ideal:960}},audio:false});
+  genieVisionStream=nextStream;genieVisionFacingMode=nextFacing;
+  const preview=$("genieVisionPreview");preview.srcObject=nextStream;preview.hidden=false;await preview.play().catch(()=>{});
+  const button=$("genieCameraSwitch");if(button)button.textContent=nextFacing==="environment"?"Switch to front camera":"Switch to back camera";
+  showGenieVoiceStage("listening",nextFacing==="user"?"Front camera is on.":"Back camera is on.");
+  return {facing:nextFacing,message:nextFacing==="user"?"Front camera is now on.":"Back camera is now on."};
+ }catch(error){
+  try{
+   const restored=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:oldFacing},width:{ideal:1280},height:{ideal:960}},audio:false});
+   genieVisionStream=restored;genieVisionFacingMode=oldFacing;const preview=$("genieVisionPreview");preview.srcObject=restored;preview.hidden=false;await preview.play().catch(()=>{});
+  }catch(restoreError){stopGenieVision();}
+  throw new Error("Could not switch camera: "+(error.message||"Camera unavailable."));
+ }
+}
+
 async function setGenieCameraZoom(level){
  const video=$("genieVisionPreview"),track=genieVisionStream?.getVideoTracks?.()[0];
  if(!track||!video)throw new Error("Start the live camera before changing zoom.");
@@ -686,7 +710,7 @@ async function openDirectVoiceMode(options={}){
         try{
           await startGenieVision();
           if(genieVisionStream&&genieVoiceChannel?.readyState==="open"){
-            const visionButton=$("genieVisionToggle");if(visionButton)visionButton.hidden=true;
+            const visionButton=$("genieVisionToggle");if(visionButton){visionButton.hidden=false;visionButton.textContent="Stop live camera";}
             $("genieVoiceStage")?.classList.add("genie-camera-conversation");
             genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened CAM ERA camera. Greet them warmly and ask what they would like you to see. You can now use the live camera images supplied in this conversation."}]}}));
             genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
