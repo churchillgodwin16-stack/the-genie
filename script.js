@@ -1417,7 +1417,7 @@ async function loadProfileDiscoveryDetails(userId){
   genieDb.from("profile_contact").select("phone_number,phone_is_public").eq("user_id",userId).maybeSingle()
  ]);
  if(directoryResult.error||contactResult.error){if(status)status.textContent="Some profile details could not load. Please try again.";return;}
- $("profileDisplayName").value=directoryResult.data?.display_name||"";$("profileBusinessName").value=directoryResult.data?.business_name||"";$("profileServiceCategory").value=directoryResult.data?.service_category||directoryResult.data?.service_description||"";$("profileCountry").value=directoryResult.data?.country_name||"";$("profileStateRegion").value=directoryResult.data?.state_region_name||"";$("profileLocalGovernment").value=directoryResult.data?.local_government_name||"";$("profileTownName").value=directoryResult.data?.town_name||directoryResult.data?.area_name||"";
+ $("profileDisplayName").value=directoryResult.data?.display_name||"";$("profileBusinessName").value=directoryResult.data?.business_name||"";$("profileServiceCategory").value=directoryResult.data?.service_category||directoryResult.data?.service_description||"";$("profileCountry").value=directoryResult.data?.country_name||"";$("profileStateRegion").value=directoryResult.data?.state_region_name||"";$("profileLocalGovernment").value=directoryResult.data?.local_government_name||"";$("profileTownName").value=directoryResult.data?.town_name||"";$("profileAreaName").value=directoryResult.data?.area_name||"";
  $("profileService").value=directoryResult.data?.service_description||"";
  $("profilePhone").value=contactResult.data?.phone_number||"";
  $("profilePhonePublic").checked=!!contactResult.data?.phone_is_public;
