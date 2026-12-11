@@ -1803,3 +1803,33 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
   background-image:url("https://images.unsplash.com/photo-1761058556617-ddd0f3b9795e?auto=format&fit=crop&w=700&q=85")!important;
   background-position:center 48%!important;
 }
+
+
+/* Local Update v2: one town picker, a clean empty feed, and a fixed post action. */
+.updates-view{position:relative!important;min-height:calc(100dvh - 70px)!important;overflow-y:auto!important;padding-bottom:calc(155px + env(safe-area-inset-bottom))!important}
+.updates-heading{position:sticky!important;top:0!important;z-index:35!important;display:flex!important;align-items:center!important;background:#080f1b!important}
+.updates-heading h2{flex:1!important}
+.updates-area-label{margin-left:auto!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;white-space:nowrap!important}
+.updates-intro{display:block!important;margin:12px 0 16px!important;font-size:12px!important;line-height:1.55!important;color:var(--muted)!important}
+.updates-town-switch{display:none!important}
+.updates-feed{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;min-height:42vh!important;align-content:start!important}
+.updates-empty-state{grid-column:1/-1!important;min-height:38vh!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:10px!important;text-align:center!important;padding:28px 18px!important;color:var(--text,#fff)!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.updates-empty-state strong{font-size:18px!important;font-weight:800!important}
+.updates-empty-state span{font-size:15px!important;font-weight:700!important;color:#9fcfff!important}
+.updates-empty-state small{max-width:300px!important;font-size:12px!important;line-height:1.55!important;color:var(--muted)!important}
+.updates-post-plus{position:fixed!important;left:50%!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;z-index:110!important;width:48px!important;height:48px!important;border-radius:50%!important;border:1px solid #78b7f3!important;background:#174a78!important;color:#fff!important;font-size:30px!important;line-height:1!important;display:grid!important;place-items:center!important;box-shadow:0 5px 22px #0009!important}
+.local-post-composer[hidden],.updates-town-picker[hidden]{display:none!important}
+.local-post-composer{position:fixed!important;z-index:130!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(94vw,520px)!important;max-height:82dvh!important;overflow:auto!important;margin:0!important;padding:16px!important;background:#0c1b2d!important;border:1px solid #4b83b6!important;border-radius:17px!important;box-shadow:0 18px 70px #000c!important}
+.local-post-top button{border:0!important;background:transparent!important;color:#fff!important;font-size:28px!important;line-height:1!important}
+.updates-town-picker{position:fixed!important;inset:0!important;z-index:125!important;display:grid!important;place-items:center!important;padding:18px!important;background:#000b!important}
+.updates-town-picker-card{width:min(92vw,430px)!important;max-height:78dvh!important;overflow:auto!important;padding:18px!important;border:1px solid #4b83b6!important;border-radius:16px!important;background:#0c1b2d!important;color:#fff!important}
+.updates-town-picker-card>button:first-child{float:right!important;border:0!important;background:transparent!important;color:#fff!important;font-size:27px!important}
+.updates-town-picker-card h3{margin:4px 0 8px!important}.updates-town-picker-card p{font-size:12px!important;color:#b7c7d8!important;line-height:1.5!important}
+.updates-town-picker-card select{width:100%!important;min-height:44px!important;margin:10px 0!important;background:#101d2d!important;color:#fff!important;border:1px solid #52677e!important;border-radius:9px!important;padding:10px!important;font-size:16px!important}
+.updates-town-picker-card .primary-button{width:100%!important}
+.profile-setup>label,.profile-setup .setup-location>label{display:block!important;margin:12px 0 5px!important;font-size:12px!important;font-weight:750!important}
+.profile-setup>input,.profile-setup>select,.profile-setup .setup-location>input,.profile-setup .setup-location>select{width:100%!important;min-height:43px!important;padding:10px!important;border-radius:9px!important;border:1px solid #42566d!important;background:#101d2d!important;color:#fff!important;font:inherit!important;font-size:16px!important}
+.profile-setup [hidden]{display:none!important}
+.setup-location{display:grid!important;gap:7px!important}
+.profile-setup .phone-visibility-choice{display:flex!important;align-items:center!important;gap:8px!important;margin:8px 0!important;font-size:12px!important}
+@media(max-width:600px){.updates-feed{gap:8px!important}.updates-post-plus{bottom:calc(82px + env(safe-area-inset-bottom))!important}}
