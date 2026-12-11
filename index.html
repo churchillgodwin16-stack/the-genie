@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=local-update-onboarding-20">
+  <link rel="stylesheet" href="style.css?v=local-update-media-21">
 </head>
 <body>
   <header class="topbar">
@@ -62,7 +62,7 @@
        <p class="local-post-purpose"><strong>Help people in your town know what is happening or find useful local information.</strong></p>
        <label for="localPostTitle">What do you want to post?</label><input id="localPostTitle" maxlength="90" placeholder="What is this update about?">
        <label for="localPostDescription">Details</label><textarea id="localPostDescription" maxlength="700" rows="3" placeholder="Explain what people nearby should know…"></textarea>
-       <label class="local-post-file-label" for="localPostFile">Add a photo or video (optional)</label><input id="localPostFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime">
+       <label class="local-post-file-label" for="localPostFile"><span aria-hidden="true">＋</span> Choose a photo or video <small>Tap here to select from your phone</small></label><input id="localPostFile" class="local-post-file-input" type="file" accept="image/*,video/*">
        <div id="localPostPreview" class="local-post-preview" hidden></div>
        <small class="local-post-limits">Photo up to 5 MB. Video up to 20 MB and 30 seconds.</small>
        <button type="button" id="publishLocalPost" class="primary-button">Post update</button><p id="localPostStatus" class="auth-status" aria-live="polite"></p>
@@ -181,5 +181,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=local-update-onboarding-21"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=local-update-media-22"></script>
 </body></html>
