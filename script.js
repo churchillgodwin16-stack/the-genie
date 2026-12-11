@@ -1001,7 +1001,7 @@ async function executeGenieAppAction(action){
    const opened=await navigate(target);appendGenieReply("Opened "+opened+".");return;
   }
   if(type==="search_artisans"){
-   openUpdatesView();$("artisanNearbyQuery").value=query;await searchNearbyArtisans();return;
+   openUpdatesView();await loadUpdatesAreaLabel();$("artisanNearbyQuery").value=query;await searchNearbyArtisans();return;
   }
   if(type==="search_people"){
    const safe=query.replace(/[%,()]/g," ").trim();if(!safe)throw new Error("Please give me a name, username or Genie ID to search.");
