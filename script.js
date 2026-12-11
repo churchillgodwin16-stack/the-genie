@@ -1449,9 +1449,9 @@ async function refreshGenieAccount(){
  if(error){$("authStatus").textContent=error.message;return;}
  if(!profile){$("authStatus").textContent="Your profile is being prepared. Please refresh.";return;}
  genieProfile=profile;updateGenieHeaderAvatar(profile);loadAiChatsFromCloud();
- const {data:directory}=await genieDb.from("profile_directory").select("display_name,business_name,country_name,state_region_name,local_government_name,town_name,area_name,service_category").eq("user_id",user.id).maybeSingle();
+ const {data:directory}=await genieDb.from("profile_directory").select("display_name,business_name,country_name,state_region_name,local_government_name,town_name,area_name,service_category,service_description").eq("user_id",user.id).maybeSingle();
  const complete=!!(directory?.display_name&&directory?.country_name&&directory?.state_region_name&&directory?.local_government_name&&directory?.town_name&&directory?.area_name&&directory?.service_category);
- if(!complete){$("profileSetup").hidden=false;await loadLocationCatalog();wireOnboardingGeography();if(directory){$("setupDisplayName").value=directory.display_name||"";$("setupBusinessName").value=directory.business_name||"";$("setupServiceCategory").value=directory.service_category||"";$("setupAreaName").value=directory.area_name||"";}return;}
+ if(!complete){$("profileSetup").hidden=false;await loadLocationCatalog();wireOnboardingGeography();if(directory){$("setupDisplayName").value=directory.display_name||"";$("setupBusinessName").value=directory.business_name||"";const savedCategory=directory.service_category||directory.service_description||"";const categoryExists=[...$("setupServiceCategory").options].some(option=>option.value===savedCategory);$("setupServiceCategory").value=categoryExists?savedCategory:(savedCategory?"Other":"");$("setupServiceOther").hidden=categoryExists||!savedCategory;$("setupServiceOther").value=categoryExists?"":savedCategory;$("setupAreaName").value=directory.area_name||"";await restoreOnboardingLocation(directory);}return;}
  $("profileCard").hidden=false;$("profileUsername").textContent=directory.business_name||directory.display_name;$("profileGenieId").textContent=profile.genie_id;
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
  await loadProfileDiscoveryDetails(user.id);
@@ -1882,6 +1882,24 @@ function fillSelect(select,placeholder,values){
 }
 async function getCountryCities(country,state){
  try{const r=await fetch("https://countriesnow.space/api/v0.1/countries/state/cities/q",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({country,state})});const j=await r.json();return Array.isArray(j.data)?j.data:[];}catch(e){return [];}
+}
+async function restoreOnboardingLocation(directory){
+ const country=$("setupCountry"),state=$("setupStateRegion"),lga=$("setupLocalGovernment"),town=$("setupTownName");
+ const c=directory.country_name||"",st=directory.state_region_name||"",lg=directory.local_government_name||"",tw=directory.town_name||"";
+ if(!c)return;
+ if(![...country.options].some(o=>o.value===c))country.add(new Option(c,c));
+ country.value=c;
+ let states=c.toLowerCase()==="nigeria"?(genieLocationCatalog.nigeria?.states||[]).map(x=>x.name):await getCountryStates(c);
+ if(states.length){fillSelect(state,"Choose your state / region",states);if(!states.includes(st))state.add(new Option(st,st));state.value=st;}
+ else{fillSelect(state,"State / region list unavailable",["Not listed"]);$("setupStateOther").hidden=false;$("setupStateOther").value=st;}
+ if(c.toLowerCase()==="nigeria"){
+  const row=nigeriaStateData(st),lgas=(row?.lgas||[]).map(x=>x.name);fillSelect(lga,"Choose your local government",lgas);if(!lgas.includes(lg))lga.add(new Option(lg,lg));lga.value=lg;
+  const found=row?.lgas?.find(x=>x.name.toLowerCase()===lg.toLowerCase()),areas=found?.areas||[];fillSelect(town,"Choose your town / community",areas);if(!areas.includes(tw))town.add(new Option(tw,tw));town.value=tw;
+ }else{
+  fillSelect(lga,"Enter county / district below",["Not listed"]);$("setupLocalGovernmentOther").hidden=false;$("setupLocalGovernmentOther").value=lg;
+  const cities=await getCountryCities(c,st);fillSelect(town,"Choose your town / city",cities);
+  if(cities.length&&cities.includes(tw))town.value=tw;else{fillSelect(town,"Town list unavailable",["Not listed"]);$("setupTownOther").hidden=false;$("setupTownOther").value=tw;}
+ }
 }
 function wireOnboardingGeography(){
  const country=$("setupCountry"),state=$("setupStateRegion"),lga=$("setupLocalGovernment"),town=$("setupTownName");
