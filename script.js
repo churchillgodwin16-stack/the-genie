@@ -955,7 +955,7 @@ async function renderPendingMessageAction(action){
  if(!identifier||!message){appendGenieReply("I could not prepare that message. Please try again.");return;}
  if(!genieDb){appendGenieReply("Message sending needs you to sign in first.");return;}
  let person=null;
- const byId=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("genie_id",identifier).maybeSingle();
+ const byId=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("genie_id",identifier).maybeSingle();
  if(byId.error){appendGenieReply("I could not check that Genie ID: "+byId.error.message);return;}
  person=byId.data;
  if(!person){
@@ -1121,8 +1121,7 @@ async function compareSavedGeniePhoto(query=""){
   {type:"input_image",image_url:currentData,detail:"high"}
  ];
  genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content}}));
- genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
- return {comparisonStarted:true,reference:saved.file_name,savedAt:saved.created_at};
+ return {comparisonStarted:true,reference:saved.file_name,savedAt:saved.created_at,message:"The saved photo and current camera frame have been supplied to Genie for comparison."};
 }
 
 async function executeGenieAppAction(action){
@@ -1186,7 +1185,7 @@ async function executeGenieAppAction(action){
   if(type==="open_profile"){
    const safe=query.replace(/[%,()]/g," ").trim();
    let person=null;
-   const byId=await genieDb.from("profiles").select("user_id,username,genie_id").eq("genie_id",safe).maybeSingle();
+   const byId=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("genie_id",safe).maybeSingle();
    if(byId.error)throw byId.error;person=byId.data;
    if(!person){const byName=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("username",safe).maybeSingle();if(byName.error)throw byName.error;person=byName.data;}
    if(!person){const found=await genieDb.from("profile_directory").select("user_id,display_name,business_name").or("display_name.ilike.%"+safe+"%,business_name.ilike.%"+safe+"%").limit(2);if(found.error)throw found.error;if(found.data?.length===1)person=found.data[0];else if(found.data?.length>1){addResults("Several profiles match “"+query+"”. Choose the right person.",found.data,"people");return;}}
