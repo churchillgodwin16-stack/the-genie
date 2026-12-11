@@ -511,8 +511,9 @@ let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Connecting…</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button>';
     $("conversationSection").append(stage);
+    $("genieVoiceStart").addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
     $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
     $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():startGenieVision());
   }
@@ -584,6 +585,14 @@ function waitForGenieVoiceChannel(){
   });
 }
 async function openDirectVoiceMode(options={}){
+  if(options.lobby&&!genieVoiceConnection){
+    if(!activeCategoryKey)previousView="home";
+    openConversation();
+    showGenieVoiceStage("ready","Your Genie is ready. Tap Start Live Conversation when you are ready to speak.");
+    const start=$("genieVoiceStart");if(start)start.hidden=false;
+    const vision=$("genieVisionToggle");if(vision)vision.hidden=false;
+    return;
+  }
   if(genieVoiceConnection){
     if(options.withCamera){
       if(!genieVisionStream){
@@ -605,7 +614,7 @@ async function openDirectVoiceMode(options={}){
   if(activeRecognition){try{activeRecognition.stop()}catch(e){}activeRecognition=null;}
   if(!activeCategoryKey)previousView="home";openConversation();
   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("Live voice needs a supported browser and microphone permission.");return;}
-  genieVoiceStarting=true;const button=$("voiceChatButton");button.classList.add("voice-live-active");button.textContent="■";button.title="Cancel voice connection";showGenieVoiceStage("connecting","Connecting securely to your Genie…");toast("Connecting to your Genie. Allow microphone access.");
+  genieVoiceStarting=true;const button=$("voiceChatButton");button.classList.add("voice-live-active");button.textContent="■";button.title="Cancel voice connection";showGenieVoiceStage("connecting","Connecting securely to your Genie…");const startButton=$("genieVoiceStart");if(startButton)startButton.hidden=true;toast("Connecting to your Genie. Allow microphone access.");
   try{
     const {data:{session},error:sessionError}=await genieDb.auth.getSession();
     if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
@@ -676,7 +685,7 @@ async function openDirectVoiceMode(options={}){
     }
   }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);showGenieVoiceStage("error",message);toast(message);}
 }
-$("voiceChatButton").addEventListener("click",()=>openDirectVoiceMode());
+$("voiceChatButton").addEventListener("click",()=>openDirectVoiceMode({lobby:true}));
 const categoryCameraButton=$("conversationCameraButton");
 if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openDirectVoiceMode({withCamera:true,autoGreeting:true}));
 function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
