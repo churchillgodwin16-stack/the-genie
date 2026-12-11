@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=town-local-feed-18">
+  <link rel="stylesheet" href="style.css?v=location-catalog-19">
 </head>
 <body>
   <header class="topbar">
@@ -52,7 +52,7 @@
     </section>
     <section class="detail-view" id="detailView" hidden><button class="back-button" id="backHome">← Back to home</button><div class="detail-heading"><span class="detail-icon" id="detailIcon">✦</span><div><span class="eyebrow">EXPLORE THIS AREA</span><h2 id="detailTitle"></h2><p id="detailDescription"></p></div></div><div class="detail-subcategory-grid" id="detailSubcategoryGrid"></div><section class="category-saved"><h3>Your conversations in this area</h3><div id="categorySavedChats" class="category-saved-list"><p class="empty-note">Your conversations will appear here.</p></div></section></section>
     <section class="updates-view app-subview" id="updatesView" hidden>
-      <div class="subview-heading updates-heading"><button class="back-button" id="updatesBack" type="button">← Back</button><h2>Local Update</h2><button class="updates-area-label" id="updatesAreaLabel" type="button" title="Change area">Your town⌄<small>Change area</small></button></div>
+      <div class="subview-heading updates-heading"><button class="back-button" id="updatesBack" type="button">← Back</button><h2>Local Update</h2><button id="updatesPostPlus" class="updates-post-plus" type="button" aria-label="Post a town update">＋</button><button class="updates-area-label" id="updatesAreaLabel" type="button" title="Change area">Your town⌄<small>Change area</small></button></div>
       <p class="updates-intro">Useful updates from the town you choose. Find local services, see what's happening and share information that helps people nearby.</p>
       <div class="updates-town-switch"><label for="updatesTownInput">Browse a town</label><input id="updatesTownInput" list="updatesTownSuggestions" maxlength="100" placeholder="Town, local government"><datalist id="updatesTownSuggestions"></datalist><select id="updatesTownSelect" aria-label="Choose a town or local government"><option value="">Choose a town or local government</option></select><button id="updatesTownGo" type="button">Go</button><button id="updatesTownHome" type="button" hidden>My town</button></div>
       <div class="updates-feed" id="updatesFeed" aria-live="polite"><p class="updates-empty">Loading town updates…</p></div>
