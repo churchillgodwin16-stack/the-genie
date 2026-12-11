@@ -717,7 +717,7 @@ async function openDirectVoiceMode(options={}){
             Promise.resolve(task).then(result=>{
               if(genieVoiceChannel?.readyState==="open"){
                 const output=call.name==="app_action_for_confirmation"
-                  ?{status:"app_action_processed",message:"The requested app navigation or search was processed and the interface updated or results displayed."}
+                  ?{status:"app_action_processed",result:result??null,message:"The requested app navigation or search was processed. Use the returned result to answer or read the actual information to the user."}
                   :call.name==="capture_camera_photo"
                     ?{status:"photo_saved",title:result?.title||args.title,message:"The camera photo was saved to this private conversation and Genie Library."}
                     :{status:"confirmation_prepared",message:"The app displayed a private save or message review card. Nothing has been saved and no message has been sent. Ask the user to review and confirm."};
@@ -1009,7 +1009,7 @@ async function requestGenieReply(value,file){
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
-  pending.remove();if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}if(data.pending_action?.type==="app_action"){await executeGenieAppAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
+  pending.remove();if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}if(data.pending_action?.type==="capture_camera_photo"){await captureGenieVisionPhoto(data.pending_action.title,data.pending_action.description);return;}if(data.pending_action?.type==="app_action"){await executeGenieAppAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
 
@@ -1119,7 +1119,7 @@ async function executeGenieAppAction(action){
     const date=document.createElement("small");date.textContent=String(item.item_type||"").replace("space:","")+" · "+new Date(item.created_at).toLocaleDateString();
     row.append(title,detail,date);card.append(row);
    });
-   host.append(card);host.scrollTop=host.scrollHeight;return;
+   host.append(card);host.scrollTop=host.scrollHeight;return {count:data?.length||0,items:(data||[]).slice(0,12).map(item=>({title:item.title,content:String(item.content||"").slice(0,700),category:item.item_type,created_at:item.created_at}))};
   }
   if(type==="search_saved_visuals"){
    const {data:{user},error:authError}=await genieDb.auth.getUser();
@@ -1132,7 +1132,20 @@ async function executeGenieAppAction(action){
    const heading=document.createElement("b");heading.textContent="Saved camera photos matching "+query;card.append(heading);
    if(!data?.length){const empty=document.createElement("p");empty.textContent="I couldn't find a saved photo with that description. Try another word or open the conversation where it was saved.";card.append(empty);}
    else await renderAiAttachmentCards(card,data,{imagesOnly:true});
-   host.append(card);host.scrollTop=host.scrollHeight;return;
+   host.append(card);host.scrollTop=host.scrollHeight;return {count:data?.length||0,images:(data||[]).map(item=>({file_name:item.file_name,created_at:item.created_at,conversation_id:item.conversation_id}))};
+  }
+  if(type==="read_recent_local_updates"){
+   await openUpdatesView();
+   const area=String(activeUpdatesArea||"").replace(/[%,()]/g," ").trim();
+   let request=genieDb.from("local_update_posts").select("id,user_id,title,description,area_name,town_name,local_government_name,created_at").order("created_at",{ascending:false}).limit(5);
+   if(area)request=request.ilike("area_name","%"+area+"%");
+   const {data,error}=await request;if(error)throw error;
+   const posts=(data||[]).map(post=>({title:post.title||"Local update",description:String(post.description||"").slice(0,700),area:post.area_name||post.town_name||area,posted_at:post.created_at}));
+   const card=document.createElement("section");card.className="genie-action-card genie-search-results";
+   const heading=document.createElement("b");heading.textContent="Recent Local Updates · "+(activeUpdatesArea||"Available areas");card.append(heading);
+   if(!posts.length){const empty=document.createElement("p");empty.textContent="There are no recent Local Updates to read in this area yet.";card.append(empty);}
+   posts.forEach(post=>{const item=document.createElement("article");item.className="space-item";const title=document.createElement("strong");title.textContent=post.title;const body=document.createElement("p");body.textContent=post.description;const place=document.createElement("small");place.textContent=[post.area,new Date(post.posted_at).toLocaleString()].filter(Boolean).join(" · ");item.append(title,body,place);card.append(item);});
+   host.append(card);host.scrollTop=host.scrollHeight;return {area:activeUpdatesArea||"Available areas",posts};
   }
   throw new Error("That app action is not supported yet.");
  }catch(error){appendGenieReply("I couldn't complete that app action: "+(error.message||"Please try again."));}
