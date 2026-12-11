@@ -1436,6 +1436,7 @@ $("saveProfileDiscovery").addEventListener("click",async()=>{
  button.disabled=false;
  if(contact.error){status.textContent="Your area and work details were saved, but your phone settings could not be saved: "+contact.error.message;return;}
  status.textContent="Your profile details have been saved. "+(phone?(isPublic?"Your phone number is public.":"Your phone number is private."):"You have not added a phone number.");
+ if(displayName||businessName)$("profileUsername").textContent=businessName||displayName;
  $("profileDiscoverySettings")?.removeAttribute("open");
  toast("Profile details saved.");
 });
