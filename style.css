@@ -928,7 +928,7 @@ body.theme-light .connection-notice,body.theme-light .conversation-section .eyeb
 }
 .genie-camera-conversation .genie-vision-preview{
  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
- object-fit:cover!important;border:0!important;border-radius:0!important;margin:0!important;z-index:0!important;
+ object-fit:contain!important;border:0!important;border-radius:0!important;margin:0!important;z-index:0!important;
 }
 .genie-camera-conversation:after{
  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
@@ -988,6 +988,8 @@ body.theme-light .message-reaction-chip{background:#fff;color:#222;border-color:
 .ai-message-reply-quote small,.chat-reply-quote small{opacity:.75;font-weight:700}
 .ai-message-reply-quote strong,.chat-reply-quote strong{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-reply-preview,.message-reply-preview{display:flex;align-items:center;gap:8px;grid-column:1/-1;width:100%;box-sizing:border-box;padding:8px 12px;border-left:3px solid #1687ff;border-radius:9px;background:#172c42;color:#f4f8ff}
+/* Keep the AI reply preview above the composer instead of pushing the send button off-screen. */
+.composer-dock .ai-reply-preview{position:absolute!important;left:0!important;bottom:calc(100% + 9px)!important;width:100%!important;max-width:100%!important;z-index:95!important;box-shadow:0 6px 22px rgba(0,0,0,.22)!important;}
 .ai-reply-preview span,.message-reply-preview span{font-size:11px;opacity:.8}
 .ai-reply-preview strong,.message-reply-preview strong{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-reply-preview button,.message-reply-preview button{border:0;background:transparent;color:inherit;font-size:20px}
