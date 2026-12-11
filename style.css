@@ -1993,3 +1993,11 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
  .updates-post-owner-actions{flex-basis:29px!important;margin-right:2px!important}
  .updates-post-dots{width:26px!important;height:30px!important}
 }
+
+
+/* Area switching: search first, register only after an explicit no-match result. */
+.updates-area-search-row{display:flex!important;align-items:stretch!important;gap:7px!important;width:100%!important}
+.updates-area-search-row input{flex:1 1 auto!important;min-width:0!important;margin:0!important}
+.updates-area-search-row button{flex:0 0 auto!important;width:auto!important;min-width:82px!important;margin:0!important;padding:0 15px!important}
+.updates-area-search-row button:disabled{opacity:.48!important;cursor:not-allowed!important}
+.updates-area-no-results{padding:9px 10px!important;border:1px solid #765f35!important;border-radius:8px!important;background:#241d12!important;color:#ffe0a3!important;font-size:12px!important}
