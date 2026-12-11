@@ -2017,3 +2017,9 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
 
 /* Keep the area registration form completely hidden until Create area is tapped. */
 .updates-area-create[hidden]{display:none!important}
+
+
+/* Final area-picker proportions: wide typing field, compact Search area action. */
+.updates-town-picker-card .updates-area-search-row{display:flex!important;flex-direction:row!important;align-items:stretch!important;gap:8px!important;width:100%!important}
+.updates-town-picker-card .updates-area-search-row #updatesAreaSearch{display:block!important;flex:1 1 0%!important;width:0!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important}
+.updates-town-picker-card .updates-area-search-row #updatesAreaSearchButton{display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:max-content!important;white-space:nowrap!important;align-items:center!important;justify-content:center!important;padding-left:13px!important;padding-right:13px!important}
