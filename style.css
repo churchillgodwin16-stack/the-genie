@@ -2380,3 +2380,10 @@ body.theme-light .space-items .space-item{
  .genie-voice-stage.genie-audio-active .genie-vision-toggle,.genie-voice-stage.genie-audio-active .genie-voice-end{font-size:10px!important;padding:10px 5px!important}
  .genie-voice-stage.genie-camera-active .genie-live-controls button{font-size:10px!important;padding:11px 5px!important}
 }
+
+.genie-voice-preference{margin:14px 0;padding:14px;border:1px solid var(--line,rgba(130,170,210,.25));border-radius:14px;background:rgba(30,80,130,.06)}
+.genie-voice-preference summary{font-weight:800;cursor:pointer}
+.genie-voice-preference label{display:block;margin:12px 0 6px;font-size:13px}
+.genie-voice-preference select{width:100%;min-height:44px;padding:10px;border:1px solid var(--line,rgba(130,170,210,.3));border-radius:10px;background:var(--surface,#101d30);color:var(--text,#fff)}
+.genie-voice-preference small{display:block;margin-top:8px;line-height:1.5;color:var(--muted)}
+.genie-live-controls button:focus-visible,.genie-camera-switch:focus-visible{outline:2px solid #9fc9ff;outline-offset:3px}
