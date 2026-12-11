@@ -1229,7 +1229,7 @@ function getSpaceItemTypes(kind){
  };
  return aliases[kind]||["space:"+kind];
 }
-let activeUpdatesTown="",homeUpdatesTown="",localPostPreviewUrl=null;
+let activeUpdatesTown="",homeUpdatesTown="",homeUpdatesLocalGovernment="",homeUpdatesCountry="",localPostPreviewUrl=null;
 function openUpdatesView(requestedTown=""){
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=true;
  $("updatesView").hidden=false;document.body.classList.add("app-view-open");document.body.classList.remove("space-browse-mode");
@@ -1240,11 +1240,11 @@ async function loadUpdatesAreaLabel(requestedTown=""){
  if(!genieDb){label.textContent="Town not set";feed.textContent="Sign in to browse town updates.";return;}
  const {data:{user}}=await genieDb.auth.getUser();
  if(!user){label.textContent="Set your current town in Profile";feed.textContent="Sign in and add your current town in Profile to see local posts.";return;}
- const {data:profile,error}=await genieDb.from("profile_directory").select("area_name").eq("user_id",user.id).maybeSingle();
+ const {data:profile,error}=await genieDb.from("profile_directory").select("country_name,state_region_name,local_government_name,town_name,area_name").eq("user_id",user.id).maybeSingle();
  if(error){feed.textContent="Could not load your town. Please try again.";return;}
- homeUpdatesTown=profile?.area_name||"";
+ homeUpdatesTown=profile?.town_name||profile?.area_name||"";homeUpdatesLocalGovernment=profile?.local_government_name||"";homeUpdatesCountry=profile?.country_name||"";
  activeUpdatesTown=String(requestedTown||homeUpdatesTown).trim();
- label.textContent=activeUpdatesTown||"Choose a town";
+ label.textContent=activeUpdatesTown?(activeUpdatesTown+(homeUpdatesLocalGovernment&&activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase()?", "+homeUpdatesLocalGovernment:"")):"Choose a town";
  $("updatesTownInput").value=activeUpdatesTown;
  $("updatesTownHome").hidden=!homeUpdatesTown||activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase();
  await loadLocalTownPosts();
@@ -1252,9 +1252,9 @@ async function loadUpdatesAreaLabel(requestedTown=""){
 async function loadLocalTownPosts(){
  const host=$("updatesFeed");host.replaceChildren();
  if(!activeUpdatesTown){const p=document.createElement("p");p.className="updates-empty";p.textContent="Add your current town in Profile to see and publish local updates.";host.append(p);return;}
- const {data:posts,error}=await genieDb.from("local_update_posts").select("id,user_id,town_name,title,description,media_path,media_type,created_at").ilike("town_name",activeUpdatesTown).order("created_at",{ascending:false}).limit(80);
+ const {data:posts,error}=await genieDb.from("local_update_posts").select("id,user_id,town_name,local_government_name,country_name,title,description,media_path,media_type,created_at").ilike("town_name",activeUpdatesTown).order("created_at",{ascending:false}).limit(80);
  if(error){const p=document.createElement("p");p.className="updates-empty";p.textContent="Town updates could not load. Please try again.";host.append(p);console.error("Local Update feed:",error);return;}
- if(!posts?.length){const p=document.createElement("p");p.className="updates-empty";p.textContent="No posts in "+activeUpdatesTown+" yet. Be the first to share a useful local update.";host.append(p);return;}
+ if(!posts?.length){const p=document.createElement("p");p.className="updates-empty";p.textContent="No posts in "+activeUpdatesTown+(homeUpdatesLocalGovernment?", "+homeUpdatesLocalGovernment:"")+" yet. Be the first to share a useful local update.";host.append(p);return;}
  const ids=[...new Set(posts.map(p=>p.user_id))];
  const {data:people}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids);
  const byId=Object.fromEntries((people||[]).map(p=>[p.user_id,p]));
@@ -1263,7 +1263,7 @@ async function loadLocalTownPosts(){
   const media=document.createElement("button");media.type="button";media.className="updates-card-media updates-real-media";media.setAttribute("aria-label","Open post media");
   if(post.media_path){
    const url=genieDb.storage.from("local-update-media").getPublicUrl(post.media_path).data.publicUrl;
-   if(post.media_type==="video"){const video=document.createElement("video");video.src=url;video.preload="metadata";video.playsInline=true;video.muted=true;video.className="updates-media-thumb";media.append(video);const play=document.createElement("span");play.className="updates-play";play.textContent="▶";media.append(play);}
+   if(post.media_type==="video"){const video=document.createElement("video");video.src=url;video.preload="metadata";video.playsInline=true;video.muted=true;video.className="updates-media-thumb";video.poster="";video.addEventListener("loadeddata",()=>{try{const c=document.createElement("canvas");c.width=video.videoWidth;c.height=video.videoHeight;c.getContext("2d").drawImage(video,0,0,c.width,c.height);video.poster=c.toDataURL("image/jpeg",.72);}catch(e){}},{once:true});media.append(video);const play=document.createElement("span");play.className="updates-play";play.textContent="▶";media.append(play);}
    else{const img=document.createElement("img");img.src=url;img.alt=post.title||"Local update";img.loading="lazy";img.className="updates-media-thumb";media.append(img);}
    media.onclick=()=>{const viewer=document.createElement("div");viewer.className="local-media-viewer";const close=document.createElement("button");close.type="button";close.textContent="×";close.onclick=()=>viewer.remove();let full;if(post.media_type==="video"){full=document.createElement("video");full.src=url;full.controls=true;full.autoplay=true;full.playsInline=true;}else{full=document.createElement("img");full.src=url;full.alt=post.title||"Local update";}viewer.append(close,full);document.body.append(viewer);};
   }else{media.classList.add("updates-text-only");media.textContent="LOCAL UPDATE";}
@@ -1274,16 +1274,16 @@ async function loadLocalTownPosts(){
   card.append(media,copy);host.append(card);
  });
 }
-$("updatesTownGo").addEventListener("click",()=>{const town=$("updatesTownInput").value.trim();if(town)loadUpdatesAreaLabel(town);});
+$("updatesTownGo").addEventListener("click",()=>{const town=$("updatesTownInput").value.trim().replace(/\\s+town$/i,"");if(town)loadUpdatesAreaLabel(town);});
 $("updatesTownInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("updatesTownGo").click();}});
 $("updatesTownHome").addEventListener("click",()=>loadUpdatesAreaLabel(homeUpdatesTown));
-$("openLocalPost").addEventListener("click",async()=>{
+$("openLocalPost")?.addEventListener("click",async()=>{
  if(!genieDb){toast("Sign in to publish a town update.");return;}
  const {data:{user}}=await genieDb.auth.getUser();if(!user){toast("Sign in from Profile to publish.");return;}
  if(!homeUpdatesTown){toast("Add your current town in Profile before publishing.");return;}
  $("localPostComposer").hidden=false;$("localPostStatus").textContent="";$("localPostTitle").focus();
 });
-$("closeLocalPost").addEventListener("click",()=>{$("localPostComposer").hidden=true;});
+$("closeLocalPost")?.addEventListener("click",()=>{$("localPostComposer").hidden=true;});
 $("localPostFile").addEventListener("change",()=>{
  const file=$("localPostFile").files?.[0],host=$("localPostPreview");host.replaceChildren();host.hidden=true;
  if(localPostPreviewUrl){URL.revokeObjectURL(localPostPreviewUrl);localPostPreviewUrl=null;}
@@ -1293,7 +1293,7 @@ $("localPostFile").addEventListener("change",()=>{
  if(file.size>max){$("localPostStatus").textContent=video?"This video is over 20 MB. Choose a smaller video.":"This photo is over 5 MB. Choose a smaller photo.";$("localPostFile").value="";return;}
  localPostPreviewUrl=URL.createObjectURL(file);
  const media=video?document.createElement("video"):document.createElement("img");media.src=localPostPreviewUrl;media.className="local-post-preview-media";
- if(video){media.controls=true;media.playsInline=true;media.preload="metadata";media.onloadedmetadata=()=>{if(media.duration>30){$("localPostStatus").textContent="Videos must be 30 seconds or shorter.";$("localPostFile").value="";host.hidden=true;}};}else media.alt="Post preview";
+ if(video){media.controls=true;media.playsInline=true;media.muted=true;media.preload="auto";media.onloadeddata=()=>{try{const c=document.createElement("canvas");c.width=media.videoWidth;c.height=media.videoHeight;c.getContext("2d").drawImage(media,0,0,c.width,c.height);media.poster=c.toDataURL("image/jpeg",.78);}catch(e){}};media.onloadedmetadata=()=>{if(media.duration>30){$("localPostStatus").textContent="Videos must be 30 seconds or shorter.";$("localPostFile").value="";host.hidden=true;}};}else media.alt="Post preview";
  host.append(media);host.hidden=false;$("localPostStatus").textContent="Preview ready. This is how your post media will appear.";
 });
 $("publishLocalPost").addEventListener("click",async()=>{
@@ -1311,7 +1311,7 @@ $("publishLocalPost").addEventListener("click",async()=>{
   if(file){mediaType=file.type.startsWith("video/")?"video":"image";const ext=(file.name.split(".").pop()|| (mediaType==="video"?"mp4":"jpg")).toLowerCase().replace(/[^a-z0-9]/g,"");mediaPath=user.id+"/"+crypto.randomUUID()+"."+ext;
    const {error:uploadError}=await genieDb.storage.from("local-update-media").upload(mediaPath,file,{contentType:file.type,cacheControl:"31536000",upsert:false});if(uploadError)throw uploadError;
   }
-  const {error}=await genieDb.from("local_update_posts").insert({user_id:user.id,town_name:homeUpdatesTown,title:title||null,description,media_path:mediaPath,media_type:mediaType});
+  const {error}=await genieDb.from("local_update_posts").insert({user_id:user.id,town_name:homeUpdatesTown,local_government_name:homeUpdatesLocalGovernment||null,country_name:homeUpdatesCountry||null,title:title||null,description,media_path:mediaPath,media_type:mediaType});
   if(error){if(mediaPath)await genieDb.storage.from("local-update-media").remove([mediaPath]);throw error;}
   $("localPostTitle").value="";$("localPostDescription").value="";$("localPostFile").value="";$("localPostPreview").replaceChildren();$("localPostPreview").hidden=true;if(localPostPreviewUrl){URL.revokeObjectURL(localPostPreviewUrl);localPostPreviewUrl=null;}
   $("localPostComposer").hidden=true;status.textContent="Your update is published.";toast("Local update published.");await loadLocalTownPosts();
@@ -1414,11 +1414,11 @@ $("spaceQuickForm").addEventListener("submit",async event=>{
 async function loadProfileDiscoveryDetails(userId){
  const status=$("profileDiscoveryStatus");if(status)status.textContent="Loading your profile details…";
  const [directoryResult,contactResult]=await Promise.all([
-  genieDb.from("profile_directory").select("area_name,service_description").eq("user_id",userId).maybeSingle(),
+  genieDb.from("profile_directory").select("area_name,service_description,country_name,state_region_name,local_government_name,town_name").eq("user_id",userId).maybeSingle(),
   genieDb.from("profile_contact").select("phone_number,phone_is_public").eq("user_id",userId).maybeSingle()
  ]);
  if(directoryResult.error||contactResult.error){if(status)status.textContent="Some profile details could not load. Please try again.";return;}
- $("profileAreaName").value=directoryResult.data?.area_name||"";
+ $("profileCountry").value=directoryResult.data?.country_name||"";$("profileStateRegion").value=directoryResult.data?.state_region_name||"";$("profileLocalGovernment").value=directoryResult.data?.local_government_name||"";$("profileTownName").value=directoryResult.data?.town_name||directoryResult.data?.area_name||"";
  $("profileService").value=directoryResult.data?.service_description||"";
  $("profilePhone").value=contactResult.data?.phone_number||"";
  $("profilePhonePublic").checked=!!contactResult.data?.phone_is_public;
@@ -1426,12 +1426,12 @@ async function loadProfileDiscoveryDetails(userId){
 }
 $("saveProfileDiscovery").addEventListener("click",async()=>{
  const status=$("profileDiscoveryStatus"),button=$("saveProfileDiscovery");
- const area=$("profileAreaName").value.trim(),service=$("profileService").value.trim();
+ const country=$("profileCountry").value.trim(),stateRegion=$("profileStateRegion").value.trim(),localGovernment=$("profileLocalGovernment").value.trim(),town=$("profileTownName").value.trim(),area=town,service=$("profileService").value.trim();
  const phone=$("profilePhone").value.trim(),isPublic=$("profilePhonePublic").checked;
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){status.textContent="Please sign in again to save your profile.";return;}
  button.disabled=true;status.textContent="Saving your details…";
- const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,area_name:area||null,service_description:service||null,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+ const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,country_name:country||null,state_region_name:stateRegion||null,local_government_name:localGovernment||null,town_name:town||null,area_name:area||null,service_description:service||null,updated_at:new Date().toISOString()},{onConflict:"user_id"});
  if(directory.error){button.disabled=false;status.textContent="Area and work details could not be saved: "+directory.error.message;return;}
  const contact=await genieDb.from("profile_contact").upsert({user_id:user.id,phone_number:phone||null,phone_is_public:!!phone&&isPublic,updated_at:new Date().toISOString()},{onConflict:"user_id"});
  button.disabled=false;
