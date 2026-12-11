@@ -1766,3 +1766,7 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .updates-view{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:130px}
 .updates-town-switch{position:sticky;top:0;z-index:15;background:#080f1b;padding:7px 0;margin-top:6px}
 @media(max-width:600px){.local-post-composer{margin-bottom:145px!important}.updates-town-switch input{font-size:16px!important}}
+
+.updates-area-label{cursor:pointer;background:transparent;color:#fff;font:inherit;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.updates-area-label small{font-size:8px;color:#9fcfff;font-weight:500;letter-spacing:0}
+.setup-location{display:grid;gap:7px;margin:14px 0;text-align:left}.setup-location p{font-weight:800;margin:0 0 3px}.setup-location label{font-size:11px;font-weight:700}.setup-location input{width:100%;padding:11px;border-radius:9px;border:1px solid #42566d;background:#101d2d;color:#fff;font:inherit;font-size:16px}
