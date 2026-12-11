@@ -1272,7 +1272,7 @@ function geoAreaMatches(query){
  })));
  return found.slice(0,30);
 }
-function renderAreaSearchResults(rows,query,searchConfirmed=false){
+function renderAreaSearchResults(rows,query){
  const host=$("updatesAreaResults");host.replaceChildren();
  rows.forEach(location=>{
   const item=document.createElement("button");item.type="button";item.className="updates-area-result";
@@ -1282,11 +1282,11 @@ function renderAreaSearchResults(rows,query,searchConfirmed=false){
  });
  const noResults=$("updatesAreaNoResults"),create=$("createUpdatesAreaButton");
  noResults.textContent="This area does not exist yet.";
- noResults.hidden=rows.length>0||!query||!searchConfirmed;
- create.hidden=rows.length>0||!query||!searchConfirmed;
+ noResults.hidden=rows.length>0||!query;
+ create.hidden=rows.length>0||!query;
  if(query)create.textContent="Create area";
 }
-async function searchUpdatesAreas(query,searchConfirmed=false){
+async function searchUpdatesAreas(query){
  const host=$("updatesAreaResults");if(!host)return;
  const term=query.trim(),sequence=++areaSearchSequence;host.replaceChildren();
  if(!term){renderAreaSearchResults([],"");return;}
@@ -1303,7 +1303,7 @@ async function searchUpdatesAreas(query,searchConfirmed=false){
   const key=[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].map(v=>String(v||"").trim().toLowerCase()).join("|");
   if(!seen.has(key)&&(x.area_name||x.town_name)){seen.add(key);rows.push(x);}
  });
- renderAreaSearchResults(rows.slice(0,40),term,searchConfirmed);
+ renderAreaSearchResults(rows.slice(0,40),term);
 }
 async function selectUpdatesArea(location){
  const {data:{user}}=await genieDb.auth.getUser();
@@ -1404,18 +1404,21 @@ function openLocalPostEditor(card,post){
   toast("Your post has been updated.");await loadLocalTownPosts();
  });
 }
-$("updatesAreaLabel").addEventListener("click",()=>{$("updatesTownPicker").hidden=false;$("updatesAreaSearch").value="";$("updatesAreaResults").replaceChildren();$("updatesAreaNoResults").hidden=true;$("createUpdatesAreaButton").hidden=true;$("updatesAreaCreateForm").hidden=true;$("updatesAreaSearchButton").disabled=true;searchUpdatesAreas("");$("updatesAreaSearch").focus();});
-$("updatesAreaSearch").addEventListener("input",()=>{
- $("updatesAreaCreateForm").hidden=true;$("newAreaStatus").textContent="";
- $("updatesAreaNoResults").hidden=true;$("createUpdatesAreaButton").hidden=true;
- $("updatesAreaSearchButton").disabled=!$("updatesAreaSearch").value.trim();
- searchUpdatesAreas($("updatesAreaSearch").value,false);
+$("updatesAreaLabel").addEventListener("click",()=>{
+ $("updatesTownPicker").hidden=false;
+ $("updatesAreaSearch").value="";
+ $("updatesAreaResults").replaceChildren();
+ $("updatesAreaNoResults").hidden=true;
+ $("createUpdatesAreaButton").hidden=true;
+ $("updatesAreaCreateForm").hidden=true;
+ $("newAreaStatus").textContent="";
+ searchUpdatesAreas("");
+ $("updatesAreaSearch").focus();
 });
-$("updatesAreaSearchButton").addEventListener("click",()=>{
- const term=$("updatesAreaSearch").value.trim();if(!term)return;
- $("updatesAreaSearchButton").disabled=true;
- $("updatesAreaNoResults").textContent="Searching registered areas…";$("updatesAreaNoResults").hidden=false;
- searchUpdatesAreas(term,true).finally(()=>{$("updatesAreaSearchButton").disabled=false;});
+$("updatesAreaSearch").addEventListener("input",()=>{
+ $("updatesAreaCreateForm").hidden=true;
+ $("newAreaStatus").textContent="";
+ searchUpdatesAreas($("updatesAreaSearch").value);
 });
 $("closeUpdatesTownPicker").addEventListener("click",()=>{$("updatesTownPicker").hidden=true;});
 $("createUpdatesAreaButton").addEventListener("click",async()=>{
