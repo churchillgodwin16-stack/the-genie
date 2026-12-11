@@ -2013,3 +2013,7 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
  font:inherit!important;
  font-size:16px!important;
 }
+
+
+/* Keep the area registration form completely hidden until Create area is tapped. */
+.updates-area-create[hidden]{display:none!important}
