@@ -1229,7 +1229,7 @@ function getSpaceItemTypes(kind){
  };
  return aliases[kind]||["space:"+kind];
 }
-let activeUpdatesTown="",homeUpdatesTown="",homeUpdatesLocalGovernment="",homeUpdatesCountry="",localPostPreviewUrl=null;
+let activeUpdatesTown="",activeUpdatesLocalGovernment="",homeUpdatesTown="",homeUpdatesLocalGovernment="",homeUpdatesCountry="",localPostPreviewUrl=null;
 function openUpdatesView(requestedTown=""){
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=true;
  $("updatesView").hidden=false;document.body.classList.add("app-view-open");document.body.classList.remove("space-browse-mode");
@@ -1243,8 +1243,8 @@ async function loadUpdatesAreaLabel(requestedTown=""){
  const {data:profile,error}=await genieDb.from("profile_directory").select("country_name,state_region_name,local_government_name,town_name,area_name").eq("user_id",user.id).maybeSingle();
  if(error){feed.textContent="Could not load your town. Please try again.";return;}
  homeUpdatesTown=profile?.town_name||profile?.area_name||"";homeUpdatesLocalGovernment=profile?.local_government_name||"";homeUpdatesCountry=profile?.country_name||"";
- activeUpdatesTown=String(requestedTown||homeUpdatesTown).trim();
- label.innerHTML="";label.append(document.createTextNode(activeUpdatesTown?(activeUpdatesTown+(homeUpdatesLocalGovernment&&activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase()?", "+homeUpdatesLocalGovernment:"")):"Choose a town"));const hint=document.createElement("small");hint.textContent="Change area";label.append(hint);
+ const requestedParts=String(requestedTown||"").split(",").map(part=>part.trim()).filter(Boolean);activeUpdatesTown=requestedParts[0]||homeUpdatesTown;activeUpdatesLocalGovernment=requestedParts[1]||(activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase()?homeUpdatesLocalGovernment:"");
+ label.innerHTML="";label.append(document.createTextNode(activeUpdatesTown?(activeUpdatesTown+(activeUpdatesLocalGovernment?", "+activeUpdatesLocalGovernment:"")):"Choose a town"));const hint=document.createElement("small");hint.textContent="Change area";label.append(hint);
  $("updatesTownInput").value=activeUpdatesTown;
  $("updatesTownHome").hidden=!homeUpdatesTown||activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase();
  await loadLocalTownPosts();
@@ -1252,7 +1252,7 @@ async function loadUpdatesAreaLabel(requestedTown=""){
 async function loadLocalTownPosts(){
  const host=$("updatesFeed");host.replaceChildren();
  if(!activeUpdatesTown){const p=document.createElement("p");p.className="updates-empty";p.textContent="Add your current town in Profile to see and publish local updates.";host.append(p);return;}
- let postsQuery=genieDb.from("local_update_posts").select("id,user_id,town_name,local_government_name,country_name,title,description,media_path,media_type,created_at").ilike("town_name",activeUpdatesTown);if(activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase()&&homeUpdatesLocalGovernment)postsQuery=postsQuery.ilike("local_government_name",homeUpdatesLocalGovernment);const {data:posts,error}=await postsQuery.order("created_at",{ascending:false}).limit(80);
+ let postsQuery=genieDb.from("local_update_posts").select("id,user_id,town_name,local_government_name,country_name,title,description,media_path,media_type,created_at").ilike("town_name",activeUpdatesTown);if(activeUpdatesLocalGovernment)postsQuery=postsQuery.ilike("local_government_name",activeUpdatesLocalGovernment);const {data:posts,error}=await postsQuery.order("created_at",{ascending:false}).limit(80);
  if(error){const p=document.createElement("p");p.className="updates-empty";p.textContent="Town updates could not load. Please try again.";host.append(p);console.error("Local Update feed:",error);return;}
  if(!posts?.length){const p=document.createElement("p");p.className="updates-empty";p.textContent="No posts in "+activeUpdatesTown+(homeUpdatesLocalGovernment?", "+homeUpdatesLocalGovernment:"")+" yet. Be the first to share a useful local update.";host.append(p);return;}
  const ids=[...new Set(posts.map(p=>p.user_id))];
