@@ -601,13 +601,13 @@ async function startGenieVision(){
   const sendFrame=()=>{
    if(!genieVisionStream||!genieVoiceChannel||genieVoiceChannel.readyState!=="open")return;
    const video=$("genieVisionPreview");if(!video?.videoWidth)return;
-   const width=Math.min(512,video.videoWidth),height=Math.round(video.videoHeight*(width/video.videoWidth));
+   const width=Math.min(448,video.videoWidth),height=Math.round(video.videoHeight*(width/video.videoWidth));
    genieVisionCanvas.width=width;genieVisionCanvas.height=height;
    const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;genieVisionCanvas.getContext("2d").drawImage(video,sx,sy,cropWidth,cropHeight,0,0,width,height);
-   const image=genieVisionCanvas.toDataURL("image/jpeg",.5);
+   const image=genieVisionCanvas.toDataURL("image/jpeg",.42);
    genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"Live camera frame. This is a sampled view from the user's camera."},{type:"input_image",image_url:image,detail:"low"}]}}));
   };
-  sendFrame();genieVisionTimer=setInterval(sendFrame,4500);
+  sendFrame();genieVisionTimer=setInterval(sendFrame,6500);
   toast("Live camera is sharing sampled frames with your Genie. Speak to ask about what it sees.");
  }catch(error){stopGenieVision();toast("Could not start live camera: "+(error.message||"Check camera permission."));}
 }
@@ -1045,7 +1045,7 @@ async function sendPendingGenieMessage(){
   loadGenieInbox();loadNotifications();
   return {sent:true,recipient:person.username||person.genie_id};
  }catch(error){
-  status.textContent="Not sent: "+(error.message||"Please try again.");
+  if(status)status.textContent="Not sent: "+(error.message||"Please try again.");
   if(confirm)confirm.disabled=false;if(cancel)cancel.disabled=false;
   throw error;
  }
