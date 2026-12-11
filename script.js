@@ -248,6 +248,7 @@ updateKeyboardInset();
 function resizeDraft(){const field=$("messageInput");const limit=Math.min(window.innerHeight*.38,220);field.style.height="42px";field.style.height=Math.min(field.scrollHeight,limit)+"px";field.style.overflowY=field.scrollHeight>limit?"auto":"hidden"}
 $("messageInput").addEventListener("input",resizeDraft);
 $("messageInput").addEventListener("focus",()=>{
+ if(conversation.hidden){if(!$("updatesView").hidden)previousView="updates";else if(!$("spaceView").hidden)previousView="space";else if(!detail.hidden)previousView="detail";else previousView="home";}
  if(document.body.classList.contains("space-browse-mode")){
   document.body.classList.remove("space-browse-mode");
   startNewChat();
