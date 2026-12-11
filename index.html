@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=profile-myspace-12">
+  <link rel="stylesheet" href="style.css?v=updates-myspace-13">
 </head>
 <body>
   <header class="topbar">
@@ -20,6 +20,7 @@
       <div class="section-heading"><span class="eyebrow">A little help for everything you do.</span></div>
       <div class="category-grid">
         <button class="category-card featured" id="spaceHomeButton" type="button"><span class="category-visual visual-space" aria-hidden="true"><i>⌂</i></span><span class="category-copy"><b>My Space</b><span>Keep your contacts, family details, documents and memories together.</span></span></button>
+        <button class="category-card" data-category="localupdate" type="button"><span class="category-visual visual-localupdate" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Local Update</b><span>Discover nearby news, useful updates, local businesses, artisans and community posts.</span></span></button>
         <button class="category-card " data-category="see" type="button"><span class="category-visual visual-vision" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Help You See</b><span>Show me what is around you. I can identify objects, places, plants, animals and activities.</span></span></button>
         <button class="category-card " data-category="read" type="button"><span class="category-visual visual-read" aria-hidden="true"><i>▤</i></span><span class="category-copy"><b>Help You Read</b><span>I can read documents, signs, handwriting, labels and pages, then explain them.</span></span></button>
         <button class="category-card " data-category="find" type="button"><span class="category-visual visual-find" aria-hidden="true"><i>⌕</i></span><span class="category-copy"><b>Help You Find</b><span>I can help identify things, look for misplaced items and compare possible options.</span></span></button>
@@ -47,10 +48,19 @@
         <button class="category-card" data-category="bible" type="button"><span class="category-visual visual-bible" aria-hidden="true"><i>✝</i></span><span class="category-copy"><b>Bible</b><span>Read, listen to and understand Bible passages and teachings.</span></span></button>
         <button class="category-card" data-category="quran" type="button"><span class="category-visual visual-quran" aria-hidden="true"><i>۞</i></span><span class="category-copy"><b>Quran</b><span>Read, listen to and study Quran passages and explanations.</span></span></button>
         <button class="category-card" data-category="calculator" type="button"><span class="category-visual visual-calculator" aria-hidden="true"><i>▦</i></span><span class="category-copy"><b>Smart Calculator</b><span>Calculate sums, percentages, measurements and business figures, and understand the answer.</span></span></button>
-        <button class="category-card" data-category="localupdate" type="button"><span class="category-visual visual-localupdate" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Local Update</b><span>Discover nearby news, useful updates, local businesses, artisans and community posts.</span></span></button>
       </div>
     </section>
     <section class="detail-view" id="detailView" hidden><button class="back-button" id="backHome">← Back to home</button><div class="detail-heading"><span class="detail-icon" id="detailIcon">✦</span><div><span class="eyebrow">EXPLORE THIS AREA</span><h2 id="detailTitle"></h2><p id="detailDescription"></p></div></div><div class="detail-subcategory-grid" id="detailSubcategoryGrid"></div><section class="category-saved"><h3>Your conversations in this area</h3><div id="categorySavedChats" class="category-saved-list"><p class="empty-note">Your conversations will appear here.</p></div></section></section>
+    <section class="updates-view app-subview" id="updatesView" hidden>
+      <div class="subview-heading"><button class="back-button" id="updatesBack" type="button">← Back</button><h2>Local Update</h2><span class="updates-area-label" id="updatesAreaLabel">Your area</span></div>
+      <p class="updates-intro">News and useful posts from around your area, plus important wider updates. Browse what is happening; no likes or comments.</p>
+      <div class="updates-feed" id="updatesFeed">
+        <article class="updates-card updates-ai-card"><div class="updates-card-media updates-welcome-media"><span>✦</span><small>GENIE UPDATE</small></div><div class="updates-card-copy"><b>Welcome to Local Update</b><p>Discover useful information, nearby services and updates shared by people in your area. Open a person's update to view their profile and start a chat.</p><small>Genie · Introduction</small></div></article>
+        <article class="updates-card updates-ai-card"><div class="updates-card-media updates-safety-media"><span>!</span></div><div class="updates-card-copy"><b>Check important announcements</b><p>Before acting on an urgent announcement, confirm it with a trusted official source. This helps prevent rumours from spreading.</p><small>Genie · Community reminder</small></div></article>
+        <article class="updates-card updates-ai-card"><div class="updates-card-media updates-business-media"><span>⌂</span></div><div class="updates-card-copy"><b>Let neighbours discover your work</b><p>Keep your area and the service you offer up to date in your profile so people can find relevant nearby businesses and artisans.</p><small>Genie · Business tip</small></div></article>
+        <article class="updates-card updates-ai-card"><div class="updates-card-media updates-news-media"><span>◉</span></div><div class="updates-card-copy"><b>Local, national and international updates</b><p>This feed brings together community posts and wider news as the news sources and publishing system are connected.</p><small>Genie · Updates guide</small></div></article>
+      </div>
+    </section>
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><div class="conversation-actions"><button class="conversation-camera-button" id="conversationCameraButton" type="button" aria-label="Open live camera" title="Talk with Genie using live camera">◉</button><button class="new-chat-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat">＋</button><button class="history-button" id="historyButton" type="button" aria-label="Conversation history">☰</button></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
 
     <section class="account-view app-subview" id="accountView" hidden>
@@ -73,7 +83,7 @@
         <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
         <h3 id="profileUsername">@username</h3><p id="profileGenieId"></p>
         <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button>
-        <section class="profile-discovery-settings" aria-labelledby="profileDiscoveryTitle">
+        <details class="profile-discovery-settings" id="profileDiscoverySettings"><summary>••• <span>Area, work & phone details</span></summary><div class="profile-discovery-inner">
           <h3 id="profileDiscoveryTitle">Help people around you find you</h3>
           <p>These details are optional. You can add them now, change them later, or leave any field empty.</p>
           <label for="profileAreaName">Your area name</label>
@@ -89,7 +99,7 @@
           <small id="phoneVisibilityHelp">Off means your number stays private and only you can see it. Turn it on only if you want people to contact you directly.</small>
           <button class="primary-button" id="saveProfileDiscovery" type="button">Save profile details</button>
           <p class="auth-status" id="profileDiscoveryStatus" aria-live="polite"></p>
-        </section><button class="copy-id-button" id="shareGenieApp">Share CAM ERA</button>
+        </div></details><button class="copy-id-button" id="shareGenieApp">Share CAM ERA</button>
         <button class="signout-button" id="signOut">Sign out</button>
       </div>
     </section>
@@ -148,5 +158,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=profile-myspace-12"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=updates-myspace-13"></script>
 </body></html>
