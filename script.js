@@ -177,6 +177,25 @@ function getContextualWelcome(categoryKey,topic){
  const detail=topicIntro[topicLower]||(area?.[1]||"Tell me what you would like to do here, and I'll guide you through it.");
  return "✦ Hello! You're in "+(item?.title||"CAM ERA")+" · "+topicName+". "+detail;
 }
+function getCategoryOperatingGuide(categoryKey,topic){
+ const name=categories[categoryKey]?.title||"Ask anything";
+ const purpose=categories[categoryKey]?.description||"An open conversation area.";
+ const workflows={
+  space:"My Space is private. People & Contacts stores people and contact details; My Family stores family relationships; My Children stores child details; Documents stores document records; My Stories stores life stories; Memories stores memories; About Me stores the user's own information; Everything Else stores items that do not fit elsewhere. Explain the active section, guide the user to the right section, keep data private and require confirmation before saving or deleting.",
+  find:"Guide a real search: establish exactly what the person wants to find, use the camera for shown objects, ask about last known location and identifying clues for misplaced items, then suggest one practical next step at a time. Never claim an item was found until confirmed.",
+  remember:"Preserve useful information with a clear title, date and context. For photos, preserve the actual image as well as a description. Never claim it was saved unless the app confirms it.",
+  track:"Establish and preserve a dated baseline, then compare later observations and report only supported changes.",
+  business:"Help organise stock, customers, sales and work records. For shop inventory, identify visible products, record names, quantities only when countable, shelf context and date, and flag uncertainty.",
+  localupdate:"Search and read real local posts and member profiles. State which area is selected, distinguish recent from older posts, and ask before changing area.",
+  see:"Describe only what the camera or supplied image actually shows. Identify objects, mention uncertainty and ask for a closer view when needed.",
+  read:"Read visible text faithfully. Preserve names, dates and numbers. Mark unclear handwriting instead of guessing.",
+  clear:"Help inspect details closely. Use camera zoom only when the device exposes it; distinguish optical zoom from digital magnification.",
+  firstaid:"Prioritise immediate safety, give clear basic steps and direct emergencies to local emergency services.",
+  ask:"This is open conversation. The user can ask anything, search for information or request supported app actions."
+ };
+ return "ACTIVE CATEGORY: "+name+". PURPOSE: "+purpose+" "+(topic?"ACTIVE SUBCATEGORY: "+topic+". ":"")+"HOW TO HELP: "+(workflows[categoryKey]||"Understand the user's goal, explain how this category helps, guide step by step, ask only for missing information, and help complete the task.")+" You remain the app-wide assistant and may switch to another supported area when asked. At the start of a new category session, acknowledge the category and briefly explain how you can help.";
+}
+
 function startNewChat(){
  activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
  const chat={id:activeChatId,title:activeCategoryKey?(activeCategoryKey==="space"?"My Space":(categories[activeCategoryKey]?.title||""))+(activeCategoryTopic?" · "+activeCategoryTopic:""):"New conversation",category:activeCategoryKey||null,topic:activeCategoryTopic||null,updatedAt:Date.now(),messages:[]};
@@ -597,8 +616,8 @@ function addVoiceTranscript(text,role){
 }
 async function configureGenieRealtimeSession(){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
- const selected=categories[activeCategoryKey];const categoryFocus=selected?"The user opened the "+selected.title+" category. Stay focused on this category unless the user clearly asks to switch topics. Start by greeting the user and asking the category-specific opening question: "+getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/, ""):"The user opened a general conversation.";const instructions="You are CAM ERA, a helpful visual assistant. "+categoryFocus+" Speak naturally and clearly. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames.";
- const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}}];
+ const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const instructions="You are CAM ERA, the app-wide visual and personal assistant. "+categoryFocus+" Open by saying which category is active and asking the category-specific opening question: "+welcome+" You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames.";
+ const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Navigate to a supported CAM ERA area or search people, artisans and local updates. This does not send messages or expose private My Space data.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]}},required:["action","target","query","recipient_identifier","message"],additionalProperties:false}}];
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{channel.removeEventListener("message",onEvent);reject(new Error("Genie voice settings timed out."));},10000);const onEvent=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return;}if(d.type==="session.updated"){clearTimeout(timer);channel.removeEventListener("message",onEvent);resolve(true);}else if(d.type==="error"){clearTimeout(timer);channel.removeEventListener("message",onEvent);reject(new Error(d.error?.message||"Genie voice settings were rejected."));}};channel.addEventListener("message",onEvent);channel.send(JSON.stringify({type:"session.update",session:{type:"realtime",instructions,output_modalities:["audio"],audio:{input:{noise_reduction:{type:"near_field"},transcription:{model:"gpt-4o-mini-transcribe",language:"en"},turn_detection:{type:"semantic_vad",eagerness:"medium",create_response:true,interrupt_response:true}},output:{voice:"marin"}},tools,tool_choice:"auto"}}));});
 }
 function waitForGenieVoiceChannel(){
@@ -663,17 +682,25 @@ async function openDirectVoiceMode(options={}){
       if(data.type==="input_audio_buffer.speech_started")showGenieVoiceStage("speaking","I hear you…");
       if(data.type==="response.created")showGenieVoiceStage("thinking","Thinking…");
       if(data.type==="response.done"){
-        const call=(data.response?.output||[]).find(item=>item.type==="function_call"&&(item.name==="prepare_message_for_confirmation"||item.name==="prepare_space_item_for_confirmation"));
+        const call=(data.response?.output||[]).find(item=>item.type==="function_call"&&["prepare_message_for_confirmation","prepare_space_item_for_confirmation","app_action_for_confirmation"].includes(item.name));
         if(call){
           try{
             const args=JSON.parse(call.arguments||"{}");
-            (call.name==="prepare_space_item_for_confirmation"?renderPendingSpaceAction({type:"save_space_item",space_kind:args.space_kind,title:args.title,content:args.content}):renderPendingMessageAction({type:"send_message",recipient_identifier:args.recipient_identifier,message:args.message})).then(()=>{
+            const task=call.name==="prepare_space_item_for_confirmation"
+              ?renderPendingSpaceAction({type:"save_space_item",space_kind:args.space_kind,title:args.title,content:args.content})
+              :call.name==="prepare_message_for_confirmation"
+                ?renderPendingMessageAction({type:"send_message",recipient_identifier:args.recipient_identifier,message:args.message})
+                :executeGenieAppAction({type:"app_action",action:args.action,target:args.target,query:args.query});
+            Promise.resolve(task).then(()=>{
               if(genieVoiceChannel?.readyState==="open"){
-                genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:JSON.stringify({status:"confirmation_prepared",message:"The app has displayed a private save or message review card. No data has been saved and no message has been sent. Ask the user to review and confirm in the app."})}}));
+                const output=call.name==="app_action_for_confirmation"
+                  ?{status:"app_action_processed",message:"The requested app navigation or search was processed and the interface updated or results displayed. Tell the user what happened without claiming anything beyond the visible result."}
+                  :{status:"confirmation_prepared",message:"The app displayed a private save or message review card. Nothing has been saved and no message has been sent. Ask the user to review and confirm in the app."};
+                genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:JSON.stringify(output)}}));
                 genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
               }
-            }).catch(error=>toast("Could not prepare the voice message: "+(error.message||"Try again.")));
-          }catch(error){toast("The voice message could not be prepared. Please repeat the recipient and message.");}
+            }).catch(error=>toast("Could not complete that Genie action: "+(error.message||"Try again.")));
+          }catch(error){toast("The Genie action could not be prepared. Please repeat your request.");}
         }
       }
       if(data.type==="response.audio.delta")showGenieVoiceStage("speaking","Genie is speaking…");
@@ -933,8 +960,7 @@ async function requestGenieReply(value,file){
  try{
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
-  const category=chat.category&&categories[chat.category];
-  const categoryInstruction=chat.category==="space"?"You are helping the user organise their private My Space section: "+(chat.topic||"personal information")+". Keep private information private. You may still navigate elsewhere or search public CAM ERA information when the user asks, but never expose or forward private My Space records. Only save after explicit confirmation.":"You are THE GENIE, the user's app-wide assistant. Current conversation category: "+(category?.title||"General")+". This category is context, not a restriction. Follow the user's intent across CAM ERA, including navigation, public searches, profile discovery and message preparation. Do not tell the user to switch categories when they ask for another supported task. Never invent results or claim actions succeeded before the app confirms them.";
+  const categoryInstruction=getCategoryOperatingGuide(chat.category,chat.topic)+" The category is guidance, not a restriction. Follow the user across CAM ERA when they request another supported task. Never invent results or claim an action succeeded before the app confirms it.";
   const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"CAM ERA":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(getGenieAttachmentKind(file)==="document"?"Please read and analyse this document.":file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&getGenieAttachmentKind(file)==="document"){
