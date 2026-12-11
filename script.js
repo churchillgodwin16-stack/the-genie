@@ -215,6 +215,19 @@ async function loadChat(id){
  (Array.isArray(chat.messages)?chat.messages:[]).forEach((item,index)=>{
   const p=document.createElement("p");p.className=(item.role==="user"?"user-message":"genie-message")+" message-entry";
   if(item.text){const text=document.createElement("span");text.className="message-text";text.textContent=item.text;p.append(text);}
+  if(item.action?.type==="send_message"&&item.action.status==="pending"){
+   const actions=document.createElement("div");actions.className="genie-action-controls";
+   const confirm=document.createElement("button");confirm.type="button";confirm.className="primary-button";confirm.textContent="Confirm & send";
+   const cancel=document.createElement("button");cancel.type="button";cancel.className="copy-id-button";cancel.textContent="Cancel";
+   const status=document.createElement("small");status.className="auth-status";status.textContent="Not sent. Your confirmation is required.";
+   confirm.onclick=async()=>{confirm.disabled=true;cancel.disabled=true;try{await renderPendingMessageAction({recipient_identifier:item.action.recipient_identifier,message:item.action.message},{persist:false,renderCard:false,chatMessage:item});await sendPendingGenieMessage();status.textContent="Message sent.";confirm.textContent="Sent";}catch(error){status.textContent="Not sent: "+(error.message||"Try again.");confirm.disabled=false;cancel.disabled=false;}};
+   cancel.onclick=()=>{item.action.status="cancelled";item.action.cancelledAt=Date.now();saveChatHistory();status.textContent="Cancelled. Nothing was sent.";confirm.disabled=true;cancel.disabled=true;};
+   actions.append(confirm,cancel);p.append(actions,status);
+  }else if(item.action?.type==="send_message"&&item.action.status==="sent"){
+   const status=document.createElement("small");status.className="auth-status";status.textContent="✓ Message sent to "+item.action.recipient_identifier;p.append(status);
+  }else if(item.action?.type==="send_message"&&item.action.status==="cancelled"){
+   const status=document.createElement("small");status.className="auth-status";status.textContent="Message cancelled. Nothing was sent.";p.append(status);
+  }
   addAiMessageActions(p,index,item.role);host.append(p);messageNodes[index]=p;
  });
  if(!chat.messages?.length){const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);host.append(welcome);}
@@ -948,7 +961,7 @@ function cancelPendingGenieSpaceItem(){
  pendingGenieSpaceAction=null;appendGenieReply("Cancelled. Nothing was saved to My Space.");return {cancelled:true};
 }
 let pendingGenieMessageAction=null;
-async function renderPendingMessageAction(action){
+async function renderPendingMessageAction(action,options={}){
  const chatHost=$("conversationMessages");
  const identifier=String(action?.recipient_identifier||"").trim().replace(/^@/,"");
  const message=String(action?.message||"").trim();
@@ -967,26 +980,38 @@ async function renderPendingMessageAction(action){
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){appendGenieReply("Please sign in before sending a message.");return;}
  if(person.user_id===user.id){appendGenieReply("That is your own account. Choose another recipient.");return;}
- const card=document.createElement("section");card.className="genie-action-card";
- const heading=document.createElement("b");heading.textContent="Review message before sending";
- const recipient=document.createElement("p");recipient.textContent="To: @"+(person.username||person.genie_id)+" · "+person.genie_id;
- const body=document.createElement("p");body.className="genie-action-message";body.textContent=message;
- const note=document.createElement("small");note.textContent="Nothing will be sent unless you confirm below.";
- const controls=document.createElement("div");controls.className="genie-action-controls";
- const confirm=document.createElement("button");confirm.type="button";confirm.className="primary-button";confirm.textContent="Confirm & send";
- const cancel=document.createElement("button");cancel.type="button";cancel.className="copy-id-button";cancel.textContent="Cancel";
- const status=document.createElement("p");status.className="auth-status";status.setAttribute("aria-live","polite");
- controls.append(confirm,cancel);card.append(heading,recipient,body,note,controls,status);chatHost.append(card);chatHost.scrollTop=chatHost.scrollHeight;
- pendingGenieMessageAction={person,message,card,status,confirm,cancel};
- cancel.onclick=()=>cancelPendingGenieMessage();
- confirm.onclick=()=>sendPendingGenieMessage();
- appendGenieReply("I've prepared this message for @"+(person.username||person.genie_id)+": "+message+" Do you want me to send it?");
+ const displayName=person.username||person.genie_id||identifier;
+ let chatMessage=options.chatMessage||null;
+ if(options.persist!==false){
+  const chat=chatHistory.find(c=>c.id===activeChatId);
+  if(chat){
+   chatMessage={role:"assistant",text:"Message prepared for @"+displayName+":\\n"+message,action:{type:"send_message",recipient_identifier:person.genie_id||identifier,message,status:"pending"}};
+   chat.messages.push(chatMessage);chat.updatedAt=Date.now();const index=chat.messages.length-1;
+   const bubble=document.createElement("p");bubble.className="genie-message message-entry";const text=document.createElement("span");text.className="message-text";text.textContent=chatMessage.text;bubble.append(text);addAiMessageActions(bubble,index,"assistant");chatHost.append(bubble);saveChatHistory();renderChatHistory();
+  }
+ }
+ let card=null,status=null,confirm=null,cancel=null;
+ if(options.renderCard!==false){
+  card=document.createElement("section");card.className="genie-action-card";
+  const heading=document.createElement("b");heading.textContent="Review message before sending";
+  const recipient=document.createElement("p");recipient.textContent="To: @"+displayName+" · "+(person.genie_id||"CAM ERA member");
+  const body=document.createElement("p");body.className="genie-action-message";body.textContent=message;
+  const note=document.createElement("small");note.textContent="Nothing will be sent unless you confirm below.";
+  const controls=document.createElement("div");controls.className="genie-action-controls";
+  confirm=document.createElement("button");confirm.type="button";confirm.className="primary-button";confirm.textContent="Confirm & send";
+  cancel=document.createElement("button");cancel.type="button";cancel.className="copy-id-button";cancel.textContent="Cancel";
+  status=document.createElement("p");status.className="auth-status";status.setAttribute("aria-live","polite");
+  controls.append(confirm,cancel);card.append(heading,recipient,body,note,controls,status);chatHost.append(card);
+  cancel.onclick=()=>cancelPendingGenieMessage();confirm.onclick=()=>sendPendingGenieMessage();
+ }
+ pendingGenieMessageAction={person,message,card,status,confirm,cancel,chatMessage};
+ chatHost.scrollTop=chatHost.scrollHeight;
 }
 async function sendPendingGenieMessage(){
  const pending=pendingGenieMessageAction;
  if(!pending)throw new Error("There is no message waiting for confirmation.");
  const {person,message,card,status,confirm,cancel}=pending;
- confirm.disabled=true;cancel.disabled=true;status.textContent="Sending…";
+ if(confirm)confirm.disabled=true;if(cancel)cancel.disabled=true;if(status)status.textContent="Sending…";
  try{
   const {data:{user:currentUser},error:currentError}=await genieDb.auth.getUser();
   if(currentError||!currentUser)throw new Error("Your sign-in session has expired. Sign in again.");
@@ -1014,21 +1039,22 @@ async function sendPendingGenieMessage(){
   const {error:sendError}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:currentUser.id,body:message});
   if(sendError)throw sendError;
   await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);
-  status.textContent="Sent successfully. The recipient's read status is not confirmed.";
-  card.classList.add("is-complete");pendingGenieMessageAction=null;
+  if(status)status.textContent="Sent successfully. The recipient's read status is not confirmed.";
+  if(card)card.classList.add("is-complete");if(pending.chatMessage?.action){pending.chatMessage.action.status="sent";pending.chatMessage.action.sentAt=Date.now();saveChatHistory();}pendingGenieMessageAction=null;
   appendGenieReply("Your message has been sent to @"+(person.username||person.genie_id)+". I can confirm it was saved, but I cannot confirm that they have read it.");
   loadGenieInbox();loadNotifications();
   return {sent:true,recipient:person.username||person.genie_id};
  }catch(error){
   status.textContent="Not sent: "+(error.message||"Please try again.");
-  confirm.disabled=false;cancel.disabled=false;
+  if(confirm)confirm.disabled=false;if(cancel)cancel.disabled=false;
   throw error;
  }
 }
 function cancelPendingGenieMessage(){
  const pending=pendingGenieMessageAction;
  if(!pending)return {cancelled:true};
- pending.confirm.disabled=true;pending.cancel.disabled=true;pending.status.textContent="Cancelled. No message was sent.";
+ if(pending.confirm)pending.confirm.disabled=true;if(pending.cancel)pending.cancel.disabled=true;if(pending.status)pending.status.textContent="Cancelled. No message was sent.";
+ if(pending.chatMessage?.action){pending.chatMessage.action.status="cancelled";pending.chatMessage.action.cancelledAt=Date.now();saveChatHistory();}
  pendingGenieMessageAction=null;
  appendGenieReply("Cancelled. I did not send the message.");
  return {cancelled:true};
