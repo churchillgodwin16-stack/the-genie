@@ -185,7 +185,7 @@ function getCategoryOperatingGuide(categoryKey,topic){
   find:"Guide a real search: establish exactly what the person wants to find, use the camera for shown objects, ask about last known location and identifying clues for misplaced items, then suggest one practical next step at a time. Never claim an item was found until confirmed.",
   remember:"Preserve useful information with a clear title, date and context. For photos, preserve the actual image as well as a description. Never claim it was saved unless the app confirms it.",
   track:"Establish and preserve a dated baseline, then compare later observations and report only supported changes.",
-  business:"Help organise stock, customers, sales and work records. For shop inventory, identify visible products, record names, quantities only when countable, shelf context and date, and flag uncertainty.",
+  business:"Help organise stock, customers, sales and work records. For shop inventory, identify visible products carefully, count only clearly distinguishable visible units, note shelf or aisle location and observation date, and flag uncertainty or hidden stock. Prepare a clear stock list for the user to review; save it privately in My Space → Everything Else only after the user confirms.",
   localupdate:"Search and read real local posts and member profiles. State which area is selected, distinguish recent from older posts, and ask before changing area.",
   see:"Describe only what the camera or supplied image actually shows. Identify objects, mention uncertainty and ask for a closer view when needed.",
   read:"Read visible text faithfully. Preserve names, dates and numbers. Mark unclear handwriting instead of guessing.",
@@ -1031,7 +1031,7 @@ async function executeGenieAppAction(action){
  };
  const navigate=async(value)=>{
   const key=String(value||"").toLowerCase().replace(/[_-]+/g," ").trim();
-  if(["home","home page","dashboard","main page"].includes(key)){
+  if(["home","home page","dashboard","main page","explore","explore page"].includes(key)){
    hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("spaceView").hidden=true;
    home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;document.body.classList.remove("app-view-open","conversation-mode","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});return "Home";
   }
@@ -1042,10 +1042,10 @@ async function executeGenieAppAction(action){
   if(["profile","my profile","account","my account"].includes(key)){openAccountView();return "Profile";}
   if(key.startsWith("space ")||key.startsWith("my space ")){
    const kind=key.replace(/^my space |^space /,"").trim().replace(/ & /g," ").replace(/ /g,"");
-   const aliases={people:"people",contacts:"people",peoplecontacts:"people",family:"family",children:"children",documents:"documents",stories:"stories",memories:"memories",personal:"personal",aboutme:"personal",other:"other"};
+   const aliases={people:"people",contacts:"people",peoplecontacts:"people",family:"family",myfamily:"family",children:"children",mychildren:"children",documents:"documents",stories:"stories",mystories:"stories",memories:"memories",personal:"personal",aboutme:"personal",other:"other",everythingelse:"other"};
    const chosen=aliases[kind];if(chosen){openSpaceView();openSpaceCategory(chosen);return "My Space · "+(spaceKinds[chosen]?.title||chosen);}
   }
-  const entry=Object.entries(categories||{}).find(([id,item])=>id.toLowerCase()===key.replace(/ /g,"")||String(item.title||"").toLowerCase()===key);
+  const categoryAliases={"find me":"find","help you find":"find","ask anything":"ask","help you remember":"remember","local update":"localupdate"};\n  const entry=Object.entries(categories||{}).find(([id,item])=>id.toLowerCase()===key.replace(/ /g,"")||id===categoryAliases[key]||String(item.title||"").toLowerCase()===key);
   if(entry){
    const [categoryKey,item]=entry;activeCategoryKey=categoryKey;activeCategoryTopic=null;markActiveCategory(categoryKey);
    if(categoryKey==="localupdate"){openUpdatesView();return item.title;}
@@ -1095,9 +1095,10 @@ async function executeGenieAppAction(action){
   if(type==="change_area"){
    if(!query)throw new Error("Tell me the area name you want to use.");
    await openUpdatesView(query);
-   if(String(activeUpdatesArea||"").toLowerCase()===query.toLowerCase())appendGenieReply("Your Local Update area is now "+activeUpdatesArea+".");
+   const selected=String(activeUpdatesArea||"").toLowerCase()===query.toLowerCase();
+   if(selected)appendGenieReply("Your Local Update area is now "+activeUpdatesArea+".");
    else appendGenieReply("I couldn't select one registered area named "+query+". The area selector is open so you can choose a match or create it if it is not listed.");
-   return;
+   return {selected,area:activeUpdatesArea||null,requested:query};
   }
   if(type==="search_my_space"){
    const {data:{user},error:authError}=await genieDb.auth.getUser();
