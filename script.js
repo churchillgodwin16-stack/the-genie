@@ -252,7 +252,7 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  $("conversationSection").querySelector("h2").textContent=item.title;
  $("messageInput").value="";resizeDraft();updateComposerState();
  openConversation();
-  openDirectVoiceMode({autoGreeting:true});
+ // Do not auto-start microphone/voice when a category is opened. Navigation must work silently; the user can start voice manually from the conversation controls.
 }));
 function openCategoryConversation(categoryKey,topic,prompt,existingChatId=null){
  activeCategoryKey=categoryKey;activeCategoryTopic=topic;previousView="home";
