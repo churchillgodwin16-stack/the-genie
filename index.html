@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=local-update-media-21">
+  <link rel="stylesheet" href="style.css?v=local-area-post-options-22">
 </head>
 <body>
   <header class="topbar">
@@ -56,7 +56,26 @@
       <p class="updates-intro">Useful updates from your town. Find local services, see what's happening and share information that helps people nearby.</p>
       <div class="updates-feed" id="updatesFeed" aria-live="polite"><p class="updates-empty">Loading local updates…</p></div>
       <button id="updatesPostPlus" class="updates-post-plus" type="button" aria-label="Make a local area post">＋</button>
-      <div class="updates-town-picker" id="updatesTownPicker" hidden><div class="updates-town-picker-card"><button type="button" id="closeUpdatesTownPicker" aria-label="Close town picker">×</button><h3>Choose a town</h3><p>Browse towns and local areas in your selected country.</p><select id="updatesTownSelect" aria-label="Choose a town or local government"><option value="">Loading towns…</option></select><button type="button" id="applyUpdatesTown" class="primary-button">Show updates</button></div></div>
+      <div class="updates-town-picker" id="updatesTownPicker" hidden><div class="updates-town-picker-card">
+       <button type="button" id="closeUpdatesTownPicker" aria-label="Close area picker">×</button>
+       <h3>Choose an area</h3><p>Type the area name. Matching places will appear with their local government, state and country so you can choose the correct one.</p>
+       <label for="updatesAreaSearch">Type name of the area you want to switch to</label>
+       <input id="updatesAreaSearch" type="search" autocomplete="off" placeholder="Start typing an area name…">
+       <div id="updatesAreaResults" class="updates-area-results"></div>
+       <p id="updatesAreaNoResults" class="updates-area-no-results" hidden>No registered area matches that name yet.</p>
+       <button type="button" id="createUpdatesAreaButton" class="primary-button" hidden>Create area</button>
+       <section id="updatesAreaCreateForm" class="updates-area-create" hidden>
+        <h4>Register a new area</h4><p>Choose its real geographical location, then save the area name.</p>
+        <label for="newAreaCountry">Country</label><input id="newAreaCountry" list="newAreaCountryOptions" placeholder="Choose country"><datalist id="newAreaCountryOptions"></datalist>
+        <label for="newAreaState">State / region</label><input id="newAreaState" list="newAreaStateOptions" placeholder="Choose state or region"><datalist id="newAreaStateOptions"></datalist>
+        <label for="newAreaLocalGovernment">Local government / county / district</label><input id="newAreaLocalGovernment" list="newAreaLocalGovernmentOptions" placeholder="Enter or choose local government"><datalist id="newAreaLocalGovernmentOptions"></datalist>
+        <label for="newAreaTown">Town / city (optional)</label><input id="newAreaTown" placeholder="Enter town or city">
+        <label for="newAreaName">Area name</label><input id="newAreaName" maxlength="120" placeholder="Enter the area name">
+        <button type="button" id="saveNewUpdatesArea" class="primary-button">Save and switch to this area</button>
+        <button type="button" id="cancelCreateUpdatesArea" class="copy-id-button">Cancel</button>
+        <small id="newAreaStatus" aria-live="polite"></small>
+       </section>
+      </div></div>
       <section class="local-post-composer" id="localPostComposer" hidden>
        <div class="local-post-top"><h3>Post a town update</h3><button type="button" id="closeLocalPost" aria-label="Close post form">×</button></div>
        <p class="local-post-purpose"><strong>Help people in your town know what is happening or find useful local information.</strong></p>
@@ -181,5 +200,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=local-update-media-22"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=local-area-post-options-23"></script>
 </body></html>
