@@ -2139,7 +2139,7 @@ async function startGeniePresence(user){
  geniePresenceChannel.on("presence",{event:"sync"},()=>{const state=geniePresenceChannel.presenceState();onlineGenieIds=new Set(Object.keys(state));if(!$("inboxView").hidden)loadGenieInbox();});
  geniePresenceChannel.subscribe(async status=>{if(status==="SUBSCRIBED")await geniePresenceChannel.track({user_id:user.id,online_at:new Date().toISOString()});});
 }
-genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;startGeniePresence(session.user);setTimeout(()=>{refreshGenieAccount();if(!$("accountView").hidden)refreshGenieAccount();if(!$("inboxView").hidden)loadGenieInbox();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;updateGenieHeaderAvatar(null);onlineGenieIds.clear();if(geniePresenceChannel)genieDb.removeChannel(geniePresenceChannel);}});
+genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;startGeniePresence(session.user);setTimeout(()=>{refreshGenieAccount();loadGenieInbox();loadNotifications();if(!$("accountView").hidden)refreshGenieAccount();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;updateGenieHeaderAvatar(null);onlineGenieIds.clear();if(geniePresenceChannel)genieDb.removeChannel(geniePresenceChannel);if(genieInboxChannel){genieDb.removeChannel(genieInboxChannel);genieInboxChannel=null;}}});
 $("setupServiceCategory").addEventListener("change",()=>{$("setupServiceOther").hidden=$("setupServiceCategory").value!=="Other";if(!$("setupServiceOther").hidden)$("setupServiceOther").focus();});
 $("saveUsername").addEventListener("click",async()=>{
  const status=$("usernameStatus"),button=$("saveUsername");
@@ -2240,9 +2240,9 @@ async function loadGenieInbox(){
  if(!genieDb)return;
  if(!genieInboxChannel){
   genieInboxChannel=genieDb.channel("genie-inbox")
-   .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id)loadGenieInbox();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id){loadGenieInbox();loadNotifications();}})
    .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadGenieInbox())
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id)loadGenieInbox();})
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id){loadGenieInbox();loadNotifications();if(payload.new?.conversation_id!==activeDirectConversationId)toast("You have a new message.");}})
    .subscribe();
  }
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
