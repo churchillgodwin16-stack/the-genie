@@ -1198,6 +1198,19 @@ const spaceKinds={
  other:{title:"Everything else",art:"✧",description:"A flexible place for anything important that does not fit elsewhere.",prompts:["I have something important to keep.","Help me organise a new subject in my space.","I want to keep track of an ongoing matter."]}
 };
 let activeSpaceKind="people";
+function getSpaceItemTypes(kind){
+ const aliases={
+  people:["space:people","contact","contacts","people"],
+  family:["space:family","family"],
+  children:["space:children","child","children"],
+  documents:["space:documents","document","documents"],
+  stories:["space:stories","story","stories"],
+  memories:["space:memories","memory","memories"],
+  personal:["space:personal","personal","about"],
+  other:["space:other","other"]
+ };
+ return aliases[kind]||["space:"+kind];
+}
 function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
@@ -1241,7 +1254,7 @@ async function loadSpaceConversationItems(topic){
  try{
   const {data:{user},error:authError}=await genieDb.auth.getUser();
   if(authError||!user){const note=document.createElement("p");note.textContent="Sign in to see your saved items.";host.append(note);return;}
-  const {data,error}=await genieDb.from("genie_space_items").select("id,title,content,created_at").eq("user_id",user.id).eq("item_type","space:"+kind).order("created_at",{ascending:false});
+  const {data,error}=await genieDb.from("genie_space_items").select("id,title,content,created_at").eq("user_id",user.id).in("item_type",getSpaceItemTypes(kind)).order("created_at",{ascending:false});
   if(error)throw error;
   if(!data?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="Nothing saved here yet. Tell your Genie what you want to keep.";host.append(note);return;}
   data.forEach(item=>{const card=document.createElement("article");card.className="space-item";const title=document.createElement("h4");title.textContent=item.title||topic;const body=document.createElement("p");body.textContent=item.content||"";const date=document.createElement("small");date.textContent=item.created_at?new Date(item.created_at).toLocaleDateString():"";card.append(title,body,date);host.append(card);});
@@ -1253,7 +1266,7 @@ async function loadSpaceItems(kind=activeSpaceKind){
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){$("spaceItemCount").textContent="";host.textContent="Sign in to access your private space.";return;}
  genieUser=user;
- const {data,error}=await genieDb.from("genie_space_items").select("id,item_type,title,content,created_at,updated_at").eq("user_id",user.id).eq("item_type","space:"+kind).order("created_at",{ascending:false});
+ const {data,error}=await genieDb.from("genie_space_items").select("id,item_type,title,content,created_at,updated_at").eq("user_id",user.id).in("item_type",getSpaceItemTypes(kind)).order("created_at",{ascending:false});
  if(error){host.textContent="Could not load this space: "+error.message;return;}
  const items=data||[];$("spaceItemCount").textContent=items.length+" "+(items.length===1?"item":"items");
  if(!items.length){host.innerHTML='<p class="empty-note">Nothing kept here yet. You can tell your Genie about it or add a detail below.</p>';return;}
