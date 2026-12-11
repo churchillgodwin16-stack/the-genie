@@ -1246,6 +1246,23 @@ function saveActiveUpdatesArea(location){
  const detail=document.createElement("small");detail.textContent=[activeUpdatesLocalGovernment,activeUpdatesStateRegion,activeUpdatesCountry].filter(Boolean).join(" · ")||"Change area";label.append(detail);
  loadLocalTownPosts();
 }
+let areaSearchSequence=0;
+async function globalGeographicAreaMatches(query){
+ const term=query.trim();if(term.length<2)return [];
+ try{
+  const response=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(term)+"&count=20&language=en&format=json");
+  if(!response.ok)return [];
+  const json=await response.json();
+  return (json.results||[]).map(item=>({
+   country_name:item.country||"",
+   state_region_name:item.admin1||"",
+   local_government_name:item.admin2||item.admin3||"",
+   town_name:item.name||"",
+   area_name:item.name||"",
+   _geo:true
+  })).filter(item=>item.area_name);
+ }catch(error){console.warn("Global area directory unavailable:",error);return [];}
+}
 function geoAreaMatches(query){
  const found=[],q=query.trim().toLowerCase();if(!q||!genieLocationCatalog.nigeria?.states)return found;
  genieLocationCatalog.nigeria.states.forEach(st=>(st.lgas||[]).forEach(lga=>(lga.areas||[]).forEach(area=>{
@@ -1269,12 +1286,16 @@ function renderAreaSearchResults(rows,query){
 }
 async function searchUpdatesAreas(query){
  const host=$("updatesAreaResults");if(!host)return;
- const term=query.trim();host.replaceChildren();
- if(!term){const recent=JSON.parse(localStorage.getItem("genieVisitedTowns")||"[]");const list=[];const saved=JSON.parse(localStorage.getItem("genieCurrentUpdatesArea")||"null");if(saved)list.push(saved);renderAreaSearchResults(list,term);return;}
- const {data,error}=await genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name","%"+term.replace(/[%_]/g,"\\$&")+"%").limit(30);
- if(error)console.warn("Area search:",error);
- const rows=[...(data||[])],seen=new Set(rows.map(x=>[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].join("|").toLowerCase()));
- geoAreaMatches(term).forEach(x=>{const key=[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].join("|").toLowerCase();if(!seen.has(key)){seen.add(key);rows.push(x);}});
+ const term=query.trim(),sequence=++areaSearchSequence;host.replaceChildren();
+ if(!term){const saved=JSON.parse(localStorage.getItem("genieCurrentUpdatesArea")||"null");renderAreaSearchResults(saved?[saved]:[],"");return;}
+ const [dbResult,globalRows]=await Promise.all([
+  genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name","%"+term.replace(/[%_]/g,"\\\\$&")+"%").limit(30),
+  globalGeographicAreaMatches(term)
+ ]);
+ if(sequence!==areaSearchSequence)return;
+ if(dbResult.error)console.warn("Area search:",dbResult.error);
+ const rows=[...(dbResult.data||[])],seen=new Set(rows.map(x=>[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].join("|").toLowerCase()));
+ [...geoAreaMatches(term),...globalRows].forEach(x=>{const key=[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].join("|").toLowerCase();if(!seen.has(key)){seen.add(key);rows.push(x);}});
  renderAreaSearchResults(rows.slice(0,40),term);
 }
 async function selectUpdatesArea(location){
@@ -1298,7 +1319,7 @@ async function loadUpdatesAreaLabel(requestedArea=""){
  const target=String(requestedArea||"").trim();
  if(target){
   const {data:matches}=await genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name",target).limit(30);
-  const geo=geoAreaMatches(target).filter(x=>x.area_name.toLowerCase()===target.toLowerCase());
+  const globalRows=await globalGeographicAreaMatches(target);const geo=[...geoAreaMatches(target),...globalRows].filter(x=>x.area_name.toLowerCase()===target.toLowerCase());
   const rows=[...(matches||[])];geo.forEach(x=>{if(!rows.some(r=>[r.country_name,r.state_region_name,r.local_government_name,r.area_name].join("|").toLowerCase()===[x.country_name,x.state_region_name,x.local_government_name,x.area_name].join("|").toLowerCase()))rows.push(x);});
   if(rows.length===1){await selectUpdatesArea(rows[0]);return;}
   $("updatesTownPicker").hidden=false;$("updatesAreaSearch").value=target;renderAreaSearchResults(rows,target);return;
