@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=area-search-wide-input-31">
+  <link rel="stylesheet" href="style.css?v=visitor-profile-public-name-32">
 </head>
 <body>
   <header class="topbar">
@@ -177,7 +177,11 @@
         <div id="spaceItems" class="space-items"><p class="empty-note">Your saved details will appear here.</p></div>
       </section>
     </section>
-    <section class="messages-view app-subview" id="messagesView" hidden>
+    <section class="visitor-profile-view app-subview" id="visitorProfileView" hidden>
+ <div class="subview-heading"><button class="back-button" id="visitorProfileBack" type="button">← Back to Local Update</button><h2>Profile</h2></div>
+ <div class="visitor-profile-scroll" id="visitorProfileContent"><p class="empty-note">Loading profile…</p></div>
+</section>
+<section class="messages-view app-subview" id="messagesView" hidden>
       <div class="messages-heading"><button class="back-button" id="messagesBack" type="button">← Back</button><div><span class="eyebrow">PRIVATE CONVERSATIONS</span><h2>Messages</h2></div><button class="new-message-button" id="newMessageButton" type="button">＋ New message</button></div>
       <div class="messages-content">
         <div class="messages-search-panel" id="newMessagePanel" hidden><label for="messagePeopleSearch">Find someone by Genie ID or username</label><div class="friend-search"><input id="messagePeopleSearch" placeholder="Search Genie ID or username"><button id="messagePeopleSearchButton" type="button" aria-label="Search people">⌕</button></div><div id="messagePeopleResults" class="friend-search-results"></div></div>
