@@ -1325,32 +1325,73 @@ function getSpaceItemTypes(kind){
 }
 let activeUpdatesTown="",activeUpdatesLocalGovernment="",activeUpdatesStateRegion="",activeUpdatesCountry="",activeUpdatesArea="",homeUpdatesTown="",homeUpdatesLocalGovernment="",homeUpdatesStateRegion="",homeUpdatesCountry="",homeUpdatesArea="",localPostPreviewUrl=null;
 
+let artisanSearchTimer=null;
 async function searchNearbyArtisans(event){
  event?.preventDefault();
  const input=$("artisanNearbyQuery"),host=$("artisanNearbyResults"),button=$("artisanNearbySearch")?.querySelector("button");
  const term=(input?.value||"").trim();
  if(!term){host.hidden=true;host.replaceChildren();return;}
  host.hidden=false;host.replaceChildren();
- const loading=document.createElement("p");loading.className="empty-note";loading.textContent="Looking for nearby services…";host.append(loading);
+ const loading=document.createElement("p");loading.className="empty-note";loading.textContent="Finding matching services near your selected area…";host.append(loading);
  if(button)button.disabled=true;
  try{
-  let query=genieDb.from("profile_directory").select("user_id,display_name,business_name,service_category,service_description,area_name,town_name,local_government_name,state_region_name,country_name").or(["service_category","service_description","business_name","display_name"].map(field=>field+".ilike.%"+term.replace(/[%,()]/g," ")+"%").join(",")).limit(30);
-  if(activeUpdatesArea)query=query.ilike("area_name","%"+activeUpdatesArea.replace(/[%,()]/g," ")+"%");
+  const safeTerm=term.replace(/[%,()]/g," ").trim();
+  let query=genieDb.from("profile_directory")
+   .select("user_id,display_name,business_name,service_category,service_description,area_name,town_name,local_government_name,state_region_name,country_name")
+   .or(["service_category","service_description","business_name","display_name"].map(field=>field+".ilike.%"+safeTerm+"%").join(","))
+   .limit(100);
   const {data,error}=await query;
   if(error)throw error;
+  const unique=new Map();
+  (data||[]).forEach(person=>{
+   if(!person.user_id)return;
+   const old=unique.get(person.user_id);
+   if(!old||String(person.updated_at||"")>String(old.updated_at||""))unique.set(person.user_id,person);
+  });
+  const norm=value=>String(value||"").trim().toLowerCase();
+  const area=norm(activeUpdatesArea),town=norm(activeUpdatesTown),lga=norm(activeUpdatesLocalGovernment),state=norm(activeUpdatesStateRegion),country=norm(activeUpdatesCountry);
+  const score=person=>{
+   const pArea=norm(person.area_name),pTown=norm(person.town_name),pLga=norm(person.local_government_name),pState=norm(person.state_region_name),pCountry=norm(person.country_name);
+   let location=0;
+   if(area&&pArea===area)location+=100;
+   if(town&&pTown===town)location+=80;
+   if(lga&&pLga===lga)location+=55;
+   if(state&&pState===state)location+=25;
+   if(country&&pCountry===country)location+=10;
+   const fields=[person.service_category,person.service_description,person.business_name,person.display_name].map(norm);
+   const exact=fields.some(v=>v===norm(term))?30:0;
+   const starts=fields.some(v=>v.startsWith(norm(term)))?12:0;
+   return location+exact+starts;
+  };
+  const results=[...unique.values()].sort((a,b)=>score(b)-score(a)).slice(0,15);
   host.replaceChildren();
-  if(!data?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="No matching artisan services found in "+(activeUpdatesArea||"this area")+". Try another service name.";host.append(empty);return;}
-  data.forEach(person=>{
+  if(!results.length){
+   const empty=document.createElement("p");empty.className="empty-note";
+   empty.textContent="No registered service matched “"+term+"”. Try another name for the work.";
+   host.append(empty);return;
+  }
+  results.forEach(person=>{
    const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";
    const name=document.createElement("strong");name.textContent=person.business_name||person.display_name||"Local service provider";
-   const work=document.createElement("span");work.textContent=person.service_category||person.service_description||"Service provider";
-   const place=document.createElement("small");place.textContent=[person.area_name,person.town_name,person.local_government_name].filter(Boolean).join(", ")||"Location not listed";
+   const work=document.createElement("span");
+   const category=person.service_category||"",description=person.service_description||"";
+   work.textContent=category&&description&&norm(category)!==norm(description)?category+" · "+description:(category||description||"Service provider");
+   const place=document.createElement("small");place.textContent=[person.area_name,person.town_name,person.local_government_name,person.state_region_name].filter(Boolean).join(", ")||"Location not listed";
    row.append(name,work,place);row.addEventListener("click",()=>openVisitorProfile(person.user_id));host.append(row);
   });
- }catch(error){host.replaceChildren();const note=document.createElement("p");note.className="empty-note";note.textContent="Could not search artisan services right now. Please try again.";host.append(note);console.warn("Nearby artisan search:",error);}
- finally{if(button)button.disabled=false;}
+ }catch(error){
+  host.replaceChildren();const note=document.createElement("p");note.className="empty-note";
+  note.textContent="Could not search artisan services right now. Please try again.";
+  host.append(note);console.warn("Nearby artisan search:",error);
+ }finally{if(button)button.disabled=false;}
 }
 $("artisanNearbySearch").addEventListener("submit",searchNearbyArtisans);
+$("artisanNearbyQuery").addEventListener("input",()=>{
+ clearTimeout(artisanSearchTimer);
+ const value=$("artisanNearbyQuery").value.trim();
+ if(value.length<2){$("artisanNearbyResults").hidden=true;$("artisanNearbyResults").replaceChildren();return;}
+ artisanSearchTimer=setTimeout(()=>searchNearbyArtisans(),280);
+});
 $("artisanNearbyQuery").addEventListener("keydown",event=>{if(event.key==="Escape"){$("artisanNearbyResults").hidden=true;$("artisanNearbyResults").replaceChildren();}});
 
 function openUpdatesView(requestedTown=""){
