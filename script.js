@@ -1266,16 +1266,6 @@ function openSpaceCategory(kind){
  // My Space tile navigation is delegated directly to its own grid.
  const spaceGrid=$("spaceCategoryGrid");
  if(spaceGrid){spaceGrid.querySelectorAll("[data-space-kind]").forEach(tile=>tile.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const kind=tile.getAttribute("data-space-kind");try{openSpaceCategory(kind);}catch(error){console.error("My Space category failed:",error);toast("This section could not open. Please try again.");}}));}
- if(spaceGrid)spaceGrid.addEventListener("click",event=>{
-  const target=event.target instanceof Element?event.target:null;
-  const tile=target&&target.closest("[data-space-kind]");
-  if(!tile||!spaceGrid.contains(tile))return;
-  event.preventDefault();event.stopPropagation();
-  const kind=tile.getAttribute("data-space-kind");
-  if(!Object.prototype.hasOwnProperty.call(spaceKinds,kind)){toast("This My Space section is unavailable.");return;}
-  try{openSpaceCategory(kind);}
-  catch(error){console.error("My Space category failed to open:",error);toast("This section could not open. Please try again.");}
- },true);
 
 $("spaceCategoryBack").addEventListener("click",()=>{$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
 async function loadSpaceConversationItems(topic){
