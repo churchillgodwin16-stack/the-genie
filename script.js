@@ -261,6 +261,7 @@ $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
  const key=button.dataset.category;
  if(key==="space"){openSpaceView();return;}
+ if(key==="localupdate"){openUpdatesView();return;}
  const item=categories[key];if(!item)return;
  activeCategoryKey=key;activeCategoryTopic=null;previousView="home";
  startNewChat();
@@ -1226,6 +1227,20 @@ function getSpaceItemTypes(kind){
  };
  return aliases[kind]||["space:"+kind];
 }
+function openUpdatesView(){
+ hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=true;
+ $("updatesView").hidden=false;document.body.classList.add("app-view-open");document.body.classList.remove("space-browse-mode");
+ loadUpdatesAreaLabel();
+}
+async function loadUpdatesAreaLabel(){
+ const label=$("updatesAreaLabel");if(!label)return;
+ if(!genieDb){label.textContent="Area not set";return;}
+ const {data:{user}}=await genieDb.auth.getUser();
+ if(!user){label.textContent="Add your area in Profile";return;}
+ const {data}=await genieDb.from("profile_directory").select("area_name").eq("user_id",user.id).maybeSingle();
+ label.textContent=data?.area_name||"Add your area in Profile";
+}
+$("updatesBack").addEventListener("click",closeAppSubview);
 function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
@@ -1250,6 +1265,7 @@ function openSpaceCategory(kind){
 }
  // My Space tile navigation is delegated directly to its own grid.
  const spaceGrid=$("spaceCategoryGrid");
+ if(spaceGrid){spaceGrid.querySelectorAll("[data-space-kind]").forEach(tile=>tile.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const kind=tile.getAttribute("data-space-kind");try{openSpaceCategory(kind);}catch(error){console.error("My Space category failed:",error);toast("This section could not open. Please try again.");}}));}
  if(spaceGrid)spaceGrid.addEventListener("click",event=>{
   const target=event.target instanceof Element?event.target:null;
   const tile=target&&target.closest("[data-space-kind]");
@@ -1353,6 +1369,7 @@ $("saveProfileDiscovery").addEventListener("click",async()=>{
  button.disabled=false;
  if(contact.error){status.textContent="Your area and work details were saved, but your phone settings could not be saved: "+contact.error.message;return;}
  status.textContent="Your profile details have been saved. "+(phone?(isPublic?"Your phone number is public.":"Your phone number is private."):"You have not added a phone number.");
+ $("profileDiscoverySettings")?.removeAttribute("open");
  toast("Profile details saved.");
 });
 async function refreshGenieAccount(){
