@@ -1240,7 +1240,10 @@ function openSpaceCategory(kind){
  const promptHost=$("spacePromptList");promptHost.replaceChildren();
  item.prompts.forEach((prompt,index)=>{const button=document.createElement("button");button.type="button";button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{openConversation();$("messageInput").value=prompt;resizeDraft();updateComposerState();$("messageInput").focus();});promptHost.append(button);});
  $("spaceQuickTitle").placeholder=kind==="people"?"Person's full name":kind==="children"?"Child's name":kind==="documents"?"Document name or type":"Name or a short title";
- $("spaceQuickContent").placeholder=kind==="people"?"Phone number, how you know this person, and any details you choose to share…":kind==="documents"?"Add document details or attach a picture in the composer…":"Add the details, story or memory you want your Genie to keep…";
+ $("spaceQuickTitleLabel").textContent=kind==="people"?"Person's name":kind==="documents"?"Document name":"Name or a short title";
+ $("spaceQuickRelation").hidden=kind!=="people";$("spaceQuickRelationLabel").hidden=kind!=="people";
+ $("spaceQuickHelp").textContent=kind==="people"?"Save this person's phone number and any useful contact details. The relationship is optional. This section is for people and contacts.":kind==="documents"?"Keep document names and important document details here.":"Add details for this section. Your Genie can help organise information into the right place.";
+ $("spaceQuickContent").placeholder=kind==="people"?"Phone number and any other contact details…":kind==="documents"?"Add document details or attach a picture in the composer…":"Add the details, story or memory you want your Genie to keep…";
  document.body.classList.add("app-view-open","space-browse-mode");
  $("messageInput").value="";resizeDraft();updateComposerState();
  loadSpaceItems(kind);window.scrollTo({top:0,behavior:"smooth"});
@@ -1314,13 +1317,14 @@ async function loadSpaceItems(kind=activeSpaceKind){
  });
 }
 $("spaceQuickForm").addEventListener("submit",async event=>{
- event.preventDefault();const title=$("spaceQuickTitle").value.trim(),content=$("spaceQuickContent").value.trim();
+ event.preventDefault();const title=$("spaceQuickTitle").value.trim(),relation=$("spaceQuickRelation").value.trim();let content=$("spaceQuickContent").value.trim();
+ if(activeSpaceKind==="people"&&relation)content=(content?content+"\n":"")+"Relationship: "+relation;
  if(!title&&!content){$("spaceQuickStatus").textContent="Add a name or some details first.";return;}
  const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){$("spaceQuickStatus").textContent="Sign in from Profile to keep this privately.";return;}
  const submit=$("spaceQuickForm").querySelector("button[type=submit]");submit.disabled=true;$("spaceQuickStatus").textContent="Keeping this here…";
  const {error}=await genieDb.from("genie_space_items").insert({user_id:user.id,item_type:"space:"+activeSpaceKind,title:title||spaceKinds[activeSpaceKind].title,content});
  submit.disabled=false;if(error){$("spaceQuickStatus").textContent="Could not keep this item: "+error.message;return;}
- $("spaceQuickTitle").value="";$("spaceQuickContent").value="";$("spaceQuickStatus").textContent="Kept in your private space.";loadSpaceItems(activeSpaceKind);
+ $("spaceQuickTitle").value="";$("spaceQuickRelation").value="";$("spaceQuickContent").value="";$("spaceQuickStatus").textContent="Kept in your private space.";loadSpaceItems(activeSpaceKind);
 });
 
 async function loadProfileDiscoveryDetails(userId){
