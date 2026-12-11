@@ -140,7 +140,25 @@
           <small id="phoneVisibilityHelp">Off means your number stays private and only you can see it. Turn it on only if you want people to contact you directly.</small>
           <button class="primary-button" id="saveProfileDiscovery" type="button">Save profile details</button>
           <p class="auth-status" id="profileDiscoveryStatus" aria-live="polite"></p>
-        </div></details><button class="copy-id-button" id="shareGenieApp">Share CAM ERA</button>
+        </div></details><details class="genie-voice-preference" id="genieVoicePreference">
+          <summary>Genie speaking voice</summary>
+          <label for="genieVoiceChoice">Choose the voice Genie uses</label>
+          <select id="genieVoiceChoice">
+            <option value="marin">Marin — natural and warm (default)</option>
+            <option value="cedar">Cedar — warm, deeper tone</option>
+            <option value="echo">Echo — lower, clear tone</option>
+            <option value="ash">Ash — relaxed tone</option>
+            <option value="shimmer">Shimmer — bright tone</option>
+            <option value="coral">Coral — clear, lively tone</option>
+            <option value="alloy">Alloy — balanced tone</option>
+            <option value="sage">Sage — calm tone</option>
+            <option value="verse">Verse — expressive tone</option>
+            <option value="ballad">Ballad — gentle tone</option>
+          </select>
+          <small>Choose a voice style that you prefer. Voice choices are not officially assigned a gender. Your selection takes effect the next time you start a live conversation.</small>
+          <p class="auth-status" id="genieVoicePreferenceStatus" aria-live="polite"></p>
+        </details>
+        <button class="copy-id-button" id="shareGenieApp">Share CAM ERA</button>
         <button class="signout-button" id="signOut">Sign out</button>
       </div>
     </section>
