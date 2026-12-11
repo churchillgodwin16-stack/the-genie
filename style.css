@@ -1598,11 +1598,11 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .space-category-grid .space-category-card{border:1px solid rgba(190,220,255,.22)!important;box-shadow:0 8px 22px rgba(0,0,0,.2)!important}
 .space-art.art-people{background-image:url("https://images.squarespace-cdn.com/content/v1/6215f1370704501833d61d30/0e32de16-deeb-408a-aff5-2ebfe9656ef3/1.02%2B-%2B1x1%2B-%2Bnaoo%2BAG%2B-%2BKAP%2B-%2B163536.png?format=750w")!important}
 .space-art.art-family{background-image:url("https://images.squarespace-cdn.com/content/v1/5b577005f79392c465327323/1619710986321-JRLUJ3ETGIN7SJTU87BL/Glimmer-Images-Elisse-Lassiter-DC-Photographer.jpg")!important}
-.space-art.art-children{background-image:url("https://images.unsplash.com/photo-1758612897112-ddf6bb6a455f?auto=format&fit=crop&w=1000&q=85")!important}
+.space-art.art-children{background-image:url("https://images.unsplash.com/photo-1551887373-6edba6dacbb1?auto=format&fit=crop&w=1000&q=85")!important}
 .space-art.art-documents{background-image:url("https://cwsoftware.co.th/ImagePublic/a0520468f965d180cc36f92313306f97.png")!important}
 .space-art.art-stories{background-image:url("https://img.reporterist.com/2024/07/how-to-get-ideas-for-writing.jpg")!important}
 .space-art.art-memories{background-image:url("https://static.showit.co/1600/0fG33hNcRbWH1hFAwiQ56g/195401/2019_frame_of_life_handwriting_chatbook.jpg")!important}
-.space-art.art-personal{background-image:url("https://images.unsplash.com/photo-1573497490701-f84eda04e280?auto=format&fit=crop&w=1000&q=85")!important}
+.space-art.art-personal{background-image:url("https://images.squarespace-cdn.com/content/v1/53fba539e4b0a52701b62eb4/1471277741613-D8TG0H0GYO3OIQ20PN0G/image-asset.jpeg")!important}
 .space-art.art-other{background-image:url("https://www.meininger-hotels.com/blog/app/uploads/2024/11/monika-grabkowska-UqY39f05n9w-unsplash-scaled.jpg")!important}
 
 /* The home catalogue's actual visual-* classes now use representative photographs. */
@@ -1611,18 +1611,18 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .category-visual b,.category-visual em{display:none!important}
 .category-visual i{font-size:0!important;color:transparent!important;text-shadow:none!important}
 .visual-space{background-image:url("https://images.squarespace-cdn.com/content/v1/6215f1370704501833d61d30/0e32de16-deeb-408a-aff5-2ebfe9656ef3/1.02%2B-%2B1x1%2B-%2Bnaoo%2BAG%2B-%2BKAP%2B-%2B163536.png?format=750w")!important}
-.visual-vision{background-image:url("https://images.unsplash.com/photo-1551887373-6edba6dacbb1?auto=format&fit=crop&w=1000&q=85")!important}
+.visual-vision{background-image:url("https://www.daitron.co.jp/en/assets/Optical%26Imageprocessing.jpg")!important}
 .visual-read{background-image:url("https://cwsoftware.co.th/ImagePublic/a0520468f965d180cc36f92313306f97.png")!important}
-.visual-find{background-image:url("https://images.unsplash.com/photo-1758612897112-ddf6bb6a455f?auto=format&fit=crop&w=1000&q=85")!important}
-.visual-understand{background-image:url("https://images.unsplash.com/photo-1573497490701-f84eda04e280?auto=format&fit=crop&w=1000&q=85")!important}
+.visual-find{background-image:url("https://pcs.careerhublatam.com/my-workspace/ChatGPT%20Image%209%20abr%202026-%2018_15_20.png")!important}
+.visual-understand{background-image:url("https://img.reporterist.com/2024/07/how-to-get-ideas-for-writing.jpg")!important}
 .visual-calculate{background-image:url("https://www.meininger-hotels.com/blog/app/uploads/2024/11/monika-grabkowska-UqY39f05n9w-unsplash-scaled.jpg")!important}
 .visual-learn{background-image:url("https://images.unsplash.com/photo-1551887373-6edba6dacbb1?auto=format&fit=crop&w=1000&q=85")!important}
-.visual-design{background-image:url("https://cultivatewhatmatters.com/cdn/shop/articles/goal_planning_vs_daily_planning.jpg?v=1675111450&width=1100")!important}
+.visual-design{background-image:url("https://showingtime.com/hs-fs/hubfs/blog-images/blog-images-body/professional-real-estate-twilight-photography-1.jpg?height=2031&name=professional-real-estate-twilight-photography-1.jpg&width=3042")!important}
 .visual-remember{background-image:url("https://static.showit.co/1600/0fG33hNcRbWH1hFAwiQ56g/195401/2019_frame_of_life_handwriting_chatbook.jpg")!important}
 .visual-track{background-image:url("https://www.meininger-hotels.com/blog/app/uploads/2024/11/monika-grabkowska-UqY39f05n9w-unsplash-scaled.jpg")!important}
 .visual-write{background-image:url("https://images.squarespace-cdn.com/content/v1/53fba539e4b0a52701b62eb4/1471277741613-D8TG0H0GYO3OIQ20PN0G/image-asset.jpeg")!important}
 .visual-communicate{background-image:url("https://images.squarespace-cdn.com/content/v1/6215f1370704501833d61d30/0e32de16-deeb-408a-aff5-2ebfe9656ef3/1.02%2B-%2B1x1%2B-%2Bnaoo%2BAG%2B-%2BKAP%2B-%2B163536.png?format=750w")!important}
 .visual-create{background-image:url("https://img.reporterist.com/2024/07/how-to-get-ideas-for-writing.jpg")!important}
 .visual-plan{background-image:url("https://www.meininger-hotels.com/blog/app/uploads/2024/11/monika-grabkowska-UqY39f05n9w-unsplash-scaled.jpg")!important}
-.visual-technology{background-image:url("https://images.unsplash.com/photo-1573497490701-f84eda04e280?auto=format&fit=crop&w=1000&q=85")!important}
+.visual-technology{background-image:url("https://ddhehamirpur.in/uploads/2025/01/thumbnail-mastering-coding-without-perfect-math-skills.webp")!important}
 @media(max-width:600px){.space-category-grid .space-category-card{min-height:202px!important}.space-category-grid .space-category-card>.space-art{height:116px!important;min-height:116px!important;flex-basis:116px!important}}
