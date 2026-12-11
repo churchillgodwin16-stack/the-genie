@@ -632,13 +632,14 @@ async function captureGenieVisionPhoto(title,description){
  if(!chat)throw new Error("The conversation could not be opened to save this photo.");
  await persistAiAttachment(chat.id,chat.messages.length-1,file);
  toast("Photo saved to this conversation and your Genie Library.");
+ appendGenieReply("I've captured and saved "+label+" to this conversation and your private Genie Library. You can ask me to show it again by describing it.");
  return {saved:true,title:label};
 }
 
 async function configureGenieRealtimeSession(){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
  const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const instructions="You are CAM ERA, the app-wide visual and personal assistant. "+categoryFocus+" Open by saying which category is active and asking the category-specific opening question: "+welcome+" You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames.";
- const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Navigate to a supported CAM ERA area or search people, artisans and local updates. This does not send messages or expose private My Space data.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile","change_area","search_my_space","search_saved_visuals","read_recent_local_updates"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]}},required:["action","target","query","recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"capture_camera_photo",description:"Capture and save a photo from the active live camera into this private conversation and the Genie Library. Only use when the user explicitly asks to take or save a picture and the live camera is active.",parameters:{type:"object",properties:{title:{type:"string"},description:{type:"string"}},required:["title","description"],additionalProperties:false}}];
+ const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Navigate to a supported CAM ERA area or search people, artisans and local updates. This does not send messages or expose private My Space data.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile","change_area","search_my_space","search_saved_visuals","read_recent_local_updates","read_recent_messages"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]}},required:["action","target","query","recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"capture_camera_photo",description:"Capture and save a photo from the active live camera into this private conversation and the Genie Library. Only use when the user explicitly asks to take or save a picture and the live camera is active.",parameters:{type:"object",properties:{title:{type:"string"},description:{type:"string"}},required:["title","description"],additionalProperties:false}}];
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{channel.removeEventListener("message",onEvent);reject(new Error("Genie voice settings timed out."));},10000);const onEvent=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return;}if(d.type==="session.updated"){clearTimeout(timer);channel.removeEventListener("message",onEvent);resolve(true);}else if(d.type==="error"){clearTimeout(timer);channel.removeEventListener("message",onEvent);reject(new Error(d.error?.message||"Genie voice settings were rejected."));}};channel.addEventListener("message",onEvent);channel.send(JSON.stringify({type:"session.update",session:{type:"realtime",instructions,output_modalities:["audio"],audio:{input:{noise_reduction:{type:"near_field"},transcription:{model:"gpt-4o-mini-transcribe",language:"en"},turn_detection:{type:"semantic_vad",eagerness:"medium",create_response:true,interrupt_response:true}},output:{voice:"marin"}},tools,tool_choice:"auto"}}));});
 }
 function waitForGenieVoiceChannel(){
@@ -1137,7 +1138,7 @@ async function executeGenieAppAction(action){
    host.append(card);host.scrollTop=host.scrollHeight;return {count:data?.length||0,images:(data||[]).map(item=>({file_name:item.file_name,created_at:item.created_at,conversation_id:item.conversation_id}))};
   }
   if(type==="read_recent_local_updates"){
-   await openUpdatesView();
+   await loadUpdatesAreaLabel();
    const area=String(activeUpdatesArea||"").replace(/[%,()]/g," ").trim();
    let request=genieDb.from("local_update_posts").select("id,user_id,title,description,area_name,town_name,local_government_name,created_at").order("created_at",{ascending:false}).limit(5);
    if(area)request=request.ilike("area_name","%"+area+"%");
@@ -1148,6 +1149,33 @@ async function executeGenieAppAction(action){
    if(!posts.length){const empty=document.createElement("p");empty.textContent="There are no recent Local Updates to read in this area yet.";card.append(empty);}
    posts.forEach(post=>{const item=document.createElement("article");item.className="space-item";const title=document.createElement("strong");title.textContent=post.title;const body=document.createElement("p");body.textContent=post.description;const place=document.createElement("small");place.textContent=[post.area,new Date(post.posted_at).toLocaleString()].filter(Boolean).join(" · ");item.append(title,body,place);card.append(item);});
    host.append(card);host.scrollTop=host.scrollHeight;return {area:activeUpdatesArea||"Available areas",posts};
+  }
+  if(type==="read_recent_messages"){
+   const {data:{user},error:authError}=await genieDb.auth.getUser();
+   if(authError||!user)throw new Error("Sign in to read your private messages.");
+   const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
+   if(memberError)throw memberError;
+   const ids=(members||[]).map(item=>item.conversation_id);
+   let messages=[];
+   if(ids.length){
+    const {data,error}=await genieDb.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",ids).neq("sender_id",user.id).is("deleted_at",null).order("created_at",{ascending:false}).limit(10);
+    if(error)throw error;messages=data||[];
+   }
+   const senderIds=[...new Set(messages.map(item=>item.sender_id))];
+   const [profiles,directory]=senderIds.length?await Promise.all([
+    genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",senderIds),
+    genieDb.from("profile_directory").select("user_id,display_name,business_name").in("user_id",senderIds)
+   ]):[{data:[]},{data:[]}];
+   if(profiles.error)throw profiles.error;if(directory.error)throw directory.error;
+   const names=new Map();
+   (profiles.data||[]).forEach(person=>names.set(person.user_id,person.username||person.genie_id||"CAM ERA member"));
+   (directory.data||[]).forEach(person=>names.set(person.user_id,person.business_name||person.display_name||names.get(person.user_id)||"CAM ERA member"));
+   const rows=messages.map(item=>({sender:names.get(item.sender_id)||"CAM ERA member",message:item.body||"Shared an attachment",sent_at:item.created_at}));
+   const card=document.createElement("section");card.className="genie-action-card genie-search-results";
+   const heading=document.createElement("b");heading.textContent="Recent messages from your conversations";card.append(heading);
+   if(!rows.length){const empty=document.createElement("p");empty.textContent="There are no recent incoming messages to read.";card.append(empty);}
+   rows.forEach(row=>{const item=document.createElement("article");item.className="space-item";const sender=document.createElement("strong");sender.textContent=row.sender;const body=document.createElement("p");body.textContent=row.message;const date=document.createElement("small");date.textContent=new Date(row.sent_at).toLocaleString();item.append(sender,body,date);card.append(item);});
+   host.append(card);host.scrollTop=host.scrollHeight;return {messages:rows};
   }
   throw new Error("That app action is not supported yet.");
  }catch(error){appendGenieReply("I couldn't complete that app action: "+(error.message||"Please try again."));}
