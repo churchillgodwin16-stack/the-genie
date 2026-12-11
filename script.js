@@ -983,9 +983,9 @@ async function executeGenieAppAction(action){
   if(["messages","message","chat","chats","inbox messages"].includes(key)){openMessagesView();return "Messages";}
   if(["notifications","notification","notification bell","alerts"].includes(key)){openInboxView();return "Notifications";}
   if(["profile","my profile","account","my account"].includes(key)){openAccountView();return "Profile";}
-  if(key.startsWith("space ")){
-   const kind=key.slice(6).trim().replace(/ & /g," ").replace(/ /g,"");
-   const aliases={people:"people",contacts:"people",family:"family",children:"children",documents:"documents",stories:"stories",memories:"memories",personal:"personal","aboutme":"personal",other:"other"};
+  if(key.startsWith("space ")||key.startsWith("my space ")){
+   const kind=key.replace(/^my space |^space /,"").trim().replace(/ & /g," ").replace(/ /g,"");
+   const aliases={people:"people",contacts:"people",peoplecontacts:"people",family:"family",children:"children",documents:"documents",stories:"stories",memories:"memories",personal:"personal",aboutme:"personal",other:"other"};
    const chosen=aliases[kind];if(chosen){openSpaceView();openSpaceCategory(chosen);return "My Space · "+(spaceKinds[chosen]?.title||chosen);}
   }
   const entry=Object.entries(categories||{}).find(([id,item])=>id.toLowerCase()===key.replace(/ /g,"")||String(item.title||"").toLowerCase()===key);
@@ -1001,7 +1001,7 @@ async function executeGenieAppAction(action){
    const opened=await navigate(target);appendGenieReply("Opened "+opened+".");return;
   }
   if(type==="search_artisans"){
-   openUpdatesView();$("artisanNearbyQuery").value=query;await searchNearbyArtisans();appendGenieReply("I searched artisan and service profiles for “"+query+"” in the selected Local Update area. Tap a result to open the person's profile.");return;
+   openUpdatesView();$("artisanNearbyQuery").value=query;await searchNearbyArtisans();return;
   }
   if(type==="search_people"){
    const safe=query.replace(/[%,()]/g," ").trim();if(!safe)throw new Error("Please give me a name, username or Genie ID to search.");
