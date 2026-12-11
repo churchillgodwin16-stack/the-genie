@@ -614,10 +614,31 @@ function addVoiceTranscript(text,role){
   const chat=chatHistory.find(c=>c.id===activeChatId);
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
+async function captureGenieVisionPhoto(title,description){
+ const video=$("genieVisionPreview");
+ if(!genieVisionStream||!video?.videoWidth||!video.videoHeight)throw new Error("Start the live camera and point it at the item first.");
+ const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+ const ctx=canvas.getContext("2d");if(!ctx)throw new Error("The camera image could not be captured.");
+ ctx.drawImage(video,0,0,canvas.width,canvas.height);
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+ if(!blob)throw new Error("The camera image could not be prepared.");
+ const caption=String(description||"").trim().slice(0,700);
+ const label=String(title||"Camera observation").trim().slice(0,80)||"Camera observation";
+ const slug=(label+" "+caption).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,86)||"camera-observation";
+ const file=new File([blob],slug+"-"+Date.now()+".jpg",{type:"image/jpeg"});
+ const url=URL.createObjectURL(file);
+ addUserMessage("📸 Saved camera photo: "+label+(caption?" — "+caption:""),file,url);
+ const chat=chatHistory.find(item=>item.id===activeChatId);
+ if(!chat)throw new Error("The conversation could not be opened to save this photo.");
+ await persistAiAttachment(chat.id,chat.messages.length-1,file);
+ toast("Photo saved to this conversation and your Genie Library.");
+ return {saved:true,title:label};
+}
+
 async function configureGenieRealtimeSession(){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
  const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const instructions="You are CAM ERA, the app-wide visual and personal assistant. "+categoryFocus+" Open by saying which category is active and asking the category-specific opening question: "+welcome+" You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames.";
- const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Navigate to a supported CAM ERA area or search people, artisans and local updates. This does not send messages or expose private My Space data.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]}},required:["action","target","query","recipient_identifier","message"],additionalProperties:false}}];
+ const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Navigate to a supported CAM ERA area or search people, artisans and local updates. This does not send messages or expose private My Space data.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile","change_area","search_my_space","search_saved_visuals","read_recent_local_updates"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]}},required:["action","target","query","recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"capture_camera_photo",description:"Capture and save a photo from the active live camera into this private conversation and the Genie Library. Only use when the user explicitly asks to take or save a picture and the live camera is active.",parameters:{type:"object",properties:{title:{type:"string"},description:{type:"string"}},required:["title","description"],additionalProperties:false}}];
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{channel.removeEventListener("message",onEvent);reject(new Error("Genie voice settings timed out."));},10000);const onEvent=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return;}if(d.type==="session.updated"){clearTimeout(timer);channel.removeEventListener("message",onEvent);resolve(true);}else if(d.type==="error"){clearTimeout(timer);channel.removeEventListener("message",onEvent);reject(new Error(d.error?.message||"Genie voice settings were rejected."));}};channel.addEventListener("message",onEvent);channel.send(JSON.stringify({type:"session.update",session:{type:"realtime",instructions,output_modalities:["audio"],audio:{input:{noise_reduction:{type:"near_field"},transcription:{model:"gpt-4o-mini-transcribe",language:"en"},turn_detection:{type:"semantic_vad",eagerness:"medium",create_response:true,interrupt_response:true}},output:{voice:"marin"}},tools,tool_choice:"auto"}}));});
 }
 function waitForGenieVoiceChannel(){
@@ -682,7 +703,7 @@ async function openDirectVoiceMode(options={}){
       if(data.type==="input_audio_buffer.speech_started")showGenieVoiceStage("speaking","I hear you…");
       if(data.type==="response.created")showGenieVoiceStage("thinking","Thinking…");
       if(data.type==="response.done"){
-        const call=(data.response?.output||[]).find(item=>item.type==="function_call"&&["prepare_message_for_confirmation","prepare_space_item_for_confirmation","app_action_for_confirmation"].includes(item.name));
+        const call=(data.response?.output||[]).find(item=>item.type==="function_call"&&["prepare_message_for_confirmation","prepare_space_item_for_confirmation","app_action_for_confirmation","capture_camera_photo"].includes(item.name));
         if(call){
           try{
             const args=JSON.parse(call.arguments||"{}");
@@ -690,16 +711,26 @@ async function openDirectVoiceMode(options={}){
               ?renderPendingSpaceAction({type:"save_space_item",space_kind:args.space_kind,title:args.title,content:args.content})
               :call.name==="prepare_message_for_confirmation"
                 ?renderPendingMessageAction({type:"send_message",recipient_identifier:args.recipient_identifier,message:args.message})
-                :executeGenieAppAction({type:"app_action",action:args.action,target:args.target,query:args.query});
-            Promise.resolve(task).then(()=>{
+                :call.name==="capture_camera_photo"
+                  ?captureGenieVisionPhoto(args.title,args.description)
+                  :executeGenieAppAction({type:"app_action",action:args.action,target:args.target,query:args.query});
+            Promise.resolve(task).then(result=>{
               if(genieVoiceChannel?.readyState==="open"){
                 const output=call.name==="app_action_for_confirmation"
-                  ?{status:"app_action_processed",message:"The requested app navigation or search was processed and the interface updated or results displayed. Tell the user what happened without claiming anything beyond the visible result."}
-                  :{status:"confirmation_prepared",message:"The app displayed a private save or message review card. Nothing has been saved and no message has been sent. Ask the user to review and confirm in the app."};
+                  ?{status:"app_action_processed",message:"The requested app navigation or search was processed and the interface updated or results displayed."}
+                  :call.name==="capture_camera_photo"
+                    ?{status:"photo_saved",title:result?.title||args.title,message:"The camera photo was saved to this private conversation and Genie Library."}
+                    :{status:"confirmation_prepared",message:"The app displayed a private save or message review card. Nothing has been saved and no message has been sent. Ask the user to review and confirm."};
                 genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:JSON.stringify(output)}}));
                 genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
               }
-            }).catch(error=>toast("Could not complete that Genie action: "+(error.message||"Try again.")));
+            }).catch(error=>{
+              toast("Could not complete that Genie action: "+(error.message||"Try again."));
+              if(genieVoiceChannel?.readyState==="open"){
+                genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:JSON.stringify({status:"error",message:error.message||"The requested action could not be completed."})}}));
+                genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
+              }
+            });
           }catch(error){toast("The Genie action could not be prepared. Please repeat your request.");}
         }
       }
