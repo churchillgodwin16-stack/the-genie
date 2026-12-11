@@ -2023,3 +2023,32 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
 .updates-town-picker-card .updates-area-search-row{display:flex!important;flex-direction:row!important;align-items:stretch!important;gap:8px!important;width:100%!important}
 .updates-town-picker-card .updates-area-search-row #updatesAreaSearch{display:block!important;flex:1 1 0%!important;width:0!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important}
 .updates-town-picker-card .updates-area-search-row #updatesAreaSearchButton{display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:max-content!important;white-space:nowrap!important;align-items:center!important;justify-content:center!important;padding-left:13px!important;padding-right:13px!important}
+
+/* Visitor profile opened from Local Update posts. */
+.visitor-profile-view{display:flex!important;flex-direction:column!important;gap:12px!important;overflow:hidden!important}
+.visitor-profile-view[hidden]{display:none!important}
+.visitor-profile-view .subview-heading{flex:0 0 auto!important}
+.visitor-profile-scroll{width:min(100%,720px)!important;max-width:720px!important;margin:0 auto!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding:10px 4px 34px!important;-webkit-overflow-scrolling:touch!important}
+.visitor-profession-hero{position:relative!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-end!important;gap:7px!important;min-height:158px!important;overflow:hidden!important;padding:22px!important;border:1px solid #315d83!important;border-radius:18px!important;background:radial-gradient(circle at 82% 22%,#397dbb 0,transparent 38%),linear-gradient(125deg,#102b45,#07111e 72%)!important;color:#fff!important}
+.visitor-profession-hero:after{content:""!important;position:absolute!important;width:210px!important;height:210px!important;right:-46px!important;top:-72px!important;border:1px solid #8ccaff55!important;border-radius:50%!important;box-shadow:0 0 0 22px #8ccaff0d,0 0 0 48px #8ccaff08!important}
+.visitor-profession-emblem{position:absolute!important;right:28px!important;top:24px!important;z-index:1!important;font-size:76px!important;line-height:1!important;opacity:.22!important;filter:drop-shadow(0 5px 14px #5db5ff)!important}
+.visitor-profession-hero small{font-size:10px!important;font-weight:850!important;letter-spacing:1.5px!important;color:#a8d5ff!important;z-index:1!important}
+.visitor-profession-hero strong{font-size:22px!important;font-weight:900!important;line-height:1.2!important;max-width:75%!important;z-index:1!important}
+.visitor-profile-identity{display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;padding:20px 12px 12px!important;text-align:center!important}
+.visitor-profile-avatar{display:grid!important;place-items:center!important;width:92px!important;height:92px!important;overflow:hidden!important;border:3px solid #318fe5!important;border-radius:50%!important;background:#102d49!important;color:#d8edff!important;font-size:34px!important;font-weight:850!important}
+.visitor-profile-avatar img{width:100%!important;height:100%!important;object-fit:cover!important}
+.visitor-profile-identity h3{margin:3px 0 0!important;font-size:23px!important;font-weight:900!important;color:inherit!important}
+.visitor-profile-location{margin:0!important;color:#9fb4ca!important;font-size:12px!important;line-height:1.5!important}
+.visitor-profile-actions{display:flex!important;justify-content:center!important;padding:0 8px 16px!important}
+.visitor-chat-button{width:min(100%,360px)!important;min-height:48px!important;border-radius:13px!important;font-size:15px!important;font-weight:850!important}
+.visitor-profile-details{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+.visitor-profile-detail{display:flex!important;flex-direction:column!important;gap:6px!important;min-width:0!important;padding:14px!important;border:1px solid #293d52!important;border-radius:13px!important;background:#0b1623!important}
+.visitor-profile-detail small{font-size:9px!important;font-weight:850!important;letter-spacing:.9px!important;color:#8cb9e3!important}
+.visitor-profile-detail strong,.visitor-profile-detail a{font-size:14px!important;font-weight:750!important;line-height:1.4!important;color:#f3f8ff!important;overflow-wrap:anywhere!important;text-decoration:none!important}
+.visitor-public-phone{border-color:#286a4b!important;background:#0b2018!important}
+.visitor-public-phone a{color:#8de3b4!important;font-size:17px!important}
+.updates-card-copy{cursor:pointer!important;touch-action:manipulation!important}
+.updates-card-copy:focus-visible{outline:2px solid #70baff!important;outline-offset:-3px!important;border-radius:8px!important}
+.updates-post-author{display:block!important;width:100%!important;margin:4px 0 0!important;padding:2px 0!important;border:0!important;background:transparent!important;color:#eaf4ff!important;text-align:left!important;font-size:14px!important;font-weight:900!important;line-height:1.25!important;overflow-wrap:anywhere!important}
+.updates-post-date{display:block!important;margin-top:2px!important;color:#91a3b8!important;font-size:9px!important;line-height:1.3!important}
+@media(max-width:520px){.visitor-profile-view{padding:10px!important}.visitor-profile-scroll{padding:6px 2px 28px!important}.visitor-profession-hero{min-height:145px!important;padding:18px!important}.visitor-profession-hero strong{font-size:20px!important}.visitor-profile-details{grid-template-columns:1fr!important}.updates-post-author{font-size:13px!important}}
