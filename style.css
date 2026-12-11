@@ -1508,3 +1508,32 @@ body:not(.theme-light) .genie-message,body:not(.theme-light) .user-message,body:
 .category-card:hover,.category-card:focus-visible,.space-category-card:hover{background:#111!important;border-color:#555!important;box-shadow:none!important}
 body.theme-light{background:#000!important;color:#f5f5f5!important;color-scheme:dark!important}
 body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .category-card,body.theme-light .space-category-card,body.theme-light .prompt-item,body.theme-light .composer-dock,body.theme-light .genie-message,body.theme-light .user-message{background:#090909!important;color:#f5f5f5!important;border-color:#292929!important}
+
+
+/* My Space cards: let the heading and description sit boldly over the image. */
+.space-category-grid .space-category-card{
+ position:relative!important;display:flex!important;flex-direction:column!important;
+ align-items:flex-start!important;justify-content:flex-end!important;
+ min-height:132px!important;height:auto!important;padding:16px 18px!important;
+ gap:6px!important;isolation:isolate!important;border-radius:15px!important;
+}
+.space-category-grid .space-category-card::after{
+ content:""!important;position:absolute!important;inset:0!important;z-index:0!important;
+ background:linear-gradient(90deg,rgba(0,0,0,.88),rgba(0,0,0,.55) 58%,rgba(0,0,0,.22))!important;
+ pointer-events:none!important;
+}
+.space-category-grid .space-category-card>.space-art{
+ position:absolute!important;inset:0!important;z-index:-1!important;
+ width:100%!important;height:100%!important;min-width:0!important;
+ background-size:cover!important;background-position:center!important;
+ opacity:.88!important;
+}
+.space-category-grid .space-category-card>b,
+.space-category-grid .space-category-card>small{
+ position:relative!important;z-index:1!important;display:block!important;
+ grid-column:auto!important;align-self:auto!important;margin:0!important;
+ width:100%!important;text-align:left!important;color:#fff!important;
+ text-shadow:0 1px 4px rgba(0,0,0,.9)!important;
+}
+.space-category-grid .space-category-card>b{font-size:17px!important;font-weight:900!important;line-height:1.2!important}
+.space-category-grid .space-category-card>small{font-size:13px!important;font-weight:700!important;line-height:1.4!important;opacity:1!important}
