@@ -1637,3 +1637,9 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .phone-visibility-choice{display:flex;align-items:center;gap:10px;margin:13px 0 7px;font-size:13px;font-weight:750}
 .phone-visibility-choice input{width:20px;height:20px;accent-color:#1687ff}
 .profile-discovery-settings .primary-button{width:100%;margin-top:15px;min-height:45px}
+
+/* Clear My Space contact form guidance */
+.space-quick-form label{font-size:13px;font-weight:800;color:var(--text,#eef4fc);margin:4px 0 -4px}
+.space-quick-form small{font-size:12px;line-height:1.5;color:var(--muted,#9ba8b8)}
+.space-category-card,.space-category-card *{pointer-events:auto}
+.space-category-card{cursor:pointer;touch-action:manipulation}
