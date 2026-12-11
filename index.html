@@ -34,6 +34,20 @@
         <button class="category-card " data-category="create" type="button"><span class="category-visual visual-create" aria-hidden="true"><i>▶</i></span><span class="category-copy"><b>Help You Create Videos & Audio</b><span>I can help develop video ideas, scripts, animations, voice-overs, jingles and original audio.</span></span></button>
         <button class="category-card " data-category="plan" type="button"><span class="category-visual visual-plan" aria-hidden="true"><i>▦</i></span><span class="category-copy"><b>Help You Plan & Organize</b><span>I can organize tasks, schedules, projects, events and practical next steps.</span></span></button>
         <button class="category-card " data-category="technology" type="button"><span class="category-visual visual-technology" aria-hidden="true"><i>⌘</i></span><span class="category-copy"><b>Help You Build with Technology</b><span>I can help write code, build websites and apps, and solve software problems.</span></span></button>
+        <button class="category-card" data-category="skills" type="button"><span class="category-visual visual-skills" aria-hidden="true"><i>✦</i></span><span class="category-copy"><b>Help You Learn a Skill</b><span>Learn practical skills step by step, practise techniques and improve with guidance.</span></span></button>
+        <button class="category-card" data-category="style" type="button"><span class="category-visual visual-style" aria-hidden="true"><i>✂</i></span><span class="category-copy"><b>Help You Choose Your Style</b><span>Explore hairstyles, clothes, grooming and personal style for women and men.</span></span></button>
+        <button class="category-card" data-category="romance" type="button"><span class="category-visual visual-romance" aria-hidden="true"><i>♡</i></span><span class="category-copy"><b>Love, Romance & Relationships</b><span>Understand love, dating, communication, trust and relationship challenges.</span></span></button>
+        <button class="category-card" data-category="marriage" type="button"><span class="category-visual visual-marriage" aria-hidden="true"><i>♧</i></span><span class="category-copy"><b>Marriage</b><span>Learn about preparing for marriage, married life, responsibilities and communication.</span></span></button>
+        <button class="category-card" data-category="firstaid" type="button"><span class="category-visual visual-firstaid" aria-hidden="true"><i>✚</i></span><span class="category-copy"><b>First Aid</b><span>Get basic first-aid guidance, immediate safety steps and help recognising emergencies.</span></span></button>
+        <button class="category-card" data-category="cooking" type="button"><span class="category-visual visual-cooking" aria-hidden="true"><i>♨</i></span><span class="category-copy"><b>Food & Cooking</b><span>Find recipes, understand ingredients and learn how to prepare meals.</span></span></button>
+        <button class="category-card" data-category="diet" type="button"><span class="category-visual visual-diet" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Diet & Eating Timetable</b><span>Understand food choices and plan breakfast, lunch, dinner and eating routines.</span></span></button>
+        <button class="category-card" data-category="business" type="button"><span class="category-visual visual-business" aria-hidden="true"><i>▤</i></span><span class="category-copy"><b>Business & Work Organiser</b><span>Organise customers, sales, stock, expenses, staff, projects and important work records.</span></span></button>
+        <button class="category-card" data-category="jokes" type="button"><span class="category-visual visual-jokes" aria-hidden="true"><i>☻</i></span><span class="category-copy"><b>Jokes & Laughter</b><span>Enjoy jokes, funny stories and light entertainment whenever you need a laugh.</span></span></button>
+        <button class="category-card" data-category="proverbs" type="button"><span class="category-visual visual-proverbs" aria-hidden="true"><i>❝</i></span><span class="category-copy"><b>Proverbs & Wisdom</b><span>Explore proverbs, their meanings, cultural context and lessons.</span></span></button>
+        <button class="category-card" data-category="bible" type="button"><span class="category-visual visual-bible" aria-hidden="true"><i>✝</i></span><span class="category-copy"><b>Bible</b><span>Read, listen to and understand Bible passages and teachings.</span></span></button>
+        <button class="category-card" data-category="quran" type="button"><span class="category-visual visual-quran" aria-hidden="true"><i>۞</i></span><span class="category-copy"><b>Quran</b><span>Read, listen to and study Quran passages and explanations.</span></span></button>
+        <button class="category-card" data-category="calculator" type="button"><span class="category-visual visual-calculator" aria-hidden="true"><i>▦</i></span><span class="category-copy"><b>Smart Calculator</b><span>Calculate sums, percentages, measurements and business figures, and understand the answer.</span></span></button>
+        <button class="category-card" data-category="localupdate" type="button"><span class="category-visual visual-localupdate" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Local Update</b><span>Discover nearby news, useful updates, local businesses, artisans and community posts.</span></span></button>
       </div>
     </section>
     <section class="detail-view" id="detailView" hidden><button class="back-button" id="backHome">← Back to home</button><div class="detail-heading"><span class="detail-icon" id="detailIcon">✦</span><div><span class="eyebrow">EXPLORE THIS AREA</span><h2 id="detailTitle"></h2><p id="detailDescription"></p></div></div><div class="detail-subcategory-grid" id="detailSubcategoryGrid"></div><section class="category-saved"><h3>Your conversations in this area</h3><div id="categorySavedChats" class="category-saved-list"><p class="empty-note">Your conversations will appear here.</p></div></section></section>
@@ -58,7 +72,24 @@
       <div class="profile-card" id="profileCard" hidden>
         <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
         <h3 id="profileUsername">@username</h3><p id="profileGenieId"></p>
-        <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button><button class="copy-id-button" id="shareGenieApp">Share CAM ERA</button>
+        <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button>
+        <section class="profile-discovery-settings" aria-labelledby="profileDiscoveryTitle">
+          <h3 id="profileDiscoveryTitle">Help people around you find you</h3>
+          <p>These details are optional. You can add them now, change them later, or leave any field empty.</p>
+          <label for="profileAreaName">Your area name</label>
+          <small>Enter the neighbourhood, town or area where you usually work or offer your services. You can change it whenever you move.</small>
+          <input id="profileAreaName" maxlength="100" placeholder="Example: Gwarinpa, Abuja">
+          <label for="profileService">What do you do?</label>
+          <small>Write what you want people nearby to search for. For example: barber, tailor, carpenter, POP installer, shoemaker or furniture maker.</small>
+          <input id="profileService" maxlength="180" placeholder="Example: POP installer and ceiling designer">
+          <label for="profilePhone">Your phone number</label>
+          <small>Add a number people can use to contact you about your work or business. You decide whether other people can see it.</small>
+          <input id="profilePhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Enter your phone number">
+          <label class="phone-visibility-choice"><input id="profilePhonePublic" type="checkbox"> Make my phone number public</label>
+          <small id="phoneVisibilityHelp">Off means your number stays private and only you can see it. Turn it on only if you want people to contact you directly.</small>
+          <button class="primary-button" id="saveProfileDiscovery" type="button">Save profile details</button>
+          <p class="auth-status" id="profileDiscoveryStatus" aria-live="polite"></p>
+        </section><button class="copy-id-button" id="shareGenieApp">Share CAM ERA</button>
         <button class="signout-button" id="signOut">Sign out</button>
       </div>
     </section>
