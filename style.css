@@ -1833,3 +1833,24 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
 .setup-location{display:grid!important;gap:7px!important}
 .profile-setup .phone-visibility-choice{display:flex!important;align-items:center!important;gap:8px!important;margin:8px 0!important;font-size:12px!important}
 @media(max-width:600px){.updates-feed{gap:8px!important}.updates-post-plus{bottom:calc(82px + env(safe-area-inset-bottom))!important}}
+
+
+/* Local Update media picker: a clear, phone-friendly upload button. */
+.local-post-file-label{
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ gap:5px!important;width:100%!important;min-height:66px!important;margin:12px 0 8px!important;padding:12px 16px!important;
+ border:2px solid #65a9e8!important;border-radius:12px!important;background:linear-gradient(135deg,#174a78,#102d4b)!important;
+ color:#fff!important;font-size:16px!important;font-weight:850!important;letter-spacing:.15px!important;text-align:center!important;
+ box-shadow:0 4px 16px #0005!important;cursor:pointer!important;
+}
+.local-post-file-label>span{font-size:25px!important;line-height:1!important}
+.local-post-file-label small{font-size:11px!important;font-weight:500!important;color:#d4e9ff!important}
+.local-post-file-input{
+ position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;
+ overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+}
+.local-post-file-input:focus-visible+.local-post-preview{outline:2px solid #8fc7ff!important}
+.local-post-preview{display:block!important;width:100%!important;margin:12px 0!important}
+.local-post-preview[hidden]{display:none!important}
+.local-post-preview-media{display:block!important;width:100%!important;max-height:260px!important;min-height:90px!important;
+ object-fit:contain!important;border:1px solid #355b7e!important;border-radius:11px!important;background:#050b12!important}
