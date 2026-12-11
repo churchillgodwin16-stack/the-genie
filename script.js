@@ -1288,20 +1288,7 @@ async function searchUpdatesAreas(query){
  const host=$("updatesAreaResults");if(!host)return;
  const term=query.trim(),sequence=++areaSearchSequence;host.replaceChildren();
  if(!term){renderAreaSearchResults([],"");return;}
- const pattern="%"+term.replace(/[%_]/g,"\\\\async function searchUpdatesAreas(query){
- const host=$("updatesAreaResults");if(!host)return;
- const term=query.trim(),sequence=++areaSearchSequence;host.replaceChildren();
- if(!term){const saved=JSON.parse(localStorage.getItem("genieCurrentUpdatesArea")||"null");renderAreaSearchResults(saved?[saved]:[],"");return;}
- const [dbResult,globalRows]=await Promise.all([
-  genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name","%"+term.replace(/[%_]/g,"\\\\$&")+"%").limit(30),
-  globalGeographicAreaMatches(term)
- ]);
- if(sequence!==areaSearchSequence)return;
- if(dbResult.error)console.warn("Area search:",dbResult.error);
- const rows=[...(dbResult.data||[])],seen=new Set(rows.map(x=>[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].join("|").toLowerCase()));
- [...geoAreaMatches(term),...globalRows].forEach(x=>{const key=[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].join("|").toLowerCase();if(!seen.has(key)){seen.add(key);rows.push(x);}});
- renderAreaSearchResults(rows.slice(0,40),term);
-}")+"%";
+ const pattern="%"+term.replace(/[%_]/g,ch=>String.fromCharCode(92)+ch)+"%";
  const [areaResult,townResult,postResult,globalRows]=await Promise.all([
   genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name",pattern).limit(40),
   genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("town_name",pattern).limit(40),
