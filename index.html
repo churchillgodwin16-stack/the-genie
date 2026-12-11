@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
@@ -55,18 +55,17 @@
       <div class="subview-heading updates-heading"><button class="back-button" id="updatesBack" type="button">← Back</button><h2>Local Update</h2><span class="updates-area-label" id="updatesAreaLabel">Your town</span></div>
       <p class="updates-intro">Useful updates from the town you choose. Find local services, see what's happening and share information that helps people nearby.</p>
       <div class="updates-town-switch"><label for="updatesTownInput">Browse a town</label><input id="updatesTownInput" maxlength="100" placeholder="Enter town name"><button id="updatesTownGo" type="button">Go</button><button id="updatesTownHome" type="button" hidden>My town</button></div>
-      <div class="updates-post-action"><button type="button" id="openLocalPost" aria-label="Create a local post"><span>＋</span><b>Post an update</b><small>Share something useful in your town</small></button></div>
       <div class="updates-feed" id="updatesFeed" aria-live="polite"><p class="updates-empty">Loading town updates…</p></div>
-      <section class="local-post-composer" id="localPostComposer" hidden>
-       <div class="local-post-top"><h3>Post a town update</h3><button type="button" id="closeLocalPost" aria-label="Close">×</button></div>
-       <p class="local-post-purpose">Help people in your town know what is happening or find useful local information. Share road conditions, power or water updates, available services, market information, lost items, safety notices or community events.</p>
-       <div class="local-post-examples"><span>Roads & traffic</span><span>Water & electricity</span><span>Local services</span><span>Markets & events</span><span>Lost & found</span><span>Community notices</span></div>
-       <label for="localPostTitle">Short title</label><input id="localPostTitle" maxlength="90" placeholder="What is this update about?">
-       <label for="localPostDescription">Description</label><textarea id="localPostDescription" maxlength="700" rows="3" placeholder="Explain what people nearby should know…"></textarea>
-       <label class="local-post-file-label" for="localPostFile">Add one photo or short video (optional)</label><input id="localPostFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime">
+      <section class="local-post-composer" id="localPostComposer">
+       <div class="local-post-top"><h3>Post a town update</h3></div>
+       <p class="local-post-purpose"><strong>Help people in your town know what is happening or find useful local information.</strong></p>
+       <p class="local-post-choose">Choose a type</p>
+       <label for="localPostTitle">What do you want to post?</label><input id="localPostTitle" maxlength="90" placeholder="What is this update about?">
+       <label for="localPostDescription">Details</label><textarea id="localPostDescription" maxlength="700" rows="3" placeholder="Explain what people nearby should know…"></textarea>
+       <label class="local-post-file-label" for="localPostFile">Add a photo or video (optional)</label><input id="localPostFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime">
        <div id="localPostPreview" class="local-post-preview" hidden></div>
-       <small class="local-post-limits">Photo: up to 5 MB. Video: up to 20 MB and 30 seconds. You can publish as often as you like.</small>
-       <button type="button" id="publishLocalPost" class="primary-button">Publish update</button><p id="localPostStatus" class="auth-status" aria-live="polite"></p>
+       <small class="local-post-limits">Photo up to 5 MB. Video up to 20 MB and 30 seconds.</small>
+       <button type="button" id="publishLocalPost" class="primary-button">Post update</button><p id="localPostStatus" class="auth-status" aria-live="polite"></p>
       </section>
     </section>
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><div class="conversation-actions"><button class="conversation-camera-button" id="conversationCameraButton" type="button" aria-label="Open live camera" title="Talk with Genie using live camera">◉</button><button class="new-chat-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat">＋</button><button class="history-button" id="historyButton" type="button" aria-label="Conversation history">☰</button></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
@@ -94,9 +93,10 @@
         <details class="profile-discovery-settings" id="profileDiscoverySettings"><summary>••• <span>Area, work & phone details</span></summary><div class="profile-discovery-inner">
           <h3 id="profileDiscoveryTitle">Help people around you find you</h3>
           <p>These details are optional. You can add them now, change them later, or leave any field empty.</p>
-          <label for="profileAreaName">Your area name</label>
-          <small>Enter the neighbourhood, town or area where you usually work or offer your services. You can change it whenever you move.</small>
-          <input id="profileAreaName" maxlength="100" placeholder="Example: Gwarinpa, Abuja">
+          <label for="profileCountry">Country</label><input id="profileCountry" list="countrySuggestions" maxlength="80" placeholder="Choose or type your country"><datalist id="countrySuggestions"><option value="Nigeria"><option value="Ghana"><option value="Kenya"><option value="South Africa"><option value="United States"><option value="United Kingdom"><option value="Canada"><option value="Australia"><option value="India"><option value="United Arab Emirates"></datalist>
+          <label for="profileStateRegion">State / Region</label><input id="profileStateRegion" maxlength="100" placeholder="State, province or region">
+          <label for="profileLocalGovernment">Local Government / District</label><input id="profileLocalGovernment" maxlength="100" placeholder="Local government or district">
+          <label for="profileTownName">Current town</label><input id="profileTownName" maxlength="100" placeholder="Town where you live or work">
           <label for="profileService">What do you do?</label>
           <small>Write what you want people nearby to search for. For example: barber, tailor, carpenter, POP installer, shoemaker or furniture maker.</small>
           <input id="profileService" maxlength="180" placeholder="Example: POP installer and ceiling designer">
