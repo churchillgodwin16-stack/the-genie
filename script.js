@@ -1284,16 +1284,48 @@ $("updatesPostPlus").addEventListener("click",async()=>{
 });
 $("closeLocalPost").addEventListener("click",()=>{$("localPostComposer").hidden=true;});
 $("localPostFile").addEventListener("change",()=>{
- const file=$("localPostFile").files?.[0],host=$("localPostPreview");host.replaceChildren();host.hidden=true;
+ const file=$("localPostFile").files?.[0],host=$("localPostPreview");
+ host.replaceChildren();host.hidden=true;
  if(localPostPreviewUrl){URL.revokeObjectURL(localPostPreviewUrl);localPostPreviewUrl=null;}
  if(!file)return;
  const video=file.type.startsWith("video/"),max=video?20*1024*1024:5*1024*1024;
- if(!(video||file.type.startsWith("image/"))){$("localPostStatus").textContent="Choose a photo or video."; $("localPostFile").value="";return;}
+ if(!(video||file.type.startsWith("image/"))){$("localPostStatus").textContent="Choose a photo or video.";$("localPostFile").value="";return;}
  if(file.size>max){$("localPostStatus").textContent=video?"This video is over 20 MB. Choose a smaller video.":"This photo is over 5 MB. Choose a smaller photo.";$("localPostFile").value="";return;}
  localPostPreviewUrl=URL.createObjectURL(file);
- const media=video?document.createElement("video"):document.createElement("img");media.src=localPostPreviewUrl;media.className="local-post-preview-media";
- if(video){media.controls=true;media.playsInline=true;media.muted=true;media.preload="auto";media.onloadedmetadata=()=>{try{media.currentTime=Math.min(.25,Math.max(0,media.duration/20));}catch(e){}};media.onseeked=()=>{try{const c=document.createElement("canvas");c.width=media.videoWidth;c.height=media.videoHeight;c.getContext("2d").drawImage(media,0,0,c.width,c.height);media.poster=c.toDataURL("image/jpeg",.82);}catch(e){}};media.onloadedmetadata=()=>{if(media.duration>30){$("localPostStatus").textContent="Videos must be 30 seconds or shorter.";$("localPostFile").value="";host.hidden=true;}};}else media.alt="Post preview";
- host.append(media);host.hidden=false;$("localPostStatus").textContent="Preview ready. This is how your post media will appear.";
+ if(video){
+  const media=document.createElement("video");
+  media.className="local-post-preview-media";media.src=localPostPreviewUrl;
+  media.controls=true;media.playsInline=true;media.muted=true;media.preload="auto";
+  let posterCaptured=false;
+  const capturePoster=()=>{
+   if(posterCaptured||!media.videoWidth||!media.videoHeight)return;
+   try{
+    const canvas=document.createElement("canvas");canvas.width=media.videoWidth;canvas.height=media.videoHeight;
+    const context=canvas.getContext("2d");if(!context)return;
+    context.drawImage(media,0,0,canvas.width,canvas.height);
+    media.setAttribute("poster",canvas.toDataURL("image/jpeg",.86));posterCaptured=true;
+   }catch(error){console.warn("Could not create local video thumbnail:",error);}
+  };
+  media.addEventListener("loadedmetadata",()=>{
+   if(media.duration>30){
+    $("localPostStatus").textContent="Videos must be 30 seconds or shorter.";
+    $("localPostFile").value="";host.replaceChildren();host.hidden=true;
+    if(localPostPreviewUrl){URL.revokeObjectURL(localPostPreviewUrl);localPostPreviewUrl=null;}
+    return;
+   }
+   try{media.currentTime=Math.min(.5,Math.max(.05,media.duration*.08));}catch(error){}
+  },{once:true});
+  media.addEventListener("loadeddata",capturePoster,{once:true});
+  media.addEventListener("seeked",capturePoster);
+  host.append(media);
+ }else{
+  const media=document.createElement("img");media.src=localPostPreviewUrl;
+  media.className="local-post-preview-media";media.alt="Selected photo preview";
+  media.addEventListener("error",()=>{$("localPostStatus").textContent="This photo could not be previewed. Please choose it again.";},{once:true});
+  host.append(media);
+ }
+ host.hidden=false;
+ $("localPostStatus").textContent=video?"Video selected. Its preview will appear here; tap play to check it.":"Photo preview ready. This is how your post image will appear.";
 });
 $("publishLocalPost").addEventListener("click",async()=>{
  const button=$("publishLocalPost"),status=$("localPostStatus"),title=$("localPostTitle").value.trim(),description=$("localPostDescription").value.trim(),file=$("localPostFile").files?.[0];
