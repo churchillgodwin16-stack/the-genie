@@ -657,7 +657,7 @@ async function captureGenieVisionPhoto(title,description){
 async function configureGenieRealtimeSession(){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
  const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const instructions="You are CAM ERA, the app-wide visual and personal assistant. "+categoryFocus+" Open by saying which category is active and asking the category-specific opening question: "+welcome+" You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames.";
- const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Navigate to a supported CAM ERA area or search people, artisans and local updates. This does not send messages or expose private My Space data.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile","change_area","search_my_space","search_saved_visuals","read_recent_local_updates","read_recent_messages","set_camera_zoom"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]},zoom_level:{type:["number","null"]}},required:["action","target","query","recipient_identifier","message","zoom_level"],additionalProperties:false}},{type:"function",name:"capture_camera_photo",description:"Capture and save a photo from the active live camera into this private conversation and the Genie Library. Only use when the user explicitly asks to take or save a picture and the live camera is active.",parameters:{type:"object",properties:{title:{type:"string"},description:{type:"string"}},required:["title","description"],additionalProperties:false}}];
+ const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Navigate to a supported CAM ERA area or search people, artisans and local updates. This does not send messages or expose private My Space data.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile","change_area","search_my_space","search_saved_visuals","read_recent_local_updates","read_recent_messages","set_camera_zoom","confirm_pending_message","cancel_pending_message"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]},zoom_level:{type:["number","null"]}},required:["action","target","query","recipient_identifier","message","zoom_level"],additionalProperties:false}},{type:"function",name:"capture_camera_photo",description:"Capture and save a photo from the active live camera into this private conversation and the Genie Library. Only use when the user explicitly asks to take or save a picture and the live camera is active.",parameters:{type:"object",properties:{title:{type:"string"},description:{type:"string"}},required:["title","description"],additionalProperties:false}}];
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{channel.removeEventListener("message",onEvent);reject(new Error("Genie voice settings timed out."));},10000);const onEvent=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return;}if(d.type==="session.updated"){clearTimeout(timer);channel.removeEventListener("message",onEvent);resolve(true);}else if(d.type==="error"){clearTimeout(timer);channel.removeEventListener("message",onEvent);reject(new Error(d.error?.message||"Genie voice settings were rejected."));}};channel.addEventListener("message",onEvent);channel.send(JSON.stringify({type:"session.update",session:{type:"realtime",instructions,output_modalities:["audio"],audio:{input:{noise_reduction:{type:"near_field"},transcription:{model:"gpt-4o-mini-transcribe",language:"en"},turn_detection:{type:"semantic_vad",eagerness:"medium",create_response:true,interrupt_response:true}},output:{voice:"marin"}},tools,tool_choice:"auto"}}));});
 }
 function waitForGenieVoiceChannel(){
@@ -898,6 +898,7 @@ async function renderPendingSpaceAction(action){
   }catch(error){status.textContent="Not saved: "+(error.message||"Please try again.");save.disabled=false;cancel.disabled=false;}
  };
 }
+let pendingGenieMessageAction=null;
 async function renderPendingMessageAction(action){
  const chatHost=$("conversationMessages");
  const identifier=String(action?.recipient_identifier||"").trim().replace(/^@/,"");
@@ -927,45 +928,61 @@ async function renderPendingMessageAction(action){
  const cancel=document.createElement("button");cancel.type="button";cancel.className="copy-id-button";cancel.textContent="Cancel";
  const status=document.createElement("p");status.className="auth-status";status.setAttribute("aria-live","polite");
  controls.append(confirm,cancel);card.append(heading,recipient,body,note,controls,status);chatHost.append(card);chatHost.scrollTop=chatHost.scrollHeight;
- cancel.onclick=()=>{confirm.disabled=true;cancel.disabled=true;status.textContent="Cancelled. No message was sent.";};
- confirm.onclick=async()=>{
-  confirm.disabled=true;cancel.disabled=true;status.textContent="Sending…";
-  try{
-   const {data:{user:currentUser},error:currentError}=await genieDb.auth.getUser();
-   if(currentError||!currentUser)throw new Error("Your sign-in session has expired. Sign in again.");
-   const {data:mine,error:mineError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",currentUser.id);
-   if(mineError)throw mineError;
-   const ids=(mine||[]).map(x=>x.conversation_id);let conversationId=null;
-   if(ids.length){
-    const {data:directConversations,error:directError}=await genieDb.from("conversations").select("id").in("id",ids).eq("is_group",false);
-    if(directError)throw directError;
-    const directIds=(directConversations||[]).map(x=>x.id);
-    if(directIds.length){
-     const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",directIds);
-     if(theirError)throw theirError;
-     if(theirs?.length)conversationId=theirs[0].conversation_id;
-    }
+ pendingGenieMessageAction={person,message,card,status,confirm,cancel};
+ cancel.onclick=()=>cancelPendingGenieMessage();
+ confirm.onclick=()=>sendPendingGenieMessage();
+ appendGenieReply("I've prepared this message for @"+(person.username||person.genie_id)+": "+message+" Do you want me to send it?");
+}
+async function sendPendingGenieMessage(){
+ const pending=pendingGenieMessageAction;
+ if(!pending)throw new Error("There is no message waiting for confirmation.");
+ const {person,message,card,status,confirm,cancel}=pending;
+ confirm.disabled=true;cancel.disabled=true;status.textContent="Sending…";
+ try{
+  const {data:{user:currentUser},error:currentError}=await genieDb.auth.getUser();
+  if(currentError||!currentUser)throw new Error("Your sign-in session has expired. Sign in again.");
+  const {data:mine,error:mineError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",currentUser.id);
+  if(mineError)throw mineError;
+  const ids=(mine||[]).map(x=>x.conversation_id);let conversationId=null;
+  if(ids.length){
+   const {data:directConversations,error:directError}=await genieDb.from("conversations").select("id").in("id",ids).eq("is_group",false);
+   if(directError)throw directError;
+   const directIds=(directConversations||[]).map(x=>x.id);
+   if(directIds.length){
+    const {data:theirs,error:theirError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",person.user_id).in("conversation_id",directIds);
+    if(theirError)throw theirError;
+    if(theirs?.length)conversationId=theirs[0].conversation_id;
    }
-   if(!conversationId){
-    const {data:conv,error:convError}=await genieDb.from("conversations").insert({created_by:currentUser.id,is_group:false}).select("id").single();
-    if(convError)throw convError;
-    conversationId=conv.id;
-    const {error:memberError}=await genieDb.from("conversation_members").insert([{conversation_id:conversationId,user_id:currentUser.id},{conversation_id:conversationId,user_id:person.user_id}]);
-    if(memberError)throw memberError;
-   }
-   await ensureFirstMessageFriendRequest(person);
-   const {error:sendError}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:currentUser.id,body:message});
-   if(sendError)throw sendError;
-   await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);
-   status.textContent="Sent successfully. The recipient's read status is not confirmed.";
-   card.classList.add("is-complete");
-   appendGenieReply("Your message has been sent to @"+(person.username||person.genie_id)+". I can confirm it was saved, but I cannot confirm that they have read it.");
-   loadGenieInbox();
-  }catch(error){
-   status.textContent="Not sent: "+(error.message||"Please try again.");
-   confirm.disabled=false;cancel.disabled=false;
   }
- };
+  if(!conversationId){
+   const {data:conv,error:convError}=await genieDb.from("conversations").insert({created_by:currentUser.id,is_group:false}).select("id").single();
+   if(convError)throw convError;
+   conversationId=conv.id;
+   const {error:memberError}=await genieDb.from("conversation_members").insert([{conversation_id:conversationId,user_id:currentUser.id},{conversation_id:conversationId,user_id:person.user_id}]);
+   if(memberError)throw memberError;
+  }
+  await ensureFirstMessageFriendRequest(person);
+  const {error:sendError}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:currentUser.id,body:message});
+  if(sendError)throw sendError;
+  await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);
+  status.textContent="Sent successfully. The recipient's read status is not confirmed.";
+  card.classList.add("is-complete");pendingGenieMessageAction=null;
+  appendGenieReply("Your message has been sent to @"+(person.username||person.genie_id)+". I can confirm it was saved, but I cannot confirm that they have read it.");
+  loadGenieInbox();loadNotifications();
+  return {sent:true,recipient:person.username||person.genie_id};
+ }catch(error){
+  status.textContent="Not sent: "+(error.message||"Please try again.");
+  confirm.disabled=false;cancel.disabled=false;
+  throw error;
+ }
+}
+function cancelPendingGenieMessage(){
+ const pending=pendingGenieMessageAction;
+ if(!pending)return {cancelled:true};
+ pending.confirm.disabled=true;pending.cancel.disabled=true;pending.status.textContent="Cancelled. No message was sent.";
+ pendingGenieMessageAction=null;
+ appendGenieReply("Cancelled. I did not send the message.");
+ return {cancelled:true};
 }
 async function extractGenieDocumentText(file){
  const name=String(file?.name||"").toLowerCase(),type=String(file?.type||"").toLowerCase();
@@ -1111,6 +1128,12 @@ async function executeGenieAppAction(action){
    if(!rows.length){const empty=document.createElement("p");empty.textContent="No matching local updates were found in "+(activeUpdatesArea||"the selected area")+". Try another phrase or area.";card.append(empty);}
    for(const post of rows){const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";const name=document.createElement("strong");name.textContent=post.title||"Local update";const detail=document.createElement("span");detail.textContent=String(post.description||"").slice(0,180);const place=document.createElement("small");place.textContent=[post.area_name||post.town_name,post.local_government_name].filter(Boolean).join(", ");row.append(name,detail,place);row.addEventListener("click",()=>openVisitorProfile(post.user_id));card.append(row);}
    host.append(card);host.scrollTop=host.scrollHeight;return;
+  }
+  if(type==="confirm_pending_message"){
+   const result=await sendPendingGenieMessage();return result;
+  }
+  if(type==="cancel_pending_message"){
+   return cancelPendingGenieMessage();
   }
   if(type==="set_camera_zoom"){
    const result=await setGenieCameraZoom(action.zoom_level);
