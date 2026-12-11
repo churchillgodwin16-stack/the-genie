@@ -637,7 +637,8 @@ async function captureGenieVisionPhoto(title,description){
  if(!genieVisionStream||!video?.videoWidth||!video.videoHeight)throw new Error("Start the live camera and point it at the item first.");
  const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("The camera image could not be captured.");
- ctx.drawImage(video,0,0,canvas.width,canvas.height);
+ const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;
+ ctx.drawImage(video,sx,sy,cropWidth,cropHeight,0,0,canvas.width,canvas.height);
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
  if(!blob)throw new Error("The camera image could not be prepared.");
  const caption=String(description||"").trim().slice(0,700);
