@@ -1408,6 +1408,9 @@ $("createUpdatesAreaButton").addEventListener("click",async()=>{
  countries.value=homeUpdatesCountry||"";
  $("newAreaState").value=homeUpdatesStateRegion||"";$("newAreaLocalGovernment").value=homeUpdatesLocalGovernment||"";
  $("newAreaTown").value=homeUpdatesTown||"";
+ const stateValues=countries.value.toLowerCase()==="nigeria"?(genieLocationCatalog.nigeria?.states||[]).map(x=>x.name):await getCountryStates(countries.value);
+ document.getElementById("newAreaStateOptions").replaceChildren(...stateValues.map(x=>new Option(x,x)));
+ if(countries.value.toLowerCase()==="nigeria"){const row=nigeriaStateData($("newAreaState").value);document.getElementById("newAreaLocalGovernmentOptions").replaceChildren(...(row?.lgas||[]).map(x=>new Option(x.name,x.name)));}
 });
 $("newAreaCountry").addEventListener("change",async()=>{
  const country=$("newAreaCountry").value,state=$("newAreaState"),list=document.getElementById("newAreaStateOptions");
