@@ -1092,6 +1092,48 @@ async function executeGenieAppAction(action){
    for(const post of rows){const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";const name=document.createElement("strong");name.textContent=post.title||"Local update";const detail=document.createElement("span");detail.textContent=String(post.description||"").slice(0,180);const place=document.createElement("small");place.textContent=[post.area_name||post.town_name,post.local_government_name].filter(Boolean).join(", ");row.append(name,detail,place);row.addEventListener("click",()=>openVisitorProfile(post.user_id));card.append(row);}
    host.append(card);host.scrollTop=host.scrollHeight;return;
   }
+  if(type==="change_area"){
+   if(!query)throw new Error("Tell me the area name you want to use.");
+   await openUpdatesView(query);
+   if(String(activeUpdatesArea||"").toLowerCase()===query.toLowerCase())appendGenieReply("Your Local Update area is now "+activeUpdatesArea+".");
+   else appendGenieReply("I couldn't select one registered area named "+query+". The area selector is open so you can choose a match or create it if it is not listed.");
+   return;
+  }
+  if(type==="search_my_space"){
+   const {data:{user},error:authError}=await genieDb.auth.getUser();
+   if(authError||!user)throw new Error("Sign in to search your private My Space.");
+   const safe=query.replace(/[%,()]/g," ").trim();
+   let request=genieDb.from("genie_space_items").select("id,item_type,title,content,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(25);
+   if(safe)request=request.or("title.ilike.%"+safe+"%,content.ilike.%"+safe+"%");
+   const aliases={"people":"people","contacts":"people","people & contacts":"people","family":"family","my family":"family","children":"children","my children":"children","documents":"documents","stories":"stories","my stories":"stories","memories":"memories","personal":"personal","about me":"personal","other":"other","everything else":"other"};
+   const kind=aliases[String(target||"").toLowerCase()];
+   if(kind)request=request.in("item_type",getSpaceItemTypes(kind));
+   const {data,error}=await request;if(error)throw error;
+   const card=document.createElement("section");card.className="genie-action-card genie-search-results";
+   const heading=document.createElement("b");heading.textContent="Your private My Space results";card.append(heading);
+   if(!data?.length){const empty=document.createElement("p");empty.textContent="I couldn't find a saved item matching "+(query||"that section")+". You can ask me to save it if you still have the information.";card.append(empty);}
+   (data||[]).forEach(item=>{
+    const row=document.createElement("article");row.className="space-item";
+    const title=document.createElement("strong");title.textContent=item.title||"Saved item";
+    const detail=document.createElement("p");detail.textContent=String(item.content||"").slice(0,900);
+    const date=document.createElement("small");date.textContent=String(item.item_type||"").replace("space:","")+" · "+new Date(item.created_at).toLocaleDateString();
+    row.append(title,detail,date);card.append(row);
+   });
+   host.append(card);host.scrollTop=host.scrollHeight;return;
+  }
+  if(type==="search_saved_visuals"){
+   const {data:{user},error:authError}=await genieDb.auth.getUser();
+   if(authError||!user)throw new Error("Sign in to search your saved camera photos.");
+   const safe=query.replace(/[%,()]/g," ").trim();
+   if(!safe)throw new Error("Tell me what the saved picture shows so I can find it.");
+   const {data,error}=await genieDb.from("genie_ai_attachments").select("id,conversation_id,message_index,storage_path,media_type,file_name,mime_type,file_size,created_at").eq("user_id",user.id).eq("media_type","image").ilike("file_name","%"+safe+"%").order("created_at",{ascending:false}).limit(12);
+   if(error)throw error;
+   const card=document.createElement("section");card.className="genie-action-card genie-search-results";
+   const heading=document.createElement("b");heading.textContent="Saved camera photos matching "+query;card.append(heading);
+   if(!data?.length){const empty=document.createElement("p");empty.textContent="I couldn't find a saved photo with that description. Try another word or open the conversation where it was saved.";card.append(empty);}
+   else await renderAiAttachmentCards(card,data,{imagesOnly:true});
+   host.append(card);host.scrollTop=host.scrollHeight;return;
+  }
   throw new Error("That app action is not supported yet.");
  }catch(error){appendGenieReply("I couldn't complete that app action: "+(error.message||"Please try again."));}
 }
@@ -1454,7 +1496,7 @@ $("artisanNearbyQuery").addEventListener("keydown",event=>{if(event.key==="Escap
 function openUpdatesView(requestedTown=""){
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=true;
  $("updatesView").hidden=false;document.body.classList.add("app-view-open");document.body.classList.remove("space-browse-mode");
- loadUpdatesAreaLabel(requestedTown);
+ return loadUpdatesAreaLabel(requestedTown);
 }
 function saveActiveUpdatesArea(location){
  activeUpdatesArea=location.area_name||location.town_name||"";
