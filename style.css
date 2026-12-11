@@ -1725,3 +1725,28 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .space-art.art-memories{background-image:url("https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=900&q=88")!important}
 .space-art.art-personal{background-image:url("https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=900&q=88")!important}
 .space-art.art-other{background-image:url("https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=88")!important}
+
+/* Local Update: town-first, compact media cards and clear post composer */
+.notification-bell-icon{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.notification-button{display:grid;place-items:center;width:36px;height:36px;font-size:0!important}
+.updates-heading{gap:8px}.updates-heading h2{font-size:20px}
+.updates-town-switch{display:flex;align-items:center;gap:7px;margin:10px 0 14px}
+.updates-town-switch label{font-size:11px;color:var(--muted);white-space:nowrap}
+.updates-town-switch input{min-width:0;flex:1;background:#101d2d;border:1px solid #52677e;border-radius:9px;color:#fff;padding:9px;font:inherit;font-size:13px}
+.updates-town-switch button{border:1px solid #4779a9;border-radius:9px;background:#173a5d;color:#fff;padding:9px 11px;font-size:12px}
+.updates-empty{grid-column:1/-1;color:var(--muted);font-size:13px;line-height:1.6;padding:18px 8px}
+.updates-card{background:#10151e}
+.updates-real-media{width:100%;height:clamp(120px,36vw,190px);padding:0;border:0;border-radius:0;background:#0b1420;overflow:hidden}
+.updates-media-thumb{width:100%;height:100%;object-fit:cover;display:block}
+.updates-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#06172dcc;color:#fff;font-size:17px;padding-left:3px}
+.updates-text-only{font-size:12px;letter-spacing:1px}
+.updates-card-copy{padding:10px 11px 12px}.updates-card-copy>b{font-size:13px;line-height:1.4}.updates-card-copy p{font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.updates-card-copy small{font-size:10px}
+.local-post-composer{position:fixed;z-index:120;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,520px);max-height:86dvh;overflow:auto;padding:18px;border:1px solid #4b83b6;border-radius:17px;background:#0c1b2d;box-shadow:0 18px 70px #000c;color:#fff}
+.local-post-top{display:flex;align-items:center;justify-content:space-between}.local-post-top h3{margin:0;font-size:18px}.local-post-top button{border:0;background:none;color:#fff;font-size:27px}
+.local-post-purpose{font-size:12px;line-height:1.55;color:#c1d0df}.local-post-examples{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}.local-post-examples span{font-size:10px;padding:6px 8px;border:1px solid #385b7d;border-radius:20px;color:#b9d9f5}
+.local-post-composer>label{display:block;margin:12px 0 6px;font-size:12px;font-weight:700}.local-post-composer>input:not([type=file]),.local-post-composer textarea{width:100%;border:1px solid #42566d;border-radius:9px;background:#101d2d;color:#fff;padding:11px;font:inherit;font-size:14px}.local-post-composer textarea{resize:vertical}
+.local-post-composer input[type=file]{width:100%;font-size:12px;color:#c7d5e4}.local-post-limits{display:block;color:#9eb4ca;font-size:10px;line-height:1.5;margin:10px 0}
+.local-post-preview{margin:10px 0}.local-post-preview-media{width:100%;max-height:230px;object-fit:contain;border-radius:10px;background:#050b12}
+.local-post-composer .primary-button{width:100%;margin-top:8px}
+.local-media-viewer{position:fixed;inset:0;z-index:150;background:#000f;display:flex;align-items:center;justify-content:center;padding:20px}.local-media-viewer>img,.local-media-viewer>video{max-width:100%;max-height:85dvh;object-fit:contain}.local-media-viewer>button{position:absolute;right:20px;top:20px;border:0;border-radius:50%;width:40px;height:40px;background:#fff;color:#111;font-size:25px}
+@media(max-width:420px){.updates-heading h2{font-size:18px}.updates-area-label{font-size:10px;padding:5px 7px}.local-post-composer{padding:14px}}
