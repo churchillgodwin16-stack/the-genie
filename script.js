@@ -15,7 +15,22 @@ create:{title:"Help You Create Videos & Audio",icon:"▶",description:"Develop v
 plan:{title:"Help You Plan & Organize",icon:"▦",description:"Organize tasks, schedules, projects, events and next steps."},
 technology:{title:"Help You Build with Technology",icon:"⌘",description:"Write code, build websites and apps, and solve software problems."},
 clear:{title:"See more clearly",icon:"⊙",description:"Look closer at details and compare images."},
-ask:{title:"Ask anything",icon:"？",description:"Start a general conversation with your Genie."}
+ask:{title:"Ask anything",icon:"？",description:"Start a general conversation with your Genie."},
+
+skills:{title:"Help You Learn a Skill",icon:"✦",description:"Learn practical and professional skills step by step, with clear demonstrations, examples and practice."},
+style:{title:"Help You Choose Your Style",icon:"✂",description:"Explore hairstyles, clothing, grooming and personal style ideas for women and men."},
+romance:{title:"Love, Romance & Relationships",icon:"♡",description:"Understand love, dating, healthy communication, trust, boundaries and relationship challenges."},
+marriage:{title:"Marriage",icon:"♧",description:"Learn about preparing for marriage, married life, shared responsibilities, communication and resolving disagreements."},
+firstaid:{title:"First Aid",icon:"✚",description:"Get careful, practical first-aid information, immediate safety guidance and help recognising when emergency services are needed. AI guidance does not replace emergency professionals."},
+cooking:{title:"Food & Cooking",icon:"♨",description:"Explore recipes, ingredients, food preparation, cooking methods and kitchen skills."},
+diet:{title:"Diet & Eating Timetable",icon:"◉",description:"Understand nutrition and plan meals and eating routines. Guidance should account for individual needs and should not replace professional medical or dietetic advice."},
+business:{title:"Business & Work Organiser",icon:"▤",description:"Organise customers, sales, expenses, stock, invoices, staff, projects and important work records in separate sections."},
+jokes:{title:"Jokes & Laughter",icon:"☻",description:"Enjoy jokes, funny stories, playful humour and light entertainment."},
+proverbs:{title:"Proverbs & Wisdom",icon:"❝",description:"Explore traditional and modern proverbs, meanings, cultural context and practical lessons."},
+bible:{title:"Bible",icon:"✝",description:"Read, listen to and study Bible passages, with explanations and context. Available translations and editions depend on permitted text sources."},
+quran:{title:"Quran",icon:"۞",description:"Read, listen to and study Quran passages, with explanations and context. Available translations and editions depend on permitted text sources."},
+calculator:{title:"Smart Calculator",icon:"▦",description:"Calculate arithmetic, percentages, measurements, quantities and business figures, with clear explanations."},
+localupdate:{title:"Local Update",icon:"◉",description:"A news-style feed for nearby community updates, local businesses and artisans, alongside relevant local, national and international news."},
 };
 
 const $=id=>document.getElementById(id);
@@ -1307,6 +1322,35 @@ $("spaceQuickForm").addEventListener("submit",async event=>{
  submit.disabled=false;if(error){$("spaceQuickStatus").textContent="Could not keep this item: "+error.message;return;}
  $("spaceQuickTitle").value="";$("spaceQuickContent").value="";$("spaceQuickStatus").textContent="Kept in your private space.";loadSpaceItems(activeSpaceKind);
 });
+
+async function loadProfileDiscoveryDetails(userId){
+ const status=$("profileDiscoveryStatus");if(status)status.textContent="Loading your profile details…";
+ const [directoryResult,contactResult]=await Promise.all([
+  genieDb.from("profile_directory").select("area_name,service_description").eq("user_id",userId).maybeSingle(),
+  genieDb.from("profile_contact").select("phone_number,phone_is_public").eq("user_id",userId).maybeSingle()
+ ]);
+ if(directoryResult.error||contactResult.error){if(status)status.textContent="Some profile details could not load. Please try again.";return;}
+ $("profileAreaName").value=directoryResult.data?.area_name||"";
+ $("profileService").value=directoryResult.data?.service_description||"";
+ $("profilePhone").value=contactResult.data?.phone_number||"";
+ $("profilePhonePublic").checked=!!contactResult.data?.phone_is_public;
+ if(status)status.textContent="";
+}
+$("saveProfileDiscovery").addEventListener("click",async()=>{
+ const status=$("profileDiscoveryStatus"),button=$("saveProfileDiscovery");
+ const area=$("profileAreaName").value.trim(),service=$("profileService").value.trim();
+ const phone=$("profilePhone").value.trim(),isPublic=$("profilePhonePublic").checked;
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){status.textContent="Please sign in again to save your profile.";return;}
+ button.disabled=true;status.textContent="Saving your details…";
+ const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,area_name:area||null,service_description:service||null,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+ if(directory.error){button.disabled=false;status.textContent="Area and work details could not be saved: "+directory.error.message;return;}
+ const contact=await genieDb.from("profile_contact").upsert({user_id:user.id,phone_number:phone||null,phone_is_public:!!phone&&isPublic,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+ button.disabled=false;
+ if(contact.error){status.textContent="Your area and work details were saved, but your phone settings could not be saved: "+contact.error.message;return;}
+ status.textContent="Your profile details have been saved. "+(phone?(isPublic?"Your phone number is public.":"Your phone number is private."):"You have not added a phone number.");
+ toast("Profile details saved.");
+});
 async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
@@ -1319,7 +1363,7 @@ async function refreshGenieAccount(){
  if(!profile.username){$("profileSetup").hidden=false;return;}
  $("profileCard").hidden=false;$("profileUsername").textContent="@"+profile.username;$("profileGenieId").textContent=profile.genie_id;
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
-
+ await loadProfileDiscoveryDetails(user.id);
 }
 $("emailSignIn").addEventListener("click",async()=>{
  const email=$("authEmail").value.trim();if(!email){$("authStatus").textContent="Enter your email address first.";return;}
