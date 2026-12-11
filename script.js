@@ -1209,6 +1209,10 @@ function openSpaceCategory(kind){
  $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;$("spaceDetailArt").textContent=item.art;
  $("spaceItems").replaceChildren();$("spaceItemCount").textContent="Loading saved items…";
  $("spaceCategoryDetail").querySelector(".space-items-heading b").textContent="Your "+item.title;
+ const promptHost=$("spacePromptList");promptHost.replaceChildren();
+ item.prompts.forEach((prompt,index)=>{const button=document.createElement("button");button.type="button";button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{openConversation();$("messageInput").value=prompt;resizeDraft();updateComposerState();$("messageInput").focus();});promptHost.append(button);});
+ $("spaceQuickTitle").placeholder=kind==="people"?"Person's full name":kind==="children"?"Child's name":kind==="documents"?"Document name or type":"Name or a short title";
+ $("spaceQuickContent").placeholder=kind==="people"?"Phone number, how you know this person, and any details you choose to share…":kind==="documents"?"Add document details or attach a picture in the composer…":"Add the details, story or memory you want your Genie to keep…";
  document.body.classList.add("app-view-open","space-browse-mode");
  $("messageInput").value="";resizeDraft();updateComposerState();
  loadSpaceItems(kind);window.scrollTo({top:0,behavior:"smooth"});
