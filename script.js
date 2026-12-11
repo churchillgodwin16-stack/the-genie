@@ -776,7 +776,7 @@ async function extractVideoFrames(file,maxFrames=8){
   return frames;
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
-$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}const savedChat=chatHistory.find(c=>c.id===activeChatId);const savedMessageIndex=(savedChat?.messages?.length||1)-1;if(file&&savedChat){try{await persistAiAttachment(savedChat.id,savedMessageIndex,file);}catch(error){console.warn("AI library attachment save:",error);toast("Message will continue, but this file could not be kept in your Library: "+(error.message||"Upload failed."));}}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();await requestGenieReply(value,file);});
+$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;if(!selectedMediaFile&&/^(show me )?(posts? in|updates? in|local update in|browse)\s+(.+?)(\s+town)?[.!?]*$/i.test(value)){const match=value.match(/^(show me )?(posts? in|updates? in|local update in|browse)\s+(.+?)(\s+town)?[.!?]*$/i);$("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView(match[3].trim());return;}if(!selectedMediaFile&&/^(show me )?(local updates?|town updates?|posts in my town)[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView();return;}const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}const savedChat=chatHistory.find(c=>c.id===activeChatId);const savedMessageIndex=(savedChat?.messages?.length||1)-1;if(file&&savedChat){try{await persistAiAttachment(savedChat.id,savedMessageIndex,file);}catch(error){console.warn("AI library attachment save:",error);toast("Message will continue, but this file could not be kept in your Library: "+(error.message||"Upload failed."));}}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();await requestGenieReply(value,file);});
 async function renderPendingSpaceAction(action){
  const kinds=["people","family","children","documents","stories","memories","personal","other"];
  const titles={people:"People & contacts",family:"My family",children:"My children",documents:"Documents",stories:"My stories",memories:"Memories",personal:"About me",other:"Everything else"};
@@ -1229,19 +1229,95 @@ function getSpaceItemTypes(kind){
  };
  return aliases[kind]||["space:"+kind];
 }
-function openUpdatesView(){
+let activeUpdatesTown="",homeUpdatesTown="",localPostPreviewUrl=null;
+function openUpdatesView(requestedTown=""){
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=true;
  $("updatesView").hidden=false;document.body.classList.add("app-view-open");document.body.classList.remove("space-browse-mode");
- loadUpdatesAreaLabel();
+ loadUpdatesAreaLabel(requestedTown);
 }
-async function loadUpdatesAreaLabel(){
- const label=$("updatesAreaLabel");if(!label)return;
- if(!genieDb){label.textContent="Area not set";return;}
+async function loadUpdatesAreaLabel(requestedTown=""){
+ const label=$("updatesAreaLabel"),feed=$("updatesFeed");if(!label||!feed)return;
+ if(!genieDb){label.textContent="Town not set";feed.textContent="Sign in to browse town updates.";return;}
  const {data:{user}}=await genieDb.auth.getUser();
- if(!user){label.textContent="Add your area in Profile";return;}
- const {data}=await genieDb.from("profile_directory").select("area_name").eq("user_id",user.id).maybeSingle();
- label.textContent=data?.area_name||"Add your area in Profile";
+ if(!user){label.textContent="Set your current town in Profile";feed.textContent="Sign in and add your current town in Profile to see local posts.";return;}
+ const {data:profile,error}=await genieDb.from("profile_directory").select("area_name").eq("user_id",user.id).maybeSingle();
+ if(error){feed.textContent="Could not load your town. Please try again.";return;}
+ homeUpdatesTown=profile?.area_name||"";
+ activeUpdatesTown=String(requestedTown||homeUpdatesTown).trim();
+ label.textContent=activeUpdatesTown||"Choose a town";
+ $("updatesTownInput").value=activeUpdatesTown;
+ $("updatesTownHome").hidden=!homeUpdatesTown||activeUpdatesTown.toLowerCase()===homeUpdatesTown.toLowerCase();
+ await loadLocalTownPosts();
 }
+async function loadLocalTownPosts(){
+ const host=$("updatesFeed");host.replaceChildren();
+ if(!activeUpdatesTown){const p=document.createElement("p");p.className="updates-empty";p.textContent="Add your current town in Profile to see and publish local updates.";host.append(p);return;}
+ const {data:posts,error}=await genieDb.from("local_update_posts").select("id,user_id,town_name,title,description,media_path,media_type,created_at").ilike("town_name",activeUpdatesTown).order("created_at",{ascending:false}).limit(80);
+ if(error){const p=document.createElement("p");p.className="updates-empty";p.textContent="Town updates could not load. Please try again.";host.append(p);console.error("Local Update feed:",error);return;}
+ if(!posts?.length){const p=document.createElement("p");p.className="updates-empty";p.textContent="No posts in "+activeUpdatesTown+" yet. Be the first to share a useful local update.";host.append(p);return;}
+ const ids=[...new Set(posts.map(p=>p.user_id))];
+ const {data:people}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids);
+ const byId=Object.fromEntries((people||[]).map(p=>[p.user_id,p]));
+ posts.forEach(post=>{
+  const person=byId[post.user_id]||{},card=document.createElement("article");card.className="updates-card";
+  const media=document.createElement("button");media.type="button";media.className="updates-card-media updates-real-media";media.setAttribute("aria-label","Open post media");
+  if(post.media_path){
+   const url=genieDb.storage.from("local-update-media").getPublicUrl(post.media_path).data.publicUrl;
+   if(post.media_type==="video"){const video=document.createElement("video");video.src=url;video.preload="metadata";video.playsInline=true;video.muted=true;video.className="updates-media-thumb";media.append(video);const play=document.createElement("span");play.className="updates-play";play.textContent="▶";media.append(play);}
+   else{const img=document.createElement("img");img.src=url;img.alt=post.title||"Local update";img.loading="lazy";img.className="updates-media-thumb";media.append(img);}
+   media.onclick=()=>{const viewer=document.createElement("div");viewer.className="local-media-viewer";const close=document.createElement("button");close.type="button";close.textContent="×";close.onclick=()=>viewer.remove();let full;if(post.media_type==="video"){full=document.createElement("video");full.src=url;full.controls=true;full.autoplay=true;full.playsInline=true;}else{full=document.createElement("img");full.src=url;full.alt=post.title||"Local update";}viewer.append(close,full);document.body.append(viewer);};
+  }else{media.classList.add("updates-text-only");media.textContent="LOCAL UPDATE";}
+  const copy=document.createElement("div");copy.className="updates-card-copy";
+  if(post.title){const title=document.createElement("b");title.textContent=post.title;copy.append(title);}
+  const desc=document.createElement("p");desc.textContent=post.description||"";copy.append(desc);
+  const meta=document.createElement("small");meta.textContent=(person.username?"@"+person.username:"CAM ERA member")+" · "+new Date(post.created_at).toLocaleString();copy.append(meta);
+  card.append(media,copy);host.append(card);
+ });
+}
+$("updatesTownGo").addEventListener("click",()=>{const town=$("updatesTownInput").value.trim();if(town)loadUpdatesAreaLabel(town);});
+$("updatesTownInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("updatesTownGo").click();}});
+$("updatesTownHome").addEventListener("click",()=>loadUpdatesAreaLabel(homeUpdatesTown));
+$("openLocalPost").addEventListener("click",async()=>{
+ if(!genieDb){toast("Sign in to publish a town update.");return;}
+ const {data:{user}}=await genieDb.auth.getUser();if(!user){toast("Sign in from Profile to publish.");return;}
+ if(!homeUpdatesTown){toast("Add your current town in Profile before publishing.");return;}
+ $("localPostComposer").hidden=false;$("localPostStatus").textContent="";$("localPostTitle").focus();
+});
+$("closeLocalPost").addEventListener("click",()=>{$("localPostComposer").hidden=true;});
+$("localPostFile").addEventListener("change",()=>{
+ const file=$("localPostFile").files?.[0],host=$("localPostPreview");host.replaceChildren();host.hidden=true;
+ if(localPostPreviewUrl){URL.revokeObjectURL(localPostPreviewUrl);localPostPreviewUrl=null;}
+ if(!file)return;
+ const video=file.type.startsWith("video/"),max=video?20*1024*1024:5*1024*1024;
+ if(!(video||file.type.startsWith("image/"))){$("localPostStatus").textContent="Choose a photo or video."; $("localPostFile").value="";return;}
+ if(file.size>max){$("localPostStatus").textContent=video?"This video is over 20 MB. Choose a smaller video.":"This photo is over 5 MB. Choose a smaller photo.";$("localPostFile").value="";return;}
+ localPostPreviewUrl=URL.createObjectURL(file);
+ const media=video?document.createElement("video"):document.createElement("img");media.src=localPostPreviewUrl;media.className="local-post-preview-media";
+ if(video){media.controls=true;media.playsInline=true;media.preload="metadata";media.onloadedmetadata=()=>{if(media.duration>30){$("localPostStatus").textContent="Videos must be 30 seconds or shorter.";$("localPostFile").value="";host.hidden=true;}};}else media.alt="Post preview";
+ host.append(media);host.hidden=false;$("localPostStatus").textContent="Preview ready. This is how your post media will appear.";
+});
+$("publishLocalPost").addEventListener("click",async()=>{
+ const button=$("publishLocalPost"),status=$("localPostStatus"),title=$("localPostTitle").value.trim(),description=$("localPostDescription").value.trim(),file=$("localPostFile").files?.[0];
+ if(!title&&!description){status.textContent="Add a short title or description.";return;}
+ if(file&&file.type.startsWith("video/")){
+  if(file.size>20*1024*1024){status.textContent="Video must be 20 MB or smaller.";return;}
+  const duration=await new Promise(resolve=>{const v=document.createElement("video");v.preload="metadata";v.onloadedmetadata=()=>{URL.revokeObjectURL(v.src);resolve(v.duration);};v.onerror=()=>resolve(999);v.src=URL.createObjectURL(file);});
+  if(duration>30){status.textContent="Video must be 30 seconds or shorter.";return;}
+ }else if(file&&file.size>5*1024*1024){status.textContent="Photo must be 5 MB or smaller.";return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Please sign in again.";return;}
+ button.disabled=true;status.textContent="Publishing your update…";
+ try{
+  let mediaPath=null,mediaType=null;
+  if(file){mediaType=file.type.startsWith("video/")?"video":"image";const ext=(file.name.split(".").pop()|| (mediaType==="video"?"mp4":"jpg")).toLowerCase().replace(/[^a-z0-9]/g,"");mediaPath=user.id+"/"+crypto.randomUUID()+"."+ext;
+   const {error:uploadError}=await genieDb.storage.from("local-update-media").upload(mediaPath,file,{contentType:file.type,cacheControl:"31536000",upsert:false});if(uploadError)throw uploadError;
+  }
+  const {error}=await genieDb.from("local_update_posts").insert({user_id:user.id,town_name:homeUpdatesTown,title:title||null,description,media_path:mediaPath,media_type:mediaType});
+  if(error){if(mediaPath)await genieDb.storage.from("local-update-media").remove([mediaPath]);throw error;}
+  $("localPostTitle").value="";$("localPostDescription").value="";$("localPostFile").value="";$("localPostPreview").replaceChildren();$("localPostPreview").hidden=true;if(localPostPreviewUrl){URL.revokeObjectURL(localPostPreviewUrl);localPostPreviewUrl=null;}
+  $("localPostComposer").hidden=true;status.textContent="Your update is published.";toast("Local update published.");await loadLocalTownPosts();
+ }catch(error){status.textContent="Could not publish: "+(error.message||"Please try again.");}
+ finally{button.disabled=false;}
+});
 $("updatesBack").addEventListener("click",closeAppSubview);
 function openSpaceView(){hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
