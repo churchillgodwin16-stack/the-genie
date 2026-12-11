@@ -350,7 +350,7 @@ function toggleGenieVideoRecording(){
  genieCameraLimit=setTimeout(()=>{if(genieCameraRecorder?.state==="recording"){toast("Three-minute recording limit reached.");genieCameraRecorder.stop();}},180000);
 }
 $("composerCameraButton").addEventListener("click",()=>openGenieCamera());
-$("openCamera").addEventListener("click",()=>openGenieCamera());
+// The old #openCamera control is not present in index.html. The visible #composerCameraButton above is the active camera entry point.
 $("cameraPhotoMode").addEventListener("click",()=>setGenieCameraMode("photo"));
 $("cameraVideoMode").addEventListener("click",()=>setGenieCameraMode("video"));
 $("cameraCaptureButton").addEventListener("click",()=>genieCameraMode==="photo"?captureGeniePhoto():toggleGenieVideoRecording());
