@@ -59,6 +59,15 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
 let activeCategoryKey=null,activeCategoryTopic=null;
+function markActiveCategory(key,save=true){
+ document.querySelectorAll(".category-grid [data-category]").forEach(card=>{
+  const active=card.dataset.category===key;
+  card.classList.toggle("is-current-category",active);
+  card.setAttribute("aria-current",active?"page":"false");
+ });
+ if(save&&key){try{localStorage.setItem("genie-last-category",key);}catch(e){}}
+}
+try{const rememberedCategory=localStorage.getItem("genie-last-category");if(rememberedCategory&&categories[rememberedCategory]){activeCategoryKey=rememberedCategory;markActiveCategory(rememberedCategory,false);}}catch(e){}
 function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";$("updatesView").hidden=previousView!=="updates";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}if(previousView==="updates"){document.body.classList.add("app-view-open");loadUpdatesAreaLabel();}else document.body.classList.remove("app-view-open");window.scrollTo({top:0,behavior:"smooth"})}
 let chatHistory=[];
 let activeChatId=null;
@@ -262,9 +271,10 @@ $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
  const key=button.dataset.category;
  if(key==="space"){openSpaceView();return;}
+ if(!categories[key])return;
+ activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
  if(key==="localupdate"){openUpdatesView();return;}
- const item=categories[key];if(!item)return;
- activeCategoryKey=key;activeCategoryTopic=null;previousView="home";
+ const item=categories[key];previousView="home";
  startNewChat();
  $("conversationSection").querySelector("h2").textContent=item.title;
  $("messageInput").value="";resizeDraft();updateComposerState();
@@ -1095,7 +1105,7 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
-function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
+function hideMainViews(){stopLocalUpdateRotation();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
 function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function closeAppSubview(){
  $("directChatView").hidden=true;
@@ -1489,6 +1499,21 @@ async function loadLocalTownPosts(){
   }
   host.append(card);
  });
+ startLocalUpdateRotation();
+}
+let localUpdateRotationTimer=null;
+function stopLocalUpdateRotation(){if(localUpdateRotationTimer){clearInterval(localUpdateRotationTimer);localUpdateRotationTimer=null;}}
+function startLocalUpdateRotation(){
+ stopLocalUpdateRotation();
+ const feed=$("updatesFeed");
+ if(!feed||feed.children.length<2)return;
+ localUpdateRotationTimer=setInterval(()=>{
+  if($("updatesView").hidden||!$("visitorProfileView").hidden||feed.children.length<2)return;
+  const first=feed.children[0];
+  const step=Math.max(90,first.getBoundingClientRect().height+9);
+  if(feed.scrollTop+feed.clientHeight>=feed.scrollHeight-12){feed.scrollTo({top:0,behavior:"smooth"});return;}
+  feed.scrollBy({top:step,behavior:"smooth"});
+ },8500);
 }
 function openLocalPostEditor(card,post){
  const existing=card.querySelector(".updates-post-edit");if(existing){existing.hidden=false;return;}
@@ -1781,12 +1806,15 @@ async function refreshGenieAccount(){
  if(!profile){$("authStatus").textContent="Your profile is being prepared. Please refresh.";return;}
  genieProfile=profile;updateGenieHeaderAvatar(profile);loadAiChatsFromCloud();
  const {data:directory}=await genieDb.from("profile_directory").select("display_name,business_name,country_name,state_region_name,local_government_name,town_name,area_name,service_category,service_description").eq("user_id",user.id).maybeSingle();
- const complete=!!(directory?.display_name&&directory?.country_name&&directory?.state_region_name&&directory?.local_government_name&&directory?.town_name&&directory?.area_name&&directory?.service_category);
- if(!complete){$("profileSetup").hidden=false;await loadLocationCatalog();wireOnboardingGeography();if(directory){$("setupDisplayName").value=directory.display_name||"";$("setupBusinessName").value=directory.business_name||"";const savedCategory=directory.service_category||directory.service_description||"";const categoryExists=[...$("setupServiceCategory").options].some(option=>option.value===savedCategory);$("setupServiceCategory").value=categoryExists?savedCategory:(savedCategory?"Other":"");$("setupServiceOther").hidden=categoryExists||!savedCategory;$("setupServiceOther").value=categoryExists?"":savedCategory;$("setupAreaName").value=directory.area_name||"";await restoreOnboardingLocation(directory);}return;}
- $("profileCard").hidden=false;$("profileUsername").textContent=directory.business_name||directory.display_name;$("profileGenieId").textContent=profile.genie_id;
+ // An existing authenticated profiles row means this person has already registered.
+ // Missing directory fields must never send an established member through onboarding again.
+ $("profileSetup").hidden=true;
+ $("profileCard").hidden=false;
+ $("profileUsername").textContent=directory?.business_name||directory?.display_name||profile.username||"CAM ERA member";
+ $("profileGenieId").textContent=profile.genie_id||"";
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
  await loadProfileDiscoveryDetails(user.id);
- applyProfessionBackdrop($("profileCard"),directory.service_category||directory.service_description||$("profileServiceCategory").value||$("profileService").value||"");
+ applyProfessionBackdrop($("profileCard"),directory?.service_category||directory?.service_description||$("profileServiceCategory")?.value||$("profileService")?.value||"");
 }
 $("emailSignIn").addEventListener("click",async()=>{
  const email=$("authEmail").value.trim();if(!email){$("authStatus").textContent="Enter your email address first.";return;}
