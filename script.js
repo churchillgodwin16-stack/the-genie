@@ -1045,7 +1045,8 @@ async function executeGenieAppAction(action){
    const aliases={people:"people",contacts:"people",peoplecontacts:"people",family:"family",myfamily:"family",children:"children",mychildren:"children",documents:"documents",stories:"stories",mystories:"stories",memories:"memories",personal:"personal",aboutme:"personal",other:"other",everythingelse:"other"};
    const chosen=aliases[kind];if(chosen){openSpaceView();openSpaceCategory(chosen);return "My Space · "+(spaceKinds[chosen]?.title||chosen);}
   }
-  const categoryAliases={"find me":"find","help you find":"find","ask anything":"ask","help you remember":"remember","local update":"localupdate"};\n  const entry=Object.entries(categories||{}).find(([id,item])=>id.toLowerCase()===key.replace(/ /g,"")||id===categoryAliases[key]||String(item.title||"").toLowerCase()===key);
+  const categoryAliases={"find me":"find","help you find":"find","ask anything":"ask","help you remember":"remember","local update":"localupdate"};
+  const entry=Object.entries(categories||{}).find(([id,item])=>id.toLowerCase()===key.replace(/ /g,"")||id===categoryAliases[key]||String(item.title||"").toLowerCase()===key);
   if(entry){
    const [categoryKey,item]=entry;activeCategoryKey=categoryKey;activeCategoryTopic=null;markActiveCategory(categoryKey);
    if(categoryKey==="localupdate"){openUpdatesView();return item.title;}
