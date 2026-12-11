@@ -58,9 +58,12 @@
       <button id="updatesPostPlus" class="updates-post-plus" type="button" aria-label="Make a local area post">＋</button>
       <div class="updates-town-picker" id="updatesTownPicker" hidden><div class="updates-town-picker-card">
        <button type="button" id="closeUpdatesTownPicker" aria-label="Close area picker">×</button>
-       <input id="updatesAreaSearch" type="search" autocomplete="off" aria-label="Type name of the area you want to switch to" placeholder="Type name of the area you want to switch to">
+       <div class="updates-area-search-row">
+        <input id="updatesAreaSearch" type="search" autocomplete="off" aria-label="Type name of the area you want to switch to" placeholder="Type name of the area you want to switch to">
+        <button id="updatesAreaSearchButton" type="button" class="primary-button" disabled>Search</button>
+       </div>
        <div id="updatesAreaResults" class="updates-area-results"></div>
-       <p id="updatesAreaNoResults" class="updates-area-no-results" hidden>No registered area matches that name yet.</p>
+       <p id="updatesAreaNoResults" class="updates-area-no-results" hidden>This area does not exist yet.</p>
        <button type="button" id="createUpdatesAreaButton" class="primary-button" hidden>Create area</button>
        <section id="updatesAreaCreateForm" class="updates-area-create" hidden>
         <h4>Register a new area</h4><p>Choose its real geographical location, then save the area name.</p>
