@@ -736,7 +736,7 @@ async function openDirectVoiceMode(options={}){
             Promise.resolve(task).then(result=>{
               if(genieVoiceChannel?.readyState==="open"){
                 const output=call.name==="app_action_for_confirmation"
-                  ?{status:"app_action_processed",result:result??null,message:"The requested app navigation or search was processed. Use the returned result to answer or read the actual information to the user."}
+                  ?{status:result?.error?"error":"app_action_processed",result:result??null,message:result?.error||"The requested app action was processed. Use the returned result to answer or read the actual information to the user."}
                   :call.name==="capture_camera_photo"
                     ?{status:"photo_saved",title:result?.title||args.title,message:"The camera photo was saved to this private conversation and Genie Library."}
                     :{status:"confirmation_prepared",message:"The app displayed a private save or message review card. Nothing has been saved and no message has been sent. Ask the user to review and confirm."};
@@ -1223,7 +1223,7 @@ async function executeGenieAppAction(action){
    host.append(card);host.scrollTop=host.scrollHeight;return {messages:rows};
   }
   throw new Error("That app action is not supported yet.");
- }catch(error){appendGenieReply("I couldn't complete that app action: "+(error.message||"Please try again."));}
+ }catch(error){const message=error.message||"Please try again.";appendGenieReply("I couldn't complete that app action: "+message);return {error:message};}
 }
 
 let pendingAiReply=null;
