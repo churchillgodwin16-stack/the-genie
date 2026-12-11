@@ -1206,7 +1206,7 @@ function openSpaceCategory(kind){
  activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;
  $("spaceView").hidden=false;$("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
- $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;$("spaceDetailArt").textContent=item.art;
+ $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;$("spaceDetailArt").textContent="";$("spaceDetailArt").className="space-art art-"+kind;
  $("spaceItems").replaceChildren();$("spaceItemCount").textContent="Loading saved items…";
  $("spaceCategoryDetail").querySelector(".space-items-heading b").textContent="Your "+item.title;
  const promptHost=$("spacePromptList");promptHost.replaceChildren();
