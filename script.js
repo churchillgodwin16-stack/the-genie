@@ -732,7 +732,7 @@ async function openDirectVoiceMode(options={}){
                 ?renderPendingMessageAction({type:"send_message",recipient_identifier:args.recipient_identifier,message:args.message})
                 :call.name==="capture_camera_photo"
                   ?captureGenieVisionPhoto(args.title,args.description)
-                  :executeGenieAppAction({type:"app_action",action:args.action,target:args.target,query:args.query,zoom_level:args.zoom_level});
+                  :executeGenieAppAction({type:"app_action",action:args.action,target:args.target,query:args.query,recipient_identifier:args.recipient_identifier,message:args.message,zoom_level:args.zoom_level});
             Promise.resolve(task).then(result=>{
               if(genieVoiceChannel?.readyState==="open"){
                 const output=call.name==="app_action_for_confirmation"
@@ -1128,6 +1128,10 @@ async function executeGenieAppAction(action){
    if(!rows.length){const empty=document.createElement("p");empty.textContent="No matching local updates were found in "+(activeUpdatesArea||"the selected area")+". Try another phrase or area.";card.append(empty);}
    for(const post of rows){const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";const name=document.createElement("strong");name.textContent=post.title||"Local update";const detail=document.createElement("span");detail.textContent=String(post.description||"").slice(0,180);const place=document.createElement("small");place.textContent=[post.area_name||post.town_name,post.local_government_name].filter(Boolean).join(", ");row.append(name,detail,place);row.addEventListener("click",()=>openVisitorProfile(post.user_id));card.append(row);}
    host.append(card);host.scrollTop=host.scrollHeight;return;
+  }
+  if(type==="forward_message"){
+   await renderPendingMessageAction({recipient_identifier:action.recipient_identifier||query,message:action.message});
+   return {prepared:true};
   }
   if(type==="confirm_pending_message"){
    const result=await sendPendingGenieMessage();return result;
