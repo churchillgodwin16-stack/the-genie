@@ -1281,7 +1281,7 @@ function renderAreaSearchResults(rows,query){
   item.append(name,detail);item.addEventListener("click",()=>selectUpdatesArea(location));host.append(item);
  });
  const noResults=$("updatesAreaNoResults"),create=$("createUpdatesAreaButton");
- noResults.hidden=rows.length>0;create.hidden=!query;
+ noResults.hidden=rows.length>0||!query;create.hidden=!query;
  if(query)create.textContent=rows.length?"Not listed? Create this area in another location":'Create area "'+query+'"';
 }
 async function searchUpdatesAreas(query){
