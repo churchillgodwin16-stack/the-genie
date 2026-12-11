@@ -1251,7 +1251,7 @@ async function loadUpdatesAreaLabel(requestedTown=""){
 async function loadLocalTownPosts(){
  const host=$("updatesFeed");host.replaceChildren();
  if(!activeUpdatesTown&&!activeUpdatesLocalGovernment){const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Add your current town</strong><span>Make your first local area post.</span><small>Share useful information, local services, safety notices, events and what is happening around your neighbourhood.</small>";host.append(empty);return;}
- let postsQuery=genieDb.from("local_update_posts").select("id,user_id,town_name,local_government_name,state_region_name,country_name,title,description,media_path,media_type,created_at");if(activeUpdatesTown)postsQuery=postsQuery.ilike("town_name",activeUpdatesTown);if(activeUpdatesLocalGovernment)postsQuery=postsQuery.ilike("local_government_name",activeUpdatesLocalGovernment);if(activeUpdatesStateRegion)postsQuery=postsQuery.or("state_region_name.is.null,state_region_name.ilike."+activeUpdatesStateRegion);const {data:posts,error}=await postsQuery.order("created_at",{ascending:false}).limit(80);
+ let postsQuery=genieDb.from("local_update_posts").select("id,user_id,town_name,local_government_name,state_region_name,country_name,title,description,media_path,media_type,created_at");if(homeUpdatesCountry)postsQuery=postsQuery.ilike("country_name",homeUpdatesCountry);if(activeUpdatesTown)postsQuery=postsQuery.ilike("town_name",activeUpdatesTown);if(activeUpdatesLocalGovernment)postsQuery=postsQuery.ilike("local_government_name",activeUpdatesLocalGovernment);if(activeUpdatesStateRegion)postsQuery=postsQuery.or("state_region_name.is.null,state_region_name.ilike."+activeUpdatesStateRegion);const {data:posts,error}=await postsQuery.order("created_at",{ascending:false}).limit(80);
  if(error){const p=document.createElement("p");p.className="updates-empty";p.textContent="Town updates could not load. Please try again.";host.append(p);console.error("Local Update feed:",error);return;}
  if(!posts?.length){const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Add your current town</strong><span>Make your first local area post.</span><small>Help people in your town know what is happening or find useful local information.</small>";host.append(empty);return;}
  const ids=[...new Set(posts.map(p=>p.user_id))];
@@ -1935,8 +1935,8 @@ async function populateTownBrowseOptions(){
  if(homeUpdatesTown)add("My town · "+homeUpdatesTown+(homeUpdatesLocalGovernment?", "+homeUpdatesLocalGovernment:"")+(homeUpdatesStateRegion?", "+homeUpdatesStateRegion:""),homeUpdatesTown+(homeUpdatesLocalGovernment?", "+homeUpdatesLocalGovernment:"")+(homeUpdatesStateRegion?", "+homeUpdatesStateRegion:""));
  if(homeUpdatesCountry.toLowerCase()==="nigeria"&&genieLocationCatalog.nigeria){
   genieLocationCatalog.nigeria.states?.forEach(st=>st.lgas?.forEach(lga=>{add("All updates · "+lga.name+", "+st.name,"LGA:"+lga.name+", "+st.name);lga.areas?.forEach(t=>add(t+", "+lga.name+", "+st.name,t+", "+lga.name+", "+st.name));}));
- }else if(homeUpdatesCountry){
-  try{const r=await fetch("https://countriesnow.space/api/v0.1/countries/cities/q",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({country:homeUpdatesCountry})});const j=await r.json();(j.data||[]).forEach(t=>add(t,t));}catch(e){console.warn("Town list unavailable",e);}
+ }else if(homeUpdatesCountry&&homeUpdatesStateRegion){
+  const cities=await getCountryCities(homeUpdatesCountry,homeUpdatesStateRegion);cities.forEach(t=>add(t+", "+homeUpdatesStateRegion,t+", , "+homeUpdatesStateRegion));
  }
  select.replaceChildren(new Option("Choose a town",""),...entries.map(x=>new Option(x.label,x.value)));
  select.value=homeUpdatesTown?(homeUpdatesTown+(homeUpdatesLocalGovernment?", "+homeUpdatesLocalGovernment:"")):"";
