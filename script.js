@@ -59,7 +59,7 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
 let activeCategoryKey=null,activeCategoryTopic=null;
-function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}window.scrollTo({top:0,behavior:"smooth"})}
+function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";$("updatesView").hidden=previousView!=="updates";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}if(previousView==="updates"){document.body.classList.add("app-view-open");loadUpdatesAreaLabel();}else document.body.classList.remove("app-view-open");window.scrollTo({top:0,behavior:"smooth"})}
 let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
@@ -233,7 +233,7 @@ async function loadChat(id){
 }
 function openConversation(){
  if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();
- $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;
+ $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("updatesView").hidden=true;
  document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;
  document.body.classList.add("conversation-mode");
  $("spaceConversationItems")?.setAttribute("hidden","");
@@ -1094,13 +1094,14 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
-function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;}
+function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;}
 function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function closeAppSubview(){
  $("directChatView").hidden=true;
  $("accountView").hidden=true;
  $("inboxView").hidden=true;
  $("spaceView").hidden=true;
+ $("updatesView").hidden=true;
  $("messagesView").hidden=true;
  document.body.classList.remove("app-view-open");
  home.hidden=false;
