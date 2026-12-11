@@ -1085,7 +1085,7 @@ const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY,{
  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce",storage:window.localStorage}
 });
-let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set();
+let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
 function updateGenieHeaderAvatar(profile){
  const button=$("profileButton");if(!button)return;
  button.replaceChildren();
@@ -1095,7 +1095,7 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
-function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;}
+function hideMainViews(){home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
 function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function closeAppSubview(){
  $("directChatView").hidden=true;
@@ -1342,6 +1342,74 @@ async function loadUpdatesAreaLabel(requestedArea=""){
  const initial=saved||{country_name:homeUpdatesCountry,state_region_name:homeUpdatesStateRegion,local_government_name:homeUpdatesLocalGovernment,town_name:homeUpdatesTown,area_name:homeUpdatesArea};
  saveActiveUpdatesArea(initial);
 }
+let activeVisitorPerson=null;
+function professionArt(value=""){
+ const v=String(value).toLowerCase();
+ if(/barber|hair|beauty|stylist/.test(v))return "✂";
+ if(/tailor|fashion|sew/.test(v))return "🧵";
+ if(/pop|ceiling|plaster/.test(v))return "⌂";
+ if(/plumb|pipe/.test(v))return "🔧";
+ if(/electric|solar/.test(v))return "⚡";
+ if(/carpent|furniture|wood/.test(v))return "🪚";
+ if(/paint|decor/.test(v))return "🎨";
+ if(/weld|metal/.test(v))return "⚒";
+ if(/mason|brick|builder|construction/.test(v))return "🧱";
+ if(/mechanic|auto|vehicle/.test(v))return "⚙";
+ if(/phone|computer|tech|repair/.test(v))return "⌘";
+ if(/food|cook|cater|restaurant|baker/.test(v))return "♨";
+ if(/clean/.test(v))return "✧";
+ if(/design|architect|engineer/.test(v))return "✎";
+ return "✦";
+}
+async function openVisitorProfile(userId){
+ const host=$("visitorProfileContent");host.replaceChildren();
+ hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("messagesView").hidden=true;
+ $("visitorProfileView").hidden=false;document.body.classList.add("app-view-open");
+ const loading=document.createElement("p");loading.className="empty-note";loading.textContent="Loading profile…";host.append(loading);
+ const [profileResult,directoryResult,contactResult]=await Promise.all([
+  genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("user_id",userId).maybeSingle(),
+  genieDb.from("profile_directory").select("display_name,business_name,service_category,service_description,country_name,state_region_name,local_government_name,town_name,area_name").eq("user_id",userId).maybeSingle(),
+  genieDb.from("profile_contact").select("phone_number,phone_is_public").eq("user_id",userId).maybeSingle()
+ ]);
+ if(profileResult.error||directoryResult.error){host.replaceChildren();const note=document.createElement("p");note.className="empty-note";note.textContent="This profile is not available right now. Please try again.";host.append(note);return;}
+ const person=profileResult.data||{},d=directoryResult.data||{},contact=contactResult.data||{};
+ activeVisitorPerson={...person,...d,user_id:userId};
+ const publicName=d.business_name||d.display_name||"CAM ERA member";
+ const profession=d.service_category||d.service_description||"Profession not added";
+ const art=professionArt(profession);
+ const hero=document.createElement("div");hero.className="visitor-profession-hero";
+ const emblem=document.createElement("span");emblem.className="visitor-profession-emblem";emblem.textContent=art;
+ const label=document.createElement("small");label.textContent="PROFESSION / BUSINESS";
+ const work=document.createElement("strong");work.textContent=profession;
+ hero.append(emblem,label,work);
+ const identity=document.createElement("div");identity.className="visitor-profile-identity";
+ const avatar=document.createElement("div");avatar.className="visitor-profile-avatar";
+ if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt=publicName+" profile photo";avatar.append(img);}else avatar.textContent=publicName.charAt(0).toUpperCase();
+ const name=document.createElement("h3");name.textContent=publicName;
+ const location=document.createElement("p");location.className="visitor-profile-location";location.textContent=[d.area_name,d.town_name,d.local_government_name,d.state_region_name,d.country_name].filter(Boolean).join(", ");
+ identity.append(avatar,name);if(location.textContent)identity.append(location);
+ const actions=document.createElement("div");actions.className="visitor-profile-actions";
+ const chat=document.createElement("button");chat.type="button";chat.className="primary-button visitor-chat-button";chat.textContent="Chat with this person";
+ chat.addEventListener("click",async()=>{
+  const {data:{user}}=await genieDb.auth.getUser();
+  if(!user){toast("Sign in from Profile before starting a private chat.");openAccountView();return;}
+  directChatReturnView="visitor";
+  chat.disabled=true;chat.textContent="Opening chat…";
+  try{await startDirectConversation(activeVisitorPerson);}catch(error){toast("Could not open chat: "+(error.message||"Please try again."));}
+  finally{chat.disabled=false;chat.textContent="Chat with this person";}
+ });
+ actions.append(chat);
+ const details=document.createElement("div");details.className="visitor-profile-details";
+ const addDetail=(heading,value)=>{if(!value)return;const row=document.createElement("div");row.className="visitor-profile-detail";const title=document.createElement("small");title.textContent=heading;const val=document.createElement("strong");val.textContent=value;row.append(title,val);details.append(row);};
+ addDetail("Profession / business",profession);
+ addDetail("About the work",d.service_description&&d.service_description!==profession?d.service_description:"");
+ addDetail("Area",d.area_name||d.town_name);
+ if(!contactResult.error&&contact.phone_is_public&&contact.phone_number){
+  const phone=document.createElement("div");phone.className="visitor-profile-detail visitor-public-phone";const title=document.createElement("small");title.textContent="PUBLIC PHONE NUMBER";const link=document.createElement("a");link.href="tel:"+contact.phone_number.replace(/[^+0-9]/g,"");link.textContent=contact.phone_number;phone.append(title,link);details.append(phone);
+ }
+ host.replaceChildren(hero,identity,actions,details);
+}
+$("visitorProfileBack").addEventListener("click",()=>{ $("visitorProfileView").hidden=true;openUpdatesView(); });
 async function loadLocalTownPosts(){
  const host=$("updatesFeed");host.replaceChildren();
  if(!activeUpdatesTown&&!activeUpdatesArea&&!activeUpdatesLocalGovernment){const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Add your current town</strong><span>Make your first local area post.</span><small>Share useful information, local services, safety notices, events and what is happening around your neighbourhood.</small>";host.append(empty);return;}
@@ -1358,7 +1426,7 @@ async function loadLocalTownPosts(){
  const [{data:people},{data:{user:viewer}}]=await Promise.all([genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids),genieDb.auth.getUser()]);
  const byId=Object.fromEntries((people||[]).map(p=>[p.user_id,p]));
  posts.forEach(post=>{
-  const person=byId[post.user_id]||{},card=document.createElement("article");card.className="updates-card";
+  const person=byId[post.user_id]||{},directory=directoryById[post.user_id]||{},publicName=directory.business_name||directory.display_name||"CAM ERA member",card=document.createElement("article");card.className="updates-card";
   const media=document.createElement("button");media.type="button";media.className="updates-card-media updates-real-media";media.setAttribute("aria-label","Open post media");
   if(post.media_path){
    const url=genieDb.storage.from("local-update-media").getPublicUrl(post.media_path).data.publicUrl;
@@ -1370,7 +1438,9 @@ async function loadLocalTownPosts(){
   const location=document.createElement("small");location.className="updates-post-location";location.textContent=[post.area_name||post.town_name,post.local_government_name,post.state_region_name,post.country_name].filter(Boolean).join(", ");copy.append(location);
   if(post.title){const title=document.createElement("b");title.textContent=post.title;copy.append(title);}
   const desc=document.createElement("p");desc.textContent=post.description||"";copy.append(desc);
-  const meta=document.createElement("small");meta.textContent=(person.username?"@"+person.username:"CAM ERA member")+" · "+new Date(post.created_at).toLocaleString();copy.append(meta);
+  const author=document.createElement("button");author.type="button";author.className="updates-post-author";author.textContent=publicName;author.addEventListener("click",()=>openVisitorProfile(post.user_id));
+  const meta=document.createElement("small");meta.className="updates-post-date";meta.textContent=new Date(post.created_at).toLocaleString();copy.append(author,meta);
+  copy.addEventListener("click",event=>{if(event.target.closest("button"))return;openVisitorProfile(post.user_id);});copy.setAttribute("role","button");copy.tabIndex=0;copy.setAttribute("aria-label","Open "+publicName+" profile");copy.addEventListener("keydown",event=>{if(event.target===copy&&(event.key==="Enter"||event.key===" ")){event.preventDefault();openVisitorProfile(post.user_id);}});
   card.append(media,copy);
   if(viewer&&viewer.id===post.user_id){
    const actions=document.createElement("div");actions.className="updates-post-owner-actions";
@@ -1898,8 +1968,8 @@ async function openDirectChat(conversationId,person){
  const page=$("directChatView"),panel=$("directMessages"),compose=$("directChatCompose");
  if(!page||!panel||!compose)throw new Error("Private chat page could not be found.");
  $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("messagesView").hidden=true;
- page.hidden=false;document.body.classList.add("app-view-open");
- const label=$("directChatPerson");label.textContent="@"+(person.username||person.genie_id||"Friend");
+ page.hidden=false;$("visitorProfileView").hidden=true;document.body.classList.add("app-view-open");
+ const label=$("directChatPerson");label.textContent=person.business_name||person.display_name||person.username||person.genie_id||"Friend";
  panel.replaceChildren();
  const loadingNote=document.createElement("p");loadingNote.className="empty-note conversation-loading";loadingNote.textContent="Loading conversation…";panel.append(loadingNote);
  const input=$("directMessageInput"),media=$("directMediaInput"),mediaPreview=$("directMediaPreview"),mediaPreviewContent=$("directMediaPreviewContent");
@@ -1993,7 +2063,7 @@ async function openDirectChat(conversationId,person){
  activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{if(payload.new.sender_id!==genieUser.id){appendDirectMessage(payload.new,[]);const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}if(enriched.length)appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}}).on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},payload=>{const messageId=payload.new?.message_id||payload.old?.message_id;const bubble=messageId?$("directMessages").querySelector('[data-message-id="'+messageId+'"]'):null;if(bubble)refreshMessageReactions({id:messageId},bubble);}).subscribe();
  // Keep the chat opening lightweight; only show the keyboard when the user taps the composer.
 }
-$("directChatBack").addEventListener("click",()=>{if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;$("directChatView").hidden=true;openMessagesView();});
+$("directChatBack").addEventListener("click",()=>{if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;$("directChatView").hidden=true;if(directChatReturnView==="visitor"){$("visitorProfileView").hidden=false;document.body.classList.add("app-view-open");}else openMessagesView();});
 function openMessageReactionPicker(bubble,m,onPick){
  let picker=bubble.querySelector(".message-reaction-picker");if(picker){picker.remove();return;}
  picker=document.createElement("div");picker.className="message-reaction-picker";
