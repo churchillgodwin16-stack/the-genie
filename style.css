@@ -1876,6 +1876,7 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
 .updates-area-result{display:flex!important;flex-direction:column!important;gap:4px!important;width:100%!important;padding:11px!important;border:1px solid #315878!important;border-radius:9px!important;background:#10263c!important;color:#fff!important;text-align:left!important}
 .updates-area-result strong{font-size:14px!important}
 .updates-area-result small{font-size:11px!important;color:#a9c9e6!important;line-height:1.4!important}
+.updates-area-result-question{font-size:10px!important;color:#7ec6ff!important;font-weight:700!important}
 .updates-area-no-results{font-size:12px!important;color:#f0d9a5!important;margin:5px 0!important}
 .updates-area-create{display:grid!important;gap:7px!important;margin-top:8px!important;padding:12px!important;border:1px solid #477aa8!important;border-radius:11px!important;background:#0a1725!important}
 .updates-area-create h4{margin:0!important;font-size:15px!important}
@@ -1995,9 +1996,11 @@ body.app-view-open:has(#updatesView:not([hidden])) .composer-dock textarea{font-
 }
 
 
-/* Area switching: one input bar; matches and create option appear only below it when needed. */
-.updates-area-search-row{display:block!important;width:100%!important}
-.updates-area-search-row input{display:block!important;width:100%!important;min-width:0!important;margin:0!important}
+/* Area search: one input with its search action beside it. */
+.updates-area-search-row{display:flex!important;align-items:stretch!important;gap:8px!important;width:100%!important}
+.updates-area-search-row input{flex:1 1 auto!important;display:block!important;width:auto!important;min-width:0!important;margin:0!important}
+.updates-area-search-row button{flex:0 0 auto!important;width:auto!important;min-width:94px!important;margin:0!important;padding:0 13px!important;white-space:nowrap!important;font-size:12px!important}
+.updates-area-search-row button:disabled{opacity:.5!important;cursor:not-allowed!important}
 .updates-area-no-results{padding:9px 10px!important;border:1px solid #765f35!important;border-radius:8px!important;background:#241d12!important;color:#ffe0a3!important;font-size:12px!important}
 
 .updates-area-search-row input{
