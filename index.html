@@ -52,14 +52,14 @@
     </section>
     <section class="detail-view" id="detailView" hidden><button class="back-button" id="backHome">← Back to home</button><div class="detail-heading"><span class="detail-icon" id="detailIcon">✦</span><div><span class="eyebrow">EXPLORE THIS AREA</span><h2 id="detailTitle"></h2><p id="detailDescription"></p></div></div><div class="detail-subcategory-grid" id="detailSubcategoryGrid"></div><section class="category-saved"><h3>Your conversations in this area</h3><div id="categorySavedChats" class="category-saved-list"><p class="empty-note">Your conversations will appear here.</p></div></section></section>
     <section class="updates-view app-subview" id="updatesView" hidden>
-      <div class="subview-heading updates-heading"><button class="back-button" id="updatesBack" type="button">← Back</button><h2>Local Update</h2><button id="updatesPostPlus" class="updates-post-plus" type="button" aria-label="Post a town update">＋</button><button class="updates-area-label" id="updatesAreaLabel" type="button" title="Change area">Your town⌄<small>Change area</small></button></div>
-      <p class="updates-intro">Useful updates from the town you choose. Find local services, see what's happening and share information that helps people nearby.</p>
-      <div class="updates-town-switch"><label for="updatesTownInput">Browse a town</label><input id="updatesTownInput" list="updatesTownSuggestions" maxlength="100" placeholder="Town, local government"><datalist id="updatesTownSuggestions"></datalist><select id="updatesTownSelect" aria-label="Choose a town or local government"><option value="">Choose a town or local government</option></select><button id="updatesTownGo" type="button">Go</button><button id="updatesTownHome" type="button" hidden>My town</button></div>
-      <div class="updates-feed" id="updatesFeed" aria-live="polite"><p class="updates-empty">Loading town updates…</p></div>
-      <section class="local-post-composer" id="localPostComposer">
-       <div class="local-post-top"><h3>Post a town update</h3></div>
+      <div class="subview-heading updates-heading"><button class="back-button" id="updatesBack" type="button">← Back</button><h2>Local Update</h2><button class="updates-area-label" id="updatesAreaLabel" type="button" title="Choose a town">Choose a town⌄<small>Change town</small></button></div>
+      <p class="updates-intro">Useful updates from your town. Find local services, see what's happening and share information that helps people nearby.</p>
+      <div class="updates-feed" id="updatesFeed" aria-live="polite"><p class="updates-empty">Loading local updates…</p></div>
+      <button id="updatesPostPlus" class="updates-post-plus" type="button" aria-label="Make a local area post">＋</button>
+      <div class="updates-town-picker" id="updatesTownPicker" hidden><div class="updates-town-picker-card"><button type="button" id="closeUpdatesTownPicker" aria-label="Close town picker">×</button><h3>Choose a town</h3><p>Browse towns and local areas in your selected country.</p><select id="updatesTownSelect" aria-label="Choose a town or local government"><option value="">Loading towns…</option></select><button type="button" id="applyUpdatesTown" class="primary-button">Show updates</button></div></div>
+      <section class="local-post-composer" id="localPostComposer" hidden>
+       <div class="local-post-top"><h3>Post a town update</h3><button type="button" id="closeLocalPost" aria-label="Close post form">×</button></div>
        <p class="local-post-purpose"><strong>Help people in your town know what is happening or find useful local information.</strong></p>
-       <p class="local-post-choose">Choose a type</p>
        <label for="localPostTitle">What do you want to post?</label><input id="localPostTitle" maxlength="90" placeholder="What is this update about?">
        <label for="localPostDescription">Details</label><textarea id="localPostDescription" maxlength="700" rows="3" placeholder="Explain what people nearby should know…"></textarea>
        <label class="local-post-file-label" for="localPostFile">Add a photo or video (optional)</label><input id="localPostFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime">
@@ -81,18 +81,33 @@
         <p class="auth-status" id="authStatus"></p>
       </div>
       <div class="profile-setup" id="profileSetup" hidden>
-        <h3>Choose your username</h3><p>This is how friends find you. Your permanent Genie ID is assigned automatically.</p>
-        <input id="usernameInput" maxlength="24" placeholder="Choose a username" autocomplete="username">
-        <p class="auth-status" id="usernameStatus">3–24 letters, numbers or underscores.</p><div class="setup-location"><p>Where do you currently live or work?</p><label for="setupCountry">Country</label><input id="setupCountry" list="countrySuggestions" maxlength="80" placeholder="Choose or type your country"><label for="setupStateRegion">State / Region</label><input id="setupStateRegion" maxlength="100" placeholder="State, province or region"><label for="setupLocalGovernment">Local Government / District</label><input id="setupLocalGovernment" maxlength="100" placeholder="Local government or district"><label for="setupTownName">Current town</label><input id="setupTownName" maxlength="100" placeholder="Town where you live or work"></div>
-        <button class="primary-button" id="saveUsername">Save username</button>
+        <h3>Set up your CAM ERA profile</h3><p>Complete these details once to enter your profile and see updates from your town. Your Genie ID is created automatically.</p>
+        <label for="setupDisplayName">Your name or public name</label><input id="setupDisplayName" maxlength="100" placeholder="Your name" autocomplete="name">
+        <label for="setupBusinessName">Business name (optional)</label><input id="setupBusinessName" maxlength="120" placeholder="Your business or shop name">
+        <label for="setupServiceCategory">What work or business do you do?</label><select id="setupServiceCategory"><option value="">Choose your profession or business</option><option>Barber</option><option>Hair stylist</option><option>Tailor / Fashion designer</option><option>POP installer / Ceiling designer</option><option>Plumber</option><option>Electrician</option><option>Carpenter</option><option>Shoemaker</option><option>Painter</option><option>Welder / Metal fabricator</option><option>Mason / Bricklayer</option><option>Roofer</option><option>Pipe installer</option><option>Mechanic</option><option>Phone / Computer repairer</option><option>Furniture maker</option><option>Interior designer</option><option>Architect / Engineer</option><option>Builder / Contractor</option><option>Cleaner</option><option>Security services</option><option>Transport / Driver</option><option>Food vendor / Caterer</option><option>Farmer</option><option>Trader / Retailer</option><option>Shop owner</option><option>Teacher / Tutor</option><option>Student</option><option>Healthcare worker</option><option>Photographer / Videographer</option><option>Graphic designer</option><option>Software / IT professional</option><option>Business owner</option><option>Other</option></select>
+        <input id="setupServiceOther" maxlength="160" placeholder="Type your profession or business" hidden>
+        <label for="setupPhone">Phone number (optional)</label><input id="setupPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Your contact number">
+        <label class="phone-visibility-choice"><input id="setupPhonePublic" type="checkbox"> Make my phone number public</label>
+        <div class="setup-location"><p>Your location</p>
+          <label for="setupCountry">Country</label><select id="setupCountry"><option value="">Choose your country</option></select>
+          <label for="setupStateRegion">State / Region</label><select id="setupStateRegion" disabled><option value="">Choose your state or region</option></select><input id="setupStateOther" maxlength="100" placeholder="Enter state or region" hidden>
+          <label for="setupLocalGovernment">Local Government / County / District</label><select id="setupLocalGovernment" disabled><option value="">Choose local government or district</option></select><input id="setupLocalGovernmentOther" maxlength="100" placeholder="Enter county, district or local government" hidden>
+          <label for="setupTownName">Town / City</label><select id="setupTownName" disabled><option value="">Choose your town or city</option></select><input id="setupTownOther" maxlength="100" placeholder="Enter town or city" hidden>
+          <label for="setupAreaName">Area / Neighbourhood</label><input id="setupAreaName" maxlength="120" placeholder="Your area or neighbourhood">
+        </div>
+        <p class="auth-status" id="usernameStatus" aria-live="polite">Choose your location from the lists. Fields marked optional can be left blank.</p>
+        <button class="primary-button" id="saveUsername">Complete profile setup</button>
       </div>
       <div class="profile-card" id="profileCard" hidden>
         <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
-        <h3 id="profileUsername">@username</h3><p id="profileGenieId"></p>
+        <h3 id="profileUsername">Your profile</h3><p id="profileGenieId"></p>
         <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button>
         <details class="profile-discovery-settings" id="profileDiscoverySettings"><summary>••• <span>Area, work & phone details</span></summary><div class="profile-discovery-inner">
-          <h3 id="profileDiscoveryTitle">Help people around you find you</h3>
-          <p>These details are optional. You can add them now, change them later, or leave any field empty.</p>
+          <h3 id="profileDiscoveryTitle">Your public details</h3>
+          <label for="profileDisplayName">Your name or public name</label><input id="profileDisplayName" maxlength="100" placeholder="Your name">
+          <label for="profileBusinessName">Business name (optional)</label><input id="profileBusinessName" maxlength="120" placeholder="Your business or shop name">
+          <label for="profileServiceCategory">Profession or business category</label><input id="profileServiceCategory" maxlength="160" placeholder="What work or business do you do?">
+          <p>Choose what you want people to see. Your phone number stays private unless you make it public.</p>
           <label for="profileCountry">Country</label><input id="profileCountry" list="countrySuggestions" maxlength="80" placeholder="Choose or type your country"><datalist id="countrySuggestions"><option value="Nigeria"><option value="Ghana"><option value="Kenya"><option value="South Africa"><option value="United States"><option value="United Kingdom"><option value="Canada"><option value="Australia"><option value="India"><option value="United Arab Emirates"></datalist>
           <label for="profileStateRegion">State / Region</label><input id="profileStateRegion" maxlength="100" placeholder="State, province or region">
           <label for="profileLocalGovernment">Local Government / District</label><input id="profileLocalGovernment" maxlength="100" placeholder="Local government or district">
