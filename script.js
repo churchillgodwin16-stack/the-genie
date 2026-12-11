@@ -1272,7 +1272,7 @@ function geoAreaMatches(query){
  })));
  return found.slice(0,30);
 }
-function renderAreaSearchResults(rows,query){
+function renderAreaSearchResults(rows,query,searchConfirmed=false){
  const host=$("updatesAreaResults");host.replaceChildren();
  rows.forEach(location=>{
   const item=document.createElement("button");item.type="button";item.className="updates-area-result";
@@ -1281,29 +1281,29 @@ function renderAreaSearchResults(rows,query){
   item.append(name,detail);item.addEventListener("click",()=>selectUpdatesArea(location));host.append(item);
  });
  const noResults=$("updatesAreaNoResults"),create=$("createUpdatesAreaButton");
- noResults.hidden=rows.length>0||!query;create.hidden=!query;
+ noResults.textContent="This area does not exist yet.";
+ noResults.hidden=rows.length>0||!query||!searchConfirmed;
+ create.hidden=rows.length>0||!query||!searchConfirmed;
  if(query)create.textContent="Create area";
 }
-async function searchUpdatesAreas(query){
+async function searchUpdatesAreas(query,searchConfirmed=false){
  const host=$("updatesAreaResults");if(!host)return;
  const term=query.trim(),sequence=++areaSearchSequence;host.replaceChildren();
  if(!term){renderAreaSearchResults([],"");return;}
  const pattern="%"+term.replace(/[%_]/g,ch=>String.fromCharCode(92)+ch)+"%";
- const [areaResult,townResult,postResult,globalRows]=await Promise.all([
-  genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name",pattern).limit(40),
-  genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("town_name",pattern).limit(40),
-  genieDb.from("local_update_posts").select("country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name",pattern).limit(80),
-  globalGeographicAreaMatches(term)
+ const [areaResult,townResult]=await Promise.all([
+  genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name",pattern).limit(50),
+  genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("town_name",pattern).limit(50)
  ]);
  if(sequence!==areaSearchSequence)return;
  if(areaResult.error)console.warn("Registered area search:",areaResult.error);
  if(townResult.error)console.warn("Registered town search:",townResult.error);
  const rows=[],seen=new Set();
- [...(areaResult.data||[]),...(townResult.data||[]),...(postResult.data||[]),...geoAreaMatches(term),...globalRows].forEach(x=>{
+ [...(areaResult.data||[]),...(townResult.data||[])].forEach(x=>{
   const key=[x.country_name,x.state_region_name,x.local_government_name,x.town_name,x.area_name].map(v=>String(v||"").trim().toLowerCase()).join("|");
   if(!seen.has(key)&&(x.area_name||x.town_name)){seen.add(key);rows.push(x);}
  });
- renderAreaSearchResults(rows.slice(0,40),term);
+ renderAreaSearchResults(rows.slice(0,40),term,searchConfirmed);
 }
 async function selectUpdatesArea(location){
  const {data:{user}}=await genieDb.auth.getUser();
@@ -1329,7 +1329,7 @@ async function loadUpdatesAreaLabel(requestedArea=""){
   const globalRows=await globalGeographicAreaMatches(target);const geo=[...geoAreaMatches(target),...globalRows].filter(x=>x.area_name.toLowerCase()===target.toLowerCase());
   const rows=[...(matches||[])];geo.forEach(x=>{if(!rows.some(r=>[r.country_name,r.state_region_name,r.local_government_name,r.area_name].join("|").toLowerCase()===[x.country_name,x.state_region_name,x.local_government_name,x.area_name].join("|").toLowerCase()))rows.push(x);});
   if(rows.length===1){await selectUpdatesArea(rows[0]);return;}
-  $("updatesTownPicker").hidden=false;$("updatesAreaSearch").value=target;renderAreaSearchResults(rows,target);return;
+  $("updatesTownPicker").hidden=false;$("updatesAreaSearch").value=target;renderAreaSearchResults(rows,target,true);return;
  }
  const initial=saved||{country_name:homeUpdatesCountry,state_region_name:homeUpdatesStateRegion,local_government_name:homeUpdatesLocalGovernment,town_name:homeUpdatesTown,area_name:homeUpdatesArea};
  saveActiveUpdatesArea(initial);
@@ -1404,8 +1404,19 @@ function openLocalPostEditor(card,post){
   toast("Your post has been updated.");await loadLocalTownPosts();
  });
 }
-$("updatesAreaLabel").addEventListener("click",()=>{$("updatesTownPicker").hidden=false;$("updatesAreaSearch").value="";$("updatesAreaResults").replaceChildren();$("updatesAreaNoResults").hidden=true;$("createUpdatesAreaButton").hidden=true;$("updatesAreaCreateForm").hidden=true;searchUpdatesAreas("");$("updatesAreaSearch").focus();});
-$("updatesAreaSearch").addEventListener("input",()=>searchUpdatesAreas($("updatesAreaSearch").value));
+$("updatesAreaLabel").addEventListener("click",()=>{$("updatesTownPicker").hidden=false;$("updatesAreaSearch").value="";$("updatesAreaResults").replaceChildren();$("updatesAreaNoResults").hidden=true;$("createUpdatesAreaButton").hidden=true;$("updatesAreaCreateForm").hidden=true;$("updatesAreaSearchButton").disabled=true;searchUpdatesAreas("");$("updatesAreaSearch").focus();});
+$("updatesAreaSearch").addEventListener("input",()=>{
+ $("updatesAreaCreateForm").hidden=true;$("newAreaStatus").textContent="";
+ $("updatesAreaNoResults").hidden=true;$("createUpdatesAreaButton").hidden=true;
+ $("updatesAreaSearchButton").disabled=!$("updatesAreaSearch").value.trim();
+ searchUpdatesAreas($("updatesAreaSearch").value,false);
+});
+$("updatesAreaSearchButton").addEventListener("click",()=>{
+ const term=$("updatesAreaSearch").value.trim();if(!term)return;
+ $("updatesAreaSearchButton").disabled=true;
+ $("updatesAreaNoResults").textContent="Searching registered areas…";$("updatesAreaNoResults").hidden=false;
+ searchUpdatesAreas(term,true).finally(()=>{$("updatesAreaSearchButton").disabled=false;});
+});
 $("closeUpdatesTownPicker").addEventListener("click",()=>{$("updatesTownPicker").hidden=true;});
 $("createUpdatesAreaButton").addEventListener("click",async()=>{
  const query=$("updatesAreaSearch").value.trim();if(!query)return;
