@@ -1275,7 +1275,7 @@ async function loadLocalTownPosts(){
  });
 }
 $("updatesAreaLabel").addEventListener("click",()=>{$("updatesTownInput").focus();$("updatesTownInput").scrollIntoView({behavior:"smooth",block:"center"});});
-$("updatesTownGo").addEventListener("click",()=>{const town=$("updatesTownInput").value.trim().replace(/\\s+town$/i,"");if(town)loadUpdatesAreaLabel(town);});
+$("updatesTownGo").addEventListener("click",()=>{const town=$("updatesTownInput").value.trim().replace(/\s+town$/i,"");if(town)loadUpdatesAreaLabel(town);});
 $("updatesTownInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("updatesTownGo").click();}});
 $("updatesTownHome").addEventListener("click",()=>loadUpdatesAreaLabel(homeUpdatesTown));
 $("openLocalPost")?.addEventListener("click",async()=>{
