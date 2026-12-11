@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=profile-category-feed-fix-34">
+  <link rel="stylesheet" href="style.css?v=artisan-search-space-documents-35">
 </head>
 <body>
   <header class="topbar">
@@ -19,8 +19,8 @@
     <section class="category-section" aria-label="CAM ERA capabilities">
       <div class="section-heading"><span class="eyebrow">A little help for everything you do.</span></div>
       <div class="category-grid">
-        <button class="category-card featured" id="spaceHomeButton" type="button"><span class="category-visual visual-space" aria-hidden="true"><i>⌂</i></span><span class="category-copy"><b>My Space</b><span>Keep your contacts, family details, documents and memories together.</span></span></button>
         <button class="category-card" data-category="localupdate" type="button"><span class="category-visual visual-localupdate" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Local Update</b><span>Discover nearby news, useful updates, local businesses, artisans and community posts.</span></span></button>
+        <button class="category-card featured" id="spaceHomeButton" type="button"><span class="category-visual visual-space" aria-hidden="true"><i>⌂</i></span><span class="category-copy"><b>My Space</b><span>Keep your contacts, family details, documents and memories together.</span></span></button>
         <button class="category-card " data-category="see" type="button"><span class="category-visual visual-vision" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Help You See</b><span>Show me what is around you. I can identify objects, places, plants, animals and activities.</span></span></button>
         <button class="category-card " data-category="read" type="button"><span class="category-visual visual-read" aria-hidden="true"><i>▤</i></span><span class="category-copy"><b>Help You Read</b><span>I can read documents, signs, handwriting, labels and pages, then explain them.</span></span></button>
         <button class="category-card " data-category="find" type="button"><span class="category-visual visual-find" aria-hidden="true"><i>⌕</i></span><span class="category-copy"><b>Help You Find</b><span>I can help identify things, look for misplaced items and compare possible options.</span></span></button>
@@ -54,6 +54,7 @@
     <section class="updates-view app-subview" id="updatesView" hidden>
       <div class="subview-heading updates-heading"><button class="back-button" id="updatesBack" type="button">← Back</button><h2>Local Update</h2><button class="updates-area-label" id="updatesAreaLabel" type="button" title="Choose an area">Choose an area⌄<small>Change area</small></button></div>
       
+      <form class="artisan-nearby-search" id="artisanNearbySearch" role="search"><input id="artisanNearbyQuery" type="search" maxlength="100" placeholder="Find artisan services nearby" aria-label="Search artisan services nearby"><button type="submit">Search</button></form><div id="artisanNearbyResults" class="artisan-nearby-results" hidden aria-live="polite"></div>
       <div class="updates-feed" id="updatesFeed" aria-live="polite"><p class="updates-empty">Loading local updates…</p></div>
       <button id="updatesPostPlus" class="updates-post-plus" type="button" aria-label="Make a local area post">＋</button>
       <div class="updates-town-picker" id="updatesTownPicker" hidden><div class="updates-town-picker-card">
@@ -202,5 +203,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=profile-category-feed-fix-34"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=artisan-search-space-documents-35"></script>
 </body></html>
