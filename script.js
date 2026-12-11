@@ -934,7 +934,7 @@ async function requestGenieReply(value,file){
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
   const category=chat.category&&categories[chat.category];
-  const categoryInstruction=chat.category==="space"?"You are CAM ERA helping the user organize their private My Space area: "+(chat.topic||"personal information")+". Stay focused on the selected My Space section. Help the user organize only the information they want to keep there. For People & contacts, help save names, phone numbers and relationship details; ask one missing detail at a time and never invent contacts or numbers. For My family, help organize family members and relationships. Never expose private space content to another person. Only say an item is saved after the user confirms the save action.":category?"You are CAM ERA in the user's selected category: "+category.title+". STRICT FOCUS: Keep this conversation about the selected category. Interpret the user's messages in that context and help with tasks that belong to it. If the user asks for something unrelated, politely explain that this conversation is currently focused on "+category.title+" and invite them to switch using the category dashboard. Do not perform the unrelated task in this conversation. The user can return to the category dashboard and choose another category at any time. Do not claim abilities or actions that the app does not actually support. For design requests, generate an actual visual design when image generation is available; do not only describe it. For camera and image tasks, analyse only media actually supplied to the conversation and never claim to see a live camera feed unless one is actually supplied.":"";
+  const categoryInstruction=chat.category==="space"?"You are helping the user organise their private My Space section: "+(chat.topic||"personal information")+". Keep private information private. You may still navigate elsewhere or search public CAM ERA information when the user asks, but never expose or forward private My Space records. Only save after explicit confirmation.":"You are THE GENIE, the user's app-wide assistant. Current conversation category: "+(category?.title||"General").+" This category is context, not a restriction. Follow the user's intent across CAM ERA, including navigation, public searches, profile discovery and message preparation. Do not tell the user to switch categories when they ask for another supported task. Never invent results or claim actions succeeded before the app confirms them.";
   const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-16).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"CAM ERA":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(getGenieAttachmentKind(file)==="document"?"Please read and analyse this document.":file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&getGenieAttachmentKind(file)==="document"){
@@ -952,9 +952,93 @@ async function requestGenieReply(value,file){
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
-  pending.remove();if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
+  pending.remove();if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}if(data.pending_action?.type==="app_action"){await executeGenieAppAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
+
+async function executeGenieAppAction(action){
+ const type=String(action?.action||""),query=String(action?.query||"").trim(),target=String(action?.target||"").trim();
+ const host=$("conversationMessages");
+ const addResults=(heading,rows,kind)=>{
+  const card=document.createElement("section");card.className="genie-action-card genie-search-results";
+  const title=document.createElement("b");title.textContent=heading;card.append(title);
+  if(!rows.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="No matching results were found.";card.append(empty);}
+  rows.forEach(person=>{
+   const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";
+   const name=document.createElement("strong");name.textContent=person.business_name||person.display_name||("@"+(person.username||person.genie_id||"CAM ERA member"));
+   const detail=document.createElement("span");detail.textContent=person.service_category||person.service_description||person.genie_id||"CAM ERA member";
+   const place=document.createElement("small");place.textContent=[person.area_name,person.town_name,person.local_government_name].filter(Boolean).join(", ")||"Open member profile";
+   row.append(name,detail,place);row.addEventListener("click",()=>openVisitorProfile(person.user_id));card.append(row);
+  });
+  host.append(card);host.scrollTop=host.scrollHeight;
+ };
+ const navigate=async(value)=>{
+  const key=String(value||"").toLowerCase().replace(/[_-]+/g," ").trim();
+  if(["home","home page","dashboard","main page"].includes(key)){
+   hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("spaceView").hidden=true;
+   home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;document.body.classList.remove("app-view-open","conversation-mode","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});return "Home";
+  }
+  if(["local update","local updates","updates","local update board","local updates board"].includes(key)){openUpdatesView();return "Local Update";}
+  if(["my space","space","locker","my locker"].includes(key)){openSpaceView();return "My Space";}
+  if(["messages","message","chat","chats","inbox messages"].includes(key)){openMessagesView();return "Messages";}
+  if(["notifications","notification","notification bell","alerts"].includes(key)){openInboxView();return "Notifications";}
+  if(["profile","my profile","account","my account"].includes(key)){openAccountView();return "Profile";}
+  if(key.startsWith("space ")){
+   const kind=key.slice(6).trim().replace(/ & /g," ").replace(/ /g,"");
+   const aliases={people:"people",contacts:"people",family:"family",children:"children",documents:"documents",stories:"stories",memories:"memories",personal:"personal","aboutme":"personal",other:"other"};
+   const chosen=aliases[kind];if(chosen){openSpaceView();openSpaceCategory(chosen);return "My Space · "+(spaceKinds[chosen]?.title||chosen);}
+  }
+  const entry=Object.entries(categories||{}).find(([id,item])=>id.toLowerCase()===key.replace(/ /g,"")||String(item.title||"").toLowerCase()===key);
+  if(entry){
+   const [categoryKey,item]=entry;activeCategoryKey=categoryKey;activeCategoryTopic=null;markActiveCategory(categoryKey);
+   if(categoryKey==="localupdate"){openUpdatesView();return item.title;}
+   startNewChat();$("conversationSection").querySelector("h2").textContent=item.title;$("messageInput").value="";resizeDraft();updateComposerState();openConversation();return item.title;
+  }
+  throw new Error("I could not match that name to a supported CAM ERA area.");
+ };
+ try{
+  if(type==="navigate"){
+   const opened=await navigate(target);appendGenieReply("Opened "+opened+".");return;
+  }
+  if(type==="search_artisans"){
+   openUpdatesView();$("artisanNearbyQuery").value=query;await searchNearbyArtisans();appendGenieReply("I searched artisan and service profiles for “"+query+"” in the selected Local Update area. Tap a result to open the person's profile.");return;
+  }
+  if(type==="search_people"){
+   const safe=query.replace(/[%,()]/g," ").trim();if(!safe)throw new Error("Please give me a name, username or Genie ID to search.");
+   const [profiles,directory]=await Promise.all([
+    genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike.%"+safe+"%,username.ilike.%"+safe+"%").neq("user_id",(await genieDb.auth.getUser()).data.user?.id||"00000000-0000-0000-0000-000000000000").limit(15),
+    genieDb.from("profile_directory").select("user_id,display_name,business_name,service_category,service_description,area_name,town_name,local_government_name").or("display_name.ilike.%"+safe+"%,business_name.ilike.%"+safe+"%").limit(15)
+   ]);
+   if(profiles.error)throw profiles.error;if(directory.error)throw directory.error;
+   const combined=new Map();(profiles.data||[]).forEach(p=>combined.set(p.user_id,p));(directory.data||[]).forEach(d=>combined.set(d.user_id,{...(combined.get(d.user_id)||{}),...d}));
+   addResults("People matching “"+query+"”",[...combined.values()].slice(0,20),"people");return;
+  }
+  if(type==="open_profile"){
+   const safe=query.replace(/[%,()]/g," ").trim();
+   let person=null;
+   const byId=await genieDb.from("profiles").select("user_id,username,genie_id").eq("genie_id",safe).maybeSingle();
+   if(byId.error)throw byId.error;person=byId.data;
+   if(!person){const byName=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("username",safe).maybeSingle();if(byName.error)throw byName.error;person=byName.data;}
+   if(!person){const found=await genieDb.from("profile_directory").select("user_id,display_name,business_name").or("display_name.ilike.%"+safe+"%,business_name.ilike.%"+safe+"%").limit(2);if(found.error)throw found.error;if(found.data?.length===1)person=found.data[0];else if(found.data?.length>1){addResults("Several profiles match “"+query+"”. Choose the right person.",found.data,"people");return;}}
+   if(!person)throw new Error("I could not find a profile matching "+query+".");
+   openVisitorProfile(person.user_id);return;
+  }
+  if(type==="search_local_updates"){
+   openUpdatesView();
+   const safe=query.replace(/[%,()]/g," ").trim(),pattern="%"+safe+"%";
+   let request=genieDb.from("local_update_posts").select("id,user_id,title,description,area_name,town_name,local_government_name,created_at").or("title.ilike."+pattern+",description.ilike."+pattern).order("created_at",{ascending:false}).limit(25);
+   if(activeUpdatesArea)request=request.ilike("area_name","%"+activeUpdatesArea.replace(/[%,()]/g," ")+"%");
+   const {data,error}=await request;if(error)throw error;
+   const rows=data||[],card=document.createElement("section");card.className="genie-action-card genie-search-results";
+   const title=document.createElement("b");title.textContent="Local updates matching “"+query+"”";card.append(title);
+   if(!rows.length){const empty=document.createElement("p");empty.textContent="No matching local updates were found in "+(activeUpdatesArea||"the selected area")+". Try another phrase or area.";card.append(empty);}
+   for(const post of rows){const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";const name=document.createElement("strong");name.textContent=post.title||"Local update";const detail=document.createElement("span");detail.textContent=String(post.description||"").slice(0,180);const place=document.createElement("small");place.textContent=[post.area_name||post.town_name,post.local_government_name].filter(Boolean).join(", ");row.append(name,detail,place);row.addEventListener("click",()=>openVisitorProfile(post.user_id));card.append(row);}
+   host.append(card);host.scrollTop=host.scrollHeight;return;
+  }
+  throw new Error("That app action is not supported yet.");
+ }catch(error){appendGenieReply("I couldn't complete that app action: "+(error.message||"Please try again."));}
+}
+
 let pendingAiReply=null;
 function setAiReplyTarget(index){const chat=chatHistory.find(c=>c.id===activeChatId),item=chat?.messages[index];if(!item)return;pendingAiReply={index,role:item.role,text:item.text||""};const form=$("messageForm"),input=$("messageInput");let preview=form.querySelector(".ai-reply-preview");if(!preview){preview=document.createElement("div");preview.className="ai-reply-preview";form.insertBefore(preview,input);}preview.replaceChildren();const label=document.createElement("span");label.textContent="Replying to "+(item.role==="assistant"?"CAM ERA":"your message");const body=document.createElement("strong");body.textContent=(item.text||"Media message").slice(0,150);const close=document.createElement("button");close.type="button";close.textContent="×";close.onclick=clearAiReplyTarget;preview.append(label,body,close);input.focus();}
 function clearAiReplyTarget(){pendingAiReply=null;document.querySelector("#messageForm .ai-reply-preview")?.remove();}
