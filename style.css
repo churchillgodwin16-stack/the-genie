@@ -1750,3 +1750,19 @@ body.theme-light .topbar,body.theme-light .conversation-top,body.theme-light .ca
 .local-post-composer .primary-button{width:100%;margin-top:8px}
 .local-media-viewer{position:fixed;inset:0;z-index:150;background:#000f;display:flex;align-items:center;justify-content:center;padding:20px}.local-media-viewer>img,.local-media-viewer>video{max-width:100%;max-height:85dvh;object-fit:contain}.local-media-viewer>button{position:absolute;right:20px;top:20px;border:0;border-radius:50%;width:40px;height:40px;background:#fff;color:#111;font-size:25px}
 @media(max-width:420px){.updates-heading h2{font-size:18px}.updates-area-label{font-size:10px;padding:5px 7px}.local-post-composer{padding:14px}}
+
+/* Local Update refinements: inline composer, stable iPhone typing, and visible category photography. */
+.category-visual.visual-write{background-image:url("https://images.unsplash.com/photo-1455390582262-044c127a236e?auto=format&fit=crop&w=900&q=90")!important;background-size:cover!important;background-position:center!important}
+.category-visual.visual-plan{background-image:url("https://images.unsplash.com/photo-1506784983877-45594f0b2f5c?auto=format&fit=crop&w=900&q=90")!important;background-size:cover!important;background-position:center!important}
+.updates-post-action{display:none!important}
+.local-post-composer{position:relative!important;inset:auto!important;left:auto!important;top:auto!important;transform:none!important;width:100%!important;max-height:none!important;overflow:visible!important;margin:18px 0 135px!important;padding:14px!important;box-shadow:none!important}
+.local-post-purpose{font-size:14px!important;line-height:1.45!important;color:#fff!important;margin:9px 0 12px!important}
+.local-post-purpose strong{font-weight:800!important}
+.local-post-choose{font-size:12px;font-weight:800;color:#9fcfff;margin:0 0 8px}
+.local-post-examples{display:none!important}
+.local-post-composer>label{margin:10px 0 5px!important}
+.local-post-composer input:not([type=file]),.local-post-composer textarea{font-size:16px!important;line-height:1.4!important;touch-action:pan-y}
+.local-post-composer textarea{min-height:88px}
+.updates-view{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:130px}
+.updates-town-switch{position:sticky;top:0;z-index:15;background:#080f1b;padding:7px 0;margin-top:6px}
+@media(max-width:600px){.local-post-composer{margin-bottom:145px!important}.updates-town-switch input{font-size:16px!important}}
