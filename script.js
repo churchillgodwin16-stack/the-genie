@@ -768,8 +768,8 @@ function speakGenieNotification(message){
  if(!isGenieNotificationVoiceEnabled()||!window.speechSynthesis||!message)return;
  try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(message);utterance.rate=0.96;utterance.pitch=1;window.speechSynthesis.speak(utterance);}catch(error){console.warn("Notification speech unavailable:",error);}
 }
-function addGenieNotificationPrompt({id,kind,sender,message,conversationId,requestId}){
- const host=$("notificationFeed");if(!host||host.querySelector('[data-genie-notice="'+CSS.escape(String(id))+'"]'))return;
+function addGenieNotificationPrompt({id,kind,sender,message,conversationId,requestId,senderUserIdFromNotice}){
+ const host=$("notificationFeed");if(!host||Array.from(host.querySelectorAll(".genie-notification-prompt")).some(card=>card.dataset.genieNotice===String(id)))return;
  const card=document.createElement("section");card.className="genie-notification-prompt";card.dataset.genieNotice=String(id);
  const heading=document.createElement("strong");heading.textContent=kind==="message"?"New message from @"+sender:"Friend request from @"+sender;
  const detail=document.createElement("p");detail.textContent=kind==="message"?"Would you like me to read this message aloud, or open the conversation?":"Would you like to review this friend request?";
