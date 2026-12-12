@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "services/genie-realtime-monitor/**"
+      - ".github/workflows/genie-realtime-monitor.yml"
   push:
     branches:
       - genie-billing-foundation
