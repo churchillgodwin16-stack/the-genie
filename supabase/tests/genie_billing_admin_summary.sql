@@ -30,6 +30,10 @@ begin
     estimated_cost_usd,raw_usage,provider_event_id,accounting_source,billing_status)
   values(v_user,'realtime_voice','gpt-realtime-2.1-mini',0,0,0,0,null,'{"event":"session_start"}'::jsonb,
     'evt-admin-session-start-20261212','legacy','unverified');
+  insert into public.genie_ai_usage_events(user_id,feature,model,input_tokens,output_tokens,audio_seconds,image_frames,
+    estimated_cost_usd,raw_usage,provider_event_id,accounting_source,billing_status)
+  values(v_user,'realtime_voice','gpt-realtime-2.1-mini',0,0,0,0,99,
+    '{"client_reported":true}'::jsonb,'evt-admin-client-report-20261212','client_reported','unverified');
 
   v_summary := public.genie_billing_admin_summary(v_from,v_to);
   if (v_summary->'verified_payment_revenue_by_currency'->0->>'gross_payments_minor')::bigint <> 10000 then
@@ -50,8 +54,11 @@ begin
   if (v_summary->'top_users_by_ai_cost'->0->>'user_id') <> v_user::text then
     raise exception 'Top user cost breakdown missing: %',v_summary;
   end if;
-  if (v_summary->'ai_cost_usd'->>'unknown_usage_events')::bigint <> 0 then
-    raise exception 'Session-start telemetry was counted as unknown cost: %',v_summary;
+  if (v_summary->'ai_cost_usd'->>'unknown_usage_events')::bigint <> 1 then
+    raise exception 'Client-reported usage was not isolated as unverified: %',v_summary;
+  end if;
+  if (v_summary->'ai_cost_usd'->>'estimated_from_provider_usage')::numeric <> 0 then
+    raise exception 'Unverified client estimate leaked into trusted provider cost: %',v_summary;
   end if;
   if (v_summary->'top_users_by_ai_cost'->0->>'events')::bigint <> 1 then
     raise exception 'Session-start telemetry was counted as a billable event: %',v_summary;
