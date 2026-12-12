@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CAM ERA">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./cam-era-icon.svg">
+  <link rel="apple-touch-icon" href="./cam-era-icon.svg">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
   <link rel="stylesheet" href="style.css?v=cam-era-control-21">
@@ -167,6 +173,7 @@
           <label class="phone-visibility-choice" for="genieNotificationVoiceEnabled"><input id="genieNotificationVoiceEnabled" type="checkbox"> Let Genie announce incoming messages and friend requests</label>
           <small>When on, Genie speaks a short alert and asks whether you want a message read or a request reviewed. When off, notifications remain visible but silent.</small>
           <button type="button" class="copy-id-button" id="enableBrowserNotifications">Enable phone notifications</button>
+          <button type="button" class="copy-id-button" id="disableBrowserNotifications">Turn off phone notifications on this device</button>
           <p class="auth-status" id="genieNotificationPreferenceStatus" aria-live="polite"></p>
         </details>
         <button class="copy-id-button" id="shareGenieApp">Share CAM ERA</button>
@@ -232,5 +239,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-26"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-27"></script>
 </body></html>
