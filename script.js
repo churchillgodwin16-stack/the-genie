@@ -44,7 +44,7 @@ document.addEventListener("click",event=>{
  event.preventDefault();
  event.stopImmediatePropagation();
  try{
-  if(button.id==="spaceHomeButton")openSpaceView();
+  if(button.id==="spaceHomeButton"){rememberReturnScroll();openSpaceView();}
   else if(button.id==="spaceBack")closeAppSubview();
   else if(button.id==="backHome"){
    detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";
@@ -59,7 +59,7 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
 let activeCategoryKey=null,activeCategoryTopic=null;
-let returnScrollY=0,spaceGridScrollY=0,activeSpaceSelection=null;
+let returnScrollY=0,spaceGridScrollY=0,spaceDetailScrollY=0,activeSpaceSelection=null;
 function rememberReturnScroll(){returnScrollY=window.scrollY||window.pageYOffset||0;}
 function restoreReturnScroll(){requestAnimationFrame(()=>window.scrollTo({top:returnScrollY,behavior:"auto"}));}
 function markActiveCategory(key,spaceKind=activeSpaceSelection){
@@ -75,7 +75,20 @@ function markActiveCategory(key,spaceKind=activeSpaceSelection){
  });
 }
 markActiveCategory(null);
-function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";$("updatesView").hidden=previousView!=="updates";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}if(previousView==="updates"){document.body.classList.add("app-view-open");loadUpdatesAreaLabel();}else document.body.classList.remove("app-view-open");restoreReturnScroll()}
+function showPreviousView(){
+ document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;
+ home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";
+ $("updatesView").hidden=previousView!=="updates";
+ if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);
+ if(previousView==="space"){
+  openSpaceView();
+  if(activeSpaceSelection)openSpaceCategory(activeSpaceSelection,true);
+  requestAnimationFrame(()=>window.scrollTo({top:spaceDetailScrollY,behavior:"auto"}));
+ }
+ if(previousView==="updates"){document.body.classList.add("app-view-open");loadUpdatesAreaLabel();}
+ else document.body.classList.remove("app-view-open");
+ if(previousView!=="space")restoreReturnScroll();
+}
 let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
@@ -296,7 +309,7 @@ updateKeyboardInset();
 function resizeDraft(){const field=$("messageInput");const limit=Math.min(window.innerHeight*.38,220);field.style.height="42px";field.style.height=Math.min(field.scrollHeight,limit)+"px";field.style.overflowY=field.scrollHeight>limit?"auto":"hidden"}
 $("messageInput").addEventListener("input",resizeDraft);
 $("messageInput").addEventListener("focus",()=>{
- if(conversation.hidden){if(!$("updatesView").hidden)previousView="updates";else if(!$("spaceView").hidden)previousView="space";else if(!detail.hidden)previousView="detail";else previousView="home";}
+ if(conversation.hidden){if(!$("updatesView").hidden)previousView="updates";else if(!$("spaceView").hidden){previousView="space";spaceDetailScrollY=window.scrollY||window.pageYOffset||0;}else if(!detail.hidden)previousView="detail";else previousView="home";}
  if(document.body.classList.contains("space-browse-mode")){
   document.body.classList.remove("space-browse-mode");
   startNewChat();
@@ -2213,8 +2226,8 @@ $("updatesBack").addEventListener("click",closeAppSubview);
 function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
-function openSpaceCategory(kind){
- const item=spaceKinds[kind];if(!item)return;spaceGridScrollY=window.scrollY||window.pageYOffset||0;activeSpaceKind=kind;activeSpaceSelection=kind;
+function openSpaceCategory(kind,preserveGridScroll=false){
+ const item=spaceKinds[kind];if(!item)return;if(!preserveGridScroll)spaceGridScrollY=window.scrollY||window.pageYOffset||0;activeSpaceKind=kind;activeSpaceSelection=kind;
  activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";markActiveCategory("space",kind);
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;
  $("spaceView").hidden=false;$("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
