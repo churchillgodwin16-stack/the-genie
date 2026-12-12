@@ -115,3 +115,6 @@ A private admin-billing.html page is prepared in the working branch. It uses the
 
 
 The private admin report now breaks AI costs down by both feature and model. This is important because Realtime voice, auxiliary transcription, image generation and web search can have different cost profiles and should not be priced as one undifferentiated service.
+
+
+The owner report also highlights the 20 highest AI-cost accounts in the selected period. This supports per-account cost control and anomaly review before the company increases free access or raises plan allowances.
