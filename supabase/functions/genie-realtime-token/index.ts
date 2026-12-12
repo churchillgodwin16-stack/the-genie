@@ -376,14 +376,25 @@ Deno.serve(async (req: Request) => {
       console.error("Realtime session start could not be logged:", startLog.status);
       return json({ error: "Could not record the live session safety check. Please try again." }, 503);
     }
-    const ticket = monitorWebSocketUrl ? await signMonitorTicket({
-      user_id: authUser.id,
-      call_id: providerCallId,
-      feature: sessionFeature,
-      max_seconds: 600,
-      nonce,
-      expires_at: Math.floor(Date.now() / 1000) + 90
-    }, monitorSecret) : null;
+    let ticket: string | null = null;
+    try {
+      ticket = monitorWebSocketUrl ? await signMonitorTicket({
+        user_id: authUser.id,
+        call_id: providerCallId,
+        feature: sessionFeature,
+        max_seconds: 600,
+        nonce,
+        expires_at: Math.floor(Date.now() / 1000) + 90
+      }, monitorSecret) : null;
+    } catch (error) {
+      await fetch("https://api.openai.com/v1/realtime/calls/" + encodeURIComponent(providerCallId) + "/hangup", {
+        method: "POST", headers: { "Authorization": "Bearer " + openAiKey }
+      }).catch(() => null);
+      const failQuery = new URLSearchParams({ provider_call_id: "eq." + providerCallId });
+      await updateRealtimeSessionRow(supabaseUrl, serviceKey, failQuery, { status: "monitor_failed", finalization_status: "unconfirmed", monitor_error: "Could not sign the monitor ticket." });
+      console.error("Realtime monitor ticket signing failed:", String(error));
+      return json({ error: "Could not start secure live monitoring. Please try again." }, 503);
+    }
     return json({
       answer_sdp: answerSdp,
       call_id: providerCallId,
