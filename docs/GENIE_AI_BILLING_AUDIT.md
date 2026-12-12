@@ -633,7 +633,7 @@ Rollback-only integration tests were rerun successfully for wallet reserve/settl
 
 Live billing remains safely inactive: `wallet_enforcement_enabled=false`; the Realtime reservation ceiling is NULL; the company free-user AI budget cap is USD 0; all Free/Standard/Plus plan templates are inactive; no First Look Pass entitlements exist. No customer balances, subscriptions, or payments were changed by these tests.
 
-The First Look Pass currently has verified-payment and one-per-account entitlement controls, but its entitlement is not yet connected to a dedicated Realtime wallet-credit reservation path. It must not be sold until that integration and its rollback/refund behavior are tested. The Cloud Run sideband monitor is still source-code-only and has not been deployed; the Realtime wallet gate will reject activation without it and a positive, approved session ceiling.
+The First Look Pass now has a dedicated pass-only Realtime reservation/settlement path and append-only usage ledger; it does not create wallet credits. The customer checkout UI and payment-provider webhook are still unconnected, so the pass must not be sold yet. The Cloud Run sideband monitor is still source-code-only and has not been deployed; the Realtime wallet gate will reject activation without it and a positive, approved session ceiling.
 
 
 ## 40. Billing foreign-key performance indexes and frontend path check — 12 December 2026
