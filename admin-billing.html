@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#071426">
   <title>Genie Finance | Admin</title>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root{color-scheme:dark;--bg:#071426;--panel:#0d2038;--line:#1b3552;--text:#edf5ff;--muted:#9eb2c9;--blue:#52a8ff;--good:#62d6ad;--warn:#ffcb73}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#102b49 0,#071426 52%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -102,6 +102,7 @@
     metric("Active subscriptions",String(r.active_subscriptions||0));
     metric("Paid orders",String(r.paid_payment_orders||0),"Pending: "+(r.pending_payment_orders||0));
     metric("Open reservations",String(r.open_wallet_reservations||0),money(r.open_wallet_reservations_usd||0)+" held");
+    metric("Wallet balances",money(r.wallet_customer_balances_usd||0),"Outstanding customer credits");
     metric("Company overage absorbed",money(r.company_absorbed_overage_usd||0));
     metric("Free-user AI budget",money(budget.spent||0), "Cap: "+money(budget.cap||0)+" · "+(budget.period||"current month"));
     metric("Unknown usage events",String(ai.unknown_usage_events||0),"Requires cost reconciliation");
@@ -113,14 +114,23 @@
       money((x.taxes_minor||0)/100,x.currency),
       money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
     ]);
-    $("revenueTable").replaceWith(table(["Currency","Gross","Refunds","Fees","Taxes","Net collections"],rev));
+    const revenueRows=(r.verified_payment_revenue_by_currency||[]).map(x=>[
+      x.currency,
+      money((x.gross_payments_minor||0)/100,x.currency),
+      money((x.refunds_minor||0)/100,x.currency),
+      money((x.net_collected_minor||0)/100,x.currency),
+      money((x.processor_fees_minor||0)/100,x.currency),
+      money((x.taxes_minor||0)/100,x.currency),
+      money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
+    ]);
+    $("revenueTable").replaceChildren(table(["Currency","Gross","Refunds","Net collected","Fees","Taxes","Net after fees/tax"],revenueRows));
     const costs=(r.ai_cost_by_feature||[]).map(x=>[
       x.feature,
       money(x.actual_cost_usd||0),
       money(x.estimated_cost_usd||0),
       String(x.events||0)
     ]);
-    $("featureTable").replaceWith(table(["Feature","Actual cost","Estimated cost","Events"],costs));
+    $("featureTable").replaceChildren(table(["Feature","Actual cost","Estimated cost","Events"],costs));
     $("profitNote").textContent=r.profit_note||"Net profit is not yet calculated.";
     $("report").classList.remove("hidden");
   }
