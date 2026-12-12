@@ -59,3 +59,8 @@ curl http://localhost:8080/health
 ```
 
 A live OpenAI call is required to test sideband attachment and provider event shapes. Do not run that test until the API account has sufficient credit and the owner approves a controlled test.
+
+
+## Safety note
+
+The monitor is intentionally not considered active until the browser receives an authenticated acknowledgement from this service. The ticket is short-lived and one-use; the service checks the owner, call ID, and nonce against the private Supabase session row before attaching to the Realtime sideband. The browser connection is kept open for the session; if it drops, the service requests the OpenAI WebRTC call hangup. The OpenAI Realtime hangup endpoint supports both SIP and WebRTC calls.
