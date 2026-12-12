@@ -470,7 +470,8 @@ Deno.serve(async (req: Request) => {
     const inputTokens = Number(usage?.input_tokens);
     const outputTokens = Number(usage?.output_tokens);
     if (typeof usage?.input_tokens === "number" && Number.isFinite(inputTokens) && inputTokens >= 0
-      && typeof usage?.output_tokens === "number" && Number.isFinite(outputTokens) && outputTokens >= 0) {
+      && typeof usage?.output_tokens === "number" && Number.isFinite(outputTokens) && outputTokens >= 0
+      && typeof result.id === "string" && result.id.length > 0) {
       const inputRate = Number(reservedTextPricing?.input_usd_per_million);
       const cachedInputRate = Number(reservedTextPricing?.cached_input_usd_per_million);
       const outputRate = Number(reservedTextPricing?.output_usd_per_million);
@@ -491,8 +492,8 @@ Deno.serve(async (req: Request) => {
         await billingRpc("genie_settle_ai_usage", {
           p_reservation_id: reservationId,
           p_actual_cost_micro_usd: actualMicroUsd,
-          p_provider_event_id: typeof result.id === "string" ? result.id : "response-without-id",
-          p_provider_request_id: typeof result.id === "string" ? result.id : null,
+          p_provider_event_id: result.id,
+          p_provider_request_id: result.id,
           p_evidence_status: "estimated"
         });
         reservationId = null;
@@ -501,7 +502,7 @@ Deno.serve(async (req: Request) => {
       }
       }
     } else {
-      try { await billingRpc("genie_release_ai_reservation", { p_reservation_id: reservationId, p_reason: "provider_usage_missing" }); }
+      try { await billingRpc("genie_release_ai_reservation", { p_reservation_id: reservationId, p_reason: "provider_usage_or_event_id_missing" }); }
       catch (error) { console.error("Genie AI unknown-usage release failed:", String(error)); }
       reservationId = null;
     }
