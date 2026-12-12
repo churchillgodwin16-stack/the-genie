@@ -17,6 +17,12 @@ self.addEventListener("push", event => {
     } catch (_) {
       payload = { body: event.data ? event.data.text() : "You have a new CAM ERA notification." };
     }
+    const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const visibleClients = openClients.filter(client => client.visibilityState === "visible");
+    if (visibleClients.length) {
+      for (const client of visibleClients) client.postMessage({ type: "CAM_ERA_PUSH_RECEIVED", kind: payload.kind || "message" });
+      return;
+    }
     const title = String(payload.title || "CAM ERA notification").slice(0, 90);
     const options = {
       body: String(payload.body || "Open CAM ERA to view your notification.").slice(0, 180),
@@ -24,6 +30,7 @@ self.addEventListener("push", event => {
       badge: new URL("./cam-era-icon.svg", self.location.href).href,
       tag: String(payload.tag || (payload.kind + "-" + payload.eventId) || "cam-era-notification").slice(0, 100),
       renotify: true,
+      silent: payload.silent === true,
       data: {
         url: payload.url ? new URL(payload.url, APP_SCOPE).href : APP_HOME,
         kind: payload.kind || "message"
