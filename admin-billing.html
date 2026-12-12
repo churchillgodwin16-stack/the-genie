@@ -104,14 +104,14 @@
     const ai=r.ai_cost_usd||{};
     const budget=r.free_user_budget_usd||{};
     metric("Actual AI cost",money(ai.actual||0),"Provider usage with recorded actual micro-cost");
-    metric("Estimated AI cost",money(ai.estimated_unverified||0),"Usage events without settled actual cost");
+    metric("Estimated provider cost",money(ai.estimated_from_provider_usage||0),"Provider-reported usage priced from the catalogue; not yet invoice-reconciled");
     metric("Active subscriptions",String(r.active_subscriptions||0));
     metric("Paid orders",String(r.paid_payment_orders||0),"Pending: "+(r.pending_payment_orders||0));
     metric("Open reservations",String(r.open_wallet_reservations||0),money(r.open_wallet_reservations_usd||0)+" held");
     metric("Wallet balances",money(r.wallet_customer_balances_usd||0),"Outstanding customer credits");
     metric("Company overage absorbed",money(r.company_absorbed_overage_usd||0));
     metric("Free-user AI budget",money(budget.spent||0), "Cap: "+money(budget.cap||0)+" · "+(budget.period||"current month"));
-    metric("Unknown usage events",String(ai.unknown_usage_events||0),"Requires cost reconciliation");
+    metric("Unverified usage events",String(ai.unknown_usage_events||0),"Client-reported or missing provider evidence; excluded from cost totals");
     const rev=(r.verified_payment_revenue_by_currency||[]).map(x=>[
       x.currency,
       money((x.gross_payments_minor||0)/100,x.currency),
