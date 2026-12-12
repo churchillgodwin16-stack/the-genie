@@ -212,6 +212,7 @@ wss.on("connection", client => {
   let sessionClaimed = false;
   let hangupOnDisconnect = true;
   let usageCapStopScheduled = false;
+  let passStatusCheckRunning = false;
   let usageAccountingFailed = false;
   let providerClosedConfirmed = false;
   let totalCostMicroUsd = 0;
@@ -377,7 +378,8 @@ wss.on("connection", client => {
             durationTimer = setTimeout(() => usageQueue.then(() => finalize("duration_limit", true)), payload.max_seconds * 1000);
             if (session.first_look_pass_entitlement_id) {
               passStatusTimer = setInterval(async () => {
-                if (finalizing) return;
+                if (finalizing || passStatusCheckRunning) return;
+                passStatusCheckRunning = true;
                 try {
                   const passStatus = await getFirstLookPassStatus(session);
                   if (passStatus !== "active") {
@@ -388,6 +390,8 @@ wss.on("connection", client => {
                   console.error("First Look Pass status check failed:", error.message);
                   send(client, { type: "monitor_error", message: "First Look Pass status could not be verified. The live session was stopped for safety." });
                   void finalize("first_look_pass_status_unverified", true);
+                } finally {
+                  passStatusCheckRunning = false;
                 }
               }, 15000);
             }
