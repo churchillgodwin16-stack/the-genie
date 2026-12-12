@@ -5,11 +5,14 @@ on:
     paths:
       - "services/genie-realtime-monitor/**"
       - ".github/workflows/genie-realtime-monitor.yml"
+      - ".github/workflows/deploy-genie-realtime-monitor.yml"
   push:
     branches:
-      - genie-billing-foundation
+      - main
     paths:
       - "services/genie-realtime-monitor/**"
+      - ".github/workflows/genie-realtime-monitor.yml"
+      - ".github/workflows/deploy-genie-realtime-monitor.yml"
 
 jobs:
   syntax-and-dependency-check:
