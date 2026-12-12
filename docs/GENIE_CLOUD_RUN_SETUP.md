@@ -42,6 +42,10 @@ gcloud iam service-accounts create "$RUNTIME_SA" --display-name="Genie Realtime 
 gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/run.admin"
 gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/cloudbuild.builds.editor"
 gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/artifactregistry.writer"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/serviceusage.serviceUsageConsumer"
+CLOUD_BUILD_SA="$PROJECT_NUMBER@cloudbuild.gserviceaccount.com"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$CLOUD_BUILD_SA" --role="roles/run.builder"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$CLOUD_BUILD_SA" --role="roles/artifactregistry.writer"
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA@$PROJECT_ID.iam.gserviceaccount.com" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/iam.serviceAccountUser"
 
 gcloud iam workload-identity-pools create "$POOL" --project="$PROJECT_ID" --location="global" --display-name="GitHub Actions"
