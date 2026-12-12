@@ -17,10 +17,14 @@ async function recordUsage(userId: string, feature: string, model: string, usage
   if (!serviceKey || !supabaseUrl || !userId) return;
 
   const safeUsage = usage && typeof usage === "object" ? usage : {};
-  const inputTokens = Math.max(0, Number(safeUsage.input_tokens) || 0);
-  const outputTokens = Math.max(0, Number(safeUsage.output_tokens) || 0);
+  const hasModelUsage = typeof safeUsage.input_tokens === "number" && Number.isFinite(safeUsage.input_tokens)
+    && typeof safeUsage.output_tokens === "number" && Number.isFinite(safeUsage.output_tokens);
+  const inputTokens = hasModelUsage ? Math.max(0, safeUsage.input_tokens) : 0;
+  const outputTokens = hasModelUsage ? Math.max(0, safeUsage.output_tokens) : 0;
   const cachedInput = Math.min(inputTokens, Math.max(0, Number(safeUsage.input_tokens_details?.cached_tokens) || 0));
-  const baseModelCost = ((inputTokens - cachedInput) * 1 + cachedInput * 0.05 + outputTokens * 5) / 1000000;
+  const baseModelCost = hasModelUsage
+    ? ((inputTokens - cachedInput) * 1 + cachedInput * 0.05 + outputTokens * 5) / 1000000
+    : null;
   const imageCalls = (output || []).filter((item: any) => item.type === "image_generation_call");
   const outputSearchCalls = (output || []).filter((item: any) => item.type === "web_search_call").length;
   const reportedSearchCalls = Number(toolUsage?.web_search?.num_requests);
@@ -29,7 +33,7 @@ async function recordUsage(userId: string, feature: string, model: string, usage
     feature: "text",
     model,
     cost: baseModelCost,
-    status: "estimated",
+    status: hasModelUsage ? "estimated" : "unverified",
     raw: { usage: safeUsage, component: "responses_model", response_id: responseId }
   }];
 
@@ -403,7 +407,8 @@ Deno.serve(async (req: Request) => {
     const usage = result.usage;
     const inputTokens = Number(usage?.input_tokens);
     const outputTokens = Number(usage?.output_tokens);
-    if (Number.isFinite(inputTokens) && inputTokens >= 0 && Number.isFinite(outputTokens) && outputTokens >= 0) {
+    if (typeof usage?.input_tokens === "number" && Number.isFinite(inputTokens) && inputTokens >= 0
+      && typeof usage?.output_tokens === "number" && Number.isFinite(outputTokens) && outputTokens >= 0) {
       const cached = Math.min(inputTokens, Math.max(0, Number(usage?.input_tokens_details?.cached_tokens) || 0));
       const actualUsd = ((inputTokens - cached) * 1 + cached * 0.05 + outputTokens * 5) / 1000000;
       const actualMicroUsd = Math.ceil(actualUsd * 1000000);
