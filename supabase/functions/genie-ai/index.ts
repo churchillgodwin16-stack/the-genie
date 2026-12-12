@@ -489,13 +489,16 @@ Deno.serve(async (req: Request) => {
       const actualMicroUsd = Math.ceil(actualUsd * 1000000);
       actualMicroUsdForUsage = actualMicroUsd;
       try {
-        await billingRpc("genie_settle_ai_usage", {
+        const settlement = await billingRpc("genie_settle_ai_usage", {
           p_reservation_id: reservationId,
           p_actual_cost_micro_usd: actualMicroUsd,
           p_provider_event_id: result.id,
           p_provider_request_id: result.id,
           p_evidence_status: "estimated"
         });
+        if (settlement?.settled !== true) {
+          throw new Error("Wallet settlement was not confirmed: " + String(settlement?.reason || "unknown"));
+        }
         reservationId = null;
       } catch (error) {
         console.error("Genie AI settlement failed; reservation will expire and be released:", String(error));
