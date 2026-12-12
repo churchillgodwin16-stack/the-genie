@@ -397,3 +397,31 @@ This migration is tracked on the `genie-billing-foundation` branch. The wallet r
 
 A rollback-only integration test was also run against a synthetic auth user: the test reserved credits, forced the reservation expiry timestamp into the past, invoked cleanup, and verified that the wallet balance was fully restored, the reservation became `expired`, the free-user company-budget hold returned to zero, and exactly one reservation was counted. The transaction rolled back, leaving no test account or balance behind. The repeatable test is tracked at `supabase/tests/genie_expired_reservation_cleanup.sql`.
 
+
+
+## 19. Request envelope and built-in tool ceilings — 12 December 2026
+
+The `genie-ai` Edge Function has been updated and deployed as version 23. The deployment remains JWT-protected and preserves the existing model, instructions, output limit, image fidelity, and user-facing feature set.
+
+New server-side request protections:
+- Reject request bodies larger than 16 MiB before parsing; also check the declared content length when present.
+- Limit each message's text to 12,000 characters, including text inside multimodal content arrays (the earlier path did not cap `input_text` parts).
+- Allow at most four image attachments, each no larger than 8 MiB, with a combined image-data limit of 12 MiB.
+- Accept only base64 PNG, JPEG, WEBP and GIF image data URLs.
+- Return explicit 400/413 responses for malformed or oversized requests rather than allowing an invalid role to escape the handler and become an unhandled error.
+- Set Responses API `max_tool_calls: 3` to bound the total number of built-in tool calls per response. The limit is shared across built-in tools; it is not a limit of three calls per tool.
+
+These limits retain original image bytes and detail settings; no image downscaling or low-detail substitution was introduced. Ordinary requests under the limits continue through the same model and existing tools.
+
+**Deployment verification:** Supabase reports `genie-ai` ACTIVE at version 23 with JWT verification enabled. The deployed source was fetched back and checked for the request-byte limit, image limits and built-in tool-call ceiling.
+
+**Billing remains OFF:** `genie_billing_controls.wallet_enforcement_enabled` was rechecked as `false`. No wallet reservation or settlement was inserted into the live request path in this deployment. No OpenAI live generation test was run because the API credit balance remains exhausted.
+
+**Cost-estimation boundary:** OpenAI's model page confirms the deployed main model's $1/M input and $5/M output standard rates and its image-input capability. However, the public image-input sizing table does not yet explicitly list `gpt-6.1-terra` patch behavior, and image-generation output cost depends on image quality and dimensions. Therefore image and search reservation ceilings must not be guessed from unrelated model defaults. The current change bounds payload sizes and tool count, but it is not itself a complete per-request dollar ceiling.
+
+References reviewed:
+- https://developers.openai.com/api/docs/models/gpt-6.1-terra
+- https://developers.openai.com/api/docs/guides/images-vision
+- https://developers.openai.com/api/docs/guides/image-generation
+- https://developers.openai.com/api/docs/pricing
+
