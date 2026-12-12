@@ -578,3 +578,8 @@ The protected financial summary now returns AI costs by both feature and model. 
 ## 34. Top-cost account reporting — 12 December 2026
 
 The financial summary and private admin page now include the 20 highest AI-cost accounts in the selected period, showing account ID, actual provider cost, estimated/unverified cost and event count. This gives the owner a way to spot unusually expensive accounts and investigate abuse without exposing customer records to normal users. The rollback-only financial summary test now verifies the top-cost account result and still passes.
+
+
+## 35. One-time First Look Pass entitlement guard — 12 December 2026
+
+The payment layer now prevents more than one live First Look Pass payment order per account, and a private entitlement table enforces one granted pass per account. The entitlement record can hold its session allowance, duration and maximum cost ceiling once those values have been validated. It is service_role-only and is not populated. No First Look Pass has been sold or granted. The payment-ledger rollback test now verifies both one-live-order and one-entitlement-per-account rules.
