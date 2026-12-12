@@ -7,4 +7,9 @@ function requireSingleSession(rows) {
   return rows[0];
 }
 
-module.exports = { requireSingleSession };
+function hasReachedReservationCap(totalCostMicroUsd, reservationCapMicroUsd) {
+  return Number.isSafeInteger(totalCostMicroUsd) && Number.isSafeInteger(reservationCapMicroUsd)
+    && reservationCapMicroUsd > 0 && totalCostMicroUsd >= reservationCapMicroUsd;
+}
+
+module.exports = { requireSingleSession, hasReachedReservationCap };
