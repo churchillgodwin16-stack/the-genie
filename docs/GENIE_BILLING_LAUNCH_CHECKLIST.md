@@ -17,6 +17,7 @@
 ## Implemented
 
 - Atomic wallet grants, reservations, settlements, releases and expiry cleanup.
+- Database-level activation triggers reject active plans without positive daily/monthly spend caps and block the global wallet switch unless an active free plan, capped active plans and exactly one current complete text pricing row exist.
 - Idempotent ledger entries, credit lots, expiry handling, emergency stop and company free-user budget reservations.
 - Text reservation/settlement path behind the global OFF switch; provisional cost ceiling is not approved.
 - Realtime reservation/settlement path behind the global OFF switch; monitor and per-session ceiling are mandatory before activation.
