@@ -639,11 +639,11 @@ async function startGenieVision(){
   toast("Live camera is sharing sampled frames with your Genie. Speak to ask about what it sees.");
  }catch(error){stopGenieVision();toast("Could not start live camera: "+(error.message||"Check camera permission."));}
 }
-async function recordGenieRealtimeUsage(usage,feature){
+async function recordGenieRealtimeUsage(usage,feature,providerEventId=null){
  const frameCount=feature==="realtime_camera"?genieVisionFrameCount:0;
  try{
   const {data:{session}}=await genieDb.auth.getSession();if(!session?.access_token)return;
-  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:frameCount})});
+  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:frameCount,provider_event_id:providerEventId})});
  }catch(error){console.warn("Could not record Genie usage.",error);}
 }
 function stopGenieVoice(showMessage=true){
@@ -979,7 +979,7 @@ async function openDirectVoiceMode(options={}){
     const channel=pc.createDataChannel("oai-events");genieVoiceChannel=channel;
     channel.addEventListener("message",event=>{
       let data;try{data=JSON.parse(event.data)}catch(e){return;}
-      if(data.type==="input_audio_transcription.completed"||data.type==="conversation.item.input_audio_transcription.completed")addVoiceTranscript(data.transcript,"user");
+      if(data.type==="input_audio_transcription.completed"||data.type==="conversation.item.input_audio_transcription.completed"){addVoiceTranscript(data.transcript,"user");if(data.usage)recordGenieRealtimeUsage(data.usage,"realtime_transcription",data.event_id||data.item_id||null);}
       if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
       if(data.type==="input_audio_buffer.speech_started"){
         showGenieVoiceStage("speaking","I hear you…");
@@ -997,7 +997,7 @@ async function openDirectVoiceMode(options={}){
       }
       if(data.type==="response.created")showGenieVoiceStage("thinking","Thinking…");
       if(data.type==="response.done"){
-        if(data.response?.usage)recordGenieRealtimeUsage(data.response.usage,genieVisionStream?"realtime_camera":"realtime_voice");
+        if(data.response?.usage)recordGenieRealtimeUsage(data.response.usage,genieVisionStream?"realtime_camera":"realtime_voice",data.response.id||null);
         const calls=(data.response?.output||[]).filter(item=>item.type==="function_call"&&["prepare_message_for_confirmation","prepare_space_item_for_confirmation","app_action_for_confirmation","capture_camera_photo","genie_web_search","genie_image_task"].includes(item.name));
         if(calls.length){
           (async()=>{
