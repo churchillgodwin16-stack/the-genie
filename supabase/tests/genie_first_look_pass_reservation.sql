@@ -5,16 +5,18 @@ declare
   u1 uuid:='e2f55e90-70e2-4e0f-8f7d-202612120021';
   u2 uuid:='e2f55e90-70e2-4e0f-8f7d-202612120022';
   u3 uuid:='e2f55e90-70e2-4e0f-8f7d-202612120023';
-  o1 uuid; o2 uuid; o3 uuid; e1 uuid; e2 uuid; e3 uuid;
+  u4 uuid:='e2f55e90-70e2-4e0f-8f7d-202612120024';
+  o1 uuid; o2 uuid; o3 uuid; o4 uuid; e1 uuid; e2 uuid; e3 uuid;
   slot1 jsonb; slot2 jsonb; r1 jsonb; r2 jsonb; settled jsonb; released jsonb; revoked jsonb; denied jsonb;
   session1 uuid; session2 uuid; res1 uuid; res2 uuid; ent1 uuid; ent2 uuid; ent3 uuid;
-  st text; used smallint; linked uuid; wallet_count bigint; ledger_blocked boolean:=false;
+  st text; used smallint; linked uuid; wallet_count bigint; ledger_blocked boolean:=false; partial_status text;
 begin
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   values
     (u1,'authenticated','authenticated','genie-first-pass-settle-021@example.invalid','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now()),
     (u2,'authenticated','authenticated','genie-first-pass-release-022@example.invalid','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now()),
-    (u3,'authenticated','authenticated','genie-first-pass-revoke-023@example.invalid','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
+    (u3,'authenticated','authenticated','genie-first-pass-revoke-023@example.invalid','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now()),
+    (u4,'authenticated','authenticated','genie-first-pass-partial-refund-024@example.invalid','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
 
   insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status,payment_provider)
   values(u1,'first_look_pass',1000,'NGN','first-pass-order-021','paid','test-provider') returning id into o1;
@@ -22,16 +24,21 @@ begin
   values(u2,'first_look_pass',1000,'NGN','first-pass-order-022','paid','test-provider') returning id into o2;
   insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status,payment_provider)
   values(u3,'first_look_pass',1000,'NGN','first-pass-order-023','paid','test-provider') returning id into o3;
+  insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status,payment_provider)
+  values(u4,'first_look_pass',1000,'NGN','first-pass-order-024','paid','test-provider') returning id into o4;
 
   insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,amount_minor,fee_minor,tax_minor,net_minor,currency,signature_valid,verified_at)
   values
     (o1,u1,'test-provider','evt-first-pass-paid-021','first_look_pass_payment_succeeded','succeeded',1000,20,2,978,'NGN',true,now()),
     (o2,u2,'test-provider','evt-first-pass-paid-022','first_look_pass_payment_succeeded','succeeded',1000,20,2,978,'NGN',true,now()),
     (o3,u3,'test-provider','evt-first-pass-paid-023','first_look_pass_payment_succeeded','succeeded',1000,20,2,978,'NGN',true,now());
+  insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,amount_minor,fee_minor,tax_minor,net_minor,currency,signature_valid,verified_at)
+  values(o4,u4,'test-provider','evt-first-pass-paid-024','first_look_pass_payment_succeeded','succeeded',1000,20,2,978,'NGN',true,now());
 
   perform public.genie_grant_first_look_pass(o1,120,100000,now()+interval '1 day');
   perform public.genie_grant_first_look_pass(o2,120,100000,now()+interval '1 day');
   perform public.genie_grant_first_look_pass(o3,120,100000,now()+interval '1 day');
+  perform public.genie_grant_first_look_pass(o4,120,100000,now()+interval '1 day');
   select id into ent1 from public.genie_first_look_pass_entitlements where payment_order_id=o1;
   select id into ent2 from public.genie_first_look_pass_entitlements where payment_order_id=o2;
   select id into ent3 from public.genie_first_look_pass_entitlements where payment_order_id=o3;
@@ -104,6 +111,14 @@ begin
   if coalesce((revoked->>'revoked')::boolean,false) is not true then raise exception 'Verified refund did not revoke pass: %',revoked; end if;
   denied:=public.genie_reserve_first_look_pass_usage(u3,'first-pass-reserve-023','realtime_camera',900);
   if coalesce((denied->>'allowed')::boolean,false) is true then raise exception 'Refunded pass still reserved a session.'; end if;
+  insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,amount_minor,fee_minor,tax_minor,net_minor,currency,signature_valid,verified_at)
+  values(o4,u4,'test-provider','evt-first-pass-partial-refund-024','refund_succeeded','succeeded',400,0,0,400,'NGN',true,now());
+  revoked:=public.genie_revoke_first_look_pass(o4,'evt-first-pass-partial-refund-024');
+  if coalesce((revoked->>'revoked')::boolean,false) is not true then raise exception 'Verified partial refund did not revoke pass: %',revoked; end if;
+  select status into partial_status from public.genie_payment_orders where id=o4;
+  if partial_status<>'partially_refunded' then raise exception 'Partial refund did not update payment order status: %',partial_status; end if;
+  denied:=public.genie_reserve_first_look_pass_usage(u4,'first-pass-reserve-024','realtime_camera',900);
+  if coalesce((denied->>'allowed')::boolean,false) is true then raise exception 'Partially refunded pass still reserved a session.'; end if;
 
   if has_function_privilege('anon','public.genie_reserve_first_look_pass_usage(uuid,text,text,integer)','EXECUTE')
      or has_function_privilege('authenticated','public.genie_reserve_first_look_pass_usage(uuid,text,text,integer)','EXECUTE') then
@@ -113,6 +128,6 @@ begin
     raise exception 'Service role cannot execute First Look Pass reservation.';
   end if;
 
-  delete from auth.users where id in (u1,u2,u3);
+  delete from auth.users where id in (u1,u2,u3,u4);
 end $$;
 rollback;
