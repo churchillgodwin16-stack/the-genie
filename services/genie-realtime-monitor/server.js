@@ -236,6 +236,7 @@ wss.on("connection", client => {
   let usageAccountingFailed = false;
   let totalCostMicroUsd = 0;
   let responseCount = 0;
+  let usageQueue = Promise.resolve();
   let lastEventId = null;
   let durationTimer = null;
   let pingTimer = null;
@@ -243,6 +244,17 @@ wss.on("connection", client => {
   const fail = message => {
     send(client, { type: "monitor_error", message });
     try { client.close(1011, "monitor setup failed"); } catch (_) {}
+  };
+
+  const enqueueUsage = task => {
+    usageQueue = usageQueue.then(async () => {
+      if (!finalizing) await task();
+    }).catch(error => {
+      usageAccountingFailed = true;
+      console.error("Genie Realtime usage queue failed:", error.message);
+      send(client, { type: "monitor_error", message: "Live usage accounting could not be confirmed. The session will be stopped for safety." });
+      void finalize("usage_accounting_failed", true);
+    });
   };
 
   const finalize = async (reason, callHangup = true) => {
@@ -315,7 +327,7 @@ wss.on("connection", client => {
             if (!updated) throw new Error("The Realtime session was not in the expected state.");
             authenticated = true;
             send(client, { type: "authenticated", max_seconds: payload.max_seconds });
-            durationTimer = setTimeout(() => finalize("duration_limit", true), payload.max_seconds * 1000);
+            durationTimer = setTimeout(() => usageQueue.then(() => finalize("duration_limit", true)), payload.max_seconds * 1000);
             pingTimer = setInterval(() => {
               try { if (client.readyState === WebSocket.OPEN) client.ping(); } catch (_) {}
             }, 25000);
@@ -326,9 +338,9 @@ wss.on("connection", client => {
           return;
         }
         if (event.type === "response.done" && event.response?.usage) {
-          responseCount++;
-          lastEventId = event.event_id || event.response.id || lastEventId;
-          try {
+          enqueueUsage(async () => {
+            responseCount++;
+            lastEventId = event.event_id || event.response.id || lastEventId;
             const added = await recordProviderUsage(session, event.response.id || event.event_id, event.response.usage, pricingRows);
             totalCostMicroUsd += added;
             await patchSession(session.id, {
@@ -336,17 +348,11 @@ wss.on("connection", client => {
               cumulative_usage: { responses: responseCount, total_cost_micro_usd: totalCostMicroUsd },
               last_provider_event_id: lastEventId
             }, "attached");
-          } catch (error) {
-            console.error("Could not account for provider Realtime response:", error.message);
-            usageAccountingFailed = true;
-            await patchSession(session.id, { status: "unverified", finalization_status: "unconfirmed", monitor_error: "Provider usage accounting failed." }, "attached").catch(() => {});
-            send(client, { type: "monitor_error", message: "Live usage accounting could not be confirmed. The session will be stopped for safety." });
-            await finalize("usage_accounting_failed", true);
-          }
+          });
         }
         if ((event.type === "input_audio_transcription.completed" || event.type === "conversation.item.input_audio_transcription.completed") && event.usage) {
           const transcriptionId = event.event_id || event.item_id;
-          try {
+          enqueueUsage(async () => {
             const added = await recordProviderUsage(session, transcriptionId, event.usage, pricingRows, "realtime_transcription", "gpt-4o-mini-transcribe");
             totalCostMicroUsd += added;
             await patchSession(session.id, {
@@ -354,10 +360,7 @@ wss.on("connection", client => {
               cumulative_usage: { responses: responseCount, total_cost_micro_usd: totalCostMicroUsd },
               last_provider_event_id: transcriptionId || lastEventId
             }, "attached");
-          } catch (error) {
-            console.error("Could not account for Realtime transcription:", error.message);
-            await finalize("transcription_accounting_failed", true);
-          }
+          });
         }
         if (event.type === "error") send(client, { type: "provider_error", message: event.error?.message || "Realtime provider error." });
       });
@@ -368,7 +371,7 @@ wss.on("connection", client => {
         else finalize("sideband_connection_error", true);
       });
       upstream.on("close", () => {
-        if (!finalizing) finalize("provider_closed", false);
+        if (!finalizing) usageQueue.then(() => finalize("provider_closed", false));
       });
     } catch (error) {
       console.error("Genie monitor authentication failed:", error.message);
@@ -377,10 +380,10 @@ wss.on("connection", client => {
   });
 
   client.on("close", () => {
-    if (!finalizing && payload && sessionClaimed) finalize("client_disconnected", true);
+    if (!finalizing && payload && sessionClaimed) usageQueue.then(() => finalize("client_disconnected", true));
   });
   client.on("error", () => {
-    if (!finalizing && payload && sessionClaimed) finalize("client_socket_error", true);
+    if (!finalizing && payload && sessionClaimed) usageQueue.then(() => finalize("client_socket_error", true));
   });
 });
 
