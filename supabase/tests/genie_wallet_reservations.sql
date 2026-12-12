@@ -30,8 +30,11 @@ begin
   v_grant:=public.genie_grant_wallet_credit(v_user,'included','promotion',1000000,
     now()+interval '30 days','test-live-credit-20261212-003','live test lot');
 
-  v_reserve:=public.genie_reserve_ai_usage(v_user,'test-reserve-20261212-003','text',200000);
+  v_reserve:=public.genie_reserve_ai_usage(v_user,'test-reserve-20261212-003','text',200000,900);
   if coalesce((v_reserve->>'allowed')::boolean,false) is not true then raise exception 'reserve failed: %',v_reserve; end if;
+  if extract(epoch from ((v_reserve->>'expires_at')::timestamptz-now())) not between 880 and 900 then
+    raise exception 'custom reservation TTL was not applied: %',v_reserve;
+  end if;
   v_reservation:=(v_reserve->>'reservation_id')::uuid;
 
   select included_balance_micro_usd into v_balance from public.genie_wallet_accounts where user_id=v_user;
