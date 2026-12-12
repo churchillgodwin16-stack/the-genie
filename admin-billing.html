@@ -41,6 +41,7 @@
   <div id="report" class="hidden">
     <div class="grid" id="metrics"></div>
     <section><h2>Verified collections</h2><div class="table-wrap" id="revenueTable"></div></section>
+    <section><h2>First Look Pass performance</h2><div class="table-wrap" id="passRevenueTable"></div></section>
     <section><h2>AI cost by feature</h2><div class="table-wrap" id="featureTable"></div></section>
     <section><h2>AI cost by model</h2><div class="table-wrap" id="modelTable"></div></section>
     <section><h2>Highest AI cost accounts</h2><div class="table-wrap" id="topUsersTable"></div></section>
@@ -116,14 +117,11 @@
     metric("Active Realtime sessions",String(realtime.active_sessions||0),"Currently issued or attached");
     metric("Unconfirmed Realtime sessions",String(realtime.unconfirmed_closed_sessions||0),"Require billing evidence review");
     metric("Monitor failures",String(realtime.monitor_failed_sessions||0),"Sideband monitor failures");
-    const rev=(r.verified_payment_revenue_by_currency||[]).map(x=>[
-      x.currency,
-      money((x.gross_payments_minor||0)/100,x.currency),
-      money((x.refunds_minor||0)/100,x.currency),
-      money((x.processor_fees_minor||0)/100,x.currency),
-      money((x.taxes_minor||0)/100,x.currency),
-      money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
-    ]);
+    const pass=r.first_look_pass_performance||{};
+    metric("First Look Passes granted",String(pass.granted||0),"In selected reporting period");
+    metric("Pass sessions consumed",String(pass.sessions_used||0),"Of "+String(pass.sessions_allowed||0)+" allowed sessions");
+    metric("First Look Pass AI cost",money((pass.ai_usage_cost_micro_usd||0)/1000000),"Provider-usage cost, not invoice-reconciled");
+    metric("Pass overage absorbed",money((pass.company_absorbed_micro_usd||0)/1000000),"Company-funded usage above pass caps");
     const revenueRows=(r.verified_payment_revenue_by_currency||[]).map(x=>[
       x.currency,
       money((x.gross_payments_minor||0)/100,x.currency),
@@ -135,6 +133,17 @@
       money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
     ]);
     $("revenueTable").replaceChildren(table(["Currency","Gross","Refunds","Chargebacks","Net collected","Fees","Taxes","Net after fees/tax"],revenueRows));
+    const passRevenueRows=(r.first_look_pass_revenue_by_currency||[]).map(x=>[
+      x.currency,
+      money((x.gross_payments_minor||0)/100,x.currency),
+      money((x.refunds_minor||0)/100,x.currency),
+      money((x.chargebacks_minor||0)/100,x.currency),
+      money((x.net_collected_minor||0)/100,x.currency),
+      money((x.processor_fees_minor||0)/100,x.currency),
+      money((x.taxes_minor||0)/100,x.currency),
+      money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
+    ]);
+    $("passRevenueTable").replaceChildren(table(["Currency","Gross","Refunds","Chargebacks","Net collected","Fees","Taxes","Net after fees/tax"],passRevenueRows));
     const costs=(r.ai_cost_by_feature||[]).map(x=>[
       x.feature,
       money(x.actual_cost_usd||0),
