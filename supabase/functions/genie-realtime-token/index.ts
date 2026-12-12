@@ -119,7 +119,10 @@ async function releaseRealtimeWalletReservation(supabaseUrl: string, serviceKey:
 
 async function markRealtimeSlotFailed(supabaseUrl: string, serviceKey: string, sessionRecordId: string, status: "setup_failed" | "monitor_failed", reason: string, reservationId: string | null = null) {
   if (reservationId) {
-    try { await releaseRealtimeWalletReservation(supabaseUrl, serviceKey, reservationId, reason); }
+    const releaseReason = status === "setup_failed" || status === "monitor_failed"
+      ? "setup_failed:" + reason
+      : reason;
+    try { await releaseRealtimeWalletReservation(supabaseUrl, serviceKey, reservationId, releaseReason); }
     catch (error) { console.error("Realtime wallet reservation release failed:", String(error)); }
   }
   const query = new URLSearchParams({ id: "eq." + sessionRecordId });
