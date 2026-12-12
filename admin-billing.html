@@ -128,12 +128,13 @@
       x.currency,
       money((x.gross_payments_minor||0)/100,x.currency),
       money((x.refunds_minor||0)/100,x.currency),
+      money((x.chargebacks_minor||0)/100,x.currency),
       money((x.net_collected_minor||0)/100,x.currency),
       money((x.processor_fees_minor||0)/100,x.currency),
       money((x.taxes_minor||0)/100,x.currency),
       money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
     ]);
-    $("revenueTable").replaceChildren(table(["Currency","Gross","Refunds","Net collected","Fees","Taxes","Net after fees/tax"],revenueRows));
+    $("revenueTable").replaceChildren(table(["Currency","Gross","Refunds","Chargebacks","Net collected","Fees","Taxes","Net after fees/tax"],revenueRows));
     const costs=(r.ai_cost_by_feature||[]).map(x=>[
       x.feature,
       money(x.actual_cost_usd||0),
