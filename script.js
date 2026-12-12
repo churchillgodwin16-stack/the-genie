@@ -775,11 +775,11 @@ function addGenieNotificationPrompt({id,kind,sender,message,conversationId,reque
  const detail=document.createElement("p");detail.textContent=kind==="message"?"Would you like me to read this message aloud, or open the conversation?":"Would you like to review this friend request?";
  const actions=document.createElement("div");actions.className="genie-notification-actions";
  if(kind==="message"){
-  const read=document.createElement("button");read.type="button";read.textContent="Read aloud";read.addEventListener("click",()=>{speakGenieNotification(message||"The message contains an attachment.");read.disabled=true;read.textContent="Reading…";});
-  const open=document.createElement("button");open.type="button";open.textContent="Open chat";open.addEventListener("click",async()=>{try{await openIncomingGenieConversation(conversationId,senderUserIdFromNotice); }catch(error){toast("Could not open this conversation.");}});
+  const read=document.createElement("button");read.type="button";read.textContent="Read aloud";read.addEventListener("click",()=>{speakGenieNotification(message||"The message contains an attachment.");read.disabled=true;read.textContent="Reading…";card.remove();});
+  const open=document.createElement("button");open.type="button";open.textContent="Open chat";open.addEventListener("click",async()=>{try{await openIncomingGenieConversation(conversationId,senderUserIdFromNotice);card.remove();}catch(error){toast("Could not open this conversation.");}});
   actions.append(read,open);
  }else{
-  const review=document.createElement("button");review.type="button";review.textContent="Review request";review.addEventListener("click",()=>{openMessagesView();loadGenieInbox();});
+  const review=document.createElement("button");review.type="button";review.textContent="Review request";review.addEventListener("click",()=>{openMessagesView();document.querySelector('[data-message-tab="requests"]')?.click();loadGenieInbox();card.remove();});
   actions.append(review);
  }
  card.append(heading,detail,actions);host.prepend(card);
@@ -2651,7 +2651,7 @@ async function loadGenieInbox(){
 }
 async function loadNotifications(){
  if(!genieDb)return;
- const host=$("notificationFeed");host.replaceChildren();
+ const host=$("notificationFeed");const activePrompts=Array.from(host.querySelectorAll(".genie-notification-prompt"));host.replaceChildren(...activePrompts);
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  if(!user){host.textContent="Sign in to receive notifications.";return;}
  const {data:reqs}=await genieDb.from("friend_requests").select("id,sender_id,created_at,viewed_at").eq("recipient_id",user.id).eq("status","pending").order("created_at",{ascending:false});
