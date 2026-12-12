@@ -74,3 +74,10 @@ Realtime session slots are reserved atomically in Supabase before the provider c
 ## Transcription usage accounting
 
 The sideband monitor also records provider usage from Realtime input-audio transcription completion events. It supports the provider's duration-based usage object (priced using exact fractional seconds) and token-based usage object. These events are linked to the same session reservation as speech-model usage, so transcription is included in the final settlement rather than relying on browser-reported audio duration. If a transcription-completed event omits usage evidence, the monitor stops the session and releases the hold instead of silently settling an incomplete amount. The transcription model is stored on the private session row and selected by the server. Its live default remains gpt-4o-mini-transcribe; gpt-live-transcribe is available as a future configuration after compatibility and quality testing. Run `npm test` to execute the deterministic pricing tests before deployment.
+
+
+## Billing readiness handshake
+
+Before the Supabase Edge Function reserves a wallet amount or asks OpenAI to create a billable Realtime call, it calls `/health/billing` over HTTPS with a short-lived HMAC-signed health ticket. This verifies that the Cloud Run service is responding and that its `GENIE_REALTIME_MONITOR_SECRET` matches the secret configured in Supabase. The endpoint returns `billing_ready: true` only for a valid ticket. The public `/health` route is only a liveness probe and is not sufficient to authorize billable sessions.
+
+If the signed readiness handshake fails or times out, the Edge Function starts no provider call and creates no wallet reservation. Keep the monitor URL set to the Cloud Run HTTPS service root (no path, query string or fragment).
