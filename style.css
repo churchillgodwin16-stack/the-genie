@@ -2398,3 +2398,27 @@ body.theme-light .space-items .space-item{
 }
 .space-category-card.is-current-category>b{color:#c9e8ff!important}
 .space-category-card.is-current-category .space-art{filter:brightness(1.28) saturate(1.16)!important}
+
+/* CAM ERA Local Updates: a real scroll viewport for predictable one-row auto-rotation. */
+#updatesFeed.updates-feed{
+ max-height:min(68dvh,620px);
+ overflow-y:auto;
+ overflow-x:hidden;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;
+ padding:2px 3px 12px;
+}
+#updatesFeed .updates-card{min-width:0}
+.genie-notification-preference{margin:16px 0;border:1px dotted #dce8f7;border-radius:13px;text-align:left}
+.genie-notification-preference>summary{list-style:none;cursor:pointer;padding:13px 15px;color:#fff;font-size:14px;font-weight:850}
+.genie-notification-preference>summary::-webkit-details-marker{display:none}
+.genie-notification-preference>small{display:block;padding:0 15px 10px;color:var(--muted);font-size:12px;line-height:1.5}
+.genie-notification-preference .phone-visibility-choice{padding:0 15px}
+.genie-notification-preference .copy-id-button{margin:0 15px 12px}
+.genie-notification-preference .auth-status{padding:0 15px 10px}
+.genie-notification-prompt{margin:10px 0;padding:12px;border:1px solid rgba(91,164,255,.5);border-radius:13px;background:rgba(19,49,79,.5);color:#f5f8ff}
+.genie-notification-prompt>strong{display:block;font-size:13px}
+.genie-notification-prompt>p{margin:6px 0 10px;font-size:12px;line-height:1.45;color:#c9d8ea}
+.genie-notification-actions{display:flex;gap:8px;flex-wrap:wrap}
+.genie-notification-actions button{border:1px solid rgba(126,183,255,.45);border-radius:9px;padding:8px 12px;background:rgba(35,104,170,.25);color:#fff;font:inherit;font-size:12px;font-weight:750}
