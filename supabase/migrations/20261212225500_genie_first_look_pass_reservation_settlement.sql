@@ -106,5 +106,5 @@ $function$;
 revoke all on function public.genie_reserve_first_look_pass_usage(uuid,text,text,integer) from public,anon,authenticated;
 grant execute on function public.genie_reserve_first_look_pass_usage(uuid,text,text,integer) to service_role;
 
--- The live settlement and release functions contain explicit pass-entitlement branches.
--- Their definitions are retained in this migration for reproducible deployment.
+-- Pass-aware settlement, release, grant and revocation function replacements are
+-- defined in the immediately following migration 20261212225600_genie_first_look_pass_settlement_branches.sql.
