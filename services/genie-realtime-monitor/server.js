@@ -404,6 +404,28 @@ wss.on("connection", client => {
   });
 });
 
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.warn("Genie Realtime monitor received", signal, "- closing live sessions safely.");
+  server.close();
+  for (const client of wss.clients) {
+    try { client.close(1012, "Realtime monitor restarting"); }
+    catch (_) { try { client.terminate(); } catch (_) {} }
+  }
+  const forceTimer = setTimeout(() => {
+    for (const client of wss.clients) {
+      try { client.terminate(); } catch (_) {}
+    }
+    process.exit(1);
+  }, 8000);
+  forceTimer.unref();
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log("Genie Realtime monitor listening on", PORT);
 });
