@@ -280,3 +280,21 @@ OpenAI references:
 - https://developers.openai.com/api/reference/resources/realtime/server-events
 - https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe
 - https://developers.openai.com/api/docs/pricing
+
+
+## 13. Responses API image and tool metering deployed — 12 December 2026
+
+The deployed `genie-ai` function is now version **22**. Usage is split into separate ledger rows for the main Responses model, image generation, and web search rather than combining multiple services into one feature total.
+
+- **Responses model:** records GPT-6.1 Terra input/output usage at its standard rates, including cached input where reported.
+- **Image generation:** reads the Responses API `tool_usage.image_gen` aggregation. It separately prices image input, text input, cached image/text input and generated image output using the currently configured `gpt-image-2.6-sunburst` standard rates. If usage is absent, the image row is marked unverified rather than inventing a flat cost. If optional cached/output breakdowns are missing, the calculation uses a conservative fallback and records that limitation.
+- **Web search:** records the billable search-call fee separately using `tool_usage.web_search.num_requests` when available, falling back to observed search-call output items. Search-content token cost remains in the main Responses model row.
+
+The three rows share the provider Response ID but have different feature names, so the database unique constraint prevents duplicate ingestion without merging distinct cost categories.
+
+**Verification status:** deployed version 22 is active. The code was checked for separate text/image/web-search ledger entries, the image usage source, model rates, and idempotent provider-response IDs. No OpenAI request was sent; no AI credits were consumed. Actual image costs still require provider usage data from real successful requests and later reconciliation against OpenAI's billing records.
+
+References:
+- https://developers.openai.com/api/reference/python/resources/responses/methods/create
+- https://developers.openai.com/api/docs/guides/image-generation
+- https://developers.openai.com/api/docs/pricing
