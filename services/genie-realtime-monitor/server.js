@@ -104,10 +104,10 @@ async function getSession(payload) {
   return requireSingleSession(result.data);
 }
 
-async function getReservationCap(session) {
-  if (!session.reservation_id) return 0;
+async function getReservationDetails(session) {
+  if (!session.reservation_id) return { cap_micro_usd: 0, pass_entitlement_id: null };
   const q = new URLSearchParams({
-    select: "id,user_id,status,reserved_cost_micro_usd,expires_at",
+    select: "id,user_id,status,reserved_cost_micro_usd,expires_at,first_look_pass_entitlement_id",
     id: "eq." + session.reservation_id,
     user_id: "eq." + session.user_id,
     limit: "1"
@@ -119,7 +119,18 @@ async function getReservationCap(session) {
       || !reservation.expires_at || Date.parse(reservation.expires_at) <= Date.now()) {
     throw new Error("Realtime wallet reservation is not open or has no valid cost ceiling.");
   }
-  return cap;
+  return { cap_micro_usd: cap, pass_entitlement_id: reservation.first_look_pass_entitlement_id || null };
+}
+
+async function getFirstLookPassStatus(session) {
+  const q = new URLSearchParams({
+    select: "id,status",
+    id: "eq." + session.first_look_pass_entitlement_id,
+    user_id: "eq." + session.user_id,
+    limit: "1"
+  });
+  const result = await supabaseRequest("/rest/v1/genie_first_look_pass_entitlements?" + q.toString());
+  return requireSingleSession(result.data).status;
 }
 
 async function recordProviderUsage(session, eventId, usage, pricingRows, feature = session.feature, model = session.model) {
@@ -210,6 +221,7 @@ wss.on("connection", client => {
   let lastEventId = null;
   let durationTimer = null;
   let pingTimer = null;
+  let passStatusTimer = null;
 
   const fail = (message, shouldHangup = true) => {
     hangupOnDisconnect = shouldHangup;
@@ -237,6 +249,7 @@ wss.on("connection", client => {
     closing = true;
     if (durationTimer) clearTimeout(durationTimer);
     if (pingTimer) clearInterval(pingTimer);
+    if (passStatusTimer) clearInterval(passStatusTimer);
     let confirmed = providerClosedConfirmed;
     if (callHangup && payload?.call_id) {
       try { confirmed = (await hangupCall(payload.call_id)) || confirmed; } catch (_) {}
@@ -319,7 +332,9 @@ wss.on("connection", client => {
       if (session.status !== "issued") {
         throw new Error("Realtime session is not in an attachable state.");
       }
-      session.reservation_cap_micro_usd = await getReservationCap(session);
+      const reservationDetails = await getReservationDetails(session);
+      session.reservation_cap_micro_usd = reservationDetails.cap_micro_usd;
+      session.first_look_pass_entitlement_id = reservationDetails.pass_entitlement_id;
       if (session.feature !== payload.feature || session.max_duration_seconds !== payload.max_seconds) {
         throw new Error("Monitor ticket does not match the stored session.");
       }
@@ -354,6 +369,22 @@ wss.on("connection", client => {
             authenticated = true;
             send(client, { type: "authenticated", max_seconds: payload.max_seconds });
             durationTimer = setTimeout(() => usageQueue.then(() => finalize("duration_limit", true)), payload.max_seconds * 1000);
+            if (session.first_look_pass_entitlement_id) {
+              passStatusTimer = setInterval(async () => {
+                if (finalizing) return;
+                try {
+                  const passStatus = await getFirstLookPassStatus(session);
+                  if (passStatus !== "active") {
+                    send(client, { type: "session_limit_reached", reason: "first_look_pass_unavailable" });
+                    void finalize("first_look_pass_unavailable", true);
+                  }
+                } catch (error) {
+                  console.error("First Look Pass status check failed:", error.message);
+                  send(client, { type: "monitor_error", message: "First Look Pass status could not be verified. The live session was stopped for safety." });
+                  void finalize("first_look_pass_status_unverified", true);
+                }
+              }, 15000);
+            }
             pingTimer = setInterval(() => {
               try { if (client.readyState === WebSocket.OPEN) client.ping(); } catch (_) {}
             }, 25000);
