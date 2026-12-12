@@ -25,6 +25,8 @@ begin
   v_first:=public.genie_reserve_ai_usage(v_user,'spend-cap-first-20261212-011','text',100000,600);
   if coalesce((v_first->>'allowed')::boolean,false) is not true then raise exception 'Initial reservation denied: %',v_first; end if;
   v_first_id:=(v_first->>'reservation_id')::uuid;
+  -- Simulate a hold opened before midnight but still active after the daily reset.
+  update public.genie_ai_usage_reservations set created_at=now()-interval '1 day' where id=v_first_id;
 
   v_daily_denied:=public.genie_reserve_ai_usage(v_user,'spend-cap-daily-20261212-011','text',60000,600);
   if coalesce((v_daily_denied->>'allowed')::boolean,true) is not false
