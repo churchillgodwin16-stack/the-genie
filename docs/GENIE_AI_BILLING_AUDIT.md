@@ -716,3 +716,12 @@ The Edge Function records image-generation usage as a separate feature event whe
 ## 46. Image-generation accounting evidence tightened — 12 December 2026
 
 The deployed genie-ai Edge Function is now ACTIVE at version 35 with JWT verification enabled. Image-generation usage is recorded as unverified unless the provider returns the complete image/text input, cached-input and image-output modality breakdowns. The estimator no longer assumes uncached input or falls back to total output tokens when image-specific output tokens are absent. This avoids presenting an incomplete estimate as a customer-billable cost. Wallet enforcement remains OFF; image generation remains available in the normal switch-off experience and excluded from the future billable mode pending a validated cap and funded live usage test.
+
+
+## 48. First Look Pass release semantics and live cost-stop enforcement — 12 December 2026
+
+Hardened pass restoration so the one-time session allowance is restored **only** when the Edge Function confirms a pre-delivery setup failure (`setup_failed:` reason). A provider-sideband finalization failure, a delivered session with unknown usage, or expiry cleanup no longer restores the pass; an active entitlement with a consumed session is marked consumed. The token function now tags its pre-delivery setup/monitor-ticket failures explicitly. This closes a retry path that could otherwise let a customer reuse a pass after a delivered session whose usage could not be confirmed.
+
+The Cloud Run monitor now loads the open reservation's exact cost ceiling before attaching. It tracks provider-reported Realtime response and transcription cost, stops queued usage processing when the ceiling is reached, notifies the frontend, and hangs up the provider call. Settlement charges only up to the reserved amount; any single-event overrun is recorded as company-absorbed rather than charged beyond the customer's agreed hold. The frontend now explains when the live allowance ends a session.
+
+Rollback-only First Look Pass reservation tests now cover idempotent reservation, duration/cost ceiling, confirmed settlement, restoration after a pre-delivery setup failure, and consumption (not restoration) after an unverified finalization following delivery. The test passed. `genie-realtime-token` deployed as version 35 with JWT verification enabled. Cloud Run source changes are committed but the service remains undeployed, so live sideband cost-stop behavior still requires the Cloud Run deployment and a controlled OpenAI test.
