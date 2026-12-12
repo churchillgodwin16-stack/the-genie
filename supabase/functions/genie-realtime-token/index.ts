@@ -329,7 +329,8 @@ Deno.serve(async (req: Request) => {
     const usage = requestBody.usage && typeof requestBody.usage === "object" ? requestBody.usage : {};
     const inputTokens = Math.max(0, Math.min(10000000, Number(usage.input_tokens) || 0));
     const outputTokens = Math.max(0, Math.min(10000000, Number(usage.output_tokens) || 0));
-    const audioSeconds = Math.max(0, Math.min(3600, Math.floor(Number(usage.seconds ?? usage.audio_seconds) || 0)));
+    const rawAudioSeconds = Math.max(0, Math.min(3600, Number(usage.seconds ?? usage.audio_seconds) || 0));
+    const audioSeconds = Math.ceil(rawAudioSeconds);
     const imageFrames = Math.max(0, Math.min(10000, Math.floor(Number(requestBody.image_frames) || 0)));
     const providerEventId = typeof requestBody.provider_event_id === "string" && requestBody.provider_event_id.trim()
       ? requestBody.provider_event_id.trim().slice(0, 200)
@@ -346,8 +347,8 @@ Deno.serve(async (req: Request) => {
     if (feature === "realtime_transcription") {
       model = usageControls[0].realtime_transcription_model === "gpt-live-transcribe" ? "gpt-live-transcribe" : "gpt-4o-mini-transcribe";
       const transcriptionPricing = realtimePrice(pricingRows, model, "audio");
-      if (usage.type === "duration" && audioSeconds > 0 && transcriptionPricing?.per_minute_usd != null) {
-        estimatedCost = (audioSeconds / 60) * Number(transcriptionPricing.per_minute_usd);
+      if (usage.type === "duration" && rawAudioSeconds > 0 && transcriptionPricing?.per_minute_usd != null) {
+        estimatedCost = (rawAudioSeconds / 60) * Number(transcriptionPricing.per_minute_usd);
         pricingVersion = transcriptionPricing.pricing_version || "unverified";
       } else if ((usage.type === "tokens" || inputTokens + outputTokens > 0) && transcriptionPricing) {
         estimatedCost = (inputTokens * Number(transcriptionPricing.input_usd_per_million)
