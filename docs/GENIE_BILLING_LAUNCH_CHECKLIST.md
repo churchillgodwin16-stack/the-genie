@@ -55,3 +55,6 @@ Do not enable wallet enforcement, activate plans, sell passes or accept customer
 
 
 - **Per-user spend caps:** daily and subscription-period hard cost caps are required on every plan before activation. They are currently unconfigured on inactive templates; choose values only after provider usage and margin analysis.
+
+
+- **Active First Look refund protection:** the monitor checks pass status before attachment and every 15 seconds during a pass-backed live session. A verified refund/chargeback, expiry or status-check failure ends the call. Confirm this in the controlled live sideband test before launch.
