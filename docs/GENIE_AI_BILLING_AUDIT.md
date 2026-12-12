@@ -379,3 +379,18 @@ The database functions use a fixed empty search path, explicitly qualified table
 The SQL migration and repeatable test script are now tracked in the working branch. No actual customer AI request has been charged or blocked. The functions are ready for integration, but the app's AI request path has not yet been switched to enforce wallet reservations. This remains deliberately off until safe reservation ceilings and commercial plan allowances are configured.
 
 **Remaining integration work:** calculate conservative per-feature pre-request reservation ceilings, connect the Edge Functions to reserve before calling OpenAI, settle only after provider usage arrives, and release on provider failure. Realtime still needs server-side sideband metering before any customer voice wallet can be settled from authoritative usage.
+
+
+## 18. Billing control switch and stale-reservation cleanup — 12 December 2026
+
+A private singleton control table, `public.genie_billing_controls`, now stores the global wallet-enforcement switch and reservation-configuration version. The switch is initialized to **false** and is restricted to service-role access. No customer-facing read or write policy was added.
+
+A service-role-only function, `genie_cleanup_expired_ai_reservations`, now releases expired open reservations in bounded batches. It uses row-level `FOR UPDATE SKIP LOCKED` so concurrent cleanup workers do not process the same reservation, delegates release to the existing idempotent release function, restores credits only to lots that remain valid, and returns the reservation's company-budget hold. Successfully cleaned reservations are marked `expired`.
+
+Verification on the active Supabase project confirmed:
+- The enforcement switch is `false`.
+- The cleanup RPC is callable and returned `cleaned: 0` because there were no expired reservations.
+- The security advisor still reports the existing intentional RLS-without-policy notices on private billing tables; no public access was introduced.
+
+This migration is tracked on the `genie-billing-foundation` branch. The wallet remains disconnected from live AI requests. A scheduler or authenticated backend invocation must call the cleanup function regularly before wallet enforcement is enabled; expiry timestamps alone do not automatically restore reserved balances.
+
