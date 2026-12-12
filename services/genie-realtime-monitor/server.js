@@ -239,6 +239,7 @@ wss.on("connection", client => {
   let closing = false;
   let sessionClaimed = false;
   let usageAccountingFailed = false;
+  let providerClosedConfirmed = false;
   let totalCostMicroUsd = 0;
   let responseCount = 0;
   let usageEvidenceCount = 0;
@@ -268,9 +269,9 @@ wss.on("connection", client => {
     closing = true;
     if (durationTimer) clearTimeout(durationTimer);
     if (pingTimer) clearInterval(pingTimer);
-    let confirmed = false;
+    let confirmed = providerClosedConfirmed;
     if (callHangup && sessionClaimed && payload?.call_id) {
-      try { confirmed = await hangupCall(payload.call_id); } catch (_) {}
+      try { confirmed = (await hangupCall(payload.call_id)) || confirmed; } catch (_) {}
     }
     if (confirmed) await new Promise(resolve => setTimeout(resolve, 2000));
     let drainedQueue;
@@ -385,6 +386,12 @@ wss.on("connection", client => {
             console.error("Could not attach Genie Realtime session:", error.message);
             await finalize("database_attach_failed", true);
           }
+          return;
+        }
+        if (event.type === "session.closed") {
+          providerClosedConfirmed = true;
+          lastEventId = event.event_id || lastEventId;
+          void finalize("provider_session_closed", false);
           return;
         }
         if (event.type === "response.done" && !event.response?.usage) {
