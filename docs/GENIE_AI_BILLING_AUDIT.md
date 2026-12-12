@@ -573,3 +573,8 @@ The protected financial summary now returns AI costs by both feature and model. 
 ## 33. Model-level cost reporting — 12 December 2026
 
 The protected financial summary now returns AI costs by both feature and model. The private admin page displays both breakdowns, making it easier to distinguish the cost of the Realtime model from its separate transcription model and future image/search providers. This supports the upcoming gpt-4o-mini-transcribe to gpt-live-transcribe migration decision and p50/p90/p99 cost analysis. The summary still keeps USD AI cost separate from revenue grouped in NGN or other currencies.
+
+
+## 34. Top-cost account reporting — 12 December 2026
+
+The financial summary and private admin page now include the 20 highest AI-cost accounts in the selected period, showing account ID, actual provider cost, estimated/unverified cost and event count. This gives the owner a way to spot unusually expensive accounts and investigate abuse without exposing customer records to normal users. The rollback-only financial summary test now verifies the top-cost account result and still passes.
