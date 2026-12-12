@@ -623,3 +623,14 @@ Added docs/GENIE_BILLING_LAUNCH_CHECKLIST.md to distinguish implemented foundati
 ## 42. Chargeback-aware revenue reporting — 12 December 2026
 
 The owner financial summary now reports refunds and chargebacks separately, subtracting both from gross verified collections before calculating net collected. Processor fees (including recorded chargeback fees) and taxes are then deducted for a preliminary net-after-fees/tax figure, still grouped by currency and not presented as company profit. The admin page displays chargebacks as a separate column. The rollback-only financial summary test now verifies gross, refunds, chargebacks, net collected and net after fees/tax.
+
+
+## 39. Realtime wallet reservation failure-path hardening — 12 December 2026
+
+The authenticated Realtime token function now passes the wallet reservation ID into every post-reservation setup-failure path, including failures returned while creating the OpenAI client-secret session. Those failures release the hold immediately rather than waiting for the expiry cleanup job. Deployed as `genie-realtime-token` version 24 with JWT verification enabled. The deployed source was compared with the working-branch source and matched exactly.
+
+Rollback-only integration tests were rerun successfully for wallet reserve/settle/release, reservation expiry cleanup, Realtime wallet settlement, and First Look Pass payment grant/revocation. The scheduled cleanup job `genie-expired-reservation-cleanup` is active every minute; the five most recent executions were successful.
+
+Live billing remains safely inactive: `wallet_enforcement_enabled=false`; the Realtime reservation ceiling is NULL; the company free-user AI budget cap is USD 0; all Free/Standard/Plus plan templates are inactive; no First Look Pass entitlements exist. No customer balances, subscriptions, or payments were changed by these tests.
+
+The First Look Pass currently has verified-payment and one-per-account entitlement controls, but its entitlement is not yet connected to a dedicated Realtime wallet-credit reservation path. It must not be sold until that integration and its rollback/refund behavior are tested. The Cloud Run sideband monitor is still source-code-only and has not been deployed; the Realtime wallet gate will reject activation without it and a positive, approved session ceiling.
