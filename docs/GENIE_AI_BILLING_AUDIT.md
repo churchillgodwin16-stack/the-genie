@@ -622,4 +622,4 @@ Added docs/GENIE_BILLING_LAUNCH_CHECKLIST.md to distinguish implemented foundati
 
 ## 42. Chargeback-aware revenue reporting — 12 December 2026
 
-The owner financial summary now reports refunds and chargebacks separately, subtracting both from gross verified collections before calculating net collected. Processor fees and taxes are then deducted for a preliminary net-after-fees/tax figure, still grouped by currency and not presented as company profit. The admin page displays chargebacks as a separate column. The rollback-only financial summary test now verifies gross, refunds, chargebacks, net collected and net after fees/tax.
+The owner financial summary now reports refunds and chargebacks separately, subtracting both from gross verified collections before calculating net collected. Processor fees (including recorded chargeback fees) and taxes are then deducted for a preliminary net-after-fees/tax figure, still grouped by currency and not presented as company profit. The admin page displays chargebacks as a separate column. The rollback-only financial summary test now verifies gross, refunds, chargebacks, net collected and net after fees/tax.
