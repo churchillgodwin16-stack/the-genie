@@ -753,6 +753,14 @@ if(genieNotificationVoiceToggle){
   try{localStorage.setItem("genie-notification-voice",genieNotificationVoiceToggle.checked?"on":"off");}catch(error){}
   const status=$("genieNotificationPreferenceStatus");
   if(status)status.textContent=genieNotificationVoiceToggle.checked?"Genie voice alerts are on.":"Notifications will remain visible but silent.";
+  (async()=>{
+   try{
+    if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
+    const registration=camEraPushRegistration||await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    if(subscription)await camEraPushRequest({action:"preference",endpoint:subscription.endpoint,ai_voice_enabled:genieNotificationVoiceToggle.checked});
+   }catch(error){console.warn("Could not sync Genie notification voice preference:",error);}
+  })();
  });
 }
 let camEraPushRegistration=null;
@@ -798,7 +806,7 @@ if(enablePhoneNotifications)enablePhoneNotifications.addEventListener("click",as
   if(!subscription){
    subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:camEraBase64UrlBytes(config.publicKey)});
   }
-  await camEraPushRequest({action:"subscribe",subscription:subscription.toJSON(),device_label:/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone Home Screen":"CAM ERA browser"});
+  await camEraPushRequest({action:"subscribe",subscription:subscription.toJSON(),device_label:/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone Home Screen":"CAM ERA browser",ai_voice_enabled:isGenieNotificationVoiceEnabled()});
   const test=await camEraPushRequest({action:"test"});
   if(status)status.textContent=test.delivered>0?"Phone notifications are connected. A test alert has been sent to this device.":test.attempted===0?"This device is registered, but the push service did not find an active subscription. Try enabling it again.":"The device is registered, but the test alert could not be delivered. Please try again.";
   button.textContent="Phone notifications enabled";
@@ -855,9 +863,6 @@ async function handleIncomingGenieMessage(messageRow){
  if(!messageRow?.id||messageRow.sender_id===genieUser?.id)return;
  const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",messageRow.sender_id).maybeSingle();
  const sender=person?.username||person?.genie_id||"a CAM ERA member";
- if("Notification" in window&&Notification.permission==="granted"&&document.hidden){
-  try{const notice=new Notification("CAM ERA · New message",{body:"You have a message from @"+sender+". Open CAM ERA to respond.",tag:"cam-era-message-"+messageRow.id});notice.onclick=()=>{window.focus();openMessagesView();};}catch(error){}
- }
  if(isGenieNotificationVoiceEnabled()){
   if(!document.hidden)speakGenieNotification("You have a new message from "+sender+". Would you like me to read it?");
   addGenieNotificationPrompt({id:"message-"+messageRow.id,kind:"message",sender,message:messageRow.body,conversationId:messageRow.conversation_id,senderUserIdFromNotice:messageRow.sender_id});
@@ -867,9 +872,6 @@ async function handleIncomingGenieFriendRequest(requestRow){
  if(!requestRow?.id||requestRow.recipient_id!==genieUser?.id||requestRow.status!=="pending")return;
  const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",requestRow.sender_id).maybeSingle();
  const sender=person?.username||person?.genie_id||"a CAM ERA member";
- if("Notification" in window&&Notification.permission==="granted"&&document.hidden){
-  try{const notice=new Notification("CAM ERA · Friend request",{body:"You have a friend request from @"+sender+".",tag:"cam-era-request-"+requestRow.id});notice.onclick=()=>{window.focus();openMessagesView();};}catch(error){}
- }
  if(isGenieNotificationVoiceEnabled()){
   if(!document.hidden)speakGenieNotification("You have a friend request from "+sender+". Would you like to review it?");
   addGenieNotificationPrompt({id:"request-"+requestRow.id,kind:"request",sender,requestId:requestRow.id});
@@ -1771,6 +1773,8 @@ if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("messag
  if(event.data?.type==="CAM_ERA_OPEN_MESSAGES"){
   openMessagesView();
   if(event.data.kind==="friend_request")document.querySelector('[data-message-tab="requests"]')?.click();
+ }else if(event.data?.type==="CAM_ERA_PUSH_RECEIVED"){
+  queueNotificationRefresh();
  }
 });
 $("messagesButton").addEventListener("click",openMessagesView);
