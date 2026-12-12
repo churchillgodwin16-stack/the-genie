@@ -92,3 +92,8 @@ Use measured p50, p90 and p99 feature costs from real usage. Set the allowance u
 - Build a protected admin view of revenue, provider costs, customer allowance consumption, free-user spend, margin and anomalies.
 - Obtain business/payment-provider account verification and keys from the owner only when the technical integration is ready.
 - Review Nigerian tax, consumer disclosure and data-protection obligations with qualified advisers before launch.
+
+
+## 8. Transcription cost and migration risk
+
+OpenAI's current guide recommends gpt-live-transcribe for live microphone/call transcription. The existing gpt-4o-mini-transcribe model is scheduled to shut down on 26 February 2027. Current listed rates are $0.003/minute for the old model and $0.017/minute for gpt-live-transcribe. This roughly 5.7x increase must be included in any camera/voice trial price. Genie has the replacement price in its private catalogue, but the live model switch is intentionally pending a funded compatibility and quality test. A free camera/voice trial should not be priced using the old transcription rate as though it will remain available.
