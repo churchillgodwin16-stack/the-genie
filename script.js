@@ -2107,10 +2107,15 @@ async function selectUpdatesArea(location){
 async function loadUpdatesAreaLabel(requestedArea=""){
  const label=$("updatesAreaLabel"),feed=$("updatesFeed");if(!label||!feed)return;
  if(!genieDb){label.textContent="Choose an area";feed.textContent="Sign in to see local updates.";return;}
- const {data:{user}}=await genieDb.auth.getUser();
+ let user=null;
+ try{const authResult=await Promise.race([genieDb.auth.getUser(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("Sign-in check timed out")),10000))]);user=authResult.data?.user||null;if(authResult.error)throw authResult.error;}
+ catch(error){console.error("Local Update sign-in check:",error);feed.textContent="Could not verify your sign-in. Please close Local Update and try again.";return;}
  if(!user){label.textContent="Choose an area";feed.textContent="Sign in and complete your profile location to see local updates.";return;}
- await loadLocationCatalog();
- const {data:profile,error}=await genieDb.from("profile_directory").select("country_name,state_region_name,local_government_name,town_name,area_name").eq("user_id",user.id).maybeSingle();
+ /* Do not wait for remote country/location catalogues before loading the local feed. Those optional services can be slow or unavailable; the saved profile already contains the selected area. */
+ let profileResult;
+ try{profileResult=await Promise.race([genieDb.from("profile_directory").select("country_name,state_region_name,local_government_name,town_name,area_name").eq("user_id",user.id).maybeSingle(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("Profile location request timed out")),10000))]);}
+ catch(error){console.error("Local Update profile location:",error);feed.textContent="Your area details are taking too long to load. Please try again.";return;}
+ const {data:profile,error}=profileResult;
  if(error){feed.textContent="Could not load your area. Please try again.";return;}
  homeUpdatesTown=profile?.town_name||profile?.area_name||"";homeUpdatesLocalGovernment=profile?.local_government_name||"";homeUpdatesStateRegion=profile?.state_region_name||"";homeUpdatesCountry=profile?.country_name||"";homeUpdatesArea=profile?.area_name||profile?.town_name||"";
  const saved=JSON.parse(localStorage.getItem("genieCurrentUpdatesArea")||"null");
