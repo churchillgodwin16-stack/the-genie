@@ -105,9 +105,9 @@
     const budget=r.free_user_budget_usd||{};
     metric("Usage-based AI cost",money(ai.actual||0),"Calculated from provider-reported usage; invoice reconciliation pending");
     metric("Estimated provider cost",money(ai.estimated_from_provider_usage||0),"Provider usage evidence with incomplete cost details");
-    metric("Active subscriptions",String(r.active_subscriptions||0));
+    metric("Active subscriptions",String(r.active_subscriptions||0),"Current active/trialing plans");
     metric("Paid orders",String(r.paid_payment_orders||0),"Pending: "+(r.pending_payment_orders||0));
-    metric("Open reservations",String(r.open_wallet_reservations||0),money(r.open_wallet_reservations_usd||0)+" held");
+    metric("Open reservations",String(r.open_wallet_reservations||0),money(r.open_wallet_reservations_usd||0)+" currently held");
     metric("Wallet balances",money(r.wallet_customer_balances_usd||0),"Outstanding customer credits");
     metric("Company overage absorbed",money(r.company_absorbed_overage_usd||0));
     metric("Free-user AI budget",money(budget.spent||0), "Cap: "+money(budget.cap||0)+" · "+(budget.period||"current month"));
