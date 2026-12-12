@@ -80,7 +80,7 @@ async function supabaseRequest(path, options = {}) {
 
 async function getSession(payload) {
   const q = new URLSearchParams({
-    select: "id,user_id,provider_call_id,provider_session_id,feature,model,status,max_duration_seconds,monitor_nonce,reservation_id",
+    select: "id,user_id,provider_call_id,provider_session_id,feature,model,transcription_model,status,max_duration_seconds,monitor_nonce,reservation_id",
     user_id: "eq." + payload.user_id,
     provider_call_id: "eq." + payload.call_id,
     status: "eq.issued",
@@ -160,19 +160,29 @@ async function recordProviderUsage(session, eventId, usage, pricingRows, feature
   let cost;
   let inputTokens = 0;
   let outputTokens = 0;
+  let audioSecondsForRow = 0;
   let pricingVersion = "unverified";
   if (feature === "realtime_transcription") {
-    const p = findPrice(pricingRows, "gpt-4o-mini-transcribe", "audio");
-    if (!p) throw new Error("Transcription pricing is missing.");
-    const audioSeconds = Math.max(0, Math.floor(Number(usage.seconds ?? usage.audio_seconds) || 0));
-    if (audioSeconds > 0 && p.per_minute_usd != null) {
-      cost = (audioSeconds / 60) * Number(p.per_minute_usd);
-    } else {
+    const transcriptionModel = model || session.transcription_model || "gpt-4o-mini-transcribe";
+    const p = findPrice(pricingRows, transcriptionModel, "audio");
+    if (!p) throw new Error("Transcription pricing is missing for " + transcriptionModel + ".");
+    const durationSeconds = Number(usage.seconds ?? usage.audio_seconds);
+    if (usage.type === "duration" && Number.isFinite(durationSeconds) && durationSeconds >= 0 && p.per_minute_usd != null) {
+      cost = (durationSeconds / 60) * Number(p.per_minute_usd);
+      audioSecondsForRow = Math.ceil(durationSeconds);
+    } else if (usage.type === "tokens" || Number.isFinite(Number(usage.input_tokens)) || Number.isFinite(Number(usage.output_tokens))) {
+      const inRate = numeric(p.input_usd_per_million);
+      const outRate = numeric(p.output_usd_per_million);
       const inTokens = Math.max(0, Number(usage.input_tokens) || 0);
       const outTokens = Math.max(0, Number(usage.output_tokens) || 0);
-      cost = (inTokens * Number(p.input_usd_per_million) + outTokens * Number(p.output_usd_per_million)) / 1000000;
+      if ((inTokens > 0 && inRate === null) || (outTokens > 0 && outRate === null)) {
+        throw new Error("Transcription token pricing is incomplete for " + transcriptionModel + ".");
+      }
+      cost = (inTokens * (inRate || 0) + outTokens * (outRate || 0)) / 1000000;
       inputTokens = inTokens;
       outputTokens = outTokens;
+    } else {
+      throw new Error("Transcription usage evidence has an unsupported shape.");
     }
     pricingVersion = p.pricing_version || "unverified";
   } else {
@@ -190,7 +200,7 @@ async function recordProviderUsage(session, eventId, usage, pricingRows, feature
     model,
     input_tokens: inputTokens,
     output_tokens: outputTokens,
-    audio_seconds: Math.max(0, Math.floor(Number(usage.seconds ?? usage.audio_seconds) || 0)),
+    audio_seconds: feature === "realtime_transcription" ? audioSecondsForRow : 0,
     image_frames: 0,
     estimated_cost_usd: cost,
     raw_usage: { ...usage, _genie_metering: { source: "provider_sideband", billing_status: "confirmed", pricing_version: pricingVersion } },
@@ -417,7 +427,7 @@ wss.on("connection", client => {
         if ((event.type === "input_audio_transcription.completed" || event.type === "conversation.item.input_audio_transcription.completed") && event.usage) {
           const transcriptionId = event.event_id || event.item_id;
           enqueueUsage(async () => {
-            const added = await recordProviderUsage(session, transcriptionId, event.usage, pricingRows, "realtime_transcription", "gpt-4o-mini-transcribe");
+            const added = await recordProviderUsage(session, transcriptionId, event.usage, pricingRows, "realtime_transcription", session.transcription_model || "gpt-4o-mini-transcribe");
             usageEvidenceCount++;
             totalCostMicroUsd += added;
             await patchSession(session.id, {
