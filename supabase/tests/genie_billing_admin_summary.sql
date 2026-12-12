@@ -27,7 +27,7 @@ begin
   values
     (v_order,v_user,'test-provider','evt-admin-pay-20261212','payment_succeeded','succeeded',10000,300,100,9600,'NGN',true,now()),
     (v_order,v_user,'test-provider','evt-admin-refund-20261212','refund_succeeded','succeeded',2000,0,0,2000,'NGN',true,now()),
-    (v_order,v_user,'test-provider','evt-admin-chargeback-20261212','chargeback_debited','succeeded',500,0,0,500,'NGN',true,now());
+    (v_order,v_user,'test-provider','evt-admin-chargeback-20261212','chargeback_debited','succeeded',500,50,0,450,'NGN',true,now());
 
   insert into public.genie_ai_usage_events(user_id,feature,model,input_tokens,output_tokens,audio_seconds,image_frames,
     estimated_cost_usd,raw_usage,provider_event_id,accounting_source,billing_status,pricing_version,provider_request_id,actual_cost_micro_usd)
@@ -55,7 +55,7 @@ begin
   if (v_summary->'verified_payment_revenue_by_currency'->0->>'net_collected_minor')::bigint <> 7500 then
     raise exception 'Net collected calculation mismatch: %',v_summary;
   end if;
-  if (v_summary->'verified_payment_revenue_by_currency'->0->>'net_after_fees_and_tax_minor')::bigint <> 7100 then
+  if (v_summary->'verified_payment_revenue_by_currency'->0->>'net_after_fees_and_tax_minor')::bigint <> 7050 then
     raise exception 'Net after fees and tax calculation mismatch: %',v_summary;
   end if;
   if (v_summary->'ai_cost_usd'->>'actual')::numeric <> 0.5 then
