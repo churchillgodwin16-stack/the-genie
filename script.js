@@ -799,8 +799,8 @@ if(enablePhoneNotifications)enablePhoneNotifications.addEventListener("click",as
   if(!camEraPushRegistration)camEraPushRegistration=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
   const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
   if(permission!=="granted")throw new Error(permission==="denied"?"Notifications are blocked in iPhone Settings or Safari website settings.":"Notification permission was not granted.");
-  const config=await camEraPushRequest({action:"config"});
-  if(!config.publicKey)throw new Error("CAM ERA could not prepare its secure push key.");
+  const config=camEraPushPublicKey?{publicKey:camEraPushPublicKey}:await prepareCamEraPushConfig();
+  if(!config?.publicKey)throw new Error("CAM ERA could not prepare its secure push key.");
   const registration=await navigator.serviceWorker.ready;
   let subscription=await registration.pushManager.getSubscription();
   if(!subscription){
@@ -1736,6 +1736,18 @@ const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY,{
  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce",storage:window.localStorage}
 });
+let camEraPushPublicKey=null,camEraPushConfigLoading=null;
+async function prepareCamEraPushConfig(){
+ if(!genieDb)return null;
+ if(camEraPushPublicKey)return {publicKey:camEraPushPublicKey};
+ if(camEraPushConfigLoading)return await camEraPushConfigLoading;
+ camEraPushConfigLoading=(async()=>{const config=await camEraPushRequest({action:"config"});camEraPushPublicKey=config.publicKey||null;return config;})();
+ try{return await camEraPushConfigLoading;}finally{camEraPushConfigLoading=null;}
+}
+if(genieDb){
+ genieDb.auth.onAuthStateChange((event,session)=>{if(session?.access_token)prepareCamEraPushConfig().catch(error=>console.warn("CAM ERA push setup preparation:",error));});
+ prepareCamEraPushConfig().catch(()=>{});
+}
 let genieUser=null,genieProfile=null,setupUsernameWasEdited=false,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
 function usernameBase(value){return String(value||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9_]+/g,"").replace(/^_+|_+$/g,"").slice(0,20);}
 async function suggestAvailableUsername(value,excludeUserId=null){const base=usernameBase(value)||"member";for(let n=0;n<30;n++){const candidate=(base+(n?String(n+1):"")).slice(0,24);if(candidate.length<3)continue;let q=genieDb.from("profiles").select("user_id").ilike("username",candidate).limit(1);if(excludeUserId)q=q.neq("user_id",excludeUserId);const {data,error}=await q;if(error)throw error;if(!data?.length)return candidate;}return base.slice(0,18)+String(Date.now()).slice(-5);}
