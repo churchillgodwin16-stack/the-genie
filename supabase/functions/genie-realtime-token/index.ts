@@ -186,6 +186,23 @@ Deno.serve(async (req: Request) => {
     if (registerBillingEnabled && (!sessionRow.reservation_id || !monitorWebSocketUrl || monitorSecret.length < 32)) {
       return json({ error: "This older live session has no approved wallet reservation and cannot continue while billing controls are active." }, 503);
     }
+    if (registerBillingEnabled) {
+      try {
+        const healthUrl = new URL(monitorUrl);
+        healthUrl.protocol = healthUrl.protocol === "wss:" ? "https:" : healthUrl.protocol === "ws:" ? "http:" : healthUrl.protocol;
+        healthUrl.pathname = "/health";
+        healthUrl.search = "";
+        healthUrl.hash = "";
+        const healthResponse = await fetch(healthUrl.toString(), { signal: AbortSignal.timeout(3000) });
+        const healthData = await healthResponse.json().catch(() => null);
+        if (!healthResponse.ok || healthData?.ok !== true || healthData?.service !== "genie-realtime-monitor") {
+          return json({ error: "The secure Realtime monitor is unavailable. This session cannot continue." }, 503);
+        }
+      } catch (error) {
+        console.error("Realtime register-call monitor health check failed:", String(error));
+        return json({ error: "The secure Realtime monitor is unavailable. This session cannot continue." }, 503);
+      }
+    }
     const updateQuery = new URLSearchParams({
       id: "eq." + sessionRow.id,
       user_id: "eq." + authUser.id,
