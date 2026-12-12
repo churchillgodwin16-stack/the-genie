@@ -664,3 +664,8 @@ All 11 rollback-only SQL tests passed after this change, including the new `geni
 Hardened the daily and subscription-period spend calculations so **all open reservations continue counting against the current cap even if they were created before midnight or before a billing-period boundary**. Settled usage remains assigned to the day and billing period in which the request was created. This closes a rollover gap where a long-running reservation could otherwise disappear from the next day's committed-spend calculation.
 
 The spend-cap test now moves an open reservation into the previous day and confirms that it still blocks additional requests. After settlement, it confirms the next request is charged against actual settled usage for the new day while the monthly period still includes the prior settled cost. The test passed and rolled back.
+
+
+## 43. Final text/realtime function deployment verification — 12 December 2026
+
+After the spend-cap response-message adjustment, `genie-ai` is deployed as version 34 and `genie-realtime-token` as version 30. Both require JWT verification, and each deployed `index.ts` was compared byte-for-byte with its matching working-branch source. The wallet switch remains OFF; this deployment changes only the guarded billing path and customer-facing denial responses.
