@@ -755,3 +755,8 @@ Added indexes for the First Look Pass usage ledger's entitlement, user, payment-
 ## 52. Owner report includes plan caps and billing-control state — 12 December 2026
 
 Extended the service-role-only financial summary with every plan version's price, included allowance, active status, daily hard spend cap and monthly/billing-period hard spend cap, plus the current wallet-enforcement switch, configuration version, Realtime reservation ceiling, reservation TTL and maximum live-session duration. This lets the owner see unconfigured safety limits before activating any plan. The rollback-only admin-summary test now asserts these fields are present and correctly report the current OFF/NULL state; it passed.
+
+
+## 53. Database-level activation guardrails — 13 December 2026
+
+Added database triggers that prevent an active plan from being saved without a non-negative price and included allowance, positive daily and monthly hard AI cost caps, and a current effective date. A second trigger prevents the global wallet switch from changing from OFF to ON unless at least one valid free plan exists, every active plan has its mandatory caps, and exactly one current complete GPT-6.1 Terra text-pricing row is available. These checks are enforced in PostgreSQL, not just in the admin UI or Edge Function. A rollback-only test verified that activation is rejected before prerequisites are configured and succeeds inside the test transaction only after all prerequisites are supplied. The transaction rolls back, so production remains unchanged and the wallet switch remains OFF.
