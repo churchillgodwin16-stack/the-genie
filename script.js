@@ -1197,7 +1197,7 @@ async function executeGenieAppAction(action){
   rows.forEach(person=>{
    const row=document.createElement("button");row.type="button";row.className="artisan-nearby-result";
    const name=document.createElement("strong");name.textContent=person.business_name||person.display_name||("@"+(person.username||person.genie_id||"CAM ERA member"));
-   const detail=document.createElement("span");detail.textContent=person.service_category||person.service_description||person.genie_id||"CAM ERA member";
+   const detail=document.createElement("span");detail.textContent=person.service_category||person.service_description||(person.username?"@"+person.username:"CAM ERA member");
    const place=document.createElement("small");place.textContent=[person.area_name,person.town_name,person.local_government_name].filter(Boolean).join(", ")||"Open member profile";
    row.append(name,detail,place);row.addEventListener("click",()=>openVisitorProfile(person.user_id));card.append(row);
   });
@@ -2346,13 +2346,14 @@ $("setupUsername").addEventListener("input",()=>{setupUsernameWasEdited=true;con
 $("setupUsername").addEventListener("blur",async()=>{const field=$("setupUsername"),hint=$("setupUsernameHint"),v=field.value.trim();if(!validUsername(v)){hint.textContent="Use 3–24 letters, numbers or underscores.";return;}try{const {data:{user}}=await genieDb.auth.getUser();let q=genieDb.from("profiles").select("user_id").ilike("username",v).limit(1);if(user)q=q.neq("user_id",user.id);const {data,error}=await q;if(error)throw error;hint.textContent=data?.length?"That username is already taken. Try another.":"✓ This username is available. People can use it to find you.";hint.style.color=data?.length?"#e39a4d":"#39b980";}catch(e){hint.textContent="Could not check username availability. Try again.";}});
 $("saveUsername").addEventListener("click",async()=>{
  const status=$("usernameStatus"),button=$("saveUsername");
- const displayName=$("setupDisplayName").value.trim(),businessName=$("setupBusinessName").value.trim(),username=$("setupUsername").value.trim();
+ const displayName=$("setupDisplayName").value.trim(),businessName=$("setupBusinessName").value.trim();let username=$("setupUsername").value.trim();
  const selectedCategory=$("setupServiceCategory").value,serviceCategory=selectedCategory==="Other"?$("setupServiceOther").value.trim():selectedCategory;
  const country=$("setupCountry").value.trim(),stateRegion=$("setupStateOther").hidden?$("setupStateRegion").value.trim():$("setupStateOther").value.trim();
  const localGovernment=$("setupLocalGovernmentOther").hidden?$("setupLocalGovernment").value.trim():$("setupLocalGovernmentOther").value.trim();
  const town=$("setupTownOther").hidden?$("setupTownName").value.trim():$("setupTownOther").value.trim();
  const area=$("setupAreaName").value.trim(),phone=$("setupPhone").value.trim(),phonePublic=$("setupPhonePublic").checked;
  if(!displayName){status.textContent="Please enter your name or public name.";return;}
+ if(!username){try{username=await suggestAvailableUsername(businessName||displayName);$("setupUsername").value=username;}catch(error){status.textContent="Could not suggest a username. Please enter one manually.";return;}}
  if(!validUsername(username)){status.textContent="Please choose a username with 3–24 letters, numbers or underscores.";return;}
  if(!serviceCategory){status.textContent="Choose what work or business you do. Select Other if it is not listed.";return;}
  if(!country||!stateRegion||!localGovernment||!town||!area){status.textContent="Please complete Country, State / Region, Local Government / County / District, Town / City and Area / Neighbourhood.";return;}
