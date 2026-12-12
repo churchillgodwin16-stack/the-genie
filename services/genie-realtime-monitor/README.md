@@ -69,3 +69,8 @@ The monitor is intentionally not considered active until the browser receives an
 ## Current server-side safeguards
 
 Realtime session slots are reserved atomically in Supabase before the provider call is created. The per-account development limit is six starts per rolling 24 hours. The database cleanup job marks unused slots and stale unmonitored calls for review. The sideband service enforces the stored session-duration ceiling and the browser-disconnect hangup path. When wallet enforcement is enabled, Supabase reserves the configured per-session ceiling before creating the provider call and stores the reservation ID on the private session record. The reservation TTL is 15 minutes for a session capped at up to 10 minutes. The per-session cost ceiling is currently NULL and the global wallet switch is OFF. Supabase will fail closed if the switch is enabled without a deployed monitor, valid monitor secret and positive per-session ceiling.
+
+
+## Transcription usage accounting
+
+The sideband monitor also records provider usage from Realtime input-audio transcription completion events. It supports the provider's duration-based usage object (priced using exact fractional seconds) and token-based usage object. These events are linked to the same session reservation as speech-model usage, so transcription is included in the final settlement rather than relying on browser-reported audio duration. The transcription model is stored on the private session row and selected by the server. Its live default remains gpt-4o-mini-transcribe; gpt-live-transcribe is available as a future configuration after compatibility and quality testing. Run `npm test` to execute the deterministic pricing tests before deployment.
