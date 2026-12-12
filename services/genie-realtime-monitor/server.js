@@ -298,7 +298,10 @@ wss.on("connection", client => {
               const release = await supabaseRequest("/rest/v1/rpc/genie_release_ai_reservation", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ p_reservation_id: session.reservation_id, p_reason: "realtime_finalization_unconfirmed:" + reason })
+                body: JSON.stringify({
+                  p_reservation_id: session.reservation_id,
+                  p_reason: (!authenticated ? "setup_failed:monitor_attach_failed:" : "realtime_finalization_unconfirmed:") + reason
+                })
               });
               if (release.data?.released !== true) {
                 console.error("Realtime wallet reservation release was not confirmed:", release.data?.reason || "unknown");
