@@ -31,11 +31,11 @@ begin
 
   if exists (
     select 1 from public.genie_ai_model_pricing
-    where coalesce(input_usd_per_million,-1)<0
-       or coalesce(cached_input_usd_per_million,-1)<0
-       or coalesce(output_usd_per_million,-1)<0
-       or coalesce(per_call_usd,-1)<0
-       or coalesce(per_minute_usd,-1)<0
+    where (input_usd_per_million is not null and input_usd_per_million<0)
+       or (cached_input_usd_per_million is not null and cached_input_usd_per_million<0)
+       or (output_usd_per_million is not null and output_usd_per_million<0)
+       or (per_call_usd is not null and per_call_usd<0)
+       or (per_minute_usd is not null and per_minute_usd<0)
   ) then
     raise exception 'Pricing catalogue contains a negative price.';
   end if;
