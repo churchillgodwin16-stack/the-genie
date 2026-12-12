@@ -830,8 +830,8 @@ if(disablePhoneNotifications)disablePhoneNotifications.addEventListener("click",
  }catch(error){if(status)status.textContent=String(error?.message||error);}
  finally{disablePhoneNotifications.disabled=false;}
 });
-function speakGenieNotification(message){
- if(!isGenieNotificationVoiceEnabled()||!window.speechSynthesis||!message)return;
+function speakGenieNotification(message,force=false){
+ if((!force&&!isGenieNotificationVoiceEnabled())||!window.speechSynthesis||!message)return;
  try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(message);utterance.rate=0.96;utterance.pitch=1;window.speechSynthesis.speak(utterance);}catch(error){console.warn("Notification speech unavailable:",error);}
 }
 function addGenieNotificationPrompt({id,kind,sender,message,conversationId,requestId,senderUserIdFromNotice}){
@@ -841,7 +841,7 @@ function addGenieNotificationPrompt({id,kind,sender,message,conversationId,reque
  const detail=document.createElement("p");detail.textContent=kind==="message"?"Would you like me to read this message aloud, or open the conversation?":"Would you like to review this friend request?";
  const actions=document.createElement("div");actions.className="genie-notification-actions";
  if(kind==="message"){
-  const read=document.createElement("button");read.type="button";read.textContent="Read aloud";read.addEventListener("click",()=>{speakGenieNotification(message||"The message contains an attachment.");read.disabled=true;read.textContent="Reading…";card.remove();});
+  const read=document.createElement("button");read.type="button";read.textContent="Read aloud";read.addEventListener("click",()=>{speakGenieNotification(message||"The message contains an attachment.",true);read.disabled=true;read.textContent="Reading…";card.remove();});
   const open=document.createElement("button");open.type="button";open.textContent="Open chat";open.addEventListener("click",async()=>{try{await openIncomingGenieConversation(conversationId,senderUserIdFromNotice);card.remove();}catch(error){toast("Could not open this conversation.");}});
   actions.append(read,open);
  }else{
@@ -1773,6 +1773,7 @@ async function handleCamEraPushOpen(data){
  queueNotificationRefresh();
  const kind=data?.kind||"message";
  const senderName=String(data?.senderName||"a CAM ERA member").replace(/^@/,"");
+ try{const {data:{user}}=await genieDb.auth.getUser();genieUser=user||genieUser;}catch(error){}
  if(kind==="friend_request"){
   openMessagesView();
   document.querySelector('[data-message-tab="requests"]')?.click();
@@ -1780,7 +1781,6 @@ async function handleCamEraPushOpen(data){
   return;
  }
  try{
-  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||genieUser;
   if(data?.conversationId&&data?.senderId&&genieUser){
    const {data:person}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("user_id",data.senderId).maybeSingle();
    if(person)await openDirectChat(data.conversationId,person);else openMessagesView();
