@@ -1,0 +1,180 @@
+# Genie AI cost-control and billing audit
+
+**Audit date:** 12 December 2026  
+**Repository:** `churchillgodwin16-stack/the-genie`  
+**Supabase project:** `THE GENIE` (`cmfvslnpgzkkzwqhaagy`)  
+**Scope:** AI provider costs, metering, camera sampling, Realtime voice, customer allowances and company spend protection. Logo, domain and general hosting-price research are deliberately deferred.
+
+## Executive finding
+
+Genie already has useful cost-control foundations, but it is **not yet safe to launch paid or free customer AI allowances**. The backend records some usage, but there is no subscription/wallet/entitlement system, image-generation costs are not currently estimated, Realtime session usage reporting is not authoritative enough to settle customer balances, and the 10-minute voice limit is enforced in the browser rather than by a trusted server-side control.
+
+Do not weaken Genie's core intelligence to solve this. First measure and control when paid requests happen, then meter each customer's actual usage and cap the company's exposure.
+
+## 1. Live implementation verified
+
+### Supabase Edge Functions
+
+- `genie-ai`: active version 20.
+- `genie-realtime-token`: active version 13.
+- `genie-push`: active version 4.
+
+### Ordinary AI requests
+
+The deployed `genie-ai` function calls the OpenAI Responses API using **`gpt-6.1-terra`**, low reasoning effort, and a maximum of 1,200 output tokens. It accepts between 1 and 20 messages and truncates individual string messages to 12,000 characters.
+
+The function records usage in `public.genie_ai_usage_events` after a successful response. Its current standard text-cost calculation uses $1 per million uncached input tokens, $0.05 per million cached input tokens, and $5 per million output tokens. These match the current published standard rates for GPT-6.1 Terra.
+
+**Gap:** all customers currently use the same model in this function. There is no plan-aware model selection, wallet check, allowance reservation or per-user spend limit before the OpenAI request.
+
+### Live voice and live camera
+
+The deployed `genie-realtime-token` function creates Realtime client secrets for **`gpt-realtime-2.1-mini`**. The current standard rates are:
+
+- Audio input: $10 per million tokens.
+- Audio output: $20 per million tokens.
+- Text input: $0.60 per million tokens.
+- Text output: $2.40 per million tokens.
+- Image input: $0.80 per million tokens.
+- Cached input has separate lower rates: audio $0.30, text $0.06, image $0.08 per million tokens.
+
+The deployed usage calculation applies the uncached rates but does not subtract cached-token details. It therefore can overstate Realtime input cost for cache hits. The server receives usage data from the browser's Realtime `response.done` event. This is useful telemetry, but a client can fabricate a direct `log_usage` request; it must not be treated as tamper-proof evidence for charging a customer's wallet.
+
+The current function counts up to six Realtime session starts per user in a rolling 24-hour period. The browser also sets a 10-minute timer and stops the session when that timer fires.
+
+**Critical protection gap:** the 10-minute timer is client-side. OpenAI documents that a Realtime client secret's expiry only prevents creating new sessions after expiry; an already established session may continue. Realtime sessions can last up to 60 minutes. A modified client may therefore outlive the intended 10-minute browser timer. Also, the same client secret can be used to create multiple sessions until it expires. The six-start check counts issued credentials, not necessarily every actual Realtime session.
+
+### Camera sampling
+
+The current frontend camera implementation is already substantially more economical than periodic sampling:
+
+- Sends one initial frame when live camera sharing starts.
+- Sends another frame when Realtime reports `input_audio_buffer.speech_started`.
+- Enforces at least 2.5 seconds between captures.
+- Resizes the transmitted image to a maximum width of 448 pixels.
+- Encodes JPEG at quality 0.42 and requests low image detail.
+- Retains at most the latest two camera-frame conversation items, deleting older ones.
+
+There is no active 6.5-second recurring capture interval in the current implementation. Preserve this user-triggered/speech-triggered behaviour unless measured tests prove a different approach is needed.
+
+### Other paid tools
+
+The ordinary AI function can invoke web search and image generation.
+
+- Web search currently adds $0.01 per search call to the estimated cost, matching the published $10 per 1,000-call tool charge. Search-content tokens are additionally billed at the model's token rates.
+- Image generation currently sets `estimated_cost_usd` to null. This means generated-image requests are not fully represented in the usage-cost ledger. Responses API image-generation usage must be measured from returned usage and priced using the image model's modality-specific rates; do not substitute a guessed flat price.
+
+## 2. Current database findings
+
+The public table `genie_ai_usage_events` exists with:
+
+- user_id, feature, model
+- input_tokens, output_tokens
+- audio_seconds, image_frames
+- estimated_cost_usd
+- raw_usage and created_at
+
+RLS is enabled. There are no public/authenticated policies, and only the service role has insert access. Keep customer-facing access restricted; provide any admin reporting through a protected server-side function.
+
+At audit time, the table contains only one Realtime voice session-start event and no actual token or cost usage. The project therefore has no usable measured per-user cost baseline yet.
+
+The current public schema has no subscription, entitlement, wallet, allowance, credit-purchase, or billing-ledger tables. These must be designed and added.
+
+## 3. Immediate risks to resolve before public billing
+
+1. **No pre-request entitlement check:** `genie-ai` can call OpenAI without checking a customer's plan or remaining balance.
+2. **No customer wallet:** no included monthly allowance, top-up balance, expiry, or deduction ledger exists.
+3. **Image-generation undercount:** current usage logging leaves image-generation cost null.
+4. **Realtime cached-token accounting:** cached modality tokens are charged at uncached rates in the current estimate.
+5. **Client-reported Realtime usage:** a browser-supplied usage payload can be fabricated; do not use it alone for irreversible wallet settlement.
+6. **Voice session enforcement:** the browser's 10-minute timer is bypassable; the temporary token's 10-minute expiry does not terminate an already established session.
+7. **No company-wide free-user budget:** free usage is not yet capped by a shared company allowance.
+8. **No admin cost dashboard:** no consolidated view exists for revenue, actual provider costs, per-user costs, free-user expenditure or contribution margin.
+9. **No live measurement baseline:** the usage table currently has no completed cost-bearing AI event.
+
+## 4. Recommended build order
+
+### Phase A — reliable usage accounting
+
+- Add a versioned pricing catalogue on the server, with effective dates and modality-specific rates.
+- Record every successful Responses API call using the provider's returned usage.
+- Add separate image-generation and web-search line items, including search-content tokens.
+- For Realtime, record every `response.done` usage event and modality breakdown, including cached modality tokens. Preserve raw provider usage for reconciliation.
+- Track session start/end, elapsed time, image-frame count, and usage events separately. Do not treat elapsed microphone time as the same thing as billable audio tokens.
+- Mark estimated client telemetry separately from provider-confirmed or reconciled costs.
+- Reconcile aggregate application costs against OpenAI's organisation/project costs reporting.
+
+### Phase B — customer entitlement and wallet
+
+Design server-controlled tables for:
+
+- Plans and plan versions.
+- Customer subscriptions and renewal periods.
+- Included monthly AI allowance.
+- Purchased top-up balance and its expiry rules.
+- Wallet transactions (grant, reserve, settle, release, adjustment, expiry).
+- Per-request usage events and idempotency keys.
+- Company-wide free-user budget and daily/monthly caps.
+
+All wallet deductions and reservations must happen server-side. Never trust a balance, model choice, cost, plan, or usage amount supplied by the browser. Use atomic database operations to prevent simultaneous requests spending the same balance twice. Do not expose the service-role key or privileged wallet operations to the frontend.
+
+### Phase C — plan-aware AI routing
+
+- Free: local application features first, economical model for limited simple tasks, and only a small number of premium demonstrations (initial proposal: one premium request per monthly period, subject to measured costs).
+- Standard: strong everyday AI and a defined monthly allowance for camera and voice.
+- Plus: larger allowance for advanced camera, voice and reasoning.
+- Route simple requests to cheaper models only after quality checks; preserve premium intelligence for tasks where it materially matters.
+- Make the customer allowance understandable without exposing raw token accounting.
+
+### Phase D — hard spending protection
+
+- Check and reserve allowance before each paid operation.
+- Enforce daily and monthly per-user caps.
+- Enforce session duration and Realtime session counts through controls that cannot be bypassed by editing browser JavaScript.
+- Set a company-wide free-user spend pool and stop premium free usage when it is exhausted.
+- Add provider spend alerts, internal alerts, and a company emergency stop.
+- Reconcile provider costs and flag missing usage events or unexplained differences.
+
+### Phase E — admin and investor reporting
+
+Create a protected admin dashboard showing:
+
+- Paid subscribers by plan.
+- Free and paid usage.
+- Subscription revenue and top-up revenue.
+- Actual/reconciled OpenAI cost by model and feature.
+- AI cost per user and per active subscriber.
+- Free-user acquisition cost.
+- Supabase/infrastructure cost (later, separate from this AI audit).
+- Contribution margin, outstanding wallet liabilities, refunds and expired credits.
+- Projections at 100, 1,000 and 10,000 paying users using measured distributions, not assumed equal usage.
+
+## 5. Commercial rules to validate
+
+Proposed tiers are provisional, not yet approved for launch:
+
+- Free: ₦0, with limited lightweight requests and a small premium demonstration allowance.
+- Standard: ₦4,500/month, with a capped included AI allowance.
+- Plus: ₦9,000/month, with a larger capped allowance.
+- Additional usage: optional top-up purchase, with clearly disclosed expiry and balance rules.
+
+The included allowance should renew on the customer's subscription renewal date. The company must never promise unlimited use of metered AI. Subscription and top-up balances should be separate so customers can understand what expires and when.
+
+The earlier sample margin model is not yet investor-grade. Replace all assumed costs, exchange rates, payment fees and tax reserves with verified provider, payment-gateway, FX and tax figures before publishing a financial forecast.
+
+## 6. Official references checked
+
+- GPT-6.1 Terra model and standard pricing: https://developers.openai.com/api/docs/models/gpt-6.1-terra
+- OpenAI API pricing: https://developers.openai.com/api/docs/pricing
+- GPT-Realtime-2.1 mini model and modality pricing: https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini
+- Realtime usage, caching and cost optimisation: https://developers.openai.com/api/docs/guides/voice-latency-cost
+- Realtime conversation lifecycle and 60-minute maximum: https://developers.openai.com/api/docs/guides/realtime-conversations
+- Realtime client-secret expiry semantics: https://developers.openai.com/api/reference/typescript/resources/realtime/subresources/client_secrets/methods/create
+- Responses API image generation costs: https://developers.openai.com/api/docs/guides/image-generation
+- Web search tool pricing: https://developers.openai.com/api/docs/pricing
+- OpenAI prepaid billing: https://help.openai.com/en/articles/8264644-setting-up-prepaid-api-billing
+- OpenAI spend limits: https://developers.openai.com/api/docs/guides/spend-limits
+
+## Explicitly deferred
+
+Logo design/price, domain renewal and general hosting-cost comparison are not part of this phase. Revisit them after AI accounting, wallet controls and the real usage baseline are established.
