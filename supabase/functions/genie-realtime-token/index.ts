@@ -529,6 +529,11 @@ Deno.serve(async (req: Request) => {
       providerCallId = callUrl.pathname.split("/").filter(Boolean).pop() || "";
     } catch (_) {}
     if (!/^rtc_[A-Za-z0-9_-]{8,200}$/.test(providerCallId) || !answerSdp.startsWith("v=0")) {
+      if (/^rtc_[A-Za-z0-9_-]{8,200}$/.test(providerCallId)) {
+        await fetch("https://api.openai.com/v1/realtime/calls/" + encodeURIComponent(providerCallId) + "/hangup", {
+          method: "POST", headers: { "Authorization": "Bearer " + openAiKey }
+        }).catch(() => null);
+      }
       await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider response lacked a valid call ID or SDP answer.", realtimeWalletReservationId);
       console.error("Realtime call response lacked a valid call ID or SDP answer.");
       return json({ error: "The live service returned an incomplete connection response." }, 502);
