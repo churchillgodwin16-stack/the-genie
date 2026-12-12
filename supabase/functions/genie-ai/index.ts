@@ -344,12 +344,22 @@ Deno.serve(async (req: Request) => {
     }
     if (!reservation?.allowed || typeof reservation.reservation_id !== "string") {
       const reason = reservation?.reason;
-      const message = reason === "insufficient_ai_balance" || reason === "free_company_budget_exhausted"
-        ? "Your included Genie AI allowance is not available for this request right now."
-        : reason === "company_emergency_stop"
-          ? "Genie AI is temporarily paused. Please try again later."
-          : "Your AI usage allowance could not be confirmed.";
-      return json({ error: message }, 402);
+      if (reason === "insufficient_ai_balance") {
+        return json({ error: "Your Genie AI balance is too low for this request. Top up your allowance or choose a plan." }, 402);
+      }
+      if (reason === "user_daily_ai_cap_reached") {
+        return json({ error: "You have reached your current daily Genie AI usage limit. Please try again after the daily reset." }, 429);
+      }
+      if (reason === "user_monthly_ai_cap_reached") {
+        return json({ error: "You have reached your current monthly Genie AI usage limit. Top up or wait for your allowance to renew." }, 429);
+      }
+      if (reason === "free_company_budget_exhausted") {
+        return json({ error: "The free AI allowance is temporarily used up. Please try again later or choose a paid plan when available." }, 429);
+      }
+      if (reason === "company_emergency_stop") {
+        return json({ error: "Genie AI is temporarily paused for a safety check. Please try again later." }, 503);
+      }
+      return json({ error: "Your AI usage controls are not ready. No AI request was sent; please try again later." }, 503);
     }
     reservationId = reservation.reservation_id;
   }
