@@ -685,3 +685,10 @@ A paid First Look Pass is no longer only a payment entitlement record. It now ha
 On confirmed completion, provider usage cost is recorded against the pass reservation and the entitlement becomes consumed; any cost above the reserved ceiling is absorbed by the company. If setup fails before a session is delivered, release restores the pass session count when it is still valid. A verified full refund or chargeback revokes the entitlement, and the pass cannot be reserved again. The pass does not create a wallet account or wallet credit. The Realtime Edge Function supports an explicit use_first_look_pass request flag; the customer UI/payment checkout is not enabled yet.
 
 Rollback-only tests passed for verified-payment grant, session reservation and duration/cost ceilings, idempotent retry, provider-cost settlement, session restoration on provider setup failure, and refund revocation. The global wallet switch remains OFF, Realtime reservation ceiling remains NULL, and no real pass or payment was issued.
+
+
+## 45. Cloud Run image completeness and monitor security CI — 12 December 2026
+
+A deployment review found that the Cloud Run Dockerfile copied `server.js` but omitted its runtime modules. The image now copies `server.js`, `pricing.js` and `health.js`; a `.dockerignore` keeps local dependencies, tests and Git metadata out of the build context. The monitor package pins `ws` to version 8.18.3.
+
+Signed health-ticket verification was extracted into a small testable module. Node's built-in test runner now verifies valid signatures, mismatched secrets, expiry, excessive ticket lifetime and malformed payload rejection. GitHub Actions passed all steps: dependency install, JavaScript syntax, monitor security tests, and a full Docker image build. This validates that the Cloud Run image is complete and buildable, but it has not yet been deployed to a Google Cloud project.
