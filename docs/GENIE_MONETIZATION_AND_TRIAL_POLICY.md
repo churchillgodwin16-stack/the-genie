@@ -118,3 +118,6 @@ The private admin report now breaks AI costs down by both feature and model. Thi
 
 
 The owner report also highlights the 20 highest AI-cost accounts in the selected period. This supports per-account cost control and anomaly review before the company increases free access or raises plan allowances.
+
+
+The First Look Pass has a private entitlement record that permits one grant per account, plus a database guard against multiple live checkout orders. The entitlement stores the eventual session limit, duration and maximum cost ceiling. It is not granted until a verified payment is received and its limits are calibrated from actual provider usage.
