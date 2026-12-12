@@ -240,6 +240,7 @@ wss.on("connection", client => {
   let usageAccountingFailed = false;
   let totalCostMicroUsd = 0;
   let responseCount = 0;
+  let usageEvidenceCount = 0;
   let usageQueue = Promise.resolve();
   let lastEventId = null;
   let durationTimer = null;
@@ -279,13 +280,13 @@ wss.on("connection", client => {
     finalizing = true;
     if (session) {
       try {
-        const fullyConfirmed = confirmed && !usageAccountingFailed;
+        const fullyConfirmed = confirmed && !usageAccountingFailed && usageEvidenceCount > 0;
         await patchSession(session.id, {
           status: fullyConfirmed || (reason === "provider_closed" && !usageAccountingFailed) ? "closed" : "unverified",
           finalization_status: fullyConfirmed ? "confirmed" : "unconfirmed",
           closed_at: new Date().toISOString(),
           total_cost_micro_usd: totalCostMicroUsd,
-          final_usage: { reason, responses: responseCount, total_cost_micro_usd: totalCostMicroUsd, finalization_confirmed: confirmed },
+          final_usage: { reason, responses: responseCount, usage_events: usageEvidenceCount, total_cost_micro_usd: totalCostMicroUsd, finalization_confirmed: fullyConfirmed },
           last_provider_event_id: lastEventId
         });
       } catch (error) {
@@ -360,6 +361,7 @@ wss.on("connection", client => {
             responseCount++;
             lastEventId = event.event_id || event.response.id || lastEventId;
             const added = await recordProviderUsage(session, event.response.id || event.event_id, event.response.usage, pricingRows);
+            usageEvidenceCount++;
             totalCostMicroUsd += added;
             await patchSession(session.id, {
               total_cost_micro_usd: totalCostMicroUsd,
@@ -372,6 +374,7 @@ wss.on("connection", client => {
           const transcriptionId = event.event_id || event.item_id;
           enqueueUsage(async () => {
             const added = await recordProviderUsage(session, transcriptionId, event.usage, pricingRows, "realtime_transcription", "gpt-4o-mini-transcribe");
+            usageEvidenceCount++;
             totalCostMicroUsd += added;
             await patchSession(session.id, {
               total_cost_micro_usd: totalCostMicroUsd,
