@@ -64,3 +64,8 @@ A live OpenAI call is required to test sideband attachment and provider event sh
 ## Safety note
 
 The monitor is intentionally not considered active until the browser receives an authenticated acknowledgement from this service. The ticket is short-lived and one-use; the service checks the owner, call ID, and nonce against the private Supabase session row before attaching to the Realtime sideband. The browser connection is kept open for the session; if it drops, the service requests the OpenAI WebRTC call hangup. The OpenAI Realtime hangup endpoint supports both SIP and WebRTC calls.
+
+
+## Current server-side safeguards
+
+Realtime session slots are reserved atomically in Supabase before the provider call is created. The per-account development limit is six starts per rolling 24 hours. The database cleanup job marks unused slots and stale unmonitored calls for review. The sideband service itself enforces the stored 600-second ceiling and the browser disconnect hangup path; the customer wallet remains disabled until this service is deployed and validated.
