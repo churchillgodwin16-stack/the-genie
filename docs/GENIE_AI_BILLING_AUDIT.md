@@ -473,3 +473,14 @@ A repeatable read-only SQL test now exists at supabase/tests/genie_pricing_catal
 A separate working proposal now exists at docs/GENIE_MONETIZATION_AND_TRIAL_POLICY.md. It recommends keeping ordinary non-AI app functions and local camera preview available at no AI cost, while offering a one-time paid Genie First Look Pass for a short guided live camera/voice test once server-side usage enforcement exists. This avoids unlimited free cloud inference while still letting hesitant customers try the real experience. The pass duration and naira price are deliberately unset pending measured usage and sideband enforcement. Standard and Plus remain allowance-based, not unlimited. Paystack and Flutterwave are documented as candidates only; no provider is connected or selected.
 
 No plan, free-user budget, trial, top-up, payment or subscription has been activated.
+
+
+## 23. Reservation pricing snapshot and usage-to-ledger linkage — 12 December 2026
+
+The latest genie-ai deployment is ACTIVE at version 29. It now retains the exact date-effective text pricing row loaded before reservation and uses that same snapshot for both the pre-request maximum hold and post-response settlement. A catalogue change during a provider request therefore cannot cause the reservation and settlement to silently use different rate versions.
+
+The provider usage event is written after the settlement attempt and linked to the originating reservation using reservation_id. The event also records provider_request_id and actual_cost_micro_usd when provider token usage and the pricing snapshot are both valid. This gives the later admin reconciliation a direct path from provider response to wallet reservation and ledger settlement.
+
+If usage is missing, the reservation is released and the event remains unverified. If the pricing snapshot is invalid, the hold is released rather than calculating a fabricated cost. If settlement RPC fails, the reservation remains held for bounded expiry cleanup and the error is logged.
+
+No live provider request was run; these paths have passed deployment compilation only. Runtime accounting still needs a funded, controlled test before activation.
