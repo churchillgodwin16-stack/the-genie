@@ -48,7 +48,7 @@ After deployment, save the service URL as the Supabase Edge Function secret `GEN
 6. Provider `response.done` usage and transcription usage are logged as provider-sideband evidence using the versioned pricing catalogue.
 7. If the browser disconnects or the 10-minute server ceiling is reached, the service calls OpenAI's Realtime hangup endpoint and records finalization status.
 
-The service does not charge customer wallets yet. Realtime billing remains blocked by the global wallet switch until a separate reservation/settlement policy is approved and tested.
+The service now supports the private wallet reservation lifecycle. When a Realtime session row contains a wallet reservation ID, the monitor links provider usage events to that reservation and settles it only after provider session.closed or a confirmed hangup plus recorded usage evidence. If finalization or usage evidence is incomplete, it releases the reservation; if settlement fails, the reservation remains held until the scheduled expiry cleanup releases it. When the global wallet switch is OFF, the monitor only records provider usage and does not charge a customer wallet.
 
 ## Local validation
 
@@ -63,9 +63,9 @@ A live OpenAI call is required to test sideband attachment and provider event sh
 
 ## Safety note
 
-The monitor is intentionally not considered active until the browser receives an authenticated acknowledgement from this service. The ticket is short-lived and one-use; the service checks the owner, call ID, and nonce against the private Supabase session row before attaching to the Realtime sideband. The browser connection is kept open for the session; if it drops, the service requests the OpenAI WebRTC call hangup. The OpenAI Realtime hangup endpoint supports both SIP and WebRTC calls.
+The monitor is intentionally not considered active until the browser receives an authenticated acknowledgement from this service. The ticket is short-lived and one-use; the service checks the owner, call ID, and nonce against the private Supabase session row before attaching to the Realtime sideband. The browser connection is kept open for the session; if it drops, the service requests the OpenAI WebRTC call hangup. The OpenAI Realtime hangup endpoint supports both SIP and WebRTC calls. A provider session.closed event is treated as finalization evidence only after the usage queue is drained.
 
 
 ## Current server-side safeguards
 
-Realtime session slots are reserved atomically in Supabase before the provider call is created. The per-account development limit is six starts per rolling 24 hours. The database cleanup job marks unused slots and stale unmonitored calls for review. The sideband service itself enforces the stored 600-second ceiling and the browser disconnect hangup path; the customer wallet remains disabled until this service is deployed and validated.
+Realtime session slots are reserved atomically in Supabase before the provider call is created. The per-account development limit is six starts per rolling 24 hours. The database cleanup job marks unused slots and stale unmonitored calls for review. The sideband service enforces the stored session-duration ceiling and the browser-disconnect hangup path. When wallet enforcement is enabled, Supabase reserves the configured per-session ceiling before creating the provider call and stores the reservation ID on the private session record. The reservation TTL is 15 minutes for a session capped at up to 10 minutes. The per-session cost ceiling is currently NULL and the global wallet switch is OFF. Supabase will fail closed if the switch is enabled without a deployed monitor, valid monitor secret and positive per-session ceiling.
