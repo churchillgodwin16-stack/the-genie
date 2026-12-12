@@ -96,13 +96,12 @@ async function getSession(payload) {
     select: "id,user_id,provider_call_id,provider_session_id,feature,model,transcription_model,status,max_duration_seconds,monitor_nonce,reservation_id",
     user_id: "eq." + payload.user_id,
     provider_call_id: "eq." + payload.call_id,
-    status: "eq.issued",
     monitor_nonce: "eq." + payload.nonce,
     limit: "1"
   });
   const result = await supabaseRequest("/rest/v1/genie_realtime_sessions?" + q.toString());
-  if (!Array.isArray(result.data)) throw new Error("Pricing catalogue response invalid.");
-  return result.data;
+  if (!Array.isArray(result.data) || result.data.length !== 1) throw new Error("Realtime session record was not found.");
+  return result.data[0];
 }
 
 async function recordProviderUsage(session, eventId, usage, pricingRows, feature = session.feature, model = session.model) {
@@ -182,6 +181,7 @@ wss.on("connection", client => {
   let finalizing = false;
   let closing = false;
   let sessionClaimed = false;
+  let hangupOnDisconnect = true;
   let usageAccountingFailed = false;
   let providerClosedConfirmed = false;
   let totalCostMicroUsd = 0;
@@ -192,8 +192,13 @@ wss.on("connection", client => {
   let durationTimer = null;
   let pingTimer = null;
 
-  const fail = message => {
+  const fail = (message, shouldHangup = true) => {
+    hangupOnDisconnect = shouldHangup;
     send(client, { type: "monitor_error", message });
+    if (shouldHangup && payload?.call_id) {
+      void finalize("monitor_setup_failed", true);
+      return;
+    }
     try { client.close(1011, "monitor setup failed"); } catch (_) {}
   };
 
@@ -214,7 +219,7 @@ wss.on("connection", client => {
     if (durationTimer) clearTimeout(durationTimer);
     if (pingTimer) clearInterval(pingTimer);
     let confirmed = providerClosedConfirmed;
-    if (callHangup && sessionClaimed && payload?.call_id) {
+    if (callHangup && payload?.call_id) {
       try { confirmed = (await hangupCall(payload.call_id)) || confirmed; } catch (_) {}
     }
     if (confirmed) await new Promise(resolve => setTimeout(resolve, 2000));
@@ -289,6 +294,9 @@ wss.on("connection", client => {
       payload = verifyTicket(message.ticket);
       session = await getSession(payload);
       if (finalizing) return;
+      if (session.status !== "issued") {
+        return fail("This live monitor ticket has already been claimed.", false);
+      }
       if (session.feature !== payload.feature || session.max_duration_seconds !== payload.max_seconds) {
         throw new Error("Monitor ticket does not match the stored session.");
       }
@@ -397,10 +405,10 @@ wss.on("connection", client => {
   });
 
   client.on("close", () => {
-    if (!finalizing && payload && sessionClaimed) usageQueue.then(() => finalize("client_disconnected", true));
+    if (!finalizing && payload?.call_id && hangupOnDisconnect) usageQueue.then(() => finalize("client_disconnected", true));
   });
   client.on("error", () => {
-    if (!finalizing && payload && sessionClaimed) usageQueue.then(() => finalize("client_socket_error", true));
+    if (!finalizing && payload?.call_id && hangupOnDisconnect) usageQueue.then(() => finalize("client_socket_error", true));
   });
 });
 
