@@ -171,7 +171,7 @@
         <details class="genie-notification-preference" id="genieNotificationPreference">
           <summary>AI notification voice</summary>
           <label class="phone-visibility-choice" for="genieNotificationVoiceEnabled"><input id="genieNotificationVoiceEnabled" type="checkbox"> Let Genie announce incoming messages and friend requests</label>
-          <small>When on, Genie speaks a short alert and asks whether you want a message read or a request reviewed. When off, notifications remain visible but silent. On iPhone, add CAM ERA to your Home Screen, open it from that icon, then enable phone notifications for lock-screen delivery.</small>
+          <small>When on, Genie speaks a short alert and asks whether you want a message read or a request reviewed. When off, notifications remain visible but silent. Android browsers can enable background push after permission. In an iPhone Safari tab, in-app alerts work while the page is open; Apple requires a Home Screen web app for background or lock-screen push.</small>
           <button type="button" class="copy-id-button" id="enableBrowserNotifications">Enable phone notifications</button>
           <button type="button" class="copy-id-button" id="disableBrowserNotifications">Turn off phone notifications on this device</button>
           <p class="auth-status" id="genieNotificationPreferenceStatus" aria-live="polite"></p>
@@ -239,5 +239,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-32"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-33"></script>
 </body></html>
