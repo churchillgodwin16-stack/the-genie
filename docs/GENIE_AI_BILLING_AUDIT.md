@@ -657,3 +657,10 @@ Added nullable daily and monthly hard-spend cap fields to each versioned billing
 The Edge Functions return distinct customer-facing rate-limit responses for daily/monthly exhaustion, insufficient balance, free company budget exhaustion and emergency/configuration failures. The per-user caps are intentionally NULL on inactive plan templates; no commercial values have been chosen.
 
 All 11 rollback-only SQL tests passed after this change, including the new `genie_user_spend_caps.sql` test. It verifies daily denial, monthly denial, and that subsequent reservations use actual settled cost rather than the larger temporary hold. Test accounts and balances were rolled back. Wallet enforcement remains OFF.
+
+
+## 42. Spend-cap rollover correctness — 12 December 2026
+
+Hardened the daily and subscription-period spend calculations so **all open reservations continue counting against the current cap even if they were created before midnight or before a billing-period boundary**. Settled usage remains assigned to the day and billing period in which the request was created. This closes a rollover gap where a long-running reservation could otherwise disappear from the next day's committed-spend calculation.
+
+The spend-cap test now moves an open reservation into the previous day and confirms that it still blocks additional requests. After settlement, it confirms the next request is charged against actual settled usage for the new day while the monthly period still includes the prior settled cost. The test passed and rolled back.
