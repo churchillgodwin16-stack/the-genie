@@ -42,6 +42,7 @@
     <div class="grid" id="metrics"></div>
     <section><h2>Verified collections</h2><div class="table-wrap" id="revenueTable"></div></section>
     <section><h2>AI cost by feature</h2><div class="table-wrap" id="featureTable"></div></section>
+    <section><h2>AI cost by model</h2><div class="table-wrap" id="modelTable"></div></section>
     <div id="profitNote" class="note"></div>
   </div>
 </main>
@@ -135,6 +136,8 @@
       String(x.events||0)
     ]);
     $("featureTable").replaceChildren(table(["Feature","Actual cost","Estimated cost","Events"],costs));
+    const models=(r.ai_cost_by_model||[]).map(x=>[x.model,money(x.actual_cost_usd||0),money(x.estimated_cost_usd||0),String(x.events||0)]);
+    $("modelTable").replaceChildren(table(["Model","Actual cost","Estimated cost","Events"],models));
     $("profitNote").textContent=r.profit_note||"Net profit is not yet calculated.";
     $("report").classList.remove("hidden");
   }
