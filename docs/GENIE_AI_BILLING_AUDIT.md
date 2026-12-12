@@ -307,3 +307,23 @@ A private, RLS-protected table `public.genie_ai_model_pricing` has been added an
 The table is restricted to server-side service-role access; no anon/authenticated policies or grants were added. This creates an auditable rate-card reference for the usage ledger and future admin reporting. The deployed functions currently carry the matching immutable pricing version in each usage event; moving all calculations to dynamic catalogue reads is a later hardening step so a pricing update cannot silently change the interpretation of historical events.
 
 The migration was applied successfully. It does not alter customer balances, subscriptions, app access or AI request behaviour.
+
+
+## 15. Wallet and subscription database foundation created — 12 December 2026
+
+The database now has inactive templates and protected structures for the customer billing system:
+
+- Versioned Free, Standard and Plus plan templates.
+- Customer subscription records and a one-current-subscription-per-user guard.
+- Wallet accounts with separate included and purchased balances.
+- Credit lots so each subscription allowance and each top-up can have its own expiry date.
+- Integer micro-USD usage reservations and settlement fields.
+- A wallet ledger with unique idempotency keys.
+- A company-wide free-user monthly budget and emergency-stop setting.
+- Links from AI usage events to reservations and provider request IDs, plus a field for actual reconciled cost.
+
+All seven new billing tables have RLS enabled and are restricted to service-role access. The wallet ledger has a database trigger that blocks updates and deletes; corrections must be written as compensating entries rather than rewriting history.
+
+**No commercial plan has been activated.** Free is a zero-price inactive template; Standard and Plus prices and all included allowances remain unset. The company free-user AI budget starts at zero. No user balance was granted, no payment provider was connected, and no existing Genie access or AI request flow was changed. This is database groundwork only: reservation/settlement RPCs and pre-request enforcement are the next implementation stage.
+
+Verification confirmed all seven tables exist with RLS enabled, all three plan templates are inactive, and the ledger immutability trigger is installed.
