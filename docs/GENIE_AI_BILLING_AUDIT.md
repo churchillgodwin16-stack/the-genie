@@ -563,3 +563,8 @@ The private genie_billing_admins table has RLS enabled, no client-facing policie
 A separate responsive admin-billing.html page is now in the working branch. It reuses the app's Supabase sign-in session and calls only the JWT-protected genie-billing-admin endpoint. It displays revenue by currency, refunds, fees/tax, AI cost by feature, unknown usage, subscription/order counts, outstanding wallet reservations, customer wallet balances and company free-user budget. It keeps USD AI cost separate from NGN collections and displays the warning that net profit is not yet calculated.
 
 The page is not linked from the public app navigation. It is safe to publish because the Edge Function enforces the owner/finance allowlist server-side. The allowlist remains empty; the owner must provide the email used for Genie/Supabase sign-in or the Supabase Auth user ID before the report page can display financial data.
+
+
+## 33. Model-level cost reporting — 12 December 2026
+
+The protected financial summary now returns AI costs by both feature and model. The private admin page displays both breakdowns, making it easier to distinguish the cost of the Realtime model from its separate transcription model and future image/search providers. This supports the upcoming gpt-4o-mini-transcribe to gpt-live-transcribe migration decision and p50/p90/p99 cost analysis. The summary still keeps USD AI cost separate from revenue grouped in NGN or other currencies.
