@@ -78,25 +78,22 @@ async function recordUsage(userId: string, feature: string, model: string, usage
     let imageAccounting = "usage_missing";
     const imagePricing = pricingFor(pricingRows, "gpt-image-2.6-sunburst", "image");
     const imageTextPricing = pricingFor(pricingRows, "gpt-image-2.6-sunburst", "text");
-    if (imageGen?.input_tokens_details && Number.isFinite(Number(imageGen.output_tokens))
+    if (imageGen?.input_tokens_details && imageGen?.cached_tokens_details && imageGen?.output_tokens_details
+      && Number.isFinite(Number(imageGen.output_tokens_details.image_tokens))
       && imagePricing && imageTextPricing) {
       const imageInput = Math.max(0, Number(imageGen.input_tokens_details.image_tokens) || 0);
       const textInput = Math.max(0, Number(imageGen.input_tokens_details.text_tokens) || 0);
-      const cachedImage = Math.min(imageInput, Math.max(0, Number(imageGen.cached_tokens_details?.cached_image_tokens) || 0));
-      const cachedText = Math.min(textInput, Math.max(0, Number(imageGen.cached_tokens_details?.cached_text_tokens) || 0));
-      const outputImage = imageGen.output_tokens_details
-        ? Math.max(0, Number(imageGen.output_tokens_details.image_tokens) || 0)
-        : Math.max(0, Number(imageGen.output_tokens) || 0);
+      const cachedImage = Math.min(imageInput, Math.max(0, Number(imageGen.cached_tokens_details.cached_image_tokens) || 0));
+      const cachedText = Math.min(textInput, Math.max(0, Number(imageGen.cached_tokens_details.cached_text_tokens) || 0));
+      const outputImage = Math.max(0, Number(imageGen.output_tokens_details.image_tokens) || 0);
       imageCost = (
-        (imageInput - cachedImage) * (Number(imagePricing.input_usd_per_million) * 1)
-        + cachedImage * (Number(imagePricing.cached_input_usd_per_million) * 1)
-        + (textInput - cachedText) * (Number(imageTextPricing.input_usd_per_million) * 1)
-        + cachedText * (Number(imageTextPricing.cached_input_usd_per_million) * 1)
-        + outputImage * (Number(imagePricing.output_usd_per_million) * 1)
+        (imageInput - cachedImage) * Number(imagePricing.input_usd_per_million)
+        + cachedImage * Number(imagePricing.cached_input_usd_per_million)
+        + (textInput - cachedText) * Number(imageTextPricing.input_usd_per_million)
+        + cachedText * Number(imageTextPricing.cached_input_usd_per_million)
+        + outputImage * Number(imagePricing.output_usd_per_million)
       ) / 1000000;
-      imageAccounting = imageGen.cached_tokens_details && imageGen.output_tokens_details
-        ? "modality_breakdown"
-        : "conservative_uncached_or_output_fallback";
+      imageAccounting = "complete_modality_and_cache_breakdown";
     }
     events.push({
       feature: "image_generation",
