@@ -506,3 +506,14 @@ A Node 22 Cloud Run service scaffold now exists in services/genie-realtime-monit
 **Not deployed:** Cloud Run cannot yet run because its service URL and shared monitor secret have not been configured in Google Cloud/Supabase. Until this is deployed and a funded live test confirms the provider event shapes, the Realtime monitor is not considered active. Wallet enforcement remains OFF, and the existing client-side 10-minute timer is still not authoritative. The global billing switch continues to block new Realtime sessions if billing is enabled before sideband monitoring is configured.
 
 The database feature constraint for genie_ai_usage_events was also corrected to allow the separate realtime_transcription feature, matching the existing transcription accounting code. No live Realtime or OpenAI call was started.
+
+
+## 26. Atomic Realtime session-start limits and combined cleanup — 12 December 2026
+
+The previous Realtime six-starts-per-24-hours check was a read-then-create sequence and could be exceeded by parallel requests. It has been replaced with service-role-only genie_reserve_realtime_session_slot. The database takes a per-user advisory transaction lock, counts recent session records, and creates a slot before any provider call. Parallel tabs/requests for the same user therefore serialize at the database boundary. Provider failures mark the slot setup_failed; the rate limiter excludes those failed setup attempts but counts started, unverified, monitor-failed and completed sessions.
+
+The deployed genie-realtime-token function is ACTIVE at version 20 and uses this RPC for both legacy client-secret sessions and the new server-side SDP call proxy. The current development throttle remains six starts per account per 24 hours and a 600-second session ceiling; these are not the final free-trial or paid-plan allowances.
+
+The scheduled cleanup now calls genie_run_scheduled_billing_cleanup, which runs both wallet-reservation cleanup and stale Realtime slot cleanup. Stale unused slots become setup_failed; stale calls without an attached monitor become monitor_failed; stale client-secret sessions become unverified. The cron wrapper was corrected after its first combined run exposed that the wallet cleanup function returns JSON rather than an integer. The manual wrapper call and the next scheduled run both succeeded; cron.job_run_details records the successful run at 22:27 UTC. The earlier failed run is retained in history as an observed and corrected error.
+
+Rollback-only test supabase/tests/genie_realtime_session_slots.sql passed, including per-user limit denial, failed-slot release, stale-slot classification, and service-role-only function permissions. All synthetic user/session data was rolled back.
