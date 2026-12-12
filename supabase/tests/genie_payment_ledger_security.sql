@@ -56,6 +56,15 @@ begin
   end;
   if not v_blocked then raise exception 'Duplicate payment order idempotency key was accepted.'; end if;
 
+  v_blocked := false;
+  begin
+    insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status)
+    values(v_user,'first_look_pass',100,'NGN','test-first-look-pass-second-order','pending');
+  exception when unique_violation then
+    v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'A second active First Look Pass order was accepted for the same account.'; end if;
+
   select c.relrowsecurity into v_rls from pg_class c join pg_namespace n on n.oid=c.relnamespace
   where n.nspname='public' and c.relname='genie_payment_events';
   if v_rls is distinct from true then raise exception 'Payment event RLS is not enabled.'; end if;
