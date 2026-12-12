@@ -7,23 +7,24 @@
 
 ## Executive finding
 
-Genie already has useful cost-control foundations, but it is **not yet safe to launch paid or free customer AI allowances**. The backend records some usage, but there is no subscription/wallet/entitlement system, image-generation costs are not currently estimated, Realtime session usage reporting is not authoritative enough to settle customer balances, and the 10-minute voice limit is enforced in the browser rather than by a trusted server-side control.
+Genie now has an additive billing foundation: private plan and wallet records, atomic credit reservations and settlement, provider-neutral payment events, First Look Pass entitlements, per-user spend caps, private owner reporting, scheduled expiry cleanup, and a server-side Realtime reservation path. These foundations have rollback-only tests. However, **customer billing remains deliberately disabled and the system is not launch-ready**: the text reservation ceiling is still provisional, Realtime's per-session ceiling is unset, the Cloud Run sideband monitor is not deployed, image-input/image-generation/search cost ceilings need validation, no payment provider is connected, no plan is active, and the owner report allowlist is empty.
 
-Do not weaken Genie's core intelligence to solve this. First measure and control when paid requests happen, then meter each customer's actual usage and cap the company's exposure.
+Do not weaken Genie's core intelligence to solve this. Measure actual provider usage, reserve safely before requests, settle only from trusted provider evidence, cap customer and company exposure, and make payment events independently verifiable before charging anyone.
 
 ## 1. Live implementation verified
 
 ### Supabase Edge Functions
 
-- `genie-ai`: active version 20.
-- `genie-realtime-token`: active version 13.
-- `genie-push`: active version 4.
+- `genie-ai`: active version 35 (JWT verification enabled).
+- `genie-realtime-token`: active version 35 (JWT verification enabled).
+- `genie-billing-admin`: active version 1 (JWT verification enabled).
+- `genie-push`: active version 4 (existing function; not part of billing work).
 
 ### Ordinary AI requests
 
 The deployed `genie-ai` function calls the OpenAI Responses API using **`gpt-6.1-terra`**, low reasoning effort, and a maximum of 1,200 output tokens. It accepts between 1 and 20 messages and truncates individual string messages to 12,000 characters.
 
-The function records usage in `public.genie_ai_usage_events` after a successful response. Its current standard text-cost calculation uses $1 per million uncached input tokens, $0.05 per million cached input tokens, and $5 per million output tokens. These match the current published standard rates for GPT-6.1 Terra.
+The function records provider usage in `public.genie_ai_usage_events` and supports reservation/settlement integration behind the private global wallet switch. The switch is OFF; the current text ceiling is provisional and must not be treated as approved customer pricing. Its current standard text-cost calculation uses $1 per million uncached input tokens, $0.05 per million cached input tokens, and $5 per million output tokens. These match the current published standard rates for GPT-6.1 Terra.
 
 **Gap:** all customers currently use the same model in this function. There is no plan-aware model selection, wallet check, allowance reservation or per-user spend limit before the OpenAI request.
 
