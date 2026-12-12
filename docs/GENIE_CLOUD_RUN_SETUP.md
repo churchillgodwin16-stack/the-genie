@@ -8,10 +8,10 @@ This deployment is intentionally manual. The monitor holds long-lived WebSocket 
 - Proposed Cloud Run region: `us-east1` (near the Supabase project region, us-east-2)
 - Service: `genie-realtime-monitor`
 - Runtime: Node 22
-- Request timeout: 60 minutes
+- Request timeout: 660 seconds (11 minutes; the current maximum session is 10 minutes)
 - Minimum instances: 0
 - Maximum instances: 5
-- Concurrency: 5
+- Concurrency: 1
 - CPU/memory: 1 vCPU / 1 GiB
 - Public Cloud Run ingress is required for the browser WebSocket, but every monitor connection must carry a short-lived HMAC ticket. The billing health endpoint requires a separate signed health ticket.
 
