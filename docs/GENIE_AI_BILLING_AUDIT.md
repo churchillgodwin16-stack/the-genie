@@ -739,3 +739,8 @@ The workflow is manual-only, minimum instances zero, maximum five, concurrency f
 The monitor now loads the reservation's open cost ceiling and First Look Pass entitlement ID before sideband attachment. It stops the call when accumulated provider-reported Realtime response/transcription cost reaches the reserved ceiling, skips any queued usage tasks after that threshold, and sends the frontend a safety-limit event. Settlement remains capped at the reserved amount, with any final-event overrun absorbed by the company.
 
 For pass-backed sessions, the monitor checks entitlement status before attachment and polls every 15 seconds while the session is active. A verified refund/chargeback revocation, expiry or status-check failure stops the provider call. A monitor attach failure before authentication uses the explicit pre-delivery setup-failure release reason; after authentication, unverified finalization consumes rather than restores the one-time pass. This preserves refund handling without allowing a delivered session to recycle its entitlement.
+
+
+## 50. First Look Pass and reservation regression suite — 12 December 2026
+
+After the pass-restoration rule, live cost-stop and pass-revocation polling changes, six rollback-only database tests passed again: First Look Pass lifecycle, First Look Pass reservation/settlement, Realtime wallet settlement, ordinary wallet reservations, expired reservation cleanup, and per-user daily/monthly spend caps. The Realtime monitor GitHub Actions workflow also passed after the latest monitor source changes, including syntax checks, security tests and Docker image build.
