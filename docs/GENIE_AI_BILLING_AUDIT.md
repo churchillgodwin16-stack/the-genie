@@ -250,3 +250,33 @@ References:
 - https://supabase.com/docs/guides/functions/websockets
 - https://developers.openai.com/api/docs/guides/voice-latency-cost
 - https://developers.openai.com/api/reference/resources/live/sideband-websocket
+
+
+## 12. Separate Realtime transcription metering added — 12 December 2026
+
+The live frontend uses `gpt-4o-mini-transcribe` to display speech transcripts. This is a separate billable ASR model, not included in the Realtime model's own response usage.
+
+The frontend now submits the transcription-completed event's usage and provider event ID to the backend usage logger. The backend records it as a separate `realtime_transcription` event, with the model fixed server-side as `gpt-4o-mini-transcribe`. It supports both usage forms documented by OpenAI:
+
+- Token usage: input tokens at $1.25/M and output tokens at $5/M.
+- Duration usage: $0.003 per minute.
+
+The frontend also sends each Realtime response ID, so duplicate response and transcription events can be rejected by the database rather than counted twice. The transcript display itself is unchanged.
+
+**Migration applied:** `genie_ai_usage_events` now includes `provider_event_id`, `accounting_source`, `billing_status`, and `pricing_version`. A unique constraint on (user_id, feature, provider_event_id) supports idempotent event ingestion. RLS and existing user access rules were not relaxed.
+
+**Function deployed:** `genie-realtime-token` version **15**. It:
+- Calculates cached Realtime audio, image and text input at their discounted modality rates.
+- Records transcription usage separately.
+- Uses an idempotent upsert for provider events.
+- Labels browser-supplied usage as `client_reported` and `unverified`.
+
+Verification confirmed the migration columns and unique constraint exist, the deployed function contains the cached-token and transcription calculations, and the working-branch frontend contains both provider-ID reporting hooks. No OpenAI request was made during this implementation.
+
+**Important boundary:** These are improved estimates and auditable telemetry, not yet authoritative customer billing. A user can still tamper with browser-originated usage reports. Wallet deductions must wait until server-side Realtime event collection or provider-side reconciliation is implemented.
+
+OpenAI references:
+- https://developers.openai.com/api/docs/guides/voice-latency-cost
+- https://developers.openai.com/api/reference/resources/realtime/server-events
+- https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe
+- https://developers.openai.com/api/docs/pricing
