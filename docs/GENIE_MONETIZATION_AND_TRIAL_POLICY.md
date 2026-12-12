@@ -1,0 +1,94 @@
+# Genie monetization and trial policy — working proposal
+
+**Status: design only. Nothing in this document activates a plan, grants credits, enables billing, or changes the live app.** Pricing and trial limits must be approved after measured provider usage and payment-fee validation.
+
+## 1. Commercial rule
+
+Genie should never promise unlimited cloud AI. Subscriptions sell a clear monthly allowance of Genie usage, not unlimited model access. The customer sees a simple credit/allowance meter; the company records provider-level token, modality, request and cost details privately.
+
+When an allowance is exhausted, the customer can buy a top-up or wait until renewal. No silent overage debit. Included monthly allowance and separately purchased top-ups must have clearly different expiry terms.
+
+## 2. Recommended customer journey
+
+### Free account
+- Use ordinary app functions that do not call paid AI services.
+- Explore the interface, local camera preview, sample demonstrations and capability explanations.
+- Do not grant open-ended free cloud voice, camera, image generation or web search.
+- A small free text allowance may be considered after the text reservation path has been validated and a company-wide free-user budget is approved.
+
+### First paid experience
+Offer a clearly labelled, one-time **Genie First Look Pass** before requiring a monthly subscription. This lets a doubtful customer pay a small amount and test the real product without giving away unlimited inference.
+
+The pass should buy one guided, short camera/voice experience with a hard server-enforced duration and usage ceiling. It must be one-time per verified account, with no automatic renewal. Its price and duration must be calculated from measured audio, image-frame, transcription and model costs, payment fees, taxes and the target margin. Do not publish a naira price or duration before authoritative sideband metering exists.
+
+A free static-photo demonstration could be tested later, but only after image-input token sizing and one-image request limits are validated. Do not assume it is cost-free.
+
+### Paid plans
+- **Standard:** a predictable monthly allowance for regular AI use.
+- **Plus:** a larger monthly allowance and access to higher-cost capabilities within explicit limits.
+- Both plans use feature-specific cost accounting. Image generation, live voice/camera and web search must not consume the same flat allowance blindly.
+- Add-on top-ups are separate credit lots, with transparent purchase and expiry terms.
+- If credits run out, stop paid inference cleanly and explain how to top up or wait for renewal.
+
+The existing ₦4,500 / ₦9,000 figures and prior dollar cost assumptions are research placeholders only. They are not approved plan prices.
+
+## 3. Trial and abuse protections required before launch
+
+1. Server-side identity and entitlement checks; never trust a browser-only timer or client-reported usage for charging.
+2. Atomic pre-request reservations, idempotent settlement and release on failure.
+3. Hard per-request, per-user, per-day and company-wide ceilings.
+4. A company emergency stop that blocks new paid inference.
+5. One-time trial entitlement, with replay protection and verified-account checks.
+6. Realtime sideband monitoring that records authoritative usage and closes a session at the server-approved ceiling.
+7. Feature-specific cost estimators for text, image input, image generation, web search, transcription and Realtime audio.
+8. Usage reconciliation against provider billing reports before invoices and profit reports are considered final.
+9. Clear customer messages before use, at low balance, and when the allowance is exhausted.
+10. No automatic subscription renewal or stored payment-method charge without the customer's clear consent and a working cancellation path.
+
+## 4. Nigeria payment provider research snapshot
+
+Official public pricing reviewed on 12 December 2026; confirm the current merchant-specific offer and tax treatment before signing.
+
+| Provider | Nigeria local collections | International collections | Recurring billing |
+|---|---:|---:|---|
+| Paystack | 1.5% + ₦100; ₦100 waived below ₦2,500; local fee cap ₦2,000 | 3.9% + ₦100 (American Express may differ) | Subscriptions support cards and Direct Debit in Nigeria |
+| Flutterwave | 2% total (1.4% transaction + 0.6% platform); published fees subject to 7.5% VAT | 4.8%; published fees subject to 7.5% VAT | Payment plans support recurring subscriptions |
+
+Sources:
+- Paystack pricing: https://paystack.com/pricing
+- Paystack subscriptions: https://paystack.com/docs/payments/subscriptions/
+- Paystack recurring payments: https://paystack.com/docs/v2/payments/recurring
+- Flutterwave Nigeria pricing: https://www.flutterwave.com/ng/pricing
+- Flutterwave payment plans: https://developer.flutterwave.com/docs/recurring-payments/payment-plans
+
+**Decision:** keep both as candidates for now. Flutterwave's percentage-only local fee can be cheaper on mid-sized subscription amounts; Paystack's waived ₦100 fee on low-value transactions and Nigeria Direct Debit support may be useful. The best choice depends on final plan prices, payment mix, recurring-payment success rates, settlement terms, chargeback handling and merchant eligibility. Do not integrate both just for the sake of it; launch with one provider after the business account is ready, then add a second only if customer demand justifies the complexity.
+
+## 5. Profit calculation
+
+Net contribution = customer payment - processor fee - applicable taxes - provider AI cost - allocated hosting/storage/monitoring cost - refunds/chargebacks - support allowance.
+
+Set the customer allowance so that the expected cost at normal usage remains comfortably below net revenue. Also model heavy users, not just average users. A small number of unusually expensive customers must not erase the margin from the rest.
+
+Use measured p50, p90 and p99 feature costs from real usage. Set the allowance using conservative p90/p99 exposure and explicit company absorption caps. Do not derive a retail plan price from a single short test.
+
+## 6. Current implementation status
+
+- Private wallet, credit lots, reservations, ledger, plan templates and company free-user budget exist.
+- Reservation and settlement are wired into genie-ai behind a private OFF switch.
+- Text, image-generation and search accounting read the versioned database pricing catalogue.
+- Realtime accounting reads the same catalogue but is still marked client-reported/unverified.
+- New Realtime sessions are blocked automatically if the wallet switch is enabled, until authoritative sideband metering is ready.
+- All plan templates remain inactive; plan prices and allowances are unset.
+- Company free-user budget cap remains zero.
+- No payment provider is connected; no customer payment or charge has been made.
+
+## 7. Launch blockers
+
+- Validate text reservation ceilings against actual provider usage.
+- Validate image input sizing and image-generation cost evidence.
+- Deploy and test Realtime sideband metering, hard session closure and final usage settlement.
+- Add and test trusted scheduled reservation cleanup.
+- Complete payment provider webhook signature verification, idempotent event processing, payment reconciliation, refunds, cancellation and renewal lifecycle.
+- Build a protected admin view of revenue, provider costs, customer allowance consumption, free-user spend, margin and anomalies.
+- Obtain business/payment-provider account verification and keys from the owner only when the technical integration is ready.
+- Review Nigerian tax, consumer disclosure and data-protection obligations with qualified advisers before launch.
