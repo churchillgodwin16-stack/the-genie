@@ -213,19 +213,12 @@ Deno.serve(async (req: Request) => {
     }
     if (registerBillingEnabled) {
       try {
-        const healthUrl = new URL(monitorUrl);
-        healthUrl.protocol = healthUrl.protocol === "wss:" ? "https:" : healthUrl.protocol === "ws:" ? "http:" : healthUrl.protocol;
-        healthUrl.pathname = "/health";
-        healthUrl.search = "";
-        healthUrl.hash = "";
-        const healthResponse = await fetch(healthUrl.toString(), { signal: AbortSignal.timeout(3000) });
-        const healthData = await healthResponse.json().catch(() => null);
-        if (!healthResponse.ok || healthData?.ok !== true || healthData?.service !== "genie-realtime-monitor") {
-          return json({ error: "The secure Realtime monitor is unavailable. This session cannot continue." }, 503);
+        if (!await checkRealtimeMonitorHealth(monitorUrl, monitorSecret)) {
+          return json({ error: "The authenticated Realtime monitor is unavailable. This session cannot continue." }, 503);
         }
       } catch (error) {
-        console.error("Realtime register-call monitor health check failed:", String(error));
-        return json({ error: "The secure Realtime monitor is unavailable. This session cannot continue." }, 503);
+        console.error("Realtime register-call authenticated monitor health check failed:", String(error));
+        return json({ error: "The authenticated Realtime monitor is unavailable. This session cannot continue." }, 503);
       }
     }
     const updateQuery = new URLSearchParams({
