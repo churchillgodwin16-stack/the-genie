@@ -59,7 +59,11 @@
   $("fromDate").value = dateValue(first);
   $("toDate").value = dateValue(today);
   const status = (message,kind="") => { $("status").textContent=message; $("status").className="status "+kind; };
-  const money = (value,currency="USD") => new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(value)||0);
+  const money = (value,currency="USD") => {
+    const amount=Number(value)||0;
+    try{return new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(amount);}
+    catch(_){return amount.toFixed(2)+" "+currency;}
+  };
   const metric = (label,value,hint="") => {
     const card=document.createElement("div");card.className="metric";
     const small=document.createElement("small");small.textContent=label;
@@ -88,7 +92,7 @@
     $("loadButton").disabled=true;status("Loading verified financial data…");
     const {data,error}=await client.functions.invoke("genie-billing-admin",{body:{from:fromIso,to:toExclusive}});
     $("loadButton").disabled=false;
-    if(error){const message=error.message||"Report request failed.";status(message.includes("403")?"This account is not on the Genie owner/finance allowlist yet.":message,"error");return;}
+    if(error){const code=error.context?.status||error.status;const message=error.message||"Report request failed.";status(code===403?"This account is not on the Genie owner/finance allowlist yet.":code===401?"Your Genie sign-in has expired. Sign in again and retry.":message,"error");return;}
     const report=data?.report;
     if(!report){status("The report response was empty.","error");return;}
     render(report);status("Financial summary loaded. Provider costs remain separate from revenue currencies.","ok");
