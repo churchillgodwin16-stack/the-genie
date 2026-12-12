@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
     const updateValues: Record<string, unknown> = {
       provider_call_id: providerCallId,
       attached_at: new Date().toISOString(),
-      status: monitorWebSocketUrl ? "attached" : "unverified",
+      status: monitorWebSocketUrl ? "issued" : "unverified",
       monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured."
     };
     const registered = await updateRealtimeSessionRow(supabaseUrl, serviceKey, updateQuery, updateValues);
