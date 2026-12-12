@@ -31,7 +31,7 @@ gcloud run deploy genie-realtime-monitor \
   --timeout 660 \
   --concurrency 1 \
   --min 0 \
-  --max 10 \
+  --max 5 \
   --set-env-vars ALLOWED_ORIGINS=https://churchillgodwin16-stack.github.io \
   --set-secrets SUPABASE_URL=GENIE_SUPABASE_URL:latest,SUPABASE_SERVICE_ROLE_KEY=GENIE_SUPABASE_SERVICE_ROLE_KEY:latest,OPENAI_API_KEY=GENIE_OPENAI_API_KEY:latest,GENIE_REALTIME_MONITOR_SECRET=GENIE_REALTIME_MONITOR_SECRET:latest
 ```
