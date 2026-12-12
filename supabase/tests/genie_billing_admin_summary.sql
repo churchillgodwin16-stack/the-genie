@@ -49,8 +49,14 @@ begin
   if (v_summary->'verified_payment_revenue_by_currency'->0->>'refunds_minor')::bigint <> 2000 then
     raise exception 'Refund total mismatch: %',v_summary;
   end if;
-  if (v_summary->'verified_payment_revenue_by_currency'->0->>'net_after_fees_and_tax_minor')::bigint <> 7600 then
-    raise exception 'Net collection calculation mismatch: %',v_summary;
+  if (v_summary->'verified_payment_revenue_by_currency'->0->>'chargebacks_minor')::bigint <> 500 then
+    raise exception 'Chargeback total mismatch: %',v_summary;
+  end if;
+  if (v_summary->'verified_payment_revenue_by_currency'->0->>'net_collected_minor')::bigint <> 7500 then
+    raise exception 'Net collected calculation mismatch: %',v_summary;
+  end if;
+  if (v_summary->'verified_payment_revenue_by_currency'->0->>'net_after_fees_and_tax_minor')::bigint <> 7100 then
+    raise exception 'Net after fees and tax calculation mismatch: %',v_summary;
   end if;
   if (v_summary->'ai_cost_usd'->>'actual')::numeric <> 0.5 then
     raise exception 'Actual AI cost mismatch: %',v_summary;
