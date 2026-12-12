@@ -223,3 +223,30 @@ This corrects earlier planning examples that used a different model's rates. Rec
 Official references:
 - https://developers.openai.com/api/docs/models/gpt-6.1-terra
 - https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini
+
+
+## 10. Metering correction deployed — 12 December 2026
+
+Supabase Edge Function `genie-realtime-token` is now version **14**. Its Realtime usage estimator now reads `input_token_details.cached_tokens_details` and prices cached input separately by modality:
+
+- Cached audio input: $0.30 / million tokens (instead of $10).
+- Cached image input: $0.08 / million tokens (instead of $0.80).
+- Cached text input: $0.06 / million tokens (instead of $0.60).
+
+Uncached modality inputs and output tokens retain their existing rates. Cached token counts are capped at their corresponding modality input counts to prevent malformed usage data from creating negative uncached counts.
+
+The stored raw usage now explicitly marks this source as `client_reported` and `billing_status: unverified`. This is an important safeguard: **the correction improves cost estimates, but it does not make browser-supplied usage authoritative and must not yet be used for final customer wallet settlement.**
+
+Deployment verification confirmed that version 14 contains all three cached-modality calculations and the unverified-source marker. No OpenAI test request was made, so this change did not consume AI credits.
+
+## 11. Runtime constraint confirmed
+
+Supabase's current hosted Edge Function limits are 150 seconds on Free and 400 seconds on Pro and above. This is shorter than the maximum lifetime of a Realtime session. Although Supabase supports WebSocket connections, a normal Edge Function cannot be assumed to remain alive for an entire 60-minute Realtime session under these limits.
+
+Therefore the production voice monitor must use a persistent runtime or another architecture that can observe the entire call, or it must use a safe server-enforced shorter session duration that fits the runtime. We will not present a 400-second monitor as full-session protection.
+
+References:
+- https://supabase.com/docs/guides/functions/limits
+- https://supabase.com/docs/guides/functions/websockets
+- https://developers.openai.com/api/docs/guides/voice-latency-cost
+- https://developers.openai.com/api/reference/resources/live/sideband-websocket
