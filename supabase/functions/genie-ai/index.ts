@@ -38,7 +38,7 @@ function pricingFor(rows: any[], model: string, modality: string): any | null {
   return rows.find((row: any) => row.model === model && row.modality === modality) || null;
 }
 
-async function recordUsage(userId: string, feature: string, model: string, usage: any, output: any[], toolUsage: any, responseId: string | null) {
+async function recordUsage(userId: string, feature: string, model: string, usage: any, output: any[], toolUsage: any, responseId: string | null, reservedTextPricing: any | null = null) {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   if (!serviceKey || !supabaseUrl || !userId) return;
@@ -53,7 +53,7 @@ async function recordUsage(userId: string, feature: string, model: string, usage
     console.error("Genie pricing catalogue unavailable:", String(error));
     return [];
   });
-  const textPricing = pricingFor(pricingRows, model, "text");
+  const textPricing = reservedTextPricing || pricingFor(pricingRows, model, "text");
   const baseModelCost = hasModelUsage && textPricing
     ? ((inputTokens - cachedInput) * Number(textPricing.input_usd_per_million)
       + cachedInput * Number(textPricing.cached_input_usd_per_million)
@@ -297,6 +297,7 @@ Deno.serve(async (req: Request) => {
   }
 
   let reservationId: string | null = null;
+  let reservedTextPricing: any | null = null;
   if (walletEnforcementEnabled) {
     if (imageCount > 0) {
       return json({ error: "Image requests are temporarily unavailable while account usage controls are being finalised. Text and app features remain available." }, 503);
@@ -313,6 +314,7 @@ Deno.serve(async (req: Request) => {
       console.error("Genie pricing catalogue unavailable for reservation:", String(error));
       return json({ error: "AI usage pricing could not be verified. Please try again shortly." }, 503);
     }
+    reservedTextPricing = textPricing;
     const inputRate = Number(textPricing?.input_usd_per_million);
     const outputRate = Number(textPricing?.output_usd_per_million);
     if (!textPricing || !Number.isFinite(inputRate) || inputRate <= 0 || !Number.isFinite(outputRate) || outputRate <= 0) {
@@ -457,7 +459,7 @@ Deno.serve(async (req: Request) => {
 
   const outputItems = result.output || [];
   const feature = outputItems.some((item: any) => item.type === "image_generation_call") ? "image_generation" : outputItems.some((item: any) => item.type === "web_search_call") ? "web_search" : "text";
-  await recordUsage(authUser.id, feature, "gpt-6.1-terra", result.usage || {}, outputItems, result.tool_usage || null, typeof result.id === "string" ? result.id : null);
+  await recordUsage(authUser.id, feature, "gpt-6.1-terra", result.usage || {}, outputItems, result.tool_usage || null, typeof result.id === "string" ? result.id : null, reservationId ? reservedTextPricing : null);
 
   if (reservationId) {
     const usage = result.usage;
@@ -465,8 +467,20 @@ Deno.serve(async (req: Request) => {
     const outputTokens = Number(usage?.output_tokens);
     if (typeof usage?.input_tokens === "number" && Number.isFinite(inputTokens) && inputTokens >= 0
       && typeof usage?.output_tokens === "number" && Number.isFinite(outputTokens) && outputTokens >= 0) {
+      const inputRate = Number(reservedTextPricing?.input_usd_per_million);
+      const cachedInputRate = Number(reservedTextPricing?.cached_input_usd_per_million);
+      const outputRate = Number(reservedTextPricing?.output_usd_per_million);
+      const ratesValid = Number.isFinite(inputRate) && inputRate >= 0
+        && Number.isFinite(cachedInputRate) && cachedInputRate >= 0
+        && Number.isFinite(outputRate) && outputRate >= 0;
       const cached = Math.min(inputTokens, Math.max(0, Number(usage?.input_tokens_details?.cached_tokens) || 0));
-      const actualUsd = ((inputTokens - cached) * 1 + cached * 0.05 + outputTokens * 5) / 1000000;
+      if (!ratesValid) {
+        console.error("Genie settlement skipped: reserved pricing snapshot is invalid.");
+        try { await billingRpc("genie_release_ai_reservation", { p_reservation_id: reservationId, p_reason: "pricing_snapshot_invalid" }); }
+        catch (error) { console.error("Genie invalid-pricing release failed:", String(error)); }
+        reservationId = null;
+      } else {
+      const actualUsd = ((inputTokens - cached) * inputRate + cached * cachedInputRate + outputTokens * outputRate) / 1000000;
       const actualMicroUsd = Math.ceil(actualUsd * 1000000);
       try {
         await billingRpc("genie_settle_ai_usage", {
@@ -479,6 +493,7 @@ Deno.serve(async (req: Request) => {
         reservationId = null;
       } catch (error) {
         console.error("Genie AI settlement failed; reservation will expire and be released:", String(error));
+      }
       }
     } else {
       try { await billingRpc("genie_release_ai_reservation", { p_reservation_id: reservationId, p_reason: "provider_usage_missing" }); }
