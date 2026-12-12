@@ -33,6 +33,29 @@ Deno.serve(async (req: Request) => {
 
   if (requestBody.mode !== "log_usage") {
     if (!serviceKey) return json({ error: "Live voice safety controls are not configured. Please try again later." }, 503);
+
+    // Live Realtime voice/camera does not yet have authoritative server-side
+    // sideband metering. If wallet billing is ever switched on, block new sessions
+    // here rather than allowing this endpoint to bypass the wallet reservation path.
+    const billingControlUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
+    billingControlUrl.searchParams.set("select", "wallet_enforcement_enabled");
+    billingControlUrl.searchParams.set("singleton_id", "eq.1");
+    billingControlUrl.searchParams.set("limit", "1");
+    const billingControlResponse = await fetch(billingControlUrl.toString(), {
+      headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey }
+    });
+    if (!billingControlResponse.ok) {
+      console.error("Realtime billing control lookup failed:", billingControlResponse.status);
+      return json({ error: "Live voice safety controls could not be checked. Please try again later." }, 503);
+    }
+    const billingControlRows = await billingControlResponse.json();
+    if (!Array.isArray(billingControlRows) || billingControlRows.length !== 1) {
+      return json({ error: "Live voice safety controls are unavailable. Please try again later." }, 503);
+    }
+    if (billingControlRows[0].wallet_enforcement_enabled === true) {
+      return json({ error: "Live voice and camera are temporarily paused while their usage billing controls are being finalised. Text and app features remain available." }, 503);
+    }
+
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const usageQuery = new URLSearchParams({
       select: "id",
