@@ -7,6 +7,7 @@ declare
   v_summary jsonb;
   v_slot jsonb;
   v_session uuid;
+  v_pass_grant jsonb;
   v_from timestamptz := now()-interval '5 minutes';
   v_to timestamptz := now()+interval '5 minutes';
 begin
@@ -25,9 +26,11 @@ begin
   insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,
     amount_minor,fee_minor,tax_minor,net_minor,currency,signature_valid,verified_at)
   values
-    (v_order,v_user,'test-provider','evt-admin-pay-20261212','payment_succeeded','succeeded',10000,300,100,9600,'NGN',true,now()),
+    (v_order,v_user,'test-provider','evt-admin-pay-20261212','first_look_pass_payment_succeeded','succeeded',10000,300,100,9600,'NGN',true,now()),
     (v_order,v_user,'test-provider','evt-admin-refund-20261212','refund_succeeded','succeeded',2000,0,0,2000,'NGN',true,now()),
     (v_order,v_user,'test-provider','evt-admin-chargeback-20261212','chargeback_debited','succeeded',500,50,0,450,'NGN',true,now());
+  v_pass_grant:=public.genie_grant_first_look_pass(v_order,120,100000,now()+interval '1 day');
+  if coalesce((v_pass_grant->>'granted')::boolean,false) is not true then raise exception 'Pass entitlement grant failed in report test: %',v_pass_grant; end if;
 
   insert into public.genie_ai_usage_events(user_id,feature,model,input_tokens,output_tokens,audio_seconds,image_frames,
     estimated_cost_usd,raw_usage,provider_event_id,accounting_source,billing_status,pricing_version,provider_request_id,actual_cost_micro_usd)
@@ -78,6 +81,18 @@ begin
   end if;
   if (v_summary->'realtime_session_health'->>'unconfirmed_closed_sessions')::bigint <> 1 then
     raise exception 'Unconfirmed Realtime session health was not reported: %',v_summary;
+  end if;
+  if (v_summary->'first_look_pass_performance'->>'granted')::bigint <> 1 then
+    raise exception 'First Look Pass entitlement count missing: %',v_summary;
+  end if;
+  if (v_summary->'first_look_pass_performance'->>'active')::bigint <> 1 then
+    raise exception 'Active First Look Pass count missing: %',v_summary;
+  end if;
+  if (v_summary->'first_look_pass_revenue_by_currency'->0->>'gross_payments_minor')::bigint <> 10000 then
+    raise exception 'First Look Pass revenue mismatch: %',v_summary;
+  end if;
+  if (v_summary->'first_look_pass_revenue_by_currency'->0->>'net_after_fees_and_tax_minor')::bigint <> 7050 then
+    raise exception 'First Look Pass net revenue mismatch: %',v_summary;
   end if;
   if has_function_privilege('anon','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE')
      or has_function_privilege('authenticated','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
