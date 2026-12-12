@@ -2511,3 +2511,7 @@ body.app-view-open:has(#updatesView:not([hidden])) .topbar{
   padding:2px 3px 18px!important;
 }
 #updatesView #updatesFeed .updates-card{min-width:0!important}
+
+
+/* Critical: preserve the native hidden state for Local Update. The layout rule above uses display:flex!important, which otherwise overrides the browser's [hidden] behavior and leaves the loading screen visible on startup or after Back. */
+#updatesView[hidden]{display:none!important;}
