@@ -52,3 +52,6 @@
 Do not enable wallet enforcement, activate plans, sell passes or accept customer payments until the provider cost ceilings, realtime sideband monitor, payment webhook, admin access and live test evidence have all been reviewed.
 
 - **First Look Pass integration gap:** verified payment and entitlement records exist, but the entitlement is not yet connected to a dedicated pass-only Realtime wallet reservation. Do not sell or advertise the pass until the pass-specific reservation, duration enforcement, settlement, failed-setup handling and refund lifecycle are tested.
+
+
+- **Per-user spend caps:** daily and subscription-period hard cost caps are required on every plan before activation. They are currently unconfigured on inactive templates; choose values only after provider usage and margin analysis.
