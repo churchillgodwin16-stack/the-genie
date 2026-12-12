@@ -124,3 +124,18 @@ The First Look Pass has a private entitlement record that permits one grant per 
 
 
 The First Look Pass can only be granted after a signed, successful provider payment event matches the order amount and currency. Repeated payment notifications do not create duplicate passes. A verified full refund or chargeback revokes the pass; an unsigned or partial refund cannot alter entitlement. The session duration and cost ceiling are deliberately left unset until real provider usage has been measured.
+
+
+## 12. Nigeria payment-provider comparison (current published fees)
+
+Official pricing pages were checked on 12 December 2026:
+
+- **Paystack Nigeria:** local transactions are 1.5% + ₦100, with the ₦100 waived below ₦2,500 and a ₦2,000 fee cap. International cards are 3.9% + ₦100. Its subscriptions API supports cards and Nigerian Direct Debit, but its subscription documentation says failed subscription charges are not retried automatically; Genie would need its own recovery/dunning workflow. Sources: https://paystack.com/pricing and https://paystack.com/docs/payments/subscriptions/
+- **Flutterwave Nigeria:** local payments are 2% (1.4% transaction + 0.6% platform fee), with 7.5% VAT applied to the fee; international payments are 4.8%. Its payment plans manage recurring billing; Nigerian E-mandate direct debit requires provider approval. Sources: https://www.flutterwave.com/ng/pricing and https://developer.flutterwave.com/docs/recurring-payments/payment-plans
+
+Illustrative fee comparison using the provisional prices (not final prices):
+- ₦500 one-time pass: Paystack about ₦7.50; Flutterwave about ₦10.75.
+- ₦4,500 monthly plan: Paystack about ₦167.50; Flutterwave about ₦96.75.
+- ₦9,000 monthly plan: Paystack about ₦235; Flutterwave about ₦193.50.
+
+Recommendation for evaluation, not yet an integration decision: Flutterwave is cheaper on the provisional monthly plan amounts; Paystack is cheaper for a small pass below ₦2,500 and has a mature Nigeria subscription/Direct Debit flow. Starting with one provider reduces operational complexity. We should confirm merchant eligibility, recurring payment availability, settlement, refund/chargeback handling and actual checkout fees before choosing. The provider-neutral payment ledger is already prepared for either provider.
