@@ -287,7 +287,9 @@ Deno.serve(async (req: Request) => {
     reservationId = reservation.reservation_id;
   }
 
-  const aiResponse = await fetch("https://api.openai.com/v1/responses", {
+  let aiResponse: Response;
+  try {
+    aiResponse = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
       "Authorization": "Bearer " + openAiKey,
@@ -368,7 +370,16 @@ Deno.serve(async (req: Request) => {
       max_output_tokens: 1200,
       store: false
     }),
-  });
+    });
+  } catch (error) {
+    if (reservationId) {
+      try { await billingRpc("genie_release_ai_reservation", { p_reservation_id: reservationId, p_reason: "provider_network_failure" }); }
+      catch (releaseError) { console.error("Genie AI network-failure release failed:", String(releaseError)); }
+      reservationId = null;
+    }
+    console.error("OpenAI network request failed:", String(error));
+    return json({ error: "The AI provider could not be reached. Please try again." }, 502);
+  }
 
   const result = await aiResponse.json().catch(() => ({}));
   if (!aiResponse.ok) {
