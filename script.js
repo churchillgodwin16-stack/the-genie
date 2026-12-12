@@ -2104,7 +2104,7 @@ async function selectUpdatesArea(location){
  }
  $("updatesTownPicker").hidden=true;saveActiveUpdatesArea(location);toast("Your Local Updates area is now "+(location.area_name||location.town_name||"selected")+".");
 }
-async async function loadUpdatesAreaLabel(requestedArea=""){
+async function loadUpdatesAreaLabel(requestedArea=""){
  const label=$("updatesAreaLabel"),feed=$("updatesFeed");if(!label||!feed)return;
  if(!genieDb){label.textContent="Choose an area";feed.textContent="Sign in to see local updates.";return;}
  const {data:{user}}=await genieDb.auth.getUser();
