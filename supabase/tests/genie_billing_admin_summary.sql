@@ -40,6 +40,9 @@ begin
   if (v_summary->'ai_cost_usd'->>'actual')::numeric <> 0.5 then
     raise exception 'Actual AI cost mismatch: %',v_summary;
   end if;
+  if (v_summary->'ai_cost_by_model'->0->>'model') <> 'gpt-6.1-terra' then
+    raise exception 'Model-level cost breakdown missing: %',v_summary;
+  end if;
   if has_function_privilege('anon','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE')
      or has_function_privilege('authenticated','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
     raise exception 'Client role can execute the financial summary function.';
