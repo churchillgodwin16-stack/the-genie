@@ -264,10 +264,21 @@ Deno.serve(async (req: Request) => {
       const monitorUrl = Deno.env.get("GENIE_REALTIME_MONITOR_URL") || "";
       const monitorSecret = Deno.env.get("GENIE_REALTIME_MONITOR_SECRET") || "";
       let monitorReady = false;
-      try { monitorReady = Boolean(monitorUrl && monitorSecret.length >= 32 && toMonitorWebSocketUrl(monitorUrl)); }
-      catch (error) { console.error("Realtime monitor configuration invalid:", String(error)); }
+      try {
+        if (monitorUrl && monitorSecret.length >= 32) {
+          toMonitorWebSocketUrl(monitorUrl);
+          const healthUrl = new URL(monitorUrl);
+          healthUrl.protocol = healthUrl.protocol === "wss:" ? "https:" : healthUrl.protocol === "ws:" ? "http:" : healthUrl.protocol;
+          healthUrl.pathname = "/health";
+          healthUrl.search = "";
+          healthUrl.hash = "";
+          const healthResponse = await fetch(healthUrl.toString(), { signal: AbortSignal.timeout(3000) });
+          const healthData = await healthResponse.json().catch(() => null);
+          monitorReady = healthResponse.ok && healthData?.ok === true && healthData?.service === "genie-realtime-monitor";
+        }
+      } catch (error) { console.error("Realtime monitor health/configuration check failed:", String(error)); }
       if (!realtimeReservationCapMicroUsd || !Number.isSafeInteger(realtimeReservationCapMicroUsd) || !monitorReady) {
-        return json({ error: "Live voice billing controls are not fully configured. No session was started." }, 503);
+        return json({ error: "Live voice billing controls are not fully configured or the secure monitor is unavailable. No session was started." }, 503);
       }
     }
 
