@@ -778,7 +778,7 @@ async function openDirectVoiceMode(options={}){
           if(genieVisionStream&&genieVoiceChannel?.readyState==="open"){
             const visionButton=$("genieVisionToggle");if(visionButton){visionButton.hidden=false;visionButton.textContent="Stop live camera";}
             $("genieVoiceStage")?.classList.add("genie-camera-conversation");
-            const cameraWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\\s*/,"");genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened the CAM ERA live camera. Greet them now using this category-specific welcome: "+cameraWelcome+" You can now use the live camera images supplied in this conversation. Speak immediately."}]}}));
+            const cameraWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace("✦ ","");genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened the CAM ERA live camera. Greet them now using this category-specific welcome: "+cameraWelcome+" You can now use the live camera images supplied in this conversation. Speak immediately."}]}}));
             genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
           }
         }catch(error){toast("Could not open the live camera: "+(error.message||"Check camera permission."));}
@@ -883,7 +883,7 @@ async function openDirectVoiceMode(options={}){
           const visionButton=$("genieVisionToggle");if(visionButton)visionButton.hidden=true;
           $("genieVoiceStage")?.classList.add("genie-camera-conversation");
           showGenieVoiceStage("listening","I'm looking with you. What would you like me to see?");
-          const cameraWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\\s*/,"");genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened the CAM ERA live camera. Greet them now using this category-specific welcome: "+cameraWelcome+" The live camera is now sharing sampled images. Speak immediately."}]}}));
+          const cameraWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace("✦ ","");genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened the CAM ERA live camera. Greet them now using this category-specific welcome: "+cameraWelcome+" The live camera is now sharing sampled images. Speak immediately."}]}}));
           genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
         }
       }catch(cameraError){
@@ -894,7 +894,7 @@ async function openDirectVoiceMode(options={}){
     }else{
       toast("You're connected. Speak naturally to your Genie.");
       if(genieVoiceChannel?.readyState==="open"){
-        const voiceWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\\s*/,"");
+        const voiceWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace("✦ ","");
         genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"Greet the user now, in a warm natural voice, using this exact opening for the currently selected CAM ERA area: "+voiceWelcome+" Do not mention another category unless the user asks. Begin speaking immediately."}]}}));
         genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
       }
