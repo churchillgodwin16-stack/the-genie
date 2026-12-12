@@ -613,3 +613,8 @@ The Cloud Run monitor scaffold now reads the session reservation ID, links provi
 ## 40. Trusted usage reporting and Realtime health — 12 December 2026
 
 The owner report now excludes client_reported browser usage from provider-cost totals, feature/model rankings and top-cost account rankings. Such events are counted separately as unverified usage and never treated as trusted financial cost. Provider response/sideband events with estimated, confirmed or reconciled evidence are included. Non-billable session_start telemetry is excluded entirely. The owner dashboard also displays active Realtime sessions, unconfirmed finalizations and monitor failures. The rollback-only report test verifies that client-reported estimates cannot inflate trusted costs, session-start events are ignored, and an unconfirmed Realtime session appears in the health summary.
+
+
+## 41. Release checklist and live safety verification — 12 December 2026
+
+Added docs/GENIE_BILLING_LAUNCH_CHECKLIST.md to distinguish implemented foundations from the remaining owner/deployment/measurement work. Final live checks at this point show: global wallet enforcement OFF; Realtime reservation ceiling NULL; Realtime TTL 900 seconds; maximum session duration 600 seconds; cleanup cron active with a successful latest run; no active subscriptions, open wallet reservations, payment orders/events, First Look Pass entitlements, admin allowlist entries, wallet accounts, funded wallet lots or recent ledger entries. Deployed Edge Function versions: genie-ai v32, genie-realtime-token v24, genie-billing-admin v1. The draft PR is still open and unmerged; its branch is mergeable. No customer charges or credits were created.
