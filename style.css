@@ -2516,11 +2516,5 @@ body.app-view-open:has(#updatesView:not([hidden])) .topbar{
 /* Critical: preserve the native hidden state for Local Update. The layout rule above uses display:flex!important, which otherwise overrides the browser's [hidden] behavior and leaves the loading screen visible on startup or after Back. */
 #updatesView[hidden]{display:none!important;}
 
-/* Local Update reliability: make the subview an opaque, isolated screen and never let Explore show through. */
-#updatesView[hidden],.category-section[hidden],#homeView[hidden],#detailView[hidden]{display:none!important}
-body.app-view-open:has(#updatesView:not([hidden])) main{position:relative!important;isolation:isolate!important}
-body.app-view-open:has(#updatesView:not([hidden])) .category-section,
-body.app-view-open:has(#updatesView:not([hidden])) #homeView,
-body.app-view-open:has(#updatesView:not([hidden])) #detailView{visibility:hidden!important;pointer-events:none!important}
-#updatesView.updates-view.app-subview{background:#000!important;opacity:1!important;isolation:isolate!important;z-index:100!important}
-#updatesView .updates-feed{min-height:0!important;flex:1 1 auto!important;overflow-y:auto!important;overscroll-behavior:contain!important;padding-bottom:24px!important}
+/* Critical navigation fix: match the full selector specificity of the Local Update layout rule so the hidden attribute always wins. */
+#updatesView.updates-view.app-subview[hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
