@@ -316,12 +316,14 @@ wss.on("connection", client => {
       });
       const connectTimer = setTimeout(() => fail("Could not attach to the live provider session."), 10000);
       upstream.on("message", async data => {
+        if (finalizing) return;
         let event;
         try { event = JSON.parse(data.toString()); } catch (_) { return; }
         if (event.type === "session.created") {
           clearTimeout(connectTimer);
           const providerSessionId = event.session?.id;
-          if (typeof providerSessionId !== "string" || !/^sess_[A-Za-z0-9_-]{8,160}$/.test(providerSessionId)) {
+          if (typeof providerSessionId !== "string" || !/^sess_[A-Za-z0-9_-]{8,160}$/.test(providerSessionId)
+            || (session.provider_session_id && session.provider_session_id !== providerSessionId)) {
             await finalize("invalid_provider_session", true);
             return;
           }
@@ -375,7 +377,7 @@ wss.on("connection", client => {
       upstream.on("error", error => {
         console.error("Genie Realtime sideband socket error:", error.message);
         if (!authenticated) fail("Could not attach the secure usage monitor.");
-        else finalize("sideband_connection_error", true);
+        else usageQueue.then(() => finalize("sideband_connection_error", true));
       });
       upstream.on("close", () => {
         if (!finalizing) usageQueue.then(() => finalize("provider_closed", false));
