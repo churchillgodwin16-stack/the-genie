@@ -583,3 +583,10 @@ The financial summary and private admin page now include the 20 highest AI-cost 
 ## 35. One-time First Look Pass entitlement guard — 12 December 2026
 
 The payment layer now prevents more than one live First Look Pass payment order per account, and a private entitlement table enforces one granted pass per account. The entitlement record can hold its session allowance, duration and maximum cost ceiling once those values have been validated. It is service_role-only and is not populated. No First Look Pass has been sold or granted. The payment-ledger rollback test now verifies both one-live-order and one-entitlement-per-account rules.
+
+
+## 36. Verified First Look Pass grant and refund lifecycle — 12 December 2026
+
+Service-role-only functions now grant a First Look Pass only when its payment order is marked paid and a matching provider event is present with a valid signature flag, successful status, matching provider, exact amount and currency. The grant is idempotent; a repeated webhook returns the same entitlement rather than creating a second pass. A separate revocation function only revokes after a verified full refund or chargeback matching the order amount and currency. Repeated refund webhooks are idempotent. Partial or unsigned refund events do not revoke or grant access.
+
+Rollback-only test supabase/tests/genie_first_look_pass_lifecycle.sql passed for grant, duplicate grant, full refund revocation, duplicate revocation, and rejection of an unsigned/partial refund. No entitlement or synthetic user persists. No real payment provider or First Look Pass sale is active. Session duration and cost ceilings remain unconfigured until real usage is measured.
