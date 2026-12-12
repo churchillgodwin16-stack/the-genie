@@ -1,0 +1,51 @@
+-- Rollback-only test for the service-role financial summary.
+begin;
+do $$
+declare
+  v_user uuid := 'e2f55e90-70e2-4e0f-8f7d-202612120006';
+  v_order uuid;
+  v_summary jsonb;
+  v_from timestamptz := now()-interval '5 minutes';
+  v_to timestamptz := now()+interval '5 minutes';
+begin
+  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+  values(v_user,'authenticated','authenticated','genie-admin-summary-test-20261212-006@example.invalid','',now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
+
+  insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status)
+  values(v_user,'first_look_pass',10000,'NGN','admin-summary-order-test-20261212','paid')
+  returning id into v_order;
+
+  insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,
+    amount_minor,fee_minor,tax_minor,net_minor,currency,signature_valid,verified_at)
+  values
+    (v_order,v_user,'test-provider','evt-admin-pay-20261212','payment_succeeded','succeeded',10000,300,100,9600,'NGN',true,now()),
+    (v_order,v_user,'test-provider','evt-admin-refund-20261212','refund_succeeded','succeeded',2000,0,0,2000,'NGN',true,now());
+
+  insert into public.genie_ai_usage_events(user_id,feature,model,input_tokens,output_tokens,audio_seconds,image_frames,
+    estimated_cost_usd,raw_usage,provider_event_id,accounting_source,billing_status,pricing_version,provider_request_id,actual_cost_micro_usd)
+  values(v_user,'text','gpt-6.1-terra',1000,100,0,0,0.5,'{}'::jsonb,'evt-admin-ai-20261212',
+    'provider_sideband','confirmed','2026-12-12-v1','evt-admin-ai-20261212',500000);
+
+  v_summary := public.genie_billing_admin_summary(v_from,v_to);
+  if (v_summary->'verified_payment_revenue_by_currency'->0->>'gross_payments_minor')::bigint <> 10000 then
+    raise exception 'Gross payment total mismatch: %',v_summary;
+  end if;
+  if (v_summary->'verified_payment_revenue_by_currency'->0->>'refunds_minor')::bigint <> 2000 then
+    raise exception 'Refund total mismatch: %',v_summary;
+  end if;
+  if (v_summary->'verified_payment_revenue_by_currency'->0->>'net_after_fees_and_tax_minor')::bigint <> 7600 then
+    raise exception 'Net collection calculation mismatch: %',v_summary;
+  end if;
+  if (v_summary->'ai_cost_usd'->>'actual')::numeric <> 0.5 then
+    raise exception 'Actual AI cost mismatch: %',v_summary;
+  end if;
+  if has_function_privilege('anon','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE')
+     or has_function_privilege('authenticated','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
+    raise exception 'Client role can execute the financial summary function.';
+  end if;
+  if not has_function_privilege('service_role','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
+    raise exception 'Service role cannot execute the financial summary function.';
+  end if;
+end $$;
+rollback;
