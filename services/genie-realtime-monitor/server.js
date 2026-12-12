@@ -232,6 +232,7 @@ wss.on("connection", client => {
   let pricingRows = [];
   let authenticated = false;
   let finalizing = false;
+  let closing = false;
   let sessionClaimed = false;
   let usageAccountingFailed = false;
   let totalCostMicroUsd = 0;
@@ -258,8 +259,8 @@ wss.on("connection", client => {
   };
 
   const finalize = async (reason, callHangup = true) => {
-    if (finalizing) return;
-    finalizing = true;
+    if (closing || finalizing) return;
+    closing = true;
     if (durationTimer) clearTimeout(durationTimer);
     if (pingTimer) clearInterval(pingTimer);
     let confirmed = false;
@@ -267,6 +268,8 @@ wss.on("connection", client => {
       try { confirmed = await hangupCall(payload.call_id); } catch (_) {}
     }
     if (confirmed) await new Promise(resolve => setTimeout(resolve, 2000));
+    await usageQueue;
+    finalizing = true;
     if (session) {
       try {
         const fullyConfirmed = confirmed && !usageAccountingFailed;
