@@ -278,7 +278,7 @@ wss.on("connection", client => {
       try {
         const fullyConfirmed = confirmed && !usageAccountingFailed;
         await patchSession(session.id, {
-          status: fullyConfirmed || reason === "provider_closed" ? "closed" : "unverified",
+          status: fullyConfirmed || (reason === "provider_closed" && !usageAccountingFailed) ? "closed" : "unverified",
           finalization_status: fullyConfirmed ? "confirmed" : "unconfirmed",
           closed_at: new Date().toISOString(),
           total_cost_micro_usd: totalCostMicroUsd,
