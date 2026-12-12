@@ -43,6 +43,9 @@ begin
   if (v_summary->'ai_cost_by_model'->0->>'model') <> 'gpt-6.1-terra' then
     raise exception 'Model-level cost breakdown missing: %',v_summary;
   end if;
+  if (v_summary->'top_users_by_ai_cost'->0->>'user_id') <> v_user::text then
+    raise exception 'Top user cost breakdown missing: %',v_summary;
+  end if;
   if has_function_privilege('anon','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE')
      or has_function_privilege('authenticated','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
     raise exception 'Client role can execute the financial summary function.';
