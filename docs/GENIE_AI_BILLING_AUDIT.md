@@ -744,3 +744,8 @@ For pass-backed sessions, the monitor checks entitlement status before attachmen
 ## 50. First Look Pass and reservation regression suite — 12 December 2026
 
 After the pass-restoration rule, live cost-stop and pass-revocation polling changes, six rollback-only database tests passed again: First Look Pass lifecycle, First Look Pass reservation/settlement, Realtime wallet settlement, ordinary wallet reservations, expired reservation cleanup, and per-user daily/monthly spend caps. The Realtime monitor GitHub Actions workflow also passed after the latest monitor source changes, including syntax checks, security tests and Docker image build.
+
+
+## 51. First Look Pass ledger foreign-key indexes — 12 December 2026
+
+Added indexes for the First Look Pass usage ledger's entitlement, user, payment-order and optional reservation references. The Supabase performance advisor no longer reports those billing-ledger foreign keys as unindexed. Remaining unindexed-FK and RLS performance findings are on pre-existing conversation/local-update/profile/message tables, not the new billing schema.
