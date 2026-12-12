@@ -104,6 +104,24 @@ async function getSession(payload) {
   return requireSingleSession(result.data);
 }
 
+async function getReservationCap(session) {
+  if (!session.reservation_id) return 0;
+  const q = new URLSearchParams({
+    select: "id,user_id,status,reserved_cost_micro_usd,expires_at",
+    id: "eq." + session.reservation_id,
+    user_id: "eq." + session.user_id,
+    limit: "1"
+  });
+  const result = await supabaseRequest("/rest/v1/genie_ai_usage_reservations?" + q.toString());
+  const reservation = requireSingleSession(result.data);
+  const cap = Number(reservation.reserved_cost_micro_usd);
+  if (reservation.status !== "reserved" || !Number.isSafeInteger(cap) || cap <= 0
+      || !reservation.expires_at || Date.parse(reservation.expires_at) <= Date.now()) {
+    throw new Error("Realtime wallet reservation is not open or has no valid cost ceiling.");
+  }
+  return cap;
+}
+
 async function recordProviderUsage(session, eventId, usage, pricingRows, feature = session.feature, model = session.model) {
   if (!eventId || !usage || typeof usage !== "object") throw new Error("Provider usage event ID or usage payload is missing.");
   let cost;
@@ -182,6 +200,7 @@ wss.on("connection", client => {
   let closing = false;
   let sessionClaimed = false;
   let hangupOnDisconnect = true;
+  let usageCapStopScheduled = false;
   let usageAccountingFailed = false;
   let providerClosedConfirmed = false;
   let totalCostMicroUsd = 0;
@@ -204,7 +223,7 @@ wss.on("connection", client => {
 
   const enqueueUsage = task => {
     usageQueue = usageQueue.then(async () => {
-      if (!finalizing) await task();
+      if (!finalizing && !usageCapStopScheduled) await task();
     }).catch(error => {
       usageAccountingFailed = true;
       console.error("Genie Realtime usage queue failed:", error.message);
@@ -293,6 +312,7 @@ wss.on("connection", client => {
       if (message.type !== "authenticate") return fail("Monitor authentication is required.");
       payload = verifyTicket(message.ticket);
       session = await getSession(payload);
+      session.reservation_cap_micro_usd = await getReservationCap(session);
       if (finalizing) return;
       if (session.status === "attached" || session.status === "closed") {
         return fail("This live monitor ticket has already been claimed.", false);
@@ -367,6 +387,11 @@ wss.on("connection", client => {
               cumulative_usage: { responses: responseCount, total_cost_micro_usd: totalCostMicroUsd },
               last_provider_event_id: lastEventId
             }, "attached");
+            if (session.reservation_cap_micro_usd > 0 && totalCostMicroUsd >= session.reservation_cap_micro_usd) {
+              usageCapStopScheduled = true;
+              send(client, { type: "session_limit_reached", reason: "usage_cap_reached" });
+              setImmediate(() => void finalize("usage_cap_reached", true));
+            }
           });
         }
         const isTranscriptionCompleted = event.type === "input_audio_transcription.completed"
@@ -388,6 +413,11 @@ wss.on("connection", client => {
               cumulative_usage: { responses: responseCount, total_cost_micro_usd: totalCostMicroUsd },
               last_provider_event_id: transcriptionId || lastEventId
             }, "attached");
+            if (session.reservation_cap_micro_usd > 0 && totalCostMicroUsd >= session.reservation_cap_micro_usd) {
+              usageCapStopScheduled = true;
+              send(client, { type: "session_limit_reached", reason: "usage_cap_reached" });
+              setImmediate(() => void finalize("usage_cap_reached", true));
+            }
           });
         }
         if (event.type === "error") send(client, { type: "provider_error", message: event.error?.message || "Realtime provider error." });
