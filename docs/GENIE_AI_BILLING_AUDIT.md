@@ -547,3 +547,12 @@ No provider has been selected or connected. No payment order, checkout, subscrip
 A private genie_billing_admin_summary(from,to) database function now aggregates verified payment revenue by currency, refunds, processor fees, tax, net collections, pending/paid orders, active subscriptions, actual and estimated AI costs by feature, unknown-usage events, company-absorbed overage, open reservations, wallet balances and the current-month free-user budget. It is SECURITY DEFINER with a fixed empty search_path and EXECUTE permission only for service_role. It does not combine NGN revenue with USD AI costs or claim a net-profit figure; the result explicitly says profit calculation is not ready until FX, infrastructure, support, tax and chargeback costs are included.
 
 The rollback-only test supabase/tests/genie_billing_admin_summary.sql passed using synthetic payment and usage events, verifying gross revenue, refunds, processor fees/tax, net collections and actual AI cost. No synthetic data remains. A protected admin Edge Function/UI and the initial admin allowlist still need to be added after the owner's authenticated Supabase account is identified. The summary function itself is not accessible to normal app users.
+
+
+## 31. Protected billing admin endpoint — 12 December 2026
+
+A new genie-billing-admin Edge Function is deployed as version 1 with JWT verification enabled. It verifies the signed-in Supabase user, checks a private role allowlist, and only permits owner/finance roles to request the financial summary. Support roles are intentionally excluded from revenue and cost reporting. Report windows are validated and limited to 366 days. The endpoint returns aggregate financial information only; it does not expose raw payment events, card details or other users' private records.
+
+The private genie_billing_admins table has RLS enabled, no client-facing policies, and service_role-only access. The allowlist is intentionally empty until the owner account is identified. The read-only test supabase/tests/genie_billing_admin_access.sql passed; normal authenticated users cannot query the allowlist or call the summary RPC directly. No owner has been added yet and no financial data is exposed to app users.
+
+**Owner setup needed later:** the owner must provide the email used to sign in to Genie/Supabase (or the Supabase Auth user ID) so the correct account can be added with role owner. This is the only missing identity detail for activating the protected dashboard; it is not needed for the current billing switch, which remains OFF.
