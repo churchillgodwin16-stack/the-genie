@@ -697,3 +697,10 @@ Signed health-ticket verification was extracted into a small testable module. No
 ## 46. Cloud Run shutdown finalization — 12 December 2026
 
 The monitor now handles SIGTERM/SIGINT by closing active browser WebSockets, which invokes the normal client-disconnect path to hang up provider calls and finalize usage. A bounded eight-second fallback prevents a stuck process from exceeding Cloud Run's termination grace period. If shutdown interrupts settlement, the scheduled reservation-expiry cleanup remains the fallback. The monitor security tests and Docker image build passed after these runtime changes.
+
+
+## 47. Realtime monitor session lookup and attach-failure recovery — 12 December 2026
+
+A final source review found that the Supabase REST session lookup returned an array while the monitor consumed it as a single row. The lookup now validates that exactly one owned session row is returned and extracts that object through a separately tested helper. Missing/ambiguous rows or failed secure attachment now trigger provider hangup for the HMAC-verified call and release/finalization when the reservation row is available. A replay of an already-attached or closed ticket is rejected without hanging up the legitimate active call; stale failed states still trigger a hangup attempt.
+
+Added unit tests for single-row extraction and missing/ambiguous rows, and included the new helper in the Cloud Run image. JavaScript syntax checks passed locally against all monitor modules. The Cloud Run monitor remains undeployed, so a real provider sideband attach/close/settlement test is still a launch blocker.
