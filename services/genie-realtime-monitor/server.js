@@ -301,7 +301,7 @@ wss.on("connection", client => {
         throw new Error("Monitor ticket does not match the stored session.");
       }
       const claimed = await patchSession(session.id, { status: "attached", attached_at: new Date().toISOString() }, "issued");
-      if (!claimed) throw new Error("This monitor ticket has already been claimed.");
+      if (!claimed) return fail("This monitor ticket has already been claimed.", false);
       sessionClaimed = true;
       pricingRows = await loadPricing();
       if (finalizing) return;
