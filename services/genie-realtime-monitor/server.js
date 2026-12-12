@@ -123,6 +123,9 @@ function calculateRealtimeUsage(usage, pricingRows) {
   const textIn = Math.max(0, Number(input.text_tokens) || 0);
   const audioOut = Math.max(0, Number(output.audio_tokens) || 0);
   const textOut = Math.max(0, Number(output.text_tokens) || 0);
+  const modalityTokenTotal = audioIn + imageIn + textIn + audioOut + textOut;
+  const providerTotalTokens = Math.max(0, Number(usage.total_tokens) || 0);
+  if (providerTotalTokens > 0 && modalityTokenTotal === 0) throw new Error("Realtime provider usage omitted modality token details.");
   const cachedAudio = Math.min(audioIn, Math.max(0, Number(cached.audio_tokens) || 0));
   const cachedImage = Math.min(imageIn, Math.max(0, Number(cached.image_tokens) || 0));
   const cachedText = Math.min(textIn, Math.max(0, Number(cached.text_tokens) || 0));
@@ -153,7 +156,7 @@ function calculateRealtimeUsage(usage, pricingRows) {
 }
 
 async function recordProviderUsage(session, eventId, usage, pricingRows, feature = session.feature, model = session.model) {
-  if (!eventId || !usage || typeof usage !== "object") return 0;
+  if (!eventId || !usage || typeof usage !== "object") throw new Error("Provider usage event ID or usage payload is missing.");
   let cost;
   let inputTokens = 0;
   let outputTokens = 0;
@@ -344,6 +347,12 @@ wss.on("connection", client => {
             console.error("Could not attach Genie Realtime session:", error.message);
             await finalize("database_attach_failed", true);
           }
+          return;
+        }
+        if (event.type === "response.done" && !event.response?.usage) {
+          usageAccountingFailed = true;
+          send(client, { type: "monitor_error", message: "The provider did not return usage for a completed live response. The session will be stopped for safety." });
+          void finalize("provider_usage_missing", true);
           return;
         }
         if (event.type === "response.done" && event.response?.usage) {
