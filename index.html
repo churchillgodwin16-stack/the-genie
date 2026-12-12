@@ -99,9 +99,11 @@
         <p class="auth-status" id="authStatus"></p>
       </div>
       <div class="profile-setup" id="profileSetup" hidden>
-        <h3>Set up your CAM ERA profile</h3><p>Complete these details once to enter your profile and see updates from your town. Your Genie ID is created automatically.</p>
+        <h3>Set up your CAM ERA profile</h3><p>Complete these details once to enter your profile and see updates from your town. Your username is how people will find and contact you. You can use your name or business name.</p>
         <label for="setupDisplayName">Your name or public name</label><input id="setupDisplayName" maxlength="100" placeholder="Your name" autocomplete="name">
         <label for="setupBusinessName">Business name (optional)</label><input id="setupBusinessName" maxlength="120" placeholder="Your business or shop name">
+        <label for="setupUsername">Choose your username</label><input id="setupUsername" maxlength="24" minlength="3" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="e.g. churchillgodwin">
+        <small id="setupUsernameHint" class="username-help">People can use this username to find you. Letters, numbers and underscores only.</small>
         <label for="setupServiceCategory">What work or business do you do?</label><select id="setupServiceCategory"><option value="">Choose your profession or business</option><option>Barber</option><option>Hair stylist</option><option>Tailor / Fashion designer</option><option>POP installer / Ceiling designer</option><option>Plumber</option><option>Electrician</option><option>Carpenter</option><option>Shoemaker</option><option>Painter</option><option>Welder / Metal fabricator</option><option>Mason / Bricklayer</option><option>Roofer</option><option>Pipe installer</option><option>Mechanic</option><option>Phone / Computer repairer</option><option>Furniture maker</option><option>Interior designer</option><option>Architect / Engineer</option><option>Builder / Contractor</option><option>Cleaner</option><option>Security services</option><option>Transport / Driver</option><option>Food vendor / Caterer</option><option>Farmer</option><option>Trader / Retailer</option><option>Shop owner</option><option>Teacher / Tutor</option><option>Student</option><option>Healthcare worker</option><option>Photographer / Videographer</option><option>Graphic designer</option><option>Software / IT professional</option><option>Business owner</option><option>Other</option></select>
         <input id="setupServiceOther" maxlength="160" placeholder="Type your profession or business" hidden>
         <label for="setupPhone">Phone number (optional)</label><input id="setupPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Your contact number">
@@ -118,10 +120,12 @@
       </div>
       <div class="profile-card" id="profileCard" hidden>
         <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
-        <h3 id="profileUsername">Your profile</h3><p id="profileGenieId"></p>
-        <button class="copy-id-button" id="copyGenieId">Copy Genie ID</button>
+        <h3 id="profileUsername">Your profile</h3><p id="profileUsernameHandle" class="profile-username-handle"></p>
+        <button class="copy-id-button" id="copyUsernameButton">Copy username</button>
         <details class="profile-discovery-settings" id="profileDiscoverySettings"><summary>••• <span>Area, work & phone details</span></summary><div class="profile-discovery-inner">
           <h3 id="profileDiscoveryTitle">Your public details</h3>
+          <label for="profileUsernameInput">Your username</label><input id="profileUsernameInput" maxlength="24" minlength="3" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="Your username">
+          <small id="profileUsernameStatus" class="username-help">People can use this username to find you.</small><button type="button" class="copy-id-button" id="saveProfileUsername">Save username</button>
           <label for="profileDisplayName">Your name or public name</label><input id="profileDisplayName" maxlength="100" placeholder="Your name">
           <label for="profileBusinessName">Business name (optional)</label><input id="profileBusinessName" maxlength="120" placeholder="Your business or shop name">
           <label for="profileServiceCategory">Profession or business category</label><input id="profileServiceCategory" maxlength="160" placeholder="What work or business do you do?">
@@ -203,7 +207,7 @@
 <section class="messages-view app-subview" id="messagesView" hidden>
       <div class="messages-heading"><button class="back-button" id="messagesBack" type="button">← Back</button><div><span class="eyebrow">PRIVATE CONVERSATIONS</span><h2>Messages</h2></div><button class="new-message-button" id="newMessageButton" type="button">＋ New message</button></div>
       <div class="messages-content">
-        <div class="messages-search-panel" id="newMessagePanel" hidden><label for="messagePeopleSearch">Find someone by Genie ID or username</label><div class="friend-search"><input id="messagePeopleSearch" placeholder="Search Genie ID or username"><button id="messagePeopleSearchButton" type="button" aria-label="Search people">⌕</button></div><div id="messagePeopleResults" class="friend-search-results"></div></div>
+        <div class="messages-search-panel" id="newMessagePanel" hidden><label for="messagePeopleSearch">Find someone by username</label><div class="friend-search"><input id="messagePeopleSearch" placeholder="Search username"><button id="messagePeopleSearchButton" type="button" aria-label="Search people">⌕</button></div><div id="messagePeopleResults" class="friend-search-results"></div></div>
         <div class="messages-tabs" role="tablist" aria-label="Message sections"><button type="button" class="messages-tab is-active" data-message-tab="recent">Recent</button><button type="button" class="messages-tab" data-message-tab="friends">Friends</button><button type="button" class="messages-tab" data-message-tab="requests">Requests</button></div>
         <div class="messages-list-heading"><b id="messagesListTitle">Recent conversations</b><button class="text-button" id="refreshMessagesButton" type="button">Refresh</button></div>
         <div id="messagesConversationList" class="messages-conversation-list"><p class="empty-note">Your conversations will appear here.</p></div>
