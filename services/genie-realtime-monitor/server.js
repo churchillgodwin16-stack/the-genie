@@ -80,7 +80,7 @@ async function supabaseRequest(path, options = {}) {
 
 async function getSession(payload) {
   const q = new URLSearchParams({
-    select: "id,user_id,provider_call_id,provider_session_id,feature,model,status,max_duration_seconds,monitor_nonce",
+    select: "id,user_id,provider_call_id,provider_session_id,feature,model,status,max_duration_seconds,monitor_nonce,reservation_id",
     user_id: "eq." + payload.user_id,
     provider_call_id: "eq." + payload.call_id,
     status: "eq.issued",
@@ -185,6 +185,7 @@ async function recordProviderUsage(session, eventId, usage, pricingRows, feature
   if (!Number.isFinite(cost) || cost < 0) throw new Error("Provider usage cost is invalid.");
   const payload = {
     user_id: session.user_id,
+    reservation_id: session.reservation_id || null,
     feature,
     model,
     input_tokens: inputTokens,
@@ -289,6 +290,42 @@ wss.on("connection", client => {
           final_usage: { reason, responses: responseCount, usage_events: usageEvidenceCount, total_cost_micro_usd: totalCostMicroUsd, finalization_confirmed: fullyConfirmed },
           last_provider_event_id: lastEventId
         });
+
+        if (session.reservation_id) {
+          if (fullyConfirmed) {
+            try {
+              const settlement = await supabaseRequest("/rest/v1/rpc/genie_settle_ai_usage", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  p_reservation_id: session.reservation_id,
+                  p_actual_cost_micro_usd: totalCostMicroUsd,
+                  p_provider_event_id: payload.call_id,
+                  p_provider_request_id: session.provider_session_id || payload.call_id,
+                  p_evidence_status: "confirmed"
+                })
+              });
+              if (settlement.data?.settled !== true) {
+                console.error("Realtime wallet settlement was not confirmed:", settlement.data?.reason || "unknown");
+              }
+            } catch (error) {
+              console.error("Realtime wallet settlement failed; reservation expiry cleanup will release any remaining hold:", error.message);
+            }
+          } else {
+            try {
+              const release = await supabaseRequest("/rest/v1/rpc/genie_release_ai_reservation", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ p_reservation_id: session.reservation_id, p_reason: "realtime_finalization_unconfirmed:" + reason })
+              });
+              if (release.data?.released !== true) {
+                console.error("Realtime wallet reservation release was not confirmed:", release.data?.reason || "unknown");
+              }
+            } catch (error) {
+              console.error("Realtime wallet reservation release failed; expiry cleanup will retry:", error.message);
+            }
+          }
+        }
       } catch (error) {
         console.error("Could not finalize Genie Realtime session:", error.message);
       }
