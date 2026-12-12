@@ -2387,3 +2387,5 @@ body.theme-light .space-items .space-item{
 .genie-voice-preference select{width:100%;min-height:44px;padding:10px;border:1px solid var(--line,rgba(130,170,210,.3));border-radius:10px;background:var(--surface,#101d30);color:var(--text,#fff)}
 .genie-voice-preference small{display:block;margin-top:8px;line-height:1.5;color:var(--muted)}
 .genie-live-controls button:focus-visible,.genie-camera-switch:focus-visible{outline:2px solid #9fc9ff;outline-offset:3px}
+
+.username-help{display:block;margin:6px 0 12px;color:var(--muted,#8494a9);font-size:12px;line-height:1.45}.profile-username-handle{font-weight:800;color:var(--accent,#59aaff);letter-spacing:.02em}.genie-camera-flip{position:absolute!important;top:calc(env(safe-area-inset-top) + 14px)!important;right:14px!important;z-index:8!important;border:1px solid #ffffffa8!important;border-radius:24px!important;background:#10233be8!important;color:#fff!important;padding:12px 16px!important;font-weight:850!important;font-size:13px!important;box-shadow:0 5px 22px #0008!important;backdrop-filter:blur(12px)!important}.genie-camera-flip[hidden]{display:none!important}
