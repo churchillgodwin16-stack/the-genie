@@ -112,3 +112,6 @@ A private service-role financial summary now reports verified payment collection
 ## 11. Owner report page
 
 A private admin-billing.html page is prepared in the working branch. It uses the normal Genie sign-in session and the JWT-protected owner/finance endpoint. It shows verified collections by currency, processor fees and taxes, AI costs by feature, usage uncertainty, subscriptions, wallet exposure and free-user budget. It does not claim profit while FX and operating costs are missing. The page is not linked publicly; the owner account must be added to the private allowlist before it can display reports.
+
+
+The private admin report now breaks AI costs down by both feature and model. This is important because Realtime voice, auxiliary transcription, image generation and web search can have different cost profiles and should not be priced as one undifferentiated service.
