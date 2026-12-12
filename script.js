@@ -1057,7 +1057,7 @@ async function openDirectVoiceMode(options={}){
           if(monitorEvent.type==="authenticated"){
             authenticated=true;genieRealtimeMonitorActive=true;clearTimeout(timeout);resolve(true);
           }else if(monitorEvent.type==="session_limit_reached"){
-            toast("This live session reached its safety limit.");stopGenieVoice(false);
+            toast(monitorEvent.reason==="usage_cap_reached"?"Your live AI usage allowance for this session has been reached. Genie safely ended the session.":"This live session reached its safety limit.");stopGenieVoice(false);
           }else if(monitorEvent.type==="monitor_error"){
             clearTimeout(timeout);reject(new Error(monitorEvent.message||"The secure usage monitor could not attach."));
           }
