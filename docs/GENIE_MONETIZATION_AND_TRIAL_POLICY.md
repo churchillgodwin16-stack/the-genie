@@ -139,3 +139,6 @@ Illustrative fee comparison using the provisional prices (not final prices):
 - ₦9,000 monthly plan: Paystack about ₦235; Flutterwave about ₦193.50.
 
 Recommendation for evaluation, not yet an integration decision: Flutterwave is cheaper on the provisional monthly plan amounts; Paystack is cheaper for a small pass below ₦2,500 and has a mature Nigeria subscription/Direct Debit flow. Starting with one provider reduces operational complexity. We should confirm merchant eligibility, recurring payment availability, settlement, refund/chargeback handling and actual checkout fees before choosing. The provider-neutral payment ledger is already prepared for either provider.
+
+
+Realtime voice/camera sessions now have a wallet reservation path designed around a server-side sideband monitor. The per-session ceiling remains unset until real usage is measured; wallet enforcement fails closed if the monitor or ceiling is missing. The owner report distinguishes provider-sourced costs from unverified browser reports and shows Realtime monitor health, so a client cannot inflate the financial cost rankings by spoofing usage events.
