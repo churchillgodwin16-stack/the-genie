@@ -171,6 +171,9 @@ async function recordProviderUsage(session, eventId, usage, pricingRows, feature
       cost = (durationSeconds / 60) * Number(p.per_minute_usd);
       audioSecondsForRow = Math.ceil(durationSeconds);
     } else if (usage.type === "tokens" || Number.isFinite(Number(usage.input_tokens)) || Number.isFinite(Number(usage.output_tokens))) {
+      if (usage.type === "tokens" && (!Number.isFinite(Number(usage.input_tokens)) || !Number.isFinite(Number(usage.output_tokens)))) {
+        throw new Error("Transcription token usage is incomplete.");
+      }
       const inRate = numeric(p.input_usd_per_million);
       const outRate = numeric(p.output_usd_per_million);
       const inTokens = Math.max(0, Number(usage.input_tokens) || 0);
