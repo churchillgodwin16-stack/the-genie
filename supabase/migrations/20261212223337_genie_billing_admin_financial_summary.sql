@@ -71,7 +71,7 @@ begin
     'ai_cost_by_feature',v_cost_by_feature,'company_absorbed_overage_usd',coalesce(v_absorbed_micro,0)::numeric/1000000,
     'open_wallet_reservations',coalesce(v_open_reservations,0),'open_wallet_reservations_usd',coalesce(v_reserved_micro,0)::numeric/1000000,
     'wallet_customer_balances_usd',coalesce(v_wallet_balance_micro,0)::numeric/1000000,
-    'free_user_budget_usd',jsonb_build_object('spent',coalesce(v_free_spend_micro,0)::numeric/1000000,'cap',coalesce(v_free_cap_micro,0)::numeric/1000000),
+    'free_user_budget_usd',jsonb_build_object('period','current_month','spent',coalesce(v_free_spend_micro,0)::numeric/1000000,'cap',coalesce(v_free_cap_micro,0)::numeric/1000000),
     'profit_calculation_ready',false,
     'profit_note','Revenue remains grouped by currency. Convert to a reporting currency and subtract infrastructure, refunds/chargebacks, support and tax obligations before presenting net profit.'
   );
