@@ -617,7 +617,7 @@ The owner report now excludes client_reported browser usage from provider-cost t
 
 ## 41. Release checklist and live safety verification — 12 December 2026
 
-Added docs/GENIE_BILLING_LAUNCH_CHECKLIST.md to distinguish implemented foundations from the remaining owner/deployment/measurement work. Final live checks at this point show: global wallet enforcement OFF; Realtime reservation ceiling NULL; Realtime TTL 900 seconds; maximum session duration 600 seconds; cleanup cron active with a successful latest run; no active subscriptions, open wallet reservations, payment orders/events, First Look Pass entitlements, admin allowlist entries, wallet accounts, funded wallet lots or recent ledger entries. Deployed Edge Function versions: genie-ai v34, genie-realtime-token v32, genie-billing-admin v1. The draft PR is still open and unmerged; its branch is mergeable. No customer charges or credits were created.
+Added docs/GENIE_BILLING_LAUNCH_CHECKLIST.md to distinguish implemented foundations from the remaining owner/deployment/measurement work. Final live checks at this point show: global wallet enforcement OFF; Realtime reservation ceiling NULL; Realtime TTL 900 seconds; maximum session duration 600 seconds; cleanup cron active with a successful latest run; no active subscriptions, open wallet reservations, payment orders/events, First Look Pass entitlements, admin allowlist entries, wallet accounts, funded wallet lots or recent ledger entries. Deployed Edge Function versions: genie-ai v34, genie-realtime-token v33, genie-billing-admin v1. The draft PR is still open and unmerged; its branch is mergeable. No customer charges or credits were created.
 
 
 ## 42. Chargeback-aware revenue reporting — 12 December 2026
