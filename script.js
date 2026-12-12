@@ -978,10 +978,7 @@ async function renderPendingMessageAction(action,options={}){
  if(byName.error){appendGenieReply("I could not check that username: "+byName.error.message);return;}
  person=byName.data;
  if(!person&&/^GENIE-[0-9]+$/i.test(identifier)){const byId=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("genie_id",identifier).maybeSingle();if(byId.error){appendGenieReply("I could not check that legacy account reference: "+byId.error.message);return;}person=byId.data;}
-  if(byName.error){appendGenieReply("I could not check that username: "+byName.error.message);return;}
-  person=byName.data;
- }
- if(!person){appendGenieReply("I couldn't find a CAM ERA account matching "+identifier+". Please check the username or Genie ID.");return;}
+ if(!person){appendGenieReply("I couldn't find a CAM ERA account matching "+identifier+". Please check the username.");return;}
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){appendGenieReply("Please sign in before sending a message.");return;}
  if(person.user_id===user.id){appendGenieReply("That is your own account. Choose another recipient.");return;}
