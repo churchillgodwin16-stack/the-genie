@@ -15,7 +15,8 @@ begin
       ('gpt-realtime-2.1-mini','audio','input_usd_per_million,cached_input_usd_per_million,output_usd_per_million'),
       ('gpt-realtime-2.1-mini','image','input_usd_per_million,cached_input_usd_per_million'),
       ('gpt-realtime-2.1-mini','text','input_usd_per_million,cached_input_usd_per_million,output_usd_per_million'),
-      ('gpt-4o-mini-transcribe','audio','input_usd_per_million,output_usd_per_million,per_minute_usd')
+      ('gpt-4o-mini-transcribe','audio','input_usd_per_million,output_usd_per_million,per_minute_usd'),
+      ('gpt-live-transcribe','audio','per_minute_usd')
     ) as required(model,modality,required_fields)
   loop
     select count(*) into v_count
