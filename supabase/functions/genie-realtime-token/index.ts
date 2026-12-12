@@ -205,7 +205,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "This live call has already been registered or is no longer valid." }, 409);
     }
     if (!monitorWebSocketUrl) {
-      return json({ monitor_ready: false });
+      return json({ monitor_ready: false, transcription_model: sessionRow.transcription_model || "gpt-4o-mini-transcribe" });
     }
     const ticket = await signMonitorTicket({
       user_id: authUser.id,
@@ -216,7 +216,7 @@ Deno.serve(async (req: Request) => {
       nonce: sessionRow.monitor_nonce,
       expires_at: Math.floor(Date.now() / 1000) + 90
     }, monitorSecret);
-    return json({ monitor_ready: true, monitor_url: monitorWebSocketUrl, monitor_ticket: ticket });
+    return json({ monitor_ready: true, monitor_url: monitorWebSocketUrl, monitor_ticket: ticket, transcription_model: sessionRow.transcription_model || "gpt-4o-mini-transcribe" });
   }
 
   let realtimeSessionRecordId: string | null = null;
@@ -584,5 +584,5 @@ Deno.serve(async (req: Request) => {
     console.error("Realtime session start could not be logged:", startLog.status);
     return json({ error: "Could not record the live session safety check. Please try again." }, 503);
   }
-  return json({ client_secret: result.value, expires_at: result.expires_at, model: "gpt-realtime-2.1-mini", session_id: providerSessionId });
+  return json({ client_secret: result.value, expires_at: result.expires_at, model: "gpt-realtime-2.1-mini", transcription_model: realtimeTranscriptionModel, session_id: providerSessionId });
 });
