@@ -464,3 +464,12 @@ The realtime-token function now also reads the private wallet-enforcement contro
 - https://docs.cloud.google.com/run/docs/triggering/websockets
 
 **Commercial decision remains open:** no free Realtime camera/voice duration, free AI budget, plan price or included allowance is activated. A one-time guided camera trial may be offered only after server-side duration and cost enforcement is operational. Local camera preview and ordinary non-AI app features can remain available without cloud inference.
+
+
+## 22. Pricing catalogue integrity and commercial trial proposal — 12 December 2026
+
+A repeatable read-only SQL test now exists at supabase/tests/genie_pricing_catalogue_integrity.sql. It checks that each required model/modality has exactly one current pricing row, no stored price is negative, no billing plan is active, and the global wallet switch remains OFF. The test was executed against the live database and passed; its transaction was rolled back and it made no changes.
+
+A separate working proposal now exists at docs/GENIE_MONETIZATION_AND_TRIAL_POLICY.md. It recommends keeping ordinary non-AI app functions and local camera preview available at no AI cost, while offering a one-time paid Genie First Look Pass for a short guided live camera/voice test once server-side usage enforcement exists. This avoids unlimited free cloud inference while still letting hesitant customers try the real experience. The pass duration and naira price are deliberately unset pending measured usage and sideband enforcement. Standard and Plus remain allowance-based, not unlimited. Paystack and Flutterwave are documented as candidates only; no provider is connected or selected.
+
+No plan, free-user budget, trial, top-up, payment or subscription has been activated.
