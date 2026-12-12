@@ -48,7 +48,7 @@ document.addEventListener("click",event=>{
   else if(button.id==="spaceBack")closeAppSubview();
   else if(button.id==="backHome"){
    detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";
-   window.scrollTo({top:0,behavior:"auto"});
+   restoreReturnScroll();
   }else if(button.id==="closeConversation")showPreviousView();
  }catch(error){
   console.error("Navigation action failed:",error);
@@ -762,6 +762,7 @@ function waitForGenieVoiceChannel(){
   });
 }
 async function openDirectVoiceMode(options={}){
+  if(conversation.hidden&&!$("spaceView").hidden)spaceDetailScrollY=window.scrollY||window.pageYOffset||0;
   if(options.lobby&&!genieVoiceConnection){
     if(!activeCategoryKey)previousView="home";
     openConversation();
@@ -2235,7 +2236,7 @@ function openSpaceCategory(kind,preserveGridScroll=false){
  $("spaceItems").replaceChildren();$("spaceItemCount").textContent="Loading saved items…";
  $("spaceCategoryDetail").querySelector(".space-items-heading b").textContent="Your "+item.title;
  const promptHost=$("spacePromptList");promptHost.replaceChildren();
- item.prompts.forEach((prompt,index)=>{const button=document.createElement("button");button.type="button";button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{openConversation();$("messageInput").value=prompt;resizeDraft();updateComposerState();$("messageInput").focus();});promptHost.append(button);});
+ item.prompts.forEach((prompt,index)=>{const button=document.createElement("button");button.type="button";button.className="space-prompt";button.textContent=prompt;button.addEventListener("click",()=>{spaceDetailScrollY=window.scrollY||window.pageYOffset||0;openConversation();$("messageInput").value=prompt;resizeDraft();updateComposerState();$("messageInput").focus();});promptHost.append(button);});
  $("spaceQuickTitle").placeholder=kind==="people"?"Person's full name":kind==="children"?"Child's name":kind==="documents"?"Document name or type":"Name or a short title";
  $("spaceQuickTitleLabel").textContent=kind==="people"?"Person's name":kind==="documents"?"Document name":"Name or a short title";
  $("spaceQuickRelation").hidden=kind!=="people";$("spaceQuickRelationLabel").hidden=kind!=="people";
