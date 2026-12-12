@@ -19,8 +19,8 @@ begin
   v_session:=(v_slot->>'session_record_id')::uuid;
   update public.genie_realtime_sessions set status='unverified',finalization_status='unconfirmed' where id=v_session;
 
-  insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status)
-  values(v_user,'first_look_pass',10000,'NGN','admin-summary-order-test-20261212','paid')
+  insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status,payment_provider)
+  values(v_user,'first_look_pass',10000,'NGN','admin-summary-order-test-20261212','paid','test-provider')
   returning id into v_order;
 
   insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,
