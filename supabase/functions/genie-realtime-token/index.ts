@@ -339,6 +339,7 @@ Deno.serve(async (req: Request) => {
   if (requestBody.mode === "create_call") {
     const offerSdp = typeof requestBody.offer_sdp === "string" ? requestBody.offer_sdp : "";
     if (!offerSdp.startsWith("v=0") || offerSdp.length > 1024 * 1024) {
+      await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Invalid or oversized SDP offer.");
       return json({ error: "The live connection offer is invalid or too large." }, 400);
     }
     let callResponse: Response;
@@ -405,7 +406,6 @@ Deno.serve(async (req: Request) => {
       await fetch("https://api.openai.com/v1/realtime/calls/" + encodeURIComponent(providerCallId) + "/hangup", {
         method: "POST", headers: { "Authorization": "Bearer " + openAiKey }
       }).catch(() => null);
-      const failQuery = new URLSearchParams({ provider_call_id: "eq." + providerCallId });
       await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not record session start.");
       console.error("Realtime session start could not be logged:", startLog.status);
       return json({ error: "Could not record the live session safety check. Please try again." }, 503);
@@ -449,6 +449,7 @@ Deno.serve(async (req: Request) => {
 
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected client-secret creation.");
     console.error("Realtime client secret failed:", response.status, result?.error?.code || "unknown");
     if (response.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
     if (response.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
