@@ -86,3 +86,6 @@ If the signed readiness handshake fails or times out, the Edge Function starts n
 ## Instance shutdown handling
 
 Cloud Run sends a termination signal when an instance is being replaced or shut down. The monitor now closes its active browser WebSockets on SIGTERM/SIGINT; the normal disconnect path asks OpenAI to hang up each active call and runs the usage-finalization/settlement logic. A bounded eight-second force-exit prevents a stuck process from exceeding the platform's shutdown grace period. This is a best-effort safety path; the reservation expiry cleanup remains the final recovery mechanism if shutdown interrupts accounting.
+
+
+The monitor validates the session lookup as exactly one row before attaching. A failed lookup or failed attach for a valid signed call ticket triggers a provider hangup; a replay of a ticket for an already-attached/closed session is rejected without interrupting the active session. The single-row lookup helper has dedicated unit tests and is included in the Cloud Run image.
