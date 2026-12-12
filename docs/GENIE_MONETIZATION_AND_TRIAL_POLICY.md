@@ -147,3 +147,7 @@ Realtime voice/camera sessions now have a wallet reservation path designed aroun
 ## 13. First Look Pass integration status — do not sell yet
 
 The verified-payment order and entitlement database controls exist, including one grant per account and full-refund/chargeback revocation. However, the entitlement is not yet connected to a dedicated pass-only wallet reservation path for Realtime. The current Realtime wallet reservation consumes subscription/wallet credit lots, not the First Look Pass entitlement. Therefore the pass cannot yet be represented as a working customer purchase. Do not publish, sell, or activate it until the pass-specific reservation, session-duration enforcement, settlement, failed-setup restoration, expiry and refund behavior are implemented and tested.
+
+
+
+The reservation engine now supports mandatory per-account daily and subscription-period spend ceilings. These values must be set on each plan before activation; open reservations count against the ceiling, and after settlement the actual provider cost replaces the temporary hold. This is a safety limit in addition to the customer's included monthly allowance, not a replacement for it. No cap amounts are configured yet.
