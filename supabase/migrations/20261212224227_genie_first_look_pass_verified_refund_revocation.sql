@@ -1,0 +1,45 @@
+create or replace function public.genie_revoke_first_look_pass(
+  p_payment_order_id uuid,
+  p_provider_event_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid; v_provider text; v_amount bigint; v_currency char(3);
+  v_event_type text; v_event_status text; v_signature_valid boolean; v_verified_at timestamptz;
+  v_entitlement_id uuid; v_order_amount bigint; v_order_currency char(3);
+begin
+  if p_payment_order_id is null or p_provider_event_id is null or pg_catalog.length(p_provider_event_id)=0 then
+    raise exception 'Invalid First Look Pass revocation request.';
+  end if;
+  select o.user_id,o.payment_provider,o.amount_minor,o.currency
+    into v_user_id,v_provider,v_order_amount,v_order_currency
+  from public.genie_payment_orders o
+  where o.id=p_payment_order_id and o.order_type='first_look_pass'
+  for update;
+  if not found then return pg_catalog.jsonb_build_object('revoked',false,'reason','payment_order_not_found'); end if;
+  select e.amount_minor,e.currency,e.event_type,e.event_status,e.signature_valid,e.verified_at
+    into v_amount,v_currency,v_event_type,v_event_status,v_signature_valid,v_verified_at
+  from public.genie_payment_events e
+  where e.order_id=p_payment_order_id and e.payment_provider=v_provider and e.provider_event_id=p_provider_event_id;
+  if not found or v_event_type not in ('refund_succeeded','chargeback_debited')
+     or v_event_status<>'succeeded' or v_signature_valid is distinct from true or v_verified_at is null
+     or v_amount<v_order_amount or v_currency<>v_order_currency then
+    return pg_catalog.jsonb_build_object('revoked',false,'reason','verified_full_refund_or_chargeback_missing');
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_user_id::text,1));
+  update public.genie_first_look_pass_entitlements
+  set status='revoked',revoked_at=pg_catalog.now()
+  where payment_order_id=p_payment_order_id and status in ('active','consumed')
+  returning id into v_entitlement_id;
+  update public.genie_payment_orders set status='refunded',updated_at=pg_catalog.now()
+  where id=p_payment_order_id and status in ('paid','partially_refunded');
+  if v_entitlement_id is null then return pg_catalog.jsonb_build_object('revoked',false,'reason','entitlement_not_active'); end if;
+  return pg_catalog.jsonb_build_object('revoked',true,'entitlement_id',v_entitlement_id);
+end;
+$$;
+revoke all on function public.genie_revoke_first_look_pass(uuid,text) from public,anon,authenticated;
+grant execute on function public.genie_revoke_first_look_pass(uuid,text) to service_role;
