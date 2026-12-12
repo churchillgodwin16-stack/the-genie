@@ -568,3 +568,8 @@ The page is not linked from the public app navigation. It is safe to publish bec
 ## 33. Model-level cost reporting — 12 December 2026
 
 The protected financial summary now returns AI costs by both feature and model. The private admin page displays both breakdowns, making it easier to distinguish the cost of the Realtime model from its separate transcription model and future image/search providers. This supports the upcoming gpt-4o-mini-transcribe to gpt-live-transcribe migration decision and p50/p90/p99 cost analysis. The summary still keeps USD AI cost separate from revenue grouped in NGN or other currencies.
+
+
+## 33. Model-level cost reporting — 12 December 2026
+
+The protected financial summary now returns AI costs by both feature and model. The private admin page displays both breakdowns, making it easier to distinguish the cost of the Realtime model from its separate transcription model and future image/search providers. This supports the upcoming gpt-4o-mini-transcribe to gpt-live-transcribe migration decision and p50/p90/p99 cost analysis. The summary still keeps USD AI cost separate from revenue grouped in NGN or other currencies.
