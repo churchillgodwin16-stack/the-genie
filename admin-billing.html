@@ -112,6 +112,10 @@
     metric("Company overage absorbed",money(r.company_absorbed_overage_usd||0));
     metric("Free-user AI budget",money(budget.spent||0), "Cap: "+money(budget.cap||0)+" · "+(budget.period||"current month"));
     metric("Unverified usage events",String(ai.unknown_usage_events||0),"Client-reported or missing provider evidence; excluded from cost totals");
+    const realtime=r.realtime_session_health||{};
+    metric("Active Realtime sessions",String(realtime.active_sessions||0),"Currently issued or attached");
+    metric("Unconfirmed Realtime sessions",String(realtime.unconfirmed_closed_sessions||0),"Require billing evidence review");
+    metric("Monitor failures",String(realtime.monitor_failed_sessions||0),"Sideband monitor failures");
     const rev=(r.verified_payment_revenue_by_currency||[]).map(x=>[
       x.currency,
       money((x.gross_payments_minor||0)/100,x.currency),
