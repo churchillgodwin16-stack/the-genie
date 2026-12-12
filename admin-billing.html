@@ -119,7 +119,7 @@
     metric("Monitor failures",String(realtime.monitor_failed_sessions||0),"Sideband monitor failures");
     const pass=r.first_look_pass_performance||{};
     metric("First Look Passes granted",String(pass.granted||0),"In selected reporting period");
-    metric("Pass sessions consumed",String(pass.sessions_used||0),"Of "+String(pass.sessions_allowed||0)+" allowed sessions");
+    metric("Pass sessions used",String(pass.sessions_used||0),"Of "+String(pass.sessions_allowed||0)+" allowed; includes active holds");
     metric("First Look Pass AI cost",money((pass.ai_usage_cost_micro_usd||0)/1000000),"Provider-usage cost, not invoice-reconciled");
     metric("Pass overage absorbed",money((pass.company_absorbed_micro_usd||0)/1000000),"Company-funded usage above pass caps");
     const revenueRows=(r.verified_payment_revenue_by_currency||[]).map(x=>[
