@@ -792,8 +792,14 @@ if(enablePhoneNotifications)enablePhoneNotifications.addEventListener("click",as
  const button=enablePhoneNotifications;
  button.disabled=true;
  try{
+  const isAppleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isHomeScreenApp=window.matchMedia?.("(display-mode: standalone)").matches||navigator.standalone===true;
+  if(isAppleMobile&&!isHomeScreenApp){
+   if(status)status.textContent="You are testing CAM ERA in an iPhone Safari tab. In-app notifications work while this page is open. Apple requires a Home Screen web app for background or lock-screen push notifications.";
+   return;
+  }
   if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
-   throw new Error("This browser cannot receive web push. On iPhone, open CAM ERA in Safari, choose Share, then Add to Home Screen. Open the new Home Screen app and try again.");
+   throw new Error("This browser does not support background web push. In-app notifications remain available while CAM ERA is open.");
   }
   if(!genieDb)throw new Error("CAM ERA account services are unavailable. Refresh and sign in again.");
   if(!camEraPushRegistration)camEraPushRegistration=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
@@ -904,11 +910,10 @@ async function refreshActiveDirectChatFallback(){
   queueNotificationRefresh();
  }catch(error){console.warn("Active conversation refresh fallback:",error);}
 }
-setInterval(()=>{if(!document.hidden&&genieUser){queueNotificationRefresh();}},30000);
-setInterval(()=>{if(!document.hidden&&genieUser&&activeDirectConversationId)refreshActiveDirectChatFallback();},15000);
+setInterval(()=>{if(!document.hidden&&genieUser){queueNotificationRefresh();}},10000);
+setInterval(()=>{if(!document.hidden&&genieUser&&activeDirectConversationId)refreshActiveDirectChatFallback();},10000);
 window.addEventListener("focus",()=>{queueNotificationRefresh();if(!genieInboxChannel)loadGenieInbox();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)queueNotificationRefresh();});
-setInterval(()=>{if(!document.hidden&&genieUser){queueNotificationRefresh();}},30000);
 
 async function configureGenieRealtimeSession(){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
