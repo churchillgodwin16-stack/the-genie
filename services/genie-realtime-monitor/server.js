@@ -5,6 +5,7 @@ const crypto = require("node:crypto");
 const { WebSocket, WebSocketServer } = require("ws");
 const { findPrice, numeric, calculateRealtimeUsage, calculateTranscriptionUsage } = require("./pricing");
 const { verifyHealthTicket } = require("./health");
+const { requireSingleSession } = require("./session");
 
 const PORT = Number(process.env.PORT || 8080);
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -100,8 +101,7 @@ async function getSession(payload) {
     limit: "1"
   });
   const result = await supabaseRequest("/rest/v1/genie_realtime_sessions?" + q.toString());
-  if (!Array.isArray(result.data) || result.data.length !== 1) throw new Error("Realtime session record was not found.");
-  return result.data[0];
+  return requireSingleSession(result.data);
 }
 
 async function recordProviderUsage(session, eventId, usage, pricingRows, feature = session.feature, model = session.model) {
