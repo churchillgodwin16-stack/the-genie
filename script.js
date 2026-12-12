@@ -619,9 +619,10 @@ async function startGenieVision(){
  }catch(error){stopGenieVision();toast("Could not start live camera: "+(error.message||"Check camera permission."));}
 }
 async function recordGenieRealtimeUsage(usage,feature){
+ const frameCount=feature==="realtime_camera"?genieVisionFrameCount:0;
  try{
   const {data:{session}}=await genieDb.auth.getSession();if(!session?.access_token)return;
-  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:feature==="realtime_camera"?genieVisionFrameCount:0})});
+  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:frameCount})});
  }catch(error){console.warn("Could not record Genie usage.",error);}
 }
 function stopGenieVoice(showMessage=true){
