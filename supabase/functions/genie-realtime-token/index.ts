@@ -538,19 +538,19 @@ Deno.serve(async (req: Request) => {
 
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected client-secret creation.");
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected client-secret creation.", realtimeWalletReservationId);
     console.error("Realtime client secret failed:", response.status, result?.error?.code || "unknown");
     if (response.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
     if (response.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
     return json({ error: result?.error?.message || "Could not start the live voice service." }, 502);
   }
   if (!result.value) {
-    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider client secret returned no value.");
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider client secret returned no value.", realtimeWalletReservationId);
     return json({ error: "The voice service did not return a temporary session key." }, 502);
   }
   const providerSessionId = typeof result.session?.id === "string" ? result.session.id : "";
   if (!/^sess_[A-Za-z0-9_-]{8,160}$/.test(providerSessionId)) {
-    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider client secret returned no valid session ID.");
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider client secret returned no valid session ID.", realtimeWalletReservationId);
     console.error("Realtime client secret did not include a valid provider session id.");
     return json({ error: "The live voice service returned an invalid session." }, 502);
   }
@@ -564,7 +564,7 @@ Deno.serve(async (req: Request) => {
   });
   const sessionRows = sessionUpdate.ok ? await sessionUpdate.json() : [];
   if (!Array.isArray(sessionRows) || sessionRows.length !== 1) {
-    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not store provider session ownership.");
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not store provider session ownership.", realtimeWalletReservationId);
     console.error("Realtime session ownership record could not be stored:", sessionUpdate.status);
     return json({ error: "Could not prepare safe live session monitoring. Please try again." }, 503);
   }
@@ -575,7 +575,7 @@ Deno.serve(async (req: Request) => {
     body: JSON.stringify({ user_id: authUser.id, feature: sessionFeature, model: "gpt-realtime-2.1-mini", raw_usage: { event: "session_start", provider_session_id: providerSessionId } }),
   });
   if (!startLog.ok) {
-    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not record session start.");
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not record session start.", realtimeWalletReservationId);
     console.error("Realtime session start could not be logged:", startLog.status);
     return json({ error: "Could not record the live session safety check. Please try again." }, 503);
   }
