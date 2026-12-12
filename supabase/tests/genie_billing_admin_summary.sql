@@ -94,6 +94,14 @@ begin
   if (v_summary->'first_look_pass_revenue_by_currency'->0->>'net_after_fees_and_tax_minor')::bigint <> 7050 then
     raise exception 'First Look Pass net revenue mismatch: %',v_summary;
   end if;
+  if jsonb_array_length(v_summary->'plan_spend_caps') < 3
+     or not (v_summary->'plan_spend_caps' @> '[{"plan_code":"free","daily_ai_cost_cap_micro_usd":null,"monthly_ai_cost_cap_micro_usd":null}]'::jsonb) then
+    raise exception 'Plan spend-cap configuration is missing from admin report: %',v_summary;
+  end if;
+  if (v_summary->'billing_controls'->>'wallet_enforcement_enabled')::boolean is distinct from false
+     or v_summary->'billing_controls'->>'realtime_reservation_cap_micro_usd' is not null then
+    raise exception 'Billing safety controls are missing or incorrectly reported: %',v_summary;
+  end if;
   if has_function_privilege('anon','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE')
      or has_function_privilege('authenticated','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
     raise exception 'Client role can execute the financial summary function.';
