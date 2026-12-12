@@ -48,6 +48,15 @@ async function signMonitorTicket(payload: Record<string, unknown>, secret: strin
   return body + "." + toBase64Url(signature);
 }
 
+function toMonitorWebSocketUrl(value: string): string {
+  const url = new URL(value);
+  if (url.protocol === "https:") url.protocol = "wss:";
+  else if (url.protocol === "http:") url.protocol = "ws:";
+  else if (url.protocol !== "wss:" && url.protocol !== "ws:") throw new Error("Invalid monitor URL protocol.");
+  url.pathname = url.pathname.replace(/\/$/, "") + "/monitor";
+  return url.toString();
+}
+
 async function updateRealtimeSessionRow(supabaseUrl: string, serviceKey: string, query: URLSearchParams, values: Record<string, unknown>) {
   const url = new URL(supabaseUrl + "/rest/v1/genie_realtime_sessions");
   url.search = query.toString();
@@ -108,6 +117,8 @@ Deno.serve(async (req: Request) => {
     const sessionRow = sessionRows[0];
     const monitorUrl = Deno.env.get("GENIE_REALTIME_MONITOR_URL") || "";
     const monitorSecret = Deno.env.get("GENIE_REALTIME_MONITOR_SECRET") || "";
+    let monitorWebSocketUrl = "";
+    try { if (monitorUrl && monitorSecret) monitorWebSocketUrl = toMonitorWebSocketUrl(monitorUrl); } catch (error) { console.error("Invalid Realtime monitor URL:", String(error)); }
     const updateQuery = new URLSearchParams({
       id: "eq." + sessionRow.id,
       user_id: "eq." + authUser.id,
@@ -117,8 +128,8 @@ Deno.serve(async (req: Request) => {
     const updateValues: Record<string, unknown> = {
       provider_call_id: providerCallId,
       attached_at: new Date().toISOString(),
-      status: monitorUrl && monitorSecret ? "attached" : "unverified",
-      monitor_error: monitorUrl && monitorSecret ? null : "Cloud Run sideband monitor is not configured."
+      status: monitorWebSocketUrl ? "attached" : "unverified",
+      monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured."
     };
     const registered = await updateRealtimeSessionRow(supabaseUrl, serviceKey, updateQuery, updateValues);
     if (!registered.ok) return json({ error: "Could not register the live call for monitoring." }, 503);
@@ -126,7 +137,7 @@ Deno.serve(async (req: Request) => {
     if (!Array.isArray(registeredRows) || registeredRows.length !== 1) {
       return json({ error: "This live call has already been registered or is no longer valid." }, 409);
     }
-    if (!monitorUrl || !monitorSecret) {
+    if (!monitorWebSocketUrl) {
       return json({ monitor_ready: false });
     }
     const ticket = await signMonitorTicket({
@@ -138,7 +149,7 @@ Deno.serve(async (req: Request) => {
       nonce: sessionRow.monitor_nonce,
       expires_at: Math.floor(Date.now() / 1000) + 90
     }, monitorSecret);
-    return json({ monitor_ready: true, monitor_url: monitorUrl, monitor_ticket: ticket });
+    return json({ monitor_ready: true, monitor_url: monitorWebSocketUrl, monitor_ticket: ticket });
   }
 
   if (requestBody.mode !== "log_usage") {
@@ -325,6 +336,8 @@ Deno.serve(async (req: Request) => {
     }
     const monitorUrl = Deno.env.get("GENIE_REALTIME_MONITOR_URL") || "";
     const monitorSecret = Deno.env.get("GENIE_REALTIME_MONITOR_SECRET") || "";
+    let monitorWebSocketUrl = "";
+    try { if (monitorUrl && monitorSecret) monitorWebSocketUrl = toMonitorWebSocketUrl(monitorUrl); } catch (error) { console.error("Invalid Realtime monitor URL:", String(error)); }
     const nonce = crypto.randomUUID();
     const sessionInsert = await fetch(supabaseUrl + "/rest/v1/genie_realtime_sessions", {
       method: "POST",
@@ -335,11 +348,11 @@ Deno.serve(async (req: Request) => {
         provider_session_id: null,
         model: "gpt-realtime-2.1-mini",
         feature: sessionFeature,
-        status: monitorUrl && monitorSecret ? "issued" : "unverified",
+        status: monitorWebSocketUrl ? "issued" : "unverified",
         finalization_status: "pending",
         max_duration_seconds: 600,
         monitor_nonce: nonce,
-        monitor_error: monitorUrl && monitorSecret ? null : "Cloud Run sideband monitor is not configured."
+        monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured."
       })
     });
     if (!sessionInsert.ok) {
@@ -363,7 +376,7 @@ Deno.serve(async (req: Request) => {
       console.error("Realtime session start could not be logged:", startLog.status);
       return json({ error: "Could not record the live session safety check. Please try again." }, 503);
     }
-    const ticket = monitorUrl && monitorSecret ? await signMonitorTicket({
+    const ticket = monitorWebSocketUrl ? await signMonitorTicket({
       user_id: authUser.id,
       call_id: providerCallId,
       feature: sessionFeature,
@@ -375,7 +388,7 @@ Deno.serve(async (req: Request) => {
       answer_sdp: answerSdp,
       call_id: providerCallId,
       monitor_ready: Boolean(ticket),
-      monitor_url: ticket ? monitorUrl : null,
+      monitor_url: ticket ? monitorWebSocketUrl : null,
       monitor_ticket: ticket
     });
   }
