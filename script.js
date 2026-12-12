@@ -2106,29 +2106,47 @@ async function selectUpdatesArea(location){
 }
 async function loadUpdatesAreaLabel(requestedArea=""){
  const label=$("updatesAreaLabel"),feed=$("updatesFeed");if(!label||!feed)return;
+ const timeout=(promise,ms,message)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(message)),ms))]);
  if(!genieDb){label.textContent="Choose an area";feed.textContent="Sign in to see local updates.";return;}
  let user=null;
- try{const authResult=await Promise.race([genieDb.auth.getUser(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("Sign-in check timed out")),10000))]);user=authResult.data?.user||null;if(authResult.error)throw authResult.error;}
- catch(error){console.error("Local Update sign-in check:",error);feed.textContent="Could not verify your sign-in. Please close Local Update and try again.";return;}
- if(!user){label.textContent="Choose an area";feed.textContent="Sign in and complete your profile location to see local updates.";return;}
- /* Do not wait for remote country/location catalogues before loading the local feed. Those optional services can be slow or unavailable; the saved profile already contains the selected area. */
- let profileResult;
- try{profileResult=await Promise.race([genieDb.from("profile_directory").select("country_name,state_region_name,local_government_name,town_name,area_name").eq("user_id",user.id).maybeSingle(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("Profile location request timed out")),10000))]);}
- catch(error){console.error("Local Update profile location:",error);feed.textContent="Your area details are taking too long to load. Please try again.";return;}
- const {data:profile,error}=profileResult;
- if(error){feed.textContent="Could not load your area. Please try again.";return;}
- homeUpdatesTown=profile?.town_name||profile?.area_name||"";homeUpdatesLocalGovernment=profile?.local_government_name||"";homeUpdatesStateRegion=profile?.state_region_name||"";homeUpdatesCountry=profile?.country_name||"";homeUpdatesArea=profile?.area_name||profile?.town_name||"";
- const saved=JSON.parse(localStorage.getItem("genieCurrentUpdatesArea")||"null");
+ try{const authResult=await timeout(genieDb.auth.getUser(),12000,"Sign-in check timed out");user=authResult.data?.user||null;if(authResult.error)throw authResult.error;}
+ catch(error){console.error("Local Update sign-in check:",error);feed.textContent="Could not verify your sign-in. Please try again.";return;}
+ let saved=null;try{saved=JSON.parse(localStorage.getItem("genieCurrentUpdatesArea")||"null");}catch(error){console.warn("Saved Local Update area was unreadable:",error);localStorage.removeItem("genieCurrentUpdatesArea");}
+ if(!user){
+  if(saved&&(saved.area_name||saved.town_name)){saveActiveUpdatesArea(saved);return;}
+  label.textContent="Choose an area";feed.textContent="Sign in and complete your profile location to see local updates.";return;
+ }
+ let profile=null;
+ try{
+  const result=await timeout(genieDb.from("profile_directory").select("country_name,state_region_name,local_government_name,town_name,area_name").eq("user_id",user.id).maybeSingle(),12000,"Profile location request timed out");
+  if(result.error)throw result.error;profile=result.data||null;
+ }catch(error){console.error("Local Update profile location:",error);profile={};}
+ homeUpdatesTown=profile?.town_name||profile?.area_name||saved?.town_name||saved?.area_name||"";
+ homeUpdatesLocalGovernment=profile?.local_government_name||saved?.local_government_name||"";
+ homeUpdatesStateRegion=profile?.state_region_name||saved?.state_region_name||"";
+ homeUpdatesCountry=profile?.country_name||saved?.country_name||"";
+ homeUpdatesArea=profile?.area_name||profile?.town_name||saved?.area_name||saved?.town_name||"";
  const target=String(requestedArea||"").trim();
  if(target){
-  const {data:matches}=await genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name",target).limit(30);
-  const globalRows=await globalGeographicAreaMatches(target);const geo=[...geoAreaMatches(target),...globalRows].filter(x=>x.area_name.toLowerCase()===target.toLowerCase());
-  const rows=[...(matches||[])];geo.forEach(x=>{if(!rows.some(r=>[r.country_name,r.state_region_name,r.local_government_name,r.area_name].join("|").toLowerCase()===[x.country_name,x.state_region_name,x.local_government_name,x.area_name].join("|").toLowerCase()))rows.push(x);});
-  if(rows.length===1){await selectUpdatesArea(rows[0]);return;}
-  $("updatesTownPicker").hidden=false;$("updatesAreaSearch").value=target;renderAreaSearchResults(rows,target,true);return;
+  try{
+   const matchesResult=await timeout(genieDb.from("local_update_areas").select("id,country_name,state_region_name,local_government_name,town_name,area_name").ilike("area_name",target).limit(30),10000,"Area search timed out");
+   const globalRows=await Promise.race([globalGeographicAreaMatches(target),new Promise(resolve=>setTimeout(()=>resolve([]),7000))]);
+   const geo=[...geoAreaMatches(target),...globalRows].filter(x=>String(x.area_name||"").toLowerCase()===target.toLowerCase());
+   const rows=[...(matchesResult.data||[])];geo.forEach(x=>{if(!rows.some(r=>[r.country_name,r.state_region_name,r.local_government_name,r.area_name].join("|").toLowerCase()===[x.country_name,x.state_region_name,x.local_government_name,x.area_name].join("|").toLowerCase()))rows.push(x);});
+   if(rows.length===1){await selectUpdatesArea(rows[0]);return;}
+   $("updatesTownPicker").hidden=false;$("updatesAreaSearch").value=target;renderAreaSearchResults(rows,target,true);return;
+  }catch(error){console.error("Requested Local Update area:",error);feed.textContent="Could not find that area right now. Your saved area has been kept."; }
  }
- const initial=saved||{country_name:homeUpdatesCountry,state_region_name:homeUpdatesStateRegion,local_government_name:homeUpdatesLocalGovernment,town_name:homeUpdatesTown,area_name:homeUpdatesArea};
- saveActiveUpdatesArea(initial);
+ const initial={
+  country_name:profile?.country_name||saved?.country_name||"",
+  state_region_name:profile?.state_region_name||saved?.state_region_name||"",
+  local_government_name:profile?.local_government_name||saved?.local_government_name||"",
+  town_name:profile?.town_name||saved?.town_name||"",
+  area_name:profile?.area_name||saved?.area_name||""
+ };
+ if(initial.area_name||initial.town_name){saveActiveUpdatesArea(initial);return;}
+ label.textContent="Choose an area";
+ feed.textContent="Your profile does not have a saved area yet. Choose an area to see local posts.";
 }
 let activeVisitorPerson=null;
 function professionTheme(value=""){
@@ -2222,62 +2240,77 @@ async function openVisitorProfile(userId){
 }
 $("visitorProfileBack").addEventListener("click",()=>{ $("visitorProfileView").hidden=true;$("updatesView").hidden=false;document.body.classList.add("app-view-open"); });
 async function loadLocalTownPosts(){
- const host=$("updatesFeed");host.replaceChildren();
- if(!activeUpdatesTown&&!activeUpdatesArea&&!activeUpdatesLocalGovernment){const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Add your current town</strong><span>Make your first local area post.</span><small>Share useful information, local services, safety notices, events and what is happening around your neighbourhood.</small>";host.append(empty);return;}
- let postsQuery=genieDb.from("local_update_posts").select("id,user_id,town_name,area_name,local_government_name,state_region_name,country_name,title,description,media_path,media_type,created_at");
- if(activeUpdatesCountry)postsQuery=postsQuery.ilike("country_name",activeUpdatesCountry);
- if(activeUpdatesTown)postsQuery=postsQuery.ilike("town_name",activeUpdatesTown);
- if(activeUpdatesLocalGovernment)postsQuery=postsQuery.ilike("local_government_name",activeUpdatesLocalGovernment);
- if(activeUpdatesStateRegion)postsQuery=postsQuery.or("state_region_name.is.null,state_region_name.ilike."+activeUpdatesStateRegion);
- if(activeUpdatesArea)postsQuery=postsQuery.or("area_name.is.null,area_name.ilike."+activeUpdatesArea);
- const {data:posts,error}=await postsQuery.order("created_at",{ascending:false}).limit(80);
- if(error){const p=document.createElement("p");p.className="updates-empty";p.textContent="Town updates could not load. Please try again.";host.append(p);console.error("Local Update feed:",error);return;}
- if(!posts?.length){const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Add your current town</strong><span>Make your first local area post.</span><small>Help people in your town know what is happening or find useful local information.</small>";host.append(empty);return;}
- const ids=[...new Set(posts.map(p=>p.user_id))];
- const [peopleResult,directoryResult,authResult]=await Promise.all([genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids),genieDb.from("profile_directory").select("user_id,display_name,business_name").in("user_id",ids),genieDb.auth.getUser()]);
- const people=peopleResult.data||[],directoryRows=directoryResult.data||[],viewer=authResult.data?.user||null;
- if(peopleResult.error)console.warn("Local Update author profiles:",peopleResult.error);
- if(directoryResult.error)console.warn("Local Update public names:",directoryResult.error);
- const byId=Object.fromEntries(people.map(p=>[p.user_id,p]));
- const directoryById=Object.fromEntries(directoryRows.map(p=>[p.user_id,p]));
- posts.forEach(post=>{
-  const person=byId[post.user_id]||{},directory=directoryById[post.user_id]||{},publicName=directory.business_name||directory.display_name||"CAM ERA member",card=document.createElement("article");card.className="updates-card";
-  const media=document.createElement("button");media.type="button";media.className="updates-card-media updates-real-media";media.setAttribute("aria-label","Open post media");
-  if(post.media_path){
-   const url=genieDb.storage.from("local-update-media").getPublicUrl(post.media_path).data.publicUrl;
-   if(post.media_type==="video"){const video=document.createElement("video");video.crossOrigin="anonymous";video.src=url;video.preload="auto";video.playsInline=true;video.muted=true;video.className="updates-media-thumb";video.addEventListener("loadedmetadata",()=>{try{video.currentTime=Math.min(.25,Math.max(0,video.duration/20));}catch(e){}},{once:true});video.addEventListener("seeked",()=>{try{const c=document.createElement("canvas");c.width=video.videoWidth;c.height=video.videoHeight;c.getContext("2d").drawImage(video,0,0,c.width,c.height);video.poster=c.toDataURL("image/jpeg",.82);}catch(e){}},{once:true});media.append(video);const play=document.createElement("span");play.className="updates-play";play.setAttribute("aria-hidden","true");play.textContent="▶";media.append(play);}
-   else{const img=document.createElement("img");img.src=url;img.alt=post.title||"Local update";img.loading="lazy";img.className="updates-media-thumb";media.append(img);}
-   media.onclick=()=>{const viewer=document.createElement("div");viewer.className="local-media-viewer";const close=document.createElement("button");close.type="button";close.textContent="×";close.onclick=()=>viewer.remove();let full;if(post.media_type==="video"){full=document.createElement("video");full.src=url;full.controls=true;full.autoplay=true;full.playsInline=true;}else{full=document.createElement("img");full.src=url;full.alt=post.title||"Local update";}viewer.append(close,full);document.body.append(viewer);};
-  }else{media.classList.add("updates-text-only");media.textContent="LOCAL UPDATE";}
-  const copy=document.createElement("div");copy.className="updates-card-copy";
-  const location=document.createElement("small");location.className="updates-post-location";location.textContent=[post.area_name||post.town_name,post.local_government_name,post.state_region_name,post.country_name].filter(Boolean).join(", ");copy.append(location);
-  if(post.title){const title=document.createElement("b");title.textContent=post.title;copy.append(title);}
-  const desc=document.createElement("p");desc.textContent=post.description||"";copy.append(desc);
-  const author=document.createElement("button");author.type="button";author.className="updates-post-author";author.textContent=publicName;author.addEventListener("click",()=>openVisitorProfile(post.user_id));
-  const meta=document.createElement("small");meta.className="updates-post-date";meta.textContent=new Date(post.created_at).toLocaleString();copy.append(author,meta);
-  copy.addEventListener("click",event=>{if(event.target.closest("button"))return;openVisitorProfile(post.user_id);});copy.setAttribute("role","button");copy.tabIndex=0;copy.setAttribute("aria-label","Open "+publicName+" profile");copy.addEventListener("keydown",event=>{if(event.target===copy&&(event.key==="Enter"||event.key===" ")){event.preventDefault();openVisitorProfile(post.user_id);}});
-  card.append(media,copy);
-  if(viewer&&viewer.id===post.user_id){
-   const actions=document.createElement("div");actions.className="updates-post-owner-actions";
-   const dots=document.createElement("button");dots.type="button";dots.className="updates-post-dots";dots.textContent="⋮";dots.setAttribute("aria-label","Post options");dots.title="Edit or delete your post";
-   const menu=document.createElement("div");menu.className="updates-post-menu";menu.hidden=true;
-   const edit=document.createElement("button");edit.type="button";edit.textContent="Edit post";
-   const remove=document.createElement("button");remove.type="button";remove.textContent="Delete post";remove.className="danger";
-   dots.addEventListener("click",()=>{document.querySelectorAll(".updates-post-menu").forEach(m=>{if(m!==menu)m.hidden=true;});menu.hidden=!menu.hidden;});
-   edit.addEventListener("click",()=>{menu.hidden=true;openLocalPostEditor(card,post);});
-   remove.addEventListener("click",async()=>{
-    menu.hidden=true;if(!confirm("Delete this local update? This cannot be undone."))return;
-    remove.disabled=true;
-    const {error:delError}=await genieDb.from("local_update_posts").delete().eq("id",post.id).eq("user_id",viewer.id);
-    if(delError){toast("Could not delete this post: "+delError.message);remove.disabled=false;return;}
-    if(post.media_path){const {error:mediaError}=await genieDb.storage.from("local-update-media").remove([post.media_path]);if(mediaError)console.warn("Post media cleanup:",mediaError);}
-    toast("Your post has been deleted.");await loadLocalTownPosts();
-   });
-   menu.append(edit,remove);actions.append(dots,menu);card.append(actions);
-  }
-  host.append(card);
- });
- startLocalUpdateRotation();
+ const host=$("updatesFeed");if(!host)return;host.replaceChildren();
+ const loading=document.createElement("p");loading.className="updates-empty";loading.textContent="Loading posts…";host.append(loading);
+ const timeout=(promise,ms,message)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(message)),ms))]);
+ if(!activeUpdatesTown&&!activeUpdatesArea&&!activeUpdatesLocalGovernment){host.replaceChildren();const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>Choose your current area</strong><span>Local posts will appear here.</span><small>Select an area to see updates from your neighbourhood.</small>";host.append(empty);return;}
+ try{
+  let postsQuery=genieDb.from("local_update_posts").select("id,user_id,town_name,area_name,local_government_name,state_region_name,country_name,title,description,media_path,media_type,created_at");
+  if(activeUpdatesCountry)postsQuery=postsQuery.ilike("country_name",activeUpdatesCountry);
+  if(activeUpdatesTown)postsQuery=postsQuery.ilike("town_name",activeUpdatesTown);
+  if(activeUpdatesLocalGovernment)postsQuery=postsQuery.ilike("local_government_name",activeUpdatesLocalGovernment);
+  if(activeUpdatesStateRegion)postsQuery=postsQuery.or("state_region_name.is.null,state_region_name.ilike."+activeUpdatesStateRegion);
+  if(activeUpdatesArea)postsQuery=postsQuery.or("area_name.is.null,area_name.ilike."+activeUpdatesArea);
+  const result=await timeout(postsQuery.order("created_at",{ascending:false}).limit(80),15000,"Local posts request timed out");
+  if(result.error)throw result.error;
+  const posts=result.data||[];
+  if(!posts.length){host.replaceChildren();const empty=document.createElement("div");empty.className="updates-empty-state";empty.innerHTML="<strong>No posts in this area yet</strong><span>Be the first to share an update.</span><small>Posts from your selected town will appear here when people share them.</small>";host.append(empty);return;}
+  const ids=[...new Set(posts.map(p=>p.user_id))];
+  const [peopleResult,directoryResult,authResult]=await timeout(Promise.all([
+   genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids),
+   genieDb.from("profile_directory").select("user_id,display_name,business_name").in("user_id",ids),
+   genieDb.auth.getUser()
+  ]),12000,"Post author details request timed out");
+  const people=peopleResult.data||[],directoryRows=directoryResult.data||[],viewer=authResult.data?.user||null;
+  if(peopleResult.error)console.warn("Local Update author profiles:",peopleResult.error);
+  if(directoryResult.error)console.warn("Local Update public names:",directoryResult.error);
+  const byId=Object.fromEntries(people.map(p=>[p.user_id,p]));
+  const directoryById=Object.fromEntries(directoryRows.map(p=>[p.user_id,p]));
+  host.replaceChildren();
+  posts.forEach(post=>{
+   const person=byId[post.user_id]||{},directory=directoryById[post.user_id]||{},publicName=directory.business_name||directory.display_name||person.username||"CAM ERA member",card=document.createElement("article");card.className="updates-card";
+   const media=document.createElement("button");media.type="button";media.className="updates-card-media updates-real-media";media.setAttribute("aria-label","Open post media");
+   if(post.media_path){
+    const url=genieDb.storage.from("local-update-media").getPublicUrl(post.media_path).data.publicUrl;
+    if(post.media_type==="video"){const video=document.createElement("video");video.crossOrigin="anonymous";video.src=url;video.preload="metadata";video.playsInline=true;video.muted=true;video.className="updates-media-thumb";video.addEventListener("loadedmetadata",()=>{try{video.currentTime=Math.min(.25,Math.max(0,video.duration/20));}catch(e){}},{once:true});media.append(video);const play=document.createElement("span");play.className="updates-play";play.setAttribute("aria-hidden","true");play.textContent="▶";media.append(play);}
+    else{const img=document.createElement("img");img.src=url;img.alt=post.title||"Local update";img.loading="lazy";img.className="updates-media-thumb";media.append(img);}
+    media.onclick=()=>{const viewer=document.createElement("div");viewer.className="local-media-viewer";const close=document.createElement("button");close.type="button";close.textContent="×";close.onclick=()=>viewer.remove();let full;if(post.media_type==="video"){full=document.createElement("video");full.src=url;full.controls=true;full.autoplay=true;full.playsInline=true;}else{full=document.createElement("img");full.src=url;full.alt=post.title||"Local update";}viewer.append(close,full);document.body.append(viewer);};
+   }else{media.classList.add("updates-text-only");media.textContent="LOCAL UPDATE";}
+   const copy=document.createElement("div");copy.className="updates-card-copy";
+   const location=document.createElement("small");location.className="updates-post-location";location.textContent=[post.area_name||post.town_name,post.local_government_name,post.state_region_name,post.country_name].filter(Boolean).join(", ");copy.append(location);
+   if(post.title){const title=document.createElement("b");title.textContent=post.title;copy.append(title);}
+   const desc=document.createElement("p");desc.textContent=post.description||"";copy.append(desc);
+   const author=document.createElement("button");author.type="button";author.className="updates-post-author";author.textContent=publicName;author.addEventListener("click",()=>openVisitorProfile(post.user_id));
+   const meta=document.createElement("small");meta.className="updates-post-date";meta.textContent=new Date(post.created_at).toLocaleString();copy.append(author,meta);
+   copy.addEventListener("click",event=>{if(event.target.closest("button"))return;openVisitorProfile(post.user_id);});copy.setAttribute("role","button");copy.tabIndex=0;copy.setAttribute("aria-label","Open "+publicName+" profile");copy.addEventListener("keydown",event=>{if(event.target===copy&&(event.key==="Enter"||event.key===" ")){event.preventDefault();openVisitorProfile(post.user_id);}});
+   card.append(media,copy);
+   if(viewer&&viewer.id===post.user_id){
+    const actions=document.createElement("div");actions.className="updates-post-owner-actions";
+    const dots=document.createElement("button");dots.type="button";dots.className="updates-post-dots";dots.textContent="⋮";dots.setAttribute("aria-label","Post options");dots.title="Edit or delete your post";
+    const menu=document.createElement("div");menu.className="updates-post-menu";menu.hidden=true;
+    const edit=document.createElement("button");edit.type="button";edit.textContent="Edit post";
+    const remove=document.createElement("button");remove.type="button";remove.textContent="Delete post";remove.className="danger";
+    dots.addEventListener("click",()=>{document.querySelectorAll(".updates-post-menu").forEach(m=>{if(m!==menu)m.hidden=true;});menu.hidden=!menu.hidden;});
+    edit.addEventListener("click",()=>{menu.hidden=true;openLocalPostEditor(card,post);});
+    remove.addEventListener("click",async()=>{
+     menu.hidden=true;if(!confirm("Delete this local update? This cannot be undone."))return;
+     remove.disabled=true;
+     const {error:delError}=await genieDb.from("local_update_posts").delete().eq("id",post.id).eq("user_id",viewer.id);
+     if(delError){toast("Could not delete this post: "+delError.message);remove.disabled=false;return;}
+     if(post.media_path){const {error:mediaError}=await genieDb.storage.from("local-update-media").remove([post.media_path]);if(mediaError)console.warn("Post media cleanup:",mediaError);}
+     toast("Your post has been deleted.");await loadLocalTownPosts();
+    });
+    menu.append(edit,remove);actions.append(dots,menu);card.append(actions);
+   }
+   host.append(card);
+  });
+  startLocalUpdateRotation();
+ }catch(error){
+  console.error("Local Update feed failed:",error);host.replaceChildren();
+  const message=document.createElement("div");message.className="updates-empty-state";
+  message.innerHTML="<strong>Local posts could not load</strong><span>"+(error.message.includes("timed out")?"The request took too long.":"There was a problem retrieving posts.")+"</span><small>Your selected area has been kept. Tap the area name to check it, or try again shortly.</small>";
+  const retry=document.createElement("button");retry.type="button";retry.className="primary-button";retry.textContent="Try again";retry.addEventListener("click",loadLocalTownPosts);message.append(retry);host.append(message);
+ }
 }
 let localUpdateRotationTimer=null;
 let localUpdateRotationPausedUntil=0;
