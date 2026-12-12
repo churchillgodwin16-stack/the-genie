@@ -43,7 +43,6 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$D
 gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/cloudbuild.builds.editor"
 gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/artifactregistry.writer"
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA@$PROJECT_ID.iam.gserviceaccount.com" --member="serviceAccount:$DEPLOY_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/iam.serviceAccountUser"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$RUNTIME_SA@$PROJECT_ID.iam.gserviceaccount.com" --role="roles/secretmanager.secretAccessor"
 
 gcloud iam workload-identity-pools create "$POOL" --project="$PROJECT_ID" --location="global" --display-name="GitHub Actions"
 gcloud iam workload-identity-pools providers create-oidc "$PROVIDER" --project="$PROJECT_ID" --location="global" --workload-identity-pool="$POOL" --display-name="Genie repository branch" --issuer-uri="https://token.actions.githubusercontent.com" --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" --attribute-condition="assertion.repository == '$REPO' && assertion.ref == 'refs/heads/$BRANCH'"
@@ -69,6 +68,17 @@ Create these Secret Manager secrets in the same Cloud project and add a version 
 - `genie-supabase-service-role-key` — the service-role key from the Genie Supabase project.
 - `genie-openai-api-key` — the OpenAI API key used by Genie.
 - `genie-realtime-monitor-secret` — a fresh random 32-byte-or-longer secret.
+
+Grant the runtime identity access to these three secrets only (not project-wide access):
+
+```bash
+RUNTIME_SA="genie-realtime-monitor@the-genie-517216.iam.gserviceaccount.com"
+for SECRET in genie-supabase-service-role-key genie-openai-api-key genie-realtime-monitor-secret; do
+  gcloud secrets add-iam-policy-binding "$SECRET" \
+    --member="serviceAccount:$RUNTIME_SA" \
+    --role="roles/secretmanager.secretAccessor"
+done
+```
 
 For the monitor secret, generate it once in Cloud Shell with:
 
