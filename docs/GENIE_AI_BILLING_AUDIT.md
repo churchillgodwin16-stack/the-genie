@@ -531,3 +531,12 @@ The old model remains in the catalogue for the existing integration until migrat
 ## 28. Final wallet settlement acknowledgement hardening — 12 December 2026
 
 The latest genie-ai deployment is ACTIVE at version 31. Wallet settlement now requires both explicit numeric input/output token usage and a non-empty provider response ID. It no longer invents a placeholder provider event ID when the provider omits one. The Edge Function also inspects the JSON result from genie_settle_ai_usage and only treats settlement as complete when the database returns settled=true. If the RPC returns a structured failure or errors, the reservation remains open for the scheduled expiry cleanup and the provider cost is still logged as actual usage evidence; the company absorbs the uncollected amount rather than pretending the customer was charged.
+
+
+## 29. Provider-neutral payment order and immutable event ledger — 12 December 2026
+
+A provider-neutral payment foundation is now in the database. genie_payment_orders records a user's intended subscription, top-up or First Look Pass purchase, expected amount in minor units, currency, idempotency key, provider reference, expiry and paid state. genie_payment_events stores normalized provider event IDs, transaction references, amounts, processor fees, tax, net amount, signature-verification status, a payload digest and sanitized metadata. Raw card data and full provider payloads are not stored.
+
+Payment events are append-only and unique by provider plus provider event ID. Payment orders are idempotent by user plus idempotency key. Both tables have RLS enabled, no client-facing policies, and service_role-only access. The rollback-only test supabase/tests/genie_payment_ledger_security.sql passed: direct event update/delete was blocked, duplicate provider events and duplicate order idempotency keys were rejected, and client roles had no direct table access.
+
+No provider has been selected or connected. No payment order, checkout, subscription, top-up, refund or charge has been created. The schema is only the accounting foundation for a later verified Paystack or Flutterwave webhook integration.
