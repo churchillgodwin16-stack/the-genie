@@ -517,3 +517,12 @@ The deployed genie-realtime-token function is ACTIVE at version 20 and uses this
 The scheduled cleanup now calls genie_run_scheduled_billing_cleanup, which runs both wallet-reservation cleanup and stale Realtime slot cleanup. Stale unused slots become setup_failed; stale calls without an attached monitor become monitor_failed; stale client-secret sessions become unverified. The cron wrapper was corrected after its first combined run exposed that the wallet cleanup function returns JSON rather than an integer. The manual wrapper call and the next scheduled run both succeeded; cron.job_run_details records the successful run at 22:27 UTC. The earlier failed run is retained in history as an observed and corrected error.
 
 Rollback-only test supabase/tests/genie_realtime_session_slots.sql passed, including per-user limit denial, failed-slot release, stale-slot classification, and service-role-only function permissions. All synthetic user/session data was rolled back.
+
+
+## 27. Live transcription deprecation and replacement pricing — 12 December 2026
+
+OpenAI's current transcription guide now recommends gpt-live-transcribe for realtime microphone/call transcription. The existing gpt-4o-mini-transcribe model is deprecated and scheduled to shut down on 26 February 2027. Official pricing currently lists gpt-live-transcribe at $0.017 per minute, compared with the existing gpt-4o-mini-transcribe rate of $0.003 per minute. This is a material increase (about 5.7x) and must be included in trial and subscription economics.
+
+A current gpt-live-transcribe/audio pricing row has been added to the private catalogue at $0.017/minute, and the pricing integrity test now requires it. The active Genie client and deployed Realtime token function have **not** been switched yet. The model's compatibility with the current semantic-VAD Realtime configuration, transcript events, quality and actual billing evidence must be tested in a funded controlled session first. Do not simply change the model ID without testing; OpenAI's migration guidance warns that model changes may not preserve every capability.
+
+The old model remains in the catalogue for the existing integration until migration. No extra transcription charge has been incurred by adding the catalogue row.
