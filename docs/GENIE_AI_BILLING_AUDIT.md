@@ -540,3 +540,10 @@ A provider-neutral payment foundation is now in the database. genie_payment_orde
 Payment events are append-only and unique by provider plus provider event ID. Payment orders are idempotent by user plus idempotency key. Both tables have RLS enabled, no client-facing policies, and service_role-only access. The rollback-only test supabase/tests/genie_payment_ledger_security.sql passed: direct event update/delete was blocked, duplicate provider events and duplicate order idempotency keys were rejected, and client roles had no direct table access.
 
 No provider has been selected or connected. No payment order, checkout, subscription, top-up, refund or charge has been created. The schema is only the accounting foundation for a later verified Paystack or Flutterwave webhook integration.
+
+
+## 30. Service-role financial reporting function — 12 December 2026
+
+A private genie_billing_admin_summary(from,to) database function now aggregates verified payment revenue by currency, refunds, processor fees, tax, net collections, pending/paid orders, active subscriptions, actual and estimated AI costs by feature, unknown-usage events, company-absorbed overage, open reservations, wallet balances and the current-month free-user budget. It is SECURITY DEFINER with a fixed empty search_path and EXECUTE permission only for service_role. It does not combine NGN revenue with USD AI costs or claim a net-profit figure; the result explicitly says profit calculation is not ready until FX, infrastructure, support, tax and chargeback costs are included.
+
+The rollback-only test supabase/tests/genie_billing_admin_summary.sql passed using synthetic payment and usage events, verifying gross revenue, refunds, processor fees/tax, net collections and actual AI cost. No synthetic data remains. A protected admin Edge Function/UI and the initial admin allowlist still need to be added after the owner's authenticated Supabase account is identified. The summary function itself is not accessible to normal app users.
