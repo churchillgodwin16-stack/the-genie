@@ -327,3 +327,32 @@ All seven new billing tables have RLS enabled and are restricted to service-role
 **No commercial plan has been activated.** Free is a zero-price inactive template; Standard and Plus prices and all included allowances remain unset. The company free-user AI budget starts at zero. No user balance was granted, no payment provider was connected, and no existing Genie access or AI request flow was changed. This is database groundwork only: reservation/settlement RPCs and pre-request enforcement are the next implementation stage.
 
 Verification confirmed all seven tables exist with RLS enabled, all three plan templates are inactive, and the ledger immutability trigger is installed.
+
+
+## 16. Security/performance review and voice-monitor runtime decision
+
+A Supabase security and performance advisor pass was run after the billing schema was added.
+
+- The new billing tables' `RLS enabled / no policy` notices are intentional: the tables are not directly available to anon/authenticated users, and table grants are restricted to the service role. Do not add user-facing policies just to silence this lint.
+- The new wallet-ledger trigger now has a fixed `search_path`; its mutable-search-path warning was cleared.
+- Indexes were added for the new billing foreign keys. The remaining unindexed-FK and RLS-initplan findings are on pre-existing app tables and are outside this AI billing change.
+- Other existing project security notices remain: `pg_net` is installed in the public schema and leaked-password protection is disabled. These are not caused by the Genie billing work and should be reviewed separately.
+
+### Realtime monitor runtime
+
+The current Realtime WebRTC flow already receives the SDP response's `Location` header, which contains the call ID needed to attach a server-side monitor. Supabase Edge Functions support WebSockets, but their 400-second Pro wall-clock limit is too short for a 10-minute voice session.
+
+Google Cloud Run supports WebSockets and allows a request timeout up to 60 minutes. Its documentation also warns that open WebSocket connections keep the instance active and incur instance-based billing, and that reconnecting clients may land on a different instance. For Genie, the intended design is a minimal server-only sideband monitor that:
+1. Receives a call ID only after the authenticated Genie backend has associated it with a user's active session.
+2. Connects to the same Realtime call using the server-held OpenAI API key.
+3. Records provider-originated response usage and final session/termination status.
+4. Enforces the session's server-authorized maximum duration and closes the call through the supported Realtime hangup control.
+5. Persists session state so monitor reconnects cannot duplicate usage or lose the user/session association.
+
+Cloud Run is a technically suitable candidate for the persistent monitor, but **it has not been deployed and no hosting spend has been committed**. Before deployment, we still need to verify the exact Realtime hangup/final-usage sequence for the deployed endpoint and estimate Cloud Run cost per active voice minute. General hosting/domain research remains deferred as requested.
+
+References:
+- https://docs.cloud.google.com/run/docs/triggering/websockets
+- https://docs.cloud.google.com/run/docs/configuring/request-timeout
+- https://developers.openai.com/api/docs/guides/voice-server-controls
+- https://developers.openai.com/api/reference/resources/realtime/server-events
