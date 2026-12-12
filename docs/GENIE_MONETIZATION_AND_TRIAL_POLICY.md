@@ -121,3 +121,6 @@ The owner report also highlights the 20 highest AI-cost accounts in the selected
 
 
 The First Look Pass has a private entitlement record that permits one grant per account, plus a database guard against multiple live checkout orders. The entitlement stores the eventual session limit, duration and maximum cost ceiling. It is not granted until a verified payment is received and its limits are calibrated from actual provider usage.
+
+
+The First Look Pass can only be granted after a signed, successful provider payment event matches the order amount and currency. Repeated payment notifications do not create duplicate passes. A verified full refund or chargeback revokes the pass; an unsigned or partial refund cannot alter entitlement. The session duration and cost ceiling are deliberately left unset until real provider usage has been measured.
