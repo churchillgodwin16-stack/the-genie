@@ -2300,8 +2300,16 @@ async function refreshGenieAccount(){
  if(!profile){$("authStatus").textContent="Your profile is being prepared. Please refresh.";return;}
  genieProfile=profile;updateGenieHeaderAvatar(profile);loadAiChatsFromCloud();
  const {data:directory}=await genieDb.from("profile_directory").select("display_name,business_name,country_name,state_region_name,local_government_name,town_name,area_name,service_category,service_description").eq("user_id",user.id).maybeSingle();
- // An existing authenticated profiles row means this person has already registered.
- // Missing directory fields must never send an established member through onboarding again.
+ // A missing directory row is a first-time profile setup. Existing directory rows stay in the profile view even if optional fields are blank.
+ if(!directory){
+  $("profileSetup").hidden=false;$("profileCard").hidden=true;
+  const metadata=user.user_metadata||{};
+  $("setupDisplayName").value=metadata.full_name||metadata.name||"";
+  $("setupBusinessName").value=metadata.business_name||"";
+  if(profile.username){$("setupUsername").value=profile.username;setupUsernameWasEdited=true;}
+  else{setupUsernameWasEdited=false;await refreshUsernameSuggestion();}
+  return;
+ }
  $("profileSetup").hidden=true;
  $("profileCard").hidden=false;
  $("profileUsername").textContent=directory?.business_name||directory?.display_name||profile.username||"CAM ERA member";
