@@ -676,3 +676,12 @@ After the spend-cap response-message adjustment, `genie-ai` is deployed as versi
 The Realtime Edge Function no longer treats a syntactically valid monitor URL as sufficient. Before creating a wallet reservation or OpenAI call, it now makes a bounded HTTPS request to `/health/billing` with a 30-second HMAC-signed challenge. The Cloud Run monitor verifies that challenge using its own `GENIE_REALTIME_MONITOR_SECRET` and returns `billing_ready=true` only when the shared secret matches. A down service, invalid URL, mismatched secret, or timeout fails closed before any live call or reservation is created.
 
 The Cloud Run monitor's signed health endpoint and the Edge Function handshake are committed to the working branch. `genie-realtime-token` was deployed as version 31 with JWT verification enabled. Cloud Run itself remains undeployed; this readiness path will be exercised after the service is deployed and configured. The global wallet switch remains OFF.
+
+
+## 44. First Look Pass is now connected to the Realtime reservation lifecycle — 12 December 2026
+
+A paid First Look Pass is no longer only a payment entitlement record. It now has its own private append-only usage ledger and a dedicated reservation RPC. A verified paid order grants one session entitlement with a configured maximum duration, maximum USD cost exposure, expiry and allowed feature scope (voice/camera). The reservation path locks the entitlement, prevents concurrent or repeated use, reserves the configured cost ceiling before the provider call, and links the entitlement to the same Realtime reservation used by sideband settlement.
+
+On confirmed completion, provider usage cost is recorded against the pass reservation and the entitlement becomes consumed; any cost above the reserved ceiling is absorbed by the company. If setup fails before a session is delivered, release restores the pass session count when it is still valid. A verified full refund or chargeback revokes the entitlement, and the pass cannot be reserved again. The pass does not create a wallet account or wallet credit. The Realtime Edge Function supports an explicit use_first_look_pass request flag; the customer UI/payment checkout is not enabled yet.
+
+Rollback-only tests passed for verified-payment grant, session reservation and duration/cost ceilings, idempotent retry, provider-cost settlement, session restoration on provider setup failure, and refund revocation. The global wallet switch remains OFF, Realtime reservation ceiling remains NULL, and no real pass or payment was issued.
