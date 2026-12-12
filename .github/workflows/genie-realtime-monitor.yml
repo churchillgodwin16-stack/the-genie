@@ -25,7 +25,7 @@ jobs:
       - name: Install runtime dependencies
         run: npm install --omit=dev --no-audit --no-fund
       - name: Check JavaScript syntax
-        run: node --check server.js && node --check pricing.js && node --check health.js
+        run: node --check server.js && node --check pricing.js && node --check health.js && node --check session.js
       - name: Run monitor security tests
         run: npm test
       - name: Verify Cloud Run container builds
