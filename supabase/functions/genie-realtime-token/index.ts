@@ -11,6 +11,29 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
+let genieRealtimePricingCache: { fetchedAt: number; rows: any[] } | null = null;
+async function loadRealtimePricing(): Promise<any[]> {
+  if (genieRealtimePricingCache && Date.now() - genieRealtimePricingCache.fetchedAt < 60000) return genieRealtimePricingCache.rows;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  if (!serviceKey || !supabaseUrl) throw new Error("Pricing catalogue credentials unavailable.");
+  const today = new Date().toISOString().slice(0, 10);
+  const url = new URL(supabaseUrl + "/rest/v1/genie_ai_model_pricing");
+  url.searchParams.set("select", "model,modality,pricing_version,input_usd_per_million,cached_input_usd_per_million,output_usd_per_million,per_call_usd,per_minute_usd,effective_from,effective_to");
+  url.searchParams.set("effective_from", "lte." + today);
+  url.searchParams.set("or", "(effective_to.is.null,effective_to.gte." + today + ")");
+  url.searchParams.set("order", "effective_from.desc");
+  const response = await fetch(url.toString(), { headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey } });
+  if (!response.ok) throw new Error("Pricing catalogue lookup failed (" + response.status + ").");
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error("Pricing catalogue response is invalid.");
+  genieRealtimePricingCache = { fetchedAt: Date.now(), rows };
+  return rows;
+}
+function realtimePrice(rows: any[], model: string, modality: string): any | null {
+  return rows.find((row: any) => row.model === model && row.modality === modality) || null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -88,13 +111,21 @@ Deno.serve(async (req: Request) => {
     let model = "gpt-realtime-2.1-mini";
     let estimatedCost: number | null = null;
     let cachedTokensAccounted = false;
+    let pricingVersion = "unverified";
+    let pricingRows: any[] = [];
+    try { pricingRows = await loadRealtimePricing(); }
+    catch (error) { console.error("Realtime pricing catalogue unavailable:", String(error)); }
 
     if (feature === "realtime_transcription") {
       model = "gpt-4o-mini-transcribe";
-      if (usage.type === "duration" && audioSeconds > 0) {
-        estimatedCost = (audioSeconds / 60) * 0.003;
-      } else if (usage.type === "tokens" || inputTokens + outputTokens > 0) {
-        estimatedCost = (inputTokens * 1.25 + outputTokens * 5) / 1000000;
+      const transcriptionPricing = realtimePrice(pricingRows, model, "audio");
+      if (usage.type === "duration" && audioSeconds > 0 && transcriptionPricing?.per_minute_usd != null) {
+        estimatedCost = (audioSeconds / 60) * Number(transcriptionPricing.per_minute_usd);
+        pricingVersion = transcriptionPricing.pricing_version || "unverified";
+      } else if ((usage.type === "tokens" || inputTokens + outputTokens > 0) && transcriptionPricing) {
+        estimatedCost = (inputTokens * Number(transcriptionPricing.input_usd_per_million)
+          + outputTokens * Number(transcriptionPricing.output_usd_per_million)) / 1000000;
+        pricingVersion = transcriptionPricing.pricing_version || "unverified";
       }
     } else {
       const inputDetails = usage.input_token_details || {};
@@ -108,13 +139,23 @@ Deno.serve(async (req: Request) => {
       const cachedAudioIn = Math.min(audioIn, Math.max(0, Number(cachedDetails.audio_tokens) || 0));
       const cachedImageIn = Math.min(imageIn, Math.max(0, Number(cachedDetails.image_tokens) || 0));
       const cachedTextIn = Math.min(textIn, Math.max(0, Number(cachedDetails.text_tokens) || 0));
+      const audioPricing = realtimePrice(pricingRows, model, "audio");
+      const imagePricing = realtimePrice(pricingRows, model, "image");
+      const textPricing = realtimePrice(pricingRows, model, "text");
       const hasBreakdown = audioIn + imageIn + textIn + audioOut + textOut > 0;
-      estimatedCost = hasBreakdown ? (
-        (audioIn - cachedAudioIn) * 10 + cachedAudioIn * 0.3 +
-        (imageIn - cachedImageIn) * 0.8 + cachedImageIn * 0.08 +
-        (textIn - cachedTextIn) * 0.6 + cachedTextIn * 0.06 +
-        audioOut * 20 + textOut * 2.4
-      ) / 1000000 : null;
+      if (hasBreakdown && audioPricing && imagePricing && textPricing) {
+        estimatedCost = (
+          (audioIn - cachedAudioIn) * Number(audioPricing.input_usd_per_million)
+          + cachedAudioIn * Number(audioPricing.cached_input_usd_per_million)
+          + (imageIn - cachedImageIn) * Number(imagePricing.input_usd_per_million)
+          + cachedImageIn * Number(imagePricing.cached_input_usd_per_million)
+          + (textIn - cachedTextIn) * Number(textPricing.input_usd_per_million)
+          + cachedTextIn * Number(textPricing.cached_input_usd_per_million)
+          + audioOut * Number(audioPricing.output_usd_per_million)
+          + textOut * Number(textPricing.output_usd_per_million)
+        ) / 1000000;
+        pricingVersion = audioPricing.pricing_version || "unverified";
+      }
       cachedTokensAccounted = true;
     }
 
@@ -135,7 +176,7 @@ Deno.serve(async (req: Request) => {
         provider_event_id: providerEventId,
         accounting_source: "client_reported",
         billing_status: "unverified",
-        pricing_version: "2026-12-12-v1",
+        pricing_version: pricingVersion,
         input_tokens: inputTokens,
         output_tokens: outputTokens,
         audio_seconds: audioSeconds,
