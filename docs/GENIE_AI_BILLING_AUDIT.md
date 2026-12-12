@@ -526,3 +526,8 @@ OpenAI's current transcription guide now recommends gpt-live-transcribe for real
 A current gpt-live-transcribe/audio pricing row has been added to the private catalogue at $0.017/minute, and the pricing integrity test now requires it. The active Genie client and deployed Realtime token function have **not** been switched yet. The model's compatibility with the current semantic-VAD Realtime configuration, transcript events, quality and actual billing evidence must be tested in a funded controlled session first. Do not simply change the model ID without testing; OpenAI's migration guidance warns that model changes may not preserve every capability.
 
 The old model remains in the catalogue for the existing integration until migration. No extra transcription charge has been incurred by adding the catalogue row.
+
+
+## 28. Final wallet settlement acknowledgement hardening — 12 December 2026
+
+The latest genie-ai deployment is ACTIVE at version 31. Wallet settlement now requires both explicit numeric input/output token usage and a non-empty provider response ID. It no longer invents a placeholder provider event ID when the provider omits one. The Edge Function also inspects the JSON result from genie_settle_ai_usage and only treats settlement as complete when the database returns settled=true. If the RPC returns a structured failure or errors, the reservation remains open for the scheduled expiry cleanup and the provider cost is still logged as actual usage evidence; the company absorbs the uncollected amount rather than pretending the customer was charged.
