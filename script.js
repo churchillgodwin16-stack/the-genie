@@ -589,6 +589,7 @@ let genieVoiceAudio=null;
 let genieVoiceStarting=false;
 let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionCaptureFrame=null,genieVisionLastFrameAt=0,genieVisionFrameItemIds=[],genieVisionFrameCount=0,genieVisionZoom=1,genieVisionFacingMode="environment";
 let genieVoiceStartedAt=0,genieVoiceMaxTimer=null;
+let genieRealtimeMonitorSocket=null,genieRealtimeMonitorActive=false;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
@@ -640,6 +641,7 @@ async function startGenieVision(){
  }catch(error){stopGenieVision();toast("Could not start live camera: "+(error.message||"Check camera permission."));}
 }
 async function recordGenieRealtimeUsage(usage,feature,providerEventId=null){
+ if(genieRealtimeMonitorActive)return;
  const frameCount=feature==="realtime_camera"?genieVisionFrameCount:0;
  try{
   const {data:{session}}=await genieDb.auth.getSession();if(!session?.access_token)return;
@@ -650,8 +652,9 @@ function stopGenieVoice(showMessage=true){
   if(genieVoiceMaxTimer)clearTimeout(genieVoiceMaxTimer);genieVoiceMaxTimer=null;
   if(genieVoiceStartedAt){
    const seconds=Math.max(0,Math.floor((Date.now()-genieVoiceStartedAt)/1000));genieVoiceStartedAt=0;
-   recordGenieRealtimeUsage({event:"session_duration",audio_seconds:seconds},"realtime_voice");
+   if(!genieRealtimeMonitorActive)recordGenieRealtimeUsage({event:"session_duration",audio_seconds:seconds},"realtime_voice");
   }
+  if(genieRealtimeMonitorSocket){genieRealtimeMonitorActive=false;try{genieRealtimeMonitorSocket.close()}catch(e){}genieRealtimeMonitorSocket=null;}
   stopGenieVision();
   if(genieVoiceChannel){try{genieVoiceChannel.close()}catch(e){}}
   if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
@@ -919,7 +922,7 @@ async function configureGenieRealtimeSession(){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
  const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const instructions="You are CAM ERA, the app-wide visual and personal assistant. "+categoryFocus+" Open by saying which category is active and asking the category-specific opening question: "+welcome+" You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames. When asked to compare an earlier saved photo with the current live camera, use the compare_saved_photo app action; it will supply both actual images for comparison. Use genie_web_search for current internet research. Use genie_image_task to create new images or edit the actual latest saved photo or current camera frame; never give only an editing prompt when the user asked for an edit. When replying to a message just read, use the sender username already returned by read_recent_messages.";
  const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Control supported CAM ERA navigation; search people, artisans, local updates, private My Space and saved photos; compare a saved photo with the live camera view; read recent messages; change area; zoom the live camera; or confirm/cancel a pending private save or message only after the user clearly approves. Never confirm without explicit consent.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile","change_area","search_my_space","search_saved_visuals","read_recent_local_updates","read_recent_messages","set_camera_zoom","compare_saved_photo","confirm_pending_message","cancel_pending_message","confirm_pending_space_save","cancel_pending_space_save"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]},zoom_level:{type:["number","null"]}},required:["action","target","query","recipient_identifier","message","zoom_level"],additionalProperties:false}},{type:"function",name:"capture_camera_photo",description:"Capture and save a photo from the active live camera into this private conversation and the Genie Library. Only use when the user explicitly asks to take or save a picture and the live camera is active.",parameters:{type:"object",properties:{title:{type:"string"},description:{type:"string"}},required:["title","description"],additionalProperties:false}},{type:"function",name:"genie_web_search",description:"Search the internet for current information, examples, styles, products, places or references. Use whenever the user asks you to browse or asks about current facts.",parameters:{type:"object",properties:{query:{type:"string"}},required:["query"],additionalProperties:false}},{type:"function",name:"genie_image_task",description:"Generate an original image from a description or edit the actual photo the user is referring to. Use source latest_saved_photo to edit the most recently saved image, camera_frame to edit the current live camera image, and none for a new image.",parameters:{type:"object",properties:{prompt:{type:"string"},source:{type:"string",enum:["none","latest_saved_photo","camera_frame"]}},required:["prompt","source"],additionalProperties:false}}];
- await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{channel.removeEventListener("message",onEvent);reject(new Error("Genie voice settings timed out."));},10000);const onEvent=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return;}if(d.type==="session.updated"){clearTimeout(timer);channel.removeEventListener("message",onEvent);resolve(true);}else if(d.type==="error"){clearTimeout(timer);channel.removeEventListener("message",onEvent);reject(new Error(d.error?.message||"Genie voice settings were rejected."));}};channel.addEventListener("message",onEvent);channel.send(JSON.stringify({type:"session.update",session:{type:"realtime",instructions,output_modalities:["audio"],audio:{input:{noise_reduction:{type:"near_field"},transcription:{model:"gpt-4o-mini-transcribe",language:"en"},turn_detection:{type:"semantic_vad",eagerness:"medium",create_response:true,interrupt_response:true}},output:{voice:getGenieVoicePreference()}},tools,tool_choice:"auto"}}));});
+ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{channel.removeEventListener("message",onEvent);reject(new Error("Genie voice settings timed out."));},10000);const onEvent=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return;}if(d.type==="session.updated"){clearTimeout(timer);channel.removeEventListener("message",onEvent);resolve(true);}else if(d.type==="error"){clearTimeout(timer);channel.removeEventListener("message",onEvent);reject(new Error(d.error?.message||"Genie voice settings were rejected."));}};channel.addEventListener("message",onEvent);channel.send(JSON.stringify({type:"session.update",session:{type:"realtime",instructions,output_modalities:["audio"],audio:{input:{noise_reduction:{type:"near_field"},transcription:{model:"gpt-4o-mini-transcribe",language:"en"},turn_detection:{type:"semantic_vad",eagerness:"medium",create_response:true,interrupt_response:true}},output:{voice:getGenieVoicePreference()}},max_output_tokens:1200,tools,tool_choice:"auto"}}));});
 }
 function waitForGenieVoiceChannel(){
   const channel=genieVoiceChannel;
@@ -966,9 +969,6 @@ async function openDirectVoiceMode(options={}){
   try{
     const {data:{session},error:sessionError}=await genieDb.auth.getSession();
     if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
-    const tokenResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:"{}"});
-    const tokenData=await tokenResponse.json().catch(()=>({}));
-    if(!tokenResponse.ok)throw new Error("Voice setup ("+tokenResponse.status+"): "+(tokenData.error||"Could not prepare the live voice session."));
     showGenieVoiceStage("connecting","Allow microphone access to continue…");
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     genieVoiceStream=stream;
@@ -1040,9 +1040,34 @@ async function openDirectVoiceMode(options={}){
       if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";showGenieVoiceStage("error",message);toast(message);}
     });
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-    const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls",{method:"POST",headers:{"Authorization":"Bearer "+tokenData.client_secret,"Content-Type":"application/sdp"},body:offer.sdp});
-    if(!sdpResponse.ok){const detail=await sdpResponse.text();throw new Error("Voice connection ("+sdpResponse.status+"): "+detail.slice(0,240));}
-    const answer=await sdpResponse.text();await pc.setRemoteDescription({type:"answer",sdp:answer});
+    const sdpResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"create_call",offer_sdp:offer.sdp,feature:options.withCamera?"realtime_camera":"realtime_voice"})});
+    const callData=await sdpResponse.json().catch(()=>({}));
+    if(!sdpResponse.ok)throw new Error("Voice connection ("+sdpResponse.status+"): "+(callData.error||"Could not create the live call."));
+    if(typeof callData.answer_sdp!=="string"||!callData.answer_sdp.startsWith("v=0"))throw new Error("The live service returned an invalid connection answer.");
+    await pc.setRemoteDescription({type:"answer",sdp:callData.answer_sdp});
+    if(callData.monitor_ready&&callData.monitor_url&&callData.monitor_ticket){
+      await new Promise((resolve,reject)=>{
+        let authenticated=false;
+        const socket=new WebSocket(callData.monitor_url);genieRealtimeMonitorSocket=socket;
+        const timeout=setTimeout(()=>{try{socket.close()}catch(e){}reject(new Error("The secure live usage monitor did not respond."));},10000);
+        socket.onopen=()=>socket.send(JSON.stringify({type:"authenticate",ticket:callData.monitor_ticket}));
+        socket.onmessage=event=>{
+          let monitorEvent;try{monitorEvent=JSON.parse(event.data)}catch(e){return;}
+          if(monitorEvent.type==="authenticated"){
+            authenticated=true;genieRealtimeMonitorActive=true;clearTimeout(timeout);resolve(true);
+          }else if(monitorEvent.type==="session_limit_reached"){
+            toast("This live session reached its safety limit.");stopGenieVoice(false);
+          }else if(monitorEvent.type==="monitor_error"){
+            clearTimeout(timeout);reject(new Error(monitorEvent.message||"The secure usage monitor could not attach."));
+          }
+        };
+        socket.onerror=()=>{if(!authenticated){clearTimeout(timeout);reject(new Error("Could not connect to the secure live usage monitor."));}};
+        socket.onclose=()=>{
+          if(!authenticated){clearTimeout(timeout);reject(new Error("The secure live usage monitor disconnected before attaching."));}
+          else if(genieRealtimeMonitorActive&&genieVoiceConnection){genieRealtimeMonitorActive=false;stopGenieVoice(false);toast("Live voice was safely stopped because its usage monitor disconnected.");}
+        };
+      });
+    }
     await configureGenieRealtimeSession();
     genieVoiceConnection=pc;genieVoiceStarting=false;genieVoiceStartedAt=Date.now();genieVoiceMaxTimer=setTimeout(()=>{stopGenieVoice(false);toast("This live session reached its 10-minute safety limit. You can start another session whenever you need.");},600000);button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening",options.withCamera?"Opening the Genie's eyes…":"I'm listening. Speak naturally.");
     pc.onconnectionstatechange=()=>{if(["failed","disconnected","closed"].includes(pc.connectionState)&&genieVoiceConnection){stopGenieVoice(false);toast("Live voice connection ended. Tap the voice button to reconnect.");}};
