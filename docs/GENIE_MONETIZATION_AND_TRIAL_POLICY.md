@@ -107,3 +107,8 @@ The database now has provider-neutral payment orders and an append-only provider
 ## 10. Management and investor reporting
 
 A private service-role financial summary now reports verified payment collections by currency, refunds, processor fees, taxes, active subscriptions, AI cost by feature, unknown usage, company-absorbed overage, outstanding reservations and wallet balances. It deliberately does not calculate net profit until FX conversion and infrastructure/support/tax/chargeback costs are included. A protected admin endpoint and UI still need the owner's authenticated account added to the admin allowlist; normal users cannot call the summary function.
+
+
+## 11. Owner report page
+
+A private admin-billing.html page is prepared in the working branch. It uses the normal Genie sign-in session and the JWT-protected owner/finance endpoint. It shows verified collections by currency, processor fees and taxes, AI costs by feature, usage uncertainty, subscriptions, wallet exposure and free-user budget. It does not claim profit while FX and operating costs are missing. The page is not linked publicly; the owner account must be added to the private allowlist before it can display reports.
