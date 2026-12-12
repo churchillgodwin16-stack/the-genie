@@ -59,16 +59,23 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 const home=$("homeView"),detail=$("detailView"),conversation=$("conversationSection"),categorySection=document.querySelector(".category-section"),historyPage=$("historyPage");
 let previousView="home";
 let activeCategoryKey=null,activeCategoryTopic=null;
-function markActiveCategory(key){
+let returnScrollY=0,spaceGridScrollY=0,activeSpaceSelection=null;
+function rememberReturnScroll(){returnScrollY=window.scrollY||window.pageYOffset||0;}
+function restoreReturnScroll(){requestAnimationFrame(()=>window.scrollTo({top:returnScrollY,behavior:"auto"}));}
+function markActiveCategory(key,spaceKind=activeSpaceSelection){
  document.querySelectorAll(".category-grid [data-category],#spaceHomeButton").forEach(card=>{
   const active=card.id==="spaceHomeButton"?key==="space":card.dataset.category===key;
   card.classList.toggle("is-current-category",active);
   card.setAttribute("aria-current",active?"page":"false");
  });
+ document.querySelectorAll("#spaceCategoryGrid [data-space-kind]").forEach(card=>{
+  const active=key==="space"&&card.dataset.spaceKind===spaceKind;
+  card.classList.toggle("is-current-category",active);
+  card.setAttribute("aria-current",active?"page":"false");
+ });
 }
-activeCategoryKey="localupdate";
-markActiveCategory("localupdate");
-function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";$("updatesView").hidden=previousView!=="updates";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}if(previousView==="updates"){document.body.classList.add("app-view-open");loadUpdatesAreaLabel();}else document.body.classList.remove("app-view-open");window.scrollTo({top:0,behavior:"smooth"})}
+markActiveCategory(null);
+function showPreviousView(){document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";$("updatesView").hidden=previousView!=="updates";if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);if(previousView==="space"){openSpaceView();}if(previousView==="updates"){document.body.classList.add("app-view-open");loadUpdatesAreaLabel();}else document.body.classList.remove("app-view-open");restoreReturnScroll()}
 let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
@@ -128,7 +135,7 @@ function renderChatHistory(){
 function getContextualWelcome(categoryKey,topic){
  const topicName=String(topic||"").trim();
  const topicLower=topicName.toLowerCase();
- if(!categoryKey)return "✦ Hello! What would you like me to help you explore today?";
+ if(!categoryKey)return "✦ Hello! What would you like me to help you do today?";
  if(categoryKey==="remember"&&topicLower==="quick notes")return "✦ Hello! What would you like to save in your notes today? You can capture an idea, a useful detail, a thought or something you do not want to forget.";
  if(categoryKey==="space"){
   const prompts={
@@ -203,7 +210,7 @@ function startNewChat(){
  $("conversationMessages").replaceChildren();
  const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);
 }
-function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
+function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
 async function loadChat(id){
  closeHistoryDrawer();
  const chat=chatHistory.find(item=>String(item.id)===String(id));if(!chat)return;
@@ -302,6 +309,7 @@ $("messageInput").addEventListener("focus",()=>{
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("messageForm").requestSubmit()}});
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
  const key=button.dataset.category;
+ rememberReturnScroll();
  if(key==="space"){openSpaceView();return;}
  if(!categories[key])return;
  activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
@@ -314,7 +322,7 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  // Do not auto-start microphone/voice when a category is opened. Navigation must work silently; the user can start voice manually from the conversation controls.
 }));
 function openCategoryConversation(categoryKey,topic,prompt,existingChatId=null){
- activeCategoryKey=categoryKey;activeCategoryTopic=topic;previousView="home";
+ rememberReturnScroll();activeCategoryKey=categoryKey;activeCategoryTopic=topic;previousView="home";markActiveCategory(categoryKey);
  if(existingChatId){loadChat(existingChatId);const chat=chatHistory.find(c=>c.id===existingChatId);if(chat){chat.category=categoryKey;chat.topic=topic;}}
  else startNewChat();
  $("conversationSection").querySelector("h2").textContent=categories[categoryKey]?.title||"Talk to your Genie";
@@ -327,7 +335,7 @@ function renderCategorySavedChats(categoryKey){
  if(!saved.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Your conversations in this area will be saved here.";host.append(p);return;}
  saved.slice(0,12).forEach(chat=>{const b=document.createElement("button");b.type="button";b.className="category-saved-chat";const t=document.createElement("b");t.textContent=chat.topic||chat.title||"Conversation";const d=document.createElement("small");d.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();b.append(t,d);b.addEventListener("click",()=>openCategoryConversation(categoryKey,chat.topic||"Conversation","",chat.id));host.append(b);});
 }
-$("backHome").addEventListener("click",()=>{detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";window.scrollTo({top:0,behavior:"smooth"})});
+$("backHome").addEventListener("click",()=>{detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";restoreReturnScroll()});
 // No #startChat control exists in the current page; do not abort app initialisation.
 $("closeConversation").addEventListener("click",showPreviousView);
 $("inboxButton").addEventListener("click",openInboxView);
@@ -757,7 +765,7 @@ async function openDirectVoiceMode(options={}){
           if(genieVisionStream&&genieVoiceChannel?.readyState==="open"){
             const visionButton=$("genieVisionToggle");if(visionButton){visionButton.hidden=false;visionButton.textContent="Stop live camera";}
             $("genieVoiceStage")?.classList.add("genie-camera-conversation");
-            genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened CAM ERA camera. Greet them warmly and ask what they would like you to see. You can now use the live camera images supplied in this conversation."}]}}));
+            const cameraWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\\s*/,"");genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened the CAM ERA live camera. Greet them now using this category-specific welcome: "+cameraWelcome+" You can now use the live camera images supplied in this conversation. Speak immediately."}]}}));
             genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
           }
         }catch(error){toast("Could not open the live camera: "+(error.message||"Check camera permission."));}
@@ -862,7 +870,7 @@ async function openDirectVoiceMode(options={}){
           const visionButton=$("genieVisionToggle");if(visionButton)visionButton.hidden=true;
           $("genieVoiceStage")?.classList.add("genie-camera-conversation");
           showGenieVoiceStage("listening","I'm looking with you. What would you like me to see?");
-          genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened CAM ERA camera. Greet them warmly and ask: What would you like me to see? The live camera is now sharing sampled images. Start speaking immediately."}]}}));
+          const cameraWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\\s*/,"");genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has just opened the CAM ERA live camera. Greet them now using this category-specific welcome: "+cameraWelcome+" The live camera is now sharing sampled images. Speak immediately."}]}}));
           genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
         }
       }catch(cameraError){
@@ -872,8 +880,9 @@ async function openDirectVoiceMode(options={}){
       }
     }else{
       toast("You're connected. Speak naturally to your Genie.");
-      if(options.autoGreeting&&genieVoiceChannel?.readyState==="open"){
-        genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"Please greet the user now and ask the opening question for the selected CAM ERA category. Begin speaking immediately."}]}}));
+      if(genieVoiceChannel?.readyState==="open"){
+        const voiceWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\\s*/,"");
+        genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"Greet the user now, in a warm natural voice, using this exact opening for the currently selected CAM ERA area: "+voiceWelcome+" Do not mention another category unless the user asks. Begin speaking immediately."}]}}));
         genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
       }
     }
@@ -1242,7 +1251,7 @@ async function executeGenieAppAction(action){
    hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("spaceView").hidden=true;
    home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;document.body.classList.remove("app-view-open","conversation-mode","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});return "Home";
   }
-  if(["local update","local updates","updates","local update board","local updates board"].includes(key)){openUpdatesView();return "Local Update";}
+  if(["local update","local updates","updates","local update board","local updates board"].includes(key)){rememberReturnScroll();activeCategoryKey="localupdate";activeCategoryTopic=null;markActiveCategory("localupdate");openUpdatesView();return "Local Update";}
   if(["my space","space","locker","my locker"].includes(key)){openSpaceView();return "My Space";}
   if(["messages","message","chat","chats","inbox messages"].includes(key)){openMessagesView();return "Messages";}
   if(["notifications","notification","notification bell","alerts"].includes(key)){openInboxView();return "Notifications";}
@@ -1255,7 +1264,7 @@ async function executeGenieAppAction(action){
   const categoryAliases={"find me":"find","help you find":"find","ask anything":"ask","help you remember":"remember","local update":"localupdate"};
   const entry=Object.entries(categories||{}).find(([id,item])=>id.toLowerCase()===key.replace(/ /g,"")||id===categoryAliases[key]||String(item.title||"").toLowerCase()===key);
   if(entry){
-   const [categoryKey,item]=entry;activeCategoryKey=categoryKey;activeCategoryTopic=null;markActiveCategory(categoryKey);
+   const [categoryKey,item]=entry;rememberReturnScroll();activeCategoryKey=categoryKey;activeCategoryTopic=null;markActiveCategory(categoryKey);
    if(categoryKey==="localupdate"){openUpdatesView();return item.title;}
    startNewChat();$("conversationSection").querySelector("h2").textContent=item.title;$("messageInput").value="";resizeDraft();updateComposerState();openConversation();return item.title;
   }
@@ -1574,7 +1583,7 @@ function closeAppSubview(){
  document.body.classList.remove("app-view-open");
  home.hidden=false;
  categorySection.hidden=false;
- detail.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");window.scrollTo({top:0,behavior:"smooth"});
+ detail.hidden=true;conversation.hidden=true;document.body.classList.remove("conversation-mode");restoreReturnScroll();
 }
 function openInboxView(){hideMainViews();$("directChatView").hidden=true;$("spaceView").hidden=true;$("accountView").hidden=true;$("messagesView").hidden=true;$("inboxView").hidden=false;document.body.classList.add("app-view-open");loadNotifications();}
 function openMessagesView(){
@@ -2201,12 +2210,12 @@ $("publishLocalPost").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 $("updatesBack").addEventListener("click",closeAppSubview);
-function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space");hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
+function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
 $("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
 function openSpaceCategory(kind){
- const item=spaceKinds[kind];if(!item)return;activeSpaceKind=kind;
- activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";
+ const item=spaceKinds[kind];if(!item)return;spaceGridScrollY=window.scrollY||window.pageYOffset||0;activeSpaceKind=kind;activeSpaceSelection=kind;
+ activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";markActiveCategory("space",kind);
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;
  $("spaceView").hidden=false;$("spaceCategoryGrid").hidden=true;$("spaceCategoryDetail").hidden=false;
  $("spaceDetailTitle").textContent=item.title;$("spaceDetailDescription").textContent=item.description;$("spaceDetailArt").textContent="";$("spaceDetailArt").className="space-art art-"+kind;
@@ -2227,7 +2236,7 @@ function openSpaceCategory(kind){
  const spaceGrid=$("spaceCategoryGrid");
  if(spaceGrid){spaceGrid.querySelectorAll("[data-space-kind]").forEach(tile=>tile.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const kind=tile.getAttribute("data-space-kind");try{openSpaceCategory(kind);}catch(error){console.error("My Space category failed:",error);toast("This section could not open. Please try again.");}}));}
 
-$("spaceCategoryBack").addEventListener("click",()=>{activeCategoryKey="space";activeCategoryTopic=null;$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;});
+$("spaceCategoryBack").addEventListener("click",()=>{activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);$("spaceCategoryDetail").hidden=true;$("spaceCategoryGrid").hidden=false;requestAnimationFrame(()=>window.scrollTo({top:spaceGridScrollY,behavior:"auto"}));});
 async function loadSpaceConversationItems(topic){
  const kind=Object.entries(spaceKinds).find(([,item])=>item.title===topic)?.[0];if(!kind)return;
  let host=$("spaceConversationItems");
