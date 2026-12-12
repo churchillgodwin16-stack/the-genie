@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "The live session could not be verified." }, 400);
     }
     const sessionUrl = new URL(supabaseUrl + "/rest/v1/genie_realtime_sessions");
-    sessionUrl.searchParams.set("select", "id,user_id,provider_session_id,feature,max_duration_seconds,monitor_nonce,reservation_id");
+    sessionUrl.searchParams.set("select", "id,user_id,provider_session_id,feature,max_duration_seconds,monitor_nonce,reservation_id,transcription_model");
     sessionUrl.searchParams.set("user_id", "eq." + authUser.id);
     sessionUrl.searchParams.set("provider_session_id", "eq." + providerSessionId);
     sessionUrl.searchParams.set("status", "eq.issued");
@@ -169,7 +169,7 @@ Deno.serve(async (req: Request) => {
     }
     const sessionRow = sessionRows[0];
     const registerControlUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
-    registerControlUrl.searchParams.set("select", "wallet_enforcement_enabled");
+    registerControlUrl.searchParams.set("select", "wallet_enforcement_enabled,realtime_transcription_model");
     registerControlUrl.searchParams.set("singleton_id", "eq.1");
     registerControlUrl.searchParams.set("limit", "1");
     const registerControlResponse = await fetch(registerControlUrl.toString(), {
@@ -227,6 +227,7 @@ Deno.serve(async (req: Request) => {
   let realtimeWalletReservationId: string | null = null;
   let walletEnforcementEnabled = false;
   let sessionFeature = requestBody.feature === "realtime_camera" ? "realtime_camera" : "realtime_voice";
+  let realtimeTranscriptionModel = "gpt-4o-mini-transcribe";
   let openAiKey: string | null = null;
 
   if (requestBody.mode !== "log_usage") {
@@ -237,7 +238,7 @@ Deno.serve(async (req: Request) => {
     // Realtime can only enter billable mode when a trusted sideband monitor and
     // an explicitly approved per-session ceiling are both configured.
     const billingControlUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
-    billingControlUrl.searchParams.set("select", "wallet_enforcement_enabled,realtime_reservation_cap_micro_usd,realtime_reservation_ttl_seconds,realtime_max_duration_seconds");
+    billingControlUrl.searchParams.set("select", "wallet_enforcement_enabled,realtime_reservation_cap_micro_usd,realtime_reservation_ttl_seconds,realtime_max_duration_seconds,realtime_transcription_model");
     billingControlUrl.searchParams.set("singleton_id", "eq.1");
     billingControlUrl.searchParams.set("limit", "1");
     const billingControlResponse = await fetch(billingControlUrl.toString(), {
@@ -252,6 +253,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Live voice safety controls are unavailable. Please try again later." }, 503);
     }
     walletEnforcementEnabled = billingControlRows[0].wallet_enforcement_enabled === true;
+    realtimeTranscriptionModel = billingControlRows[0].realtime_transcription_model === "gpt-live-transcribe" ? "gpt-live-transcribe" : "gpt-4o-mini-transcribe";
     if (walletEnforcementEnabled) {
       if (requestBody.mode !== "create_call") {
         return json({ error: "Live voice requires the secure monitored connection before billing can be enabled. Please update the app." }, 503);
@@ -310,7 +312,7 @@ Deno.serve(async (req: Request) => {
   if (requestBody.mode === "log_usage") {
     if (!serviceKey) return json({ error: "Usage logging is not configured." }, 503);
     const usageControlUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
-    usageControlUrl.searchParams.set("select", "wallet_enforcement_enabled");
+    usageControlUrl.searchParams.set("select", "wallet_enforcement_enabled,realtime_transcription_model");
     usageControlUrl.searchParams.set("singleton_id", "eq.1");
     usageControlUrl.searchParams.set("limit", "1");
     const usageControlResponse = await fetch(usageControlUrl.toString(), {
@@ -342,7 +344,7 @@ Deno.serve(async (req: Request) => {
     catch (error) { console.error("Realtime pricing catalogue unavailable:", String(error)); }
 
     if (feature === "realtime_transcription") {
-      model = "gpt-4o-mini-transcribe";
+      model = usageControls[0].realtime_transcription_model === "gpt-live-transcribe" ? "gpt-live-transcribe" : "gpt-4o-mini-transcribe";
       const transcriptionPricing = realtimePrice(pricingRows, model, "audio");
       if (usage.type === "duration" && audioSeconds > 0 && transcriptionPricing?.per_minute_usd != null) {
         estimatedCost = (audioSeconds / 60) * Number(transcriptionPricing.per_minute_usd);
@@ -476,7 +478,8 @@ Deno.serve(async (req: Request) => {
       max_duration_seconds: realtimeMaxDurationSeconds,
       monitor_nonce: nonce,
       monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured.",
-      reservation_id: realtimeWalletReservationId
+      reservation_id: realtimeWalletReservationId,
+      transcription_model: realtimeTranscriptionModel
     });
     const sessionRows = sessionUpdate.ok ? await sessionUpdate.json() : [];
     if (!Array.isArray(sessionRows) || sessionRows.length !== 1) {
@@ -560,7 +563,8 @@ Deno.serve(async (req: Request) => {
     model: "gpt-realtime-2.1-mini",
     feature: sessionFeature,
     status: "issued",
-    max_duration_seconds: realtimeMaxDurationSeconds
+    max_duration_seconds: realtimeMaxDurationSeconds,
+    transcription_model: realtimeTranscriptionModel
   });
   const sessionRows = sessionUpdate.ok ? await sessionUpdate.json() : [];
   if (!Array.isArray(sessionRows) || sessionRows.length !== 1) {
