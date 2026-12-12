@@ -346,7 +346,15 @@ wss.on("connection", client => {
             }, "attached");
           });
         }
-        if ((event.type === "input_audio_transcription.completed" || event.type === "conversation.item.input_audio_transcription.completed") && event.usage) {
+        const isTranscriptionCompleted = event.type === "input_audio_transcription.completed"
+          || event.type === "conversation.item.input_audio_transcription.completed";
+        if (isTranscriptionCompleted && !event.usage) {
+          usageAccountingFailed = true;
+          send(client, { type: "monitor_error", message: "The provider did not return usage for input transcription. The live session will be stopped for billing safety." });
+          void finalize("transcription_usage_missing", true);
+          return;
+        }
+        if (isTranscriptionCompleted && event.usage) {
           const transcriptionId = event.event_id || event.item_id;
           enqueueUsage(async () => {
             const added = await recordProviderUsage(session, transcriptionId, event.usage, pricingRows, "realtime_transcription", session.transcription_model || "gpt-4o-mini-transcribe");
