@@ -429,7 +429,7 @@ References reviewed:
 
 ## 20. Disabled-by-default wallet reservation and settlement wiring — 12 December 2026
 
-The genie-ai Edge Function now contains the reservation/settlement integration and is deployed as version 25 (JWT verification remains enabled). The integration reads the private genie_billing_controls.wallet_enforcement_enabled flag on each authenticated request. The live flag was checked after deployment and remains **false**. With the flag false, no wallet reservation, settlement or release RPC is called, and the existing model/tools/request experience remains unchanged apart from the already documented request-envelope protections.
+The genie-ai Edge Function now contains the reservation/settlement integration and is deployed as version 26 (JWT verification remains enabled). The integration reads the private genie_billing_controls.wallet_enforcement_enabled flag on each authenticated request. The live flag was checked after deployment and remains **false**. With the flag false, no wallet reservation, settlement or release RPC is called, and the existing model/tools/request experience remains unchanged apart from the already documented request-envelope protections.
 
 When the flag is eventually enabled, the current provisional billable mode is deliberately restricted to bounded text and app-function requests:
 - Reject image-input requests in billable mode until gpt-6.1-terra image-token sizing and image billing ceilings are validated.
@@ -438,9 +438,9 @@ When the flag is eventually enabled, the current provisional billable mode is de
 - Reserve before calling OpenAI. The provisional text ceiling uses a 2x UTF-8 byte-to-token allowance, a 20,000-token prompt/framing allowance, and the 1,200-token output ceiling at the currently recorded model rates. This is intentionally conservative but remains a draft calculation, not an approved customer tariff.
 - Run bounded expired-reservation cleanup before each new reservation, then call the atomic reserve RPC.
 - Release the reservation on provider HTTP errors, network failures, or missing usage evidence.
-- Settle only from the provider's returned Responses usage, including cached-input pricing. Any amount above the hold is recorded by the database as company-absorbed exposure, not an extra wallet debit.
+- Settle only when both provider input and output token counts are explicitly present and numeric; otherwise release the hold and mark the usage event unverified. Settlement uses the provider's returned Responses usage, including cached-input pricing. Any amount above the hold is recorded by the database as company-absorbed exposure, not an extra wallet debit.
 - If settlement itself fails, the reservation remains held until the cleanup process releases it; this is logged for operational follow-up.
 
-**Safety status:** wallet enforcement is still OFF; no plans were activated, no wallet credits granted, no customer balances changed, and no customer charge occurred. The Edge Function deployment compiled and Supabase reports version 25 ACTIVE. The control row was independently read as false after deployment. No live OpenAI request was run because the API credit balance remains exhausted.
+**Safety status:** wallet enforcement is still OFF; no plans were activated, no wallet credits granted, no customer balances changed, and no customer charge occurred. The Edge Function deployment compiled and Supabase reports version 26 ACTIVE. The control row was independently read as false after deployment. No live OpenAI request was run because the API credit balance remains exhausted.
 
 **Not yet approved for activation:** the text reservation formula still needs validation against real provider usage, pricing-catalogue integration, plan allowance configuration, and operational monitoring. Background cleanup scheduling, complete settlement reconciliation, Realtime sideband metering, and image/search ceilings remain launch blockers. Do not enable the global switch based solely on this provisional text-only path.
