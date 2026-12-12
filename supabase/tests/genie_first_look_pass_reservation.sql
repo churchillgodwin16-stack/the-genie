@@ -98,12 +98,27 @@ begin
   if coalesce((r2->>'allowed')::boolean,false) is not true then raise exception 'Second pass reserve failed: %',r2; end if;
   res2:=(r2->>'reservation_id')::uuid;
   update public.genie_realtime_sessions set reservation_id=res2,max_duration_seconds=120 where id=session2;
-  released:=public.genie_release_ai_reservation(res2,'provider_setup_failed');
+  released:=public.genie_release_ai_reservation(res2,'setup_failed:provider_setup_failed');
   if coalesce((released->>'released')::boolean,false) is not true or coalesce((released->>'pass_session_restored')::boolean,false) is not true then
     raise exception 'Pass reservation release did not restore the session: %',released;
   end if;
   select status,sessions_used into st,used from public.genie_first_look_pass_entitlements where id=ent2;
   if st<>'active' or used<>0 then raise exception 'Pass session was not restored after setup failure.'; end if;
+
+  -- An unverified session finalization after the call was delivered must not restore a consumed pass.
+  slot2:=public.genie_reserve_realtime_session_slot(u2,'realtime_voice',6,86400,600);
+  if coalesce((slot2->>'allowed')::boolean,false) is not true then raise exception 'Pass user 2 retry slot failed: %',slot2; end if;
+  session2:=(slot2->>'session_record_id')::uuid;
+  r2:=public.genie_reserve_first_look_pass_usage(u2,'first-pass-reserve-022-after-delivery','realtime_voice',900);
+  if coalesce((r2->>'allowed')::boolean,false) is not true then raise exception 'Pass after-delivery reserve failed: %',r2; end if;
+  res2:=(r2->>'reservation_id')::uuid;
+  update public.genie_realtime_sessions set reservation_id=res2,max_duration_seconds=120 where id=session2;
+  released:=public.genie_release_ai_reservation(res2,'realtime_finalization_unconfirmed:provider_closed');
+  if coalesce((released->>'released')::boolean,false) is not true or coalesce((released->>'pass_session_restored')::boolean,true) is not false then
+    raise exception 'An unverified delivered session incorrectly restored its First Look Pass: %',released;
+  end if;
+  select status,sessions_used into st,used from public.genie_first_look_pass_entitlements where id=ent2;
+  if st<>'active' or used<>1 then raise exception 'Delivered but unverified session restored the pass allowance.'; end if;
 
   insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,amount_minor,fee_minor,tax_minor,net_minor,currency,signature_valid,verified_at)
   values(o3,u3,'test-provider','evt-first-pass-refund-023','refund_succeeded','succeeded',1000,0,0,1000,'NGN',true,now());
