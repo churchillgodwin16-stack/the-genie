@@ -755,14 +755,72 @@ if(genieNotificationVoiceToggle){
   if(status)status.textContent=genieNotificationVoiceToggle.checked?"Genie voice alerts are on.":"Notifications will remain visible but silent.";
  });
 }
+let camEraPushRegistration=null;
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+ navigator.serviceWorker.register("./sw.js",{scope:"./"}).then(registration=>{camEraPushRegistration=registration;}).catch(error=>console.warn("CAM ERA service worker registration failed:",error));
+}
+function camEraBase64UrlBytes(value){
+ const normalized=String(value||"").replace(/-/g,"+").replace(/_/g,"/");
+ const padded=normalized+"=".repeat((4-normalized.length%4)%4);
+ const raw=atob(padded);const bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+async function camEraPushRequest(payload){
+ const {data:{session}}=await genieDb.auth.getSession();
+ if(!session?.access_token)throw new Error("Please sign in before enabling phone notifications.");
+ const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-push",{
+  method:"POST",
+  headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},
+  body:JSON.stringify(payload)
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||"The push service could not complete this request.");
+ return result;
+}
 const enablePhoneNotifications=$("enableBrowserNotifications");
 if(enablePhoneNotifications)enablePhoneNotifications.addEventListener("click",async()=>{
  const status=$("genieNotificationPreferenceStatus");
- if(!("Notification" in window)){if(status)status.textContent="This browser does not support phone notifications. In-app alerts will still work.";return;}
+ const button=enablePhoneNotifications;
+ button.disabled=true;
  try{
-  const permission=await Notification.requestPermission();
-  if(status)status.textContent=permission==="granted"?"Phone notification permission is enabled. Background delivery on iPhone also requires an installed web app and push-service setup.":permission==="denied"?"Notifications are blocked in browser settings. You can still see alerts inside CAM ERA.":"Notification permission was not granted.";
- }catch(error){if(status)status.textContent="Could not request notification permission in this browser.";}
+  if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
+   throw new Error("This browser cannot receive web push. On iPhone, open CAM ERA in Safari, choose Share, then Add to Home Screen. Open the new Home Screen app and try again.");
+  }
+  if(!genieDb)throw new Error("CAM ERA account services are unavailable. Refresh and sign in again.");
+  if(!camEraPushRegistration)camEraPushRegistration=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
+  const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+  if(permission!=="granted")throw new Error(permission==="denied"?"Notifications are blocked in iPhone Settings or Safari website settings.":"Notification permission was not granted.");
+  const config=await camEraPushRequest({action:"config"});
+  if(!config.publicKey)throw new Error("CAM ERA could not prepare its secure push key.");
+  const registration=await navigator.serviceWorker.ready;
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription){
+   subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:camEraBase64UrlBytes(config.publicKey)});
+  }
+  await camEraPushRequest({action:"subscribe",subscription:subscription.toJSON(),device_label:/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone Home Screen":"CAM ERA browser"});
+  const test=await camEraPushRequest({action:"test"});
+  if(status)status.textContent=test.delivered>0?"Phone notifications are connected. A test alert has been sent to this device.":test.attempted===0?"This device is registered, but the push service did not find an active subscription. Try enabling it again.":"The device is registered, but the test alert could not be delivered. Please try again.";
+  button.textContent="Phone notifications enabled";
+ }catch(error){
+  if(status)status.textContent=String(error?.message||error);
+ }finally{button.disabled=false;}
+});
+const disablePhoneNotifications=$("disableBrowserNotifications");
+if(disablePhoneNotifications)disablePhoneNotifications.addEventListener("click",async()=>{
+ const status=$("genieNotificationPreferenceStatus");
+ disablePhoneNotifications.disabled=true;
+ try{
+  const registration=camEraPushRegistration||await navigator.serviceWorker.ready;
+  const subscription=await registration.pushManager.getSubscription();
+  if(subscription){
+   await camEraPushRequest({action:"unsubscribe",endpoint:subscription.endpoint});
+   await subscription.unsubscribe();
+  }
+  if(status)status.textContent="Phone push notifications are turned off on this device. In-app notifications still work.";
+  if(enablePhoneNotifications)enablePhoneNotifications.textContent="Enable phone notifications";
+ }catch(error){if(status)status.textContent=String(error?.message||error);}
+ finally{disablePhoneNotifications.disabled=false;}
 });
 function speakGenieNotification(message){
  if(!isGenieNotificationVoiceEnabled()||!window.speechSynthesis||!message)return;
@@ -1709,6 +1767,12 @@ function openMessagesView(){
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;
  $("messagesView").hidden=false;document.body.classList.add("app-view-open");activeMessagesTab="recent";document.querySelectorAll("[data-message-tab]").forEach(x=>x.classList.toggle("is-active",x.dataset.messageTab==="recent"));loadDedicatedMessages("recent");
 }
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",event=>{
+ if(event.data?.type==="CAM_ERA_OPEN_MESSAGES"){
+  openMessagesView();
+  if(event.data.kind==="friend_request")document.querySelector('[data-message-tab="requests"]')?.click();
+ }
+});
 $("messagesButton").addEventListener("click",openMessagesView);
 $("messagesBack").addEventListener("click",closeAppSubview);
 $("newMessageButton").addEventListener("click",()=>{const panel=$("newMessagePanel");panel.hidden=!panel.hidden;if(!panel.hidden)$("messagePeopleSearch").focus();});
