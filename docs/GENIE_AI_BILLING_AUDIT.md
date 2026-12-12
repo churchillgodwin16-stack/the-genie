@@ -595,3 +595,8 @@ Rollback-only test supabase/tests/genie_first_look_pass_lifecycle.sql passed for
 ## 37. Nigeria payment provider comparison — 12 December 2026
 
 The monetization policy now compares current official Paystack and Flutterwave Nigeria fees and recurring billing features. Paystack local fees are 1.5% + ₦100 (the flat fee is waived below ₦2,500; cap ₦2,000); its subscriptions API supports cards and Nigerian Direct Debit but does not automatically retry failed subscription charges. Flutterwave local fees are 2% plus 7.5% VAT on the fee; its payment plans manage recurring billing and Nigerian E-mandate requires provider approval. At the provisional ₦4,500/₦9,000 plan prices, Flutterwave is cheaper; for a ₦500 First Look Pass, Paystack is cheaper. No provider has been selected or connected. We will choose one primary provider after confirming merchant eligibility, settlement, recurring payment access and refund/chargeback terms.
+
+
+## 38. Financial report telemetry filtering — 12 December 2026
+
+A live baseline check found that the historical Realtime session_start telemetry event has no cost payload and was being incorrectly counted as an unknown-cost event and a top-cost account activity. The admin summary now excludes session_start records from AI cost totals, feature/model breakdowns, unknown-usage counts and top-cost account rankings. The financial summary test now inserts a synthetic session_start event and verifies it is excluded. The current one-day baseline report now correctly shows zero unknown-cost events and no cost-bearing account records.
