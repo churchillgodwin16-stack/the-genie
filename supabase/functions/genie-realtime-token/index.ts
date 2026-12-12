@@ -309,6 +309,19 @@ Deno.serve(async (req: Request) => {
 
   if (requestBody.mode === "log_usage") {
     if (!serviceKey) return json({ error: "Usage logging is not configured." }, 503);
+    const usageControlUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
+    usageControlUrl.searchParams.set("select", "wallet_enforcement_enabled");
+    usageControlUrl.searchParams.set("singleton_id", "eq.1");
+    usageControlUrl.searchParams.set("limit", "1");
+    const usageControlResponse = await fetch(usageControlUrl.toString(), {
+      headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey }
+    });
+    if (!usageControlResponse.ok) return json({ error: "Usage reporting controls could not be checked." }, 503);
+    const usageControls = await usageControlResponse.json();
+    if (!Array.isArray(usageControls) || usageControls.length !== 1) return json({ error: "Usage reporting controls are unavailable." }, 503);
+    if (usageControls[0].wallet_enforcement_enabled === true) {
+      return json({ recorded: false, reason: "server_sideband_only", message: "Usage is recorded by the secure server monitor when billing controls are active." }, 202);
+    }
     const allowedFeatures = ["realtime_voice", "realtime_camera", "realtime_transcription"];
     const feature = allowedFeatures.includes(requestBody.feature) ? requestBody.feature : "realtime_voice";
     const usage = requestBody.usage && typeof requestBody.usage === "object" ? requestBody.usage : {};
