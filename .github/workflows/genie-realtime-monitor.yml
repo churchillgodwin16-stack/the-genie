@@ -25,3 +25,5 @@ jobs:
         run: npm install --omit=dev --no-audit --no-fund
       - name: Check JavaScript syntax
         run: node --check server.js
+      - name: Run monitor security tests
+        run: npm test
