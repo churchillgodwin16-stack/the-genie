@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "The live session could not be verified." }, 400);
     }
     const sessionUrl = new URL(supabaseUrl + "/rest/v1/genie_realtime_sessions");
-    sessionUrl.searchParams.set("select", "id,user_id,provider_session_id,feature,max_duration_seconds,monitor_nonce");
+    sessionUrl.searchParams.set("select", "id,user_id,provider_session_id,feature,max_duration_seconds,monitor_nonce,reservation_id");
     sessionUrl.searchParams.set("user_id", "eq." + authUser.id);
     sessionUrl.searchParams.set("provider_session_id", "eq." + providerSessionId);
     sessionUrl.searchParams.set("status", "eq.issued");
@@ -168,10 +168,24 @@ Deno.serve(async (req: Request) => {
       return json({ error: "This live session has expired or does not belong to your account." }, 403);
     }
     const sessionRow = sessionRows[0];
+    const registerControlUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
+    registerControlUrl.searchParams.set("select", "wallet_enforcement_enabled");
+    registerControlUrl.searchParams.set("singleton_id", "eq.1");
+    registerControlUrl.searchParams.set("limit", "1");
+    const registerControlResponse = await fetch(registerControlUrl.toString(), {
+      headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey }
+    });
+    if (!registerControlResponse.ok) return json({ error: "Live voice safety controls could not be checked." }, 503);
+    const registerControls = await registerControlResponse.json();
+    if (!Array.isArray(registerControls) || registerControls.length !== 1) return json({ error: "Live voice safety controls are unavailable." }, 503);
+    const registerBillingEnabled = registerControls[0].wallet_enforcement_enabled === true;
     const monitorUrl = Deno.env.get("GENIE_REALTIME_MONITOR_URL") || "";
     const monitorSecret = Deno.env.get("GENIE_REALTIME_MONITOR_SECRET") || "";
     let monitorWebSocketUrl = "";
     try { if (monitorUrl && monitorSecret) monitorWebSocketUrl = toMonitorWebSocketUrl(monitorUrl); } catch (error) { console.error("Invalid Realtime monitor URL:", String(error)); }
+    if (registerBillingEnabled && (!sessionRow.reservation_id || !monitorWebSocketUrl || monitorSecret.length < 32)) {
+      return json({ error: "This older live session has no approved wallet reservation and cannot continue while billing controls are active." }, 503);
+    }
     const updateQuery = new URLSearchParams({
       id: "eq." + sessionRow.id,
       user_id: "eq." + authUser.id,
