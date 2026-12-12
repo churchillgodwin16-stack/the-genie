@@ -38,7 +38,7 @@ function pricingFor(rows: any[], model: string, modality: string): any | null {
   return rows.find((row: any) => row.model === model && row.modality === modality) || null;
 }
 
-async function recordUsage(userId: string, feature: string, model: string, usage: any, output: any[], toolUsage: any, responseId: string | null, reservedTextPricing: any | null = null) {
+async function recordUsage(userId: string, feature: string, model: string, usage: any, output: any[], toolUsage: any, responseId: string | null, reservedTextPricing: any | null = null, reservationId: string | null = null, actualCostMicroUsd: number | null = null) {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   if (!serviceKey || !supabaseUrl || !userId) return;
@@ -143,6 +143,9 @@ async function recordUsage(userId: string, feature: string, model: string, usage
         input_tokens: event.feature === "text" ? inputTokens : 0,
         output_tokens: event.feature === "text" ? outputTokens : 0,
         estimated_cost_usd: event.cost,
+        reservation_id: event.feature === "text" ? reservationId : null,
+        provider_request_id: responseId,
+        actual_cost_micro_usd: event.feature === "text" ? actualCostMicroUsd : null,
         raw_usage: event.raw
       })
     });
@@ -459,7 +462,8 @@ Deno.serve(async (req: Request) => {
 
   const outputItems = result.output || [];
   const feature = outputItems.some((item: any) => item.type === "image_generation_call") ? "image_generation" : outputItems.some((item: any) => item.type === "web_search_call") ? "web_search" : "text";
-  await recordUsage(authUser.id, feature, "gpt-6.1-terra", result.usage || {}, outputItems, result.tool_usage || null, typeof result.id === "string" ? result.id : null, reservationId ? reservedTextPricing : null);
+  const usageReservationId = reservationId;
+  let actualMicroUsdForUsage: number | null = null;
 
   if (reservationId) {
     const usage = result.usage;
@@ -482,6 +486,7 @@ Deno.serve(async (req: Request) => {
       } else {
       const actualUsd = ((inputTokens - cached) * inputRate + cached * cachedInputRate + outputTokens * outputRate) / 1000000;
       const actualMicroUsd = Math.ceil(actualUsd * 1000000);
+      actualMicroUsdForUsage = actualMicroUsd;
       try {
         await billingRpc("genie_settle_ai_usage", {
           p_reservation_id: reservationId,
@@ -501,6 +506,19 @@ Deno.serve(async (req: Request) => {
       reservationId = null;
     }
   }
+
+  await recordUsage(
+    authUser.id,
+    feature,
+    "gpt-6.1-terra",
+    result.usage || {},
+    outputItems,
+    result.tool_usage || null,
+    typeof result.id === "string" ? result.id : null,
+    usageReservationId ? reservedTextPricing : null,
+    usageReservationId,
+    actualMicroUsdForUsage
+  );
 
   const spaceAction = (result.output || []).find((item: any) => item.type === "function_call" && item.name === "prepare_space_item_for_confirmation");
   if (spaceAction) {
