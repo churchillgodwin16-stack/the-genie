@@ -822,6 +822,30 @@ function queueNotificationRefresh(){
  if(notificationRefreshTimer)clearTimeout(notificationRefreshTimer);
  notificationRefreshTimer=setTimeout(()=>{notificationRefreshTimer=null;loadNotifications();},350);
 }
+async function refreshActiveDirectChatFallback(){
+ const conversationId=activeDirectConversationId,panel=$("directMessages");
+ if(!conversationId||$("directChatView").hidden||!panel||!genieDb)return;
+ try{
+  const {data:rows,error}=await genieDb.from("messages").select("id,sender_id,body,created_at,edited_at,deleted_at,pinned_at,reply_to_message_id,reply_to_body").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:false}).limit(50);
+  if(error||!rows?.length)return;
+  const known=new Set(Array.from(panel.querySelectorAll("[data-message-id]")).map(node=>node.dataset.messageId));
+  const fresh=rows.reverse().filter(row=>!known.has(row.id));
+  if(!fresh.length)return;
+  const ids=fresh.map(row=>row.id);
+  const {data:attachments}=await genieDb.from("message_attachments").select("*").in("message_id",ids);
+  const signed=await Promise.all((attachments||[]).map(async item=>{
+   const {data}=await genieDb.storage.from("genie-chat-media").createSignedUrl(item.storage_path,3600);
+   return data?.signedUrl?{...item,url:data.signedUrl}:null;
+  }));
+  const byMessage=new Map();
+  signed.filter(Boolean).forEach(item=>{if(!byMessage.has(item.message_id))byMessage.set(item.message_id,[]);byMessage.get(item.message_id).push(item);});
+  fresh.forEach(row=>appendDirectMessage(row,byMessage.get(row.id)||[]));
+  await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
+  queueNotificationRefresh();
+ }catch(error){console.warn("Active conversation refresh fallback:",error);}
+}
+setInterval(()=>{if(!document.hidden&&genieUser){queueNotificationRefresh();}},30000);
+setInterval(()=>{if(!document.hidden&&genieUser&&activeDirectConversationId)refreshActiveDirectChatFallback();},15000);
 window.addEventListener("focus",()=>{queueNotificationRefresh();if(!genieInboxChannel)loadGenieInbox();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)queueNotificationRefresh();});
 setInterval(()=>{if(!document.hidden&&genieUser){queueNotificationRefresh();}},30000);
@@ -2623,11 +2647,10 @@ async function loadGenieInbox(){
  }
  const people=peopleResult.data||[],members=membersResult.data||[];
  const convIds=[...new Set(members.map(m=>m.conversation_id))];
- const [convsResult,otherMembersResult,latestResult,pendingResult]=await Promise.all([
+ const [convsResult,otherMembersResult,latestResult]=await Promise.all([
   convIds.length?genieDb.from("conversations").select("id,updated_at").in("id",convIds).order("updated_at",{ascending:false}):Promise.resolve({data:[]}),
   convIds.length?genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):Promise.resolve({data:[]}),
-  convIds.length?genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(200):Promise.resolve({data:[]}),
-  genieDb.from("friend_requests").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null)
+  convIds.length?genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(200):Promise.resolve({data:[]})
  ]);
  const convs=convsResult.data||[],otherMembers=otherMembersResult.data||[],latest=latestResult.data||[];
  const byConversation={};(otherMembers||[]).forEach(m=>byConversation[m.conversation_id]=m.user_id);
