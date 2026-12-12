@@ -1095,6 +1095,15 @@ async function extractGenieDocumentText(file){
  }
  throw new Error("Only PDF and Word (.docx) documents can be read.");
 }
+async function appendGeneratedGenieImage(base64,caption="Here is the image you requested."){
+ const chat=chatHistory.find(item=>item.id===activeChatId);if(!chat){appendGenieReply(caption);return;}
+ const clean=String(base64||"").replace(/^data:image\\/[^;]+;base64,/,"");const binary=atob(clean),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ const file=new File([bytes],"genie-created-"+Date.now()+".png",{type:"image/png"}),message={role:"assistant",text:caption||"Here is the image you requested."};chat.messages.push(message);chat.updatedAt=Date.now();const index=chat.messages.length-1;
+ const bubble=document.createElement("p");bubble.className="genie-message message-entry";const text=document.createElement("span");text.className="message-text";text.textContent="✦ "+message.text;bubble.append(text);addAiMessageActions(bubble,index,"assistant");$("conversationMessages").append(bubble);saveChatHistory();
+ try{const row=await persistAiAttachment(activeChatId,index,file);const {data:attachment,error}=await genieDb.from("genie_ai_attachments").select("id,conversation_id,storage_path,media_type,file_name,file_size,created_at").eq("id",row.id).single();if(error)throw error;await renderAiAttachmentCards(bubble,[attachment]);}
+ catch(error){const image=document.createElement("img");image.className="sent-media";image.alt="Generated image";image.src="data:image/png;base64,"+clean;bubble.append(image);toast("Image created, but it could not be saved to your Genie Library: "+(error.message||"Please try again."));}
+ $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+}
 async function requestGenieReply(value,file){
  const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
  const pending=document.createElement("p");pending.className="genie-message genie-pending";pending.textContent="✦ Genie is thinking…";$("conversationMessages").append(pending);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
@@ -1119,7 +1128,7 @@ async function requestGenieReply(value,file){
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
-  pending.remove();if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}if(data.pending_action?.type==="capture_camera_photo"){await captureGenieVisionPhoto(data.pending_action.title,data.pending_action.description);return;}if(data.pending_action?.type==="app_action"){await executeGenieAppAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
+  pending.remove();if(data.generated_image){await appendGeneratedGenieImage(data.generated_image,data.reply||"Here is the image you requested.");return;}if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}if(data.pending_action?.type==="capture_camera_photo"){await captureGenieVisionPhoto(data.pending_action.title,data.pending_action.description);return;}if(data.pending_action?.type==="app_action"){await executeGenieAppAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
 
