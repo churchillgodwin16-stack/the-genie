@@ -669,3 +669,10 @@ The spend-cap test now moves an open reservation into the previous day and confi
 ## 43. Final text/realtime function deployment verification — 12 December 2026
 
 After the spend-cap response-message adjustment, `genie-ai` is deployed as version 34 and `genie-realtime-token` as version 30. Both require JWT verification, and each deployed `index.ts` was compared byte-for-byte with its matching working-branch source. The wallet switch remains OFF; this deployment changes only the guarded billing path and customer-facing denial responses.
+
+
+## 44. Realtime monitor signed readiness handshake — 12 December 2026
+
+The Realtime Edge Function no longer treats a syntactically valid monitor URL as sufficient. Before creating a wallet reservation or OpenAI call, it now makes a bounded HTTPS request to `/health/billing` with a 30-second HMAC-signed challenge. The Cloud Run monitor verifies that challenge using its own `GENIE_REALTIME_MONITOR_SECRET` and returns `billing_ready=true` only when the shared secret matches. A down service, invalid URL, mismatched secret, or timeout fails closed before any live call or reservation is created.
+
+The Cloud Run monitor's signed health endpoint and the Edge Function handshake are committed to the working branch. `genie-realtime-token` was deployed as version 31 with JWT verification enabled. Cloud Run itself remains undeployed; this readiness path will be exercised after the service is deployed and configured. The global wallet switch remains OFF.
