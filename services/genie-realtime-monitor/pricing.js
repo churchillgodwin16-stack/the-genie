@@ -76,7 +76,7 @@ function calculateTranscriptionUsage(usage, pricingRows, model) {
     const inputRate = numeric(price.input_usd_per_million);
     const outputRate = numeric(price.output_usd_per_million);
     if (!Number.isFinite(inputTokens) || inputTokens < 0 || !Number.isFinite(outputTokens) || outputTokens < 0
-      || (inputTokens > 0 && inputRate === null) || (outputTokens > 0 && outputRate === null)) {
+      || inputRate === null || outputRate === null) {
       throw new Error("Transcription token usage or pricing is incomplete for " + model + ".");
     }
     const costUsd = (inputTokens * (inputRate || 0) + outputTokens * (outputRate || 0)) / 1000000;
