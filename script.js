@@ -1769,14 +1769,47 @@ function openMessagesView(){
  hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;
  $("messagesView").hidden=false;document.body.classList.add("app-view-open");activeMessagesTab="recent";document.querySelectorAll("[data-message-tab]").forEach(x=>x.classList.toggle("is-active",x.dataset.messageTab==="recent"));loadDedicatedMessages("recent");
 }
-if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",event=>{
- if(event.data?.type==="CAM_ERA_OPEN_MESSAGES"){
+async function handleCamEraPushOpen(data){
+ queueNotificationRefresh();
+ const kind=data?.kind||"message";
+ const senderName=String(data?.senderName||"a CAM ERA member").replace(/^@/,"");
+ if(kind==="friend_request"){
   openMessagesView();
-  if(event.data.kind==="friend_request")document.querySelector('[data-message-tab="requests"]')?.click();
+  document.querySelector('[data-message-tab="requests"]')?.click();
+  if(isGenieNotificationVoiceEnabled())speakGenieNotification("You have a friend request from "+senderName+". Would you like me to review it?");
+  return;
+ }
+ try{
+  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||genieUser;
+  if(data?.conversationId&&data?.senderId&&genieUser){
+   const {data:person}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("user_id",data.senderId).maybeSingle();
+   if(person)await openDirectChat(data.conversationId,person);else openMessagesView();
+  }else openMessagesView();
+  if(isGenieNotificationVoiceEnabled())speakGenieNotification("You have a new message from "+senderName+". Would you like me to read it?");
+ }catch(error){console.warn("Could not open the message from a push alert:",error);openMessagesView();}
+}
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",event=>{
+ if(event.data?.type==="CAM_ERA_OPEN_PUSH"){
+  handleCamEraPushOpen(event.data);
  }else if(event.data?.type==="CAM_ERA_PUSH_RECEIVED"){
   queueNotificationRefresh();
  }
 });
+const camEraPushParams=new URLSearchParams(location.search);
+if(camEraPushParams.get("camEraPush")==="1"){
+ const pushData={
+  kind:camEraPushParams.get("kind")||"message",
+  eventId:camEraPushParams.get("eventId")||"",
+  conversationId:camEraPushParams.get("conversationId")||"",
+  senderId:camEraPushParams.get("senderId")||"",
+  senderName:camEraPushParams.get("senderName")||""
+ };
+ camEraPushParams.delete("camEraPush");camEraPushParams.delete("kind");camEraPushParams.delete("eventId");
+ camEraPushParams.delete("conversationId");camEraPushParams.delete("senderId");camEraPushParams.delete("senderName");
+ const cleanUrl=location.pathname+(camEraPushParams.toString()?"?"+camEraPushParams.toString():"")+location.hash;
+ history.replaceState({}, "", cleanUrl);
+ setTimeout(()=>handleCamEraPushOpen(pushData),900);
+}
 $("messagesButton").addEventListener("click",openMessagesView);
 $("messagesBack").addEventListener("click",closeAppSubview);
 $("newMessageButton").addEventListener("click",()=>{const panel=$("newMessagePanel");panel.hidden=!panel.hidden;if(!panel.hidden)$("messagePeopleSearch").focus();});
