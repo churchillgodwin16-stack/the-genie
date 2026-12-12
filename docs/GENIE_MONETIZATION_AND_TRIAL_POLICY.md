@@ -102,3 +102,8 @@ OpenAI's current guide recommends gpt-live-transcribe for live microphone/call t
 ## 9. Payment accounting foundation
 
 The database now has provider-neutral payment orders and an append-only provider event ledger. It is ready to support subscription payments, top-ups and a one-time First Look Pass while deduplicating webhook events and recording processor fees/taxes. It stores normalized fields and a payload digest rather than raw card data or full provider payloads. No payment provider has been selected or connected yet; the eventual integration must verify webhook signatures before any subscription activation or wallet credit grant.
+
+
+## 10. Management and investor reporting
+
+A private service-role financial summary now reports verified payment collections by currency, refunds, processor fees, taxes, active subscriptions, AI cost by feature, unknown usage, company-absorbed overage, outstanding reservations and wallet balances. It deliberately does not calculate net profit until FX conversion and infrastructure/support/tax/chargeback costs are included. A protected admin endpoint and UI still need the owner's authenticated account added to the admin allowlist; normal users cannot call the summary function.
