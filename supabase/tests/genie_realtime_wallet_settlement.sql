@@ -12,7 +12,7 @@ begin
   values(v_user,'authenticated','authenticated','genie-realtime-wallet-test-009@example.invalid','',now(),
     '{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
 
-  update public.genie_billing_plans set is_active=true where plan_code='free' and plan_version=1;
+  update public.genie_billing_plans set is_active=true,daily_ai_cost_cap_micro_usd=10000000,monthly_ai_cost_cap_micro_usd=50000000 where plan_code='free' and plan_version=1;
   update public.genie_company_ai_budget set free_user_monthly_cap_micro_usd=10000000,
     free_user_monthly_spend_micro_usd=0,free_user_monthly_reserved_micro_usd=0,
     period_start=date_trunc('month',now()),emergency_stop=false where singleton_id=1;
