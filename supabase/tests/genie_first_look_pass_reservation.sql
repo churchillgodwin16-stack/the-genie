@@ -118,7 +118,7 @@ begin
     raise exception 'An unverified delivered session incorrectly restored its First Look Pass: %',released;
   end if;
   select status,sessions_used into st,used from public.genie_first_look_pass_entitlements where id=ent2;
-  if st<>'active' or used<>1 then raise exception 'Delivered but unverified session restored the pass allowance.'; end if;
+  if st<>'consumed' or used<>1 then raise exception 'Delivered but unverified session did not consume the pass allowance.'; end if;
 
   insert into public.genie_payment_events(order_id,user_id,payment_provider,provider_event_id,event_type,event_status,amount_minor,fee_minor,tax_minor,net_minor,currency,signature_valid,verified_at)
   values(o3,u3,'test-provider','evt-first-pass-refund-023','refund_succeeded','succeeded',1000,0,0,1000,'NGN',true,now());
