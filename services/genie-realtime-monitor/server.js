@@ -5,7 +5,7 @@ const crypto = require("node:crypto");
 const { WebSocket, WebSocketServer } = require("ws");
 const { findPrice, numeric, calculateRealtimeUsage, calculateTranscriptionUsage } = require("./pricing");
 const { verifyHealthTicket } = require("./health");
-const { requireSingleSession } = require("./session");
+const { requireSingleSession, hasReachedReservationCap } = require("./session");
 
 const PORT = Number(process.env.PORT || 8080);
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -387,7 +387,7 @@ wss.on("connection", client => {
               cumulative_usage: { responses: responseCount, total_cost_micro_usd: totalCostMicroUsd },
               last_provider_event_id: lastEventId
             }, "attached");
-            if (session.reservation_cap_micro_usd > 0 && totalCostMicroUsd >= session.reservation_cap_micro_usd) {
+            if (hasReachedReservationCap(totalCostMicroUsd, session.reservation_cap_micro_usd)) {
               usageCapStopScheduled = true;
               send(client, { type: "session_limit_reached", reason: "usage_cap_reached" });
               setImmediate(() => void finalize("usage_cap_reached", true));
