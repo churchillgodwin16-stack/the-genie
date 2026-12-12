@@ -749,3 +749,8 @@ After the pass-restoration rule, live cost-stop and pass-revocation polling chan
 ## 51. First Look Pass ledger foreign-key indexes — 12 December 2026
 
 Added indexes for the First Look Pass usage ledger's entitlement, user, payment-order and optional reservation references. The Supabase performance advisor no longer reports those billing-ledger foreign keys as unindexed. Remaining unindexed-FK and RLS performance findings are on pre-existing conversation/local-update/profile/message tables, not the new billing schema.
+
+
+## 52. Owner report includes plan caps and billing-control state — 12 December 2026
+
+Extended the service-role-only financial summary with every plan version's price, included allowance, active status, daily hard spend cap and monthly/billing-period hard spend cap, plus the current wallet-enforcement switch, configuration version, Realtime reservation ceiling, reservation TTL and maximum live-session duration. This lets the owner see unconfigured safety limits before activating any plan. The rollback-only admin-summary test now asserts these fields are present and correctly report the current OFF/NULL state; it passed.
