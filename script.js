@@ -566,7 +566,7 @@ let genieVoicePeer=null;
 let genieVoiceChannel=null;
 let genieVoiceAudio=null;
 let genieVoiceStarting=false;
-let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionCaptureFrame=null,genieVisionLastFrameAt=0,genieVisionFrameItemIds=[],genieVisionZoom=1,genieVisionFacingMode="environment";
+let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionCaptureFrame=null,genieVisionLastFrameAt=0,genieVisionFrameItemIds=[],genieVisionFrameCount=0,genieVisionZoom=1,genieVisionFacingMode="environment";
 let genieVoiceStartedAt=0,genieVoiceMaxTimer=null;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
@@ -587,7 +587,7 @@ function showGenieVoiceStage(state,message){
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
 function stopGenieVision(){
  if(genieVisionTimer)clearInterval(genieVisionTimer);genieVisionTimer=null;
- genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];
+ genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];genieVisionFrameCount=0;
  if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
  const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
  const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}
@@ -607,6 +607,7 @@ async function startGenieVision(){
    genieVisionCanvas.width=width;genieVisionCanvas.height=height;
    const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;genieVisionCanvas.getContext("2d").drawImage(video,sx,sy,cropWidth,cropHeight,0,0,width,height);
    const image=genieVisionCanvas.toDataURL("image/jpeg",.42);
+   genieVisionFrameCount++;
    genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"CAMERA_FRAME_MARKER: Live camera frame. This is a recent sampled view from the user's camera."},{type:"input_image",image_url:image,detail:"low"}]}}));
   };
   genieVisionCaptureFrame=()=>{
@@ -617,8 +618,18 @@ async function startGenieVision(){
   toast("Live camera is sharing sampled frames with your Genie. Speak to ask about what it sees.");
  }catch(error){stopGenieVision();toast("Could not start live camera: "+(error.message||"Check camera permission."));}
 }
+async function recordGenieRealtimeUsage(usage,feature){
+ try{
+  const {data:{session}}=await genieDb.auth.getSession();if(!session?.access_token)return;
+  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:feature==="realtime_camera"?genieVisionFrameCount:0})});
+ }catch(error){console.warn("Could not record Genie usage.",error);}
+}
 function stopGenieVoice(showMessage=true){
-  if(genieVoiceMaxTimer)clearTimeout(genieVoiceMaxTimer);genieVoiceMaxTimer=null;genieVoiceStartedAt=0;
+  if(genieVoiceMaxTimer)clearTimeout(genieVoiceMaxTimer);genieVoiceMaxTimer=null;
+  if(genieVoiceStartedAt){
+   const seconds=Math.max(0,Math.floor((Date.now()-genieVoiceStartedAt)/1000));genieVoiceStartedAt=0;
+   recordGenieRealtimeUsage({event:"session_duration",audio_seconds:seconds},"realtime_voice");
+  }
   stopGenieVision();
   if(genieVoiceChannel){try{genieVoiceChannel.close()}catch(e){}}
   if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
@@ -793,6 +804,7 @@ async function openDirectVoiceMode(options={}){
       }
       if(data.type==="response.created")showGenieVoiceStage("thinking","Thinking…");
       if(data.type==="response.done"){
+        if(data.response?.usage)recordGenieRealtimeUsage(data.response.usage,genieVisionStream?"realtime_camera":"realtime_voice");
         const calls=(data.response?.output||[]).filter(item=>item.type==="function_call"&&["prepare_message_for_confirmation","prepare_space_item_for_confirmation","app_action_for_confirmation","capture_camera_photo","genie_web_search","genie_image_task"].includes(item.name));
         if(calls.length){
           (async()=>{
