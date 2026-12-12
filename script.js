@@ -570,12 +570,12 @@ let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVis
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
     $("conversationSection").append(stage);
     $("genieVoiceStart").addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
     $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
     $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():openDirectVoiceMode({withCamera:true,autoGreeting:true}));
-     $("genieCameraSwitch").addEventListener("click",()=>switchGenieCamera());
+     $("genieCameraSwitch").addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip").addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
   }
   stage.dataset.state=state;
   stage.classList.toggle("genie-camera-active",Boolean(genieVisionStream));
@@ -588,14 +588,14 @@ function stopGenieVision(){
  if(genieVisionTimer)clearInterval(genieVisionTimer);genieVisionTimer=null;
  if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
  const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
- const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}
+ const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}
 }
 async function startGenieVision(){
  if(!genieVoiceConnection||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){toast("Connect to live voice first.");return;}
  try{
   genieVisionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieVisionFacingMode},width:{ideal:1280},height:{ideal:960}},audio:false});
   const preview=$("genieVisionPreview");preview.srcObject=genieVisionStream;preview.hidden=false;await preview.play().catch(()=>{});
-  const toggle=$("genieVisionToggle");toggle.textContent="Stop live camera";const switchButton=$("genieCameraSwitch");if(switchButton){switchButton.hidden=false;switchButton.textContent=genieVisionFacingMode==="environment"?"Switch to front camera":"Switch to back camera";}const stage=$("genieVoiceStage");if(stage)stage.classList.add("genie-camera-active");
+  const toggle=$("genieVisionToggle");toggle.textContent="Stop live camera";const switchButton=$("genieCameraSwitch");if(switchButton){switchButton.hidden=false;switchButton.textContent=genieVisionFacingMode==="environment"?"Switch to front camera":"Switch to back camera";}const flipButton=$("genieCameraFlip");if(flipButton){flipButton.hidden=false;flipButton.textContent=genieVisionFacingMode==="environment"?"↻ Front camera":"↻ Back camera";}const stage=$("genieVoiceStage");if(stage)stage.classList.add("genie-camera-active");
   genieVisionCanvas=document.createElement("canvas");
   genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has enabled live camera sharing. Incoming images are recent sampled frames from the camera, in time order. Use the latest frames to answer what the user asks; describe visible details carefully, compare changes across frames when useful, and never imply you can see anything outside the supplied frames."}]}}));
   const sendFrame=()=>{
@@ -639,7 +639,7 @@ async function switchGenieCamera(){
   const nextStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:nextFacing},width:{ideal:1280},height:{ideal:960}},audio:false});
   genieVisionStream=nextStream;genieVisionFacingMode=nextFacing;
   const preview=$("genieVisionPreview");preview.srcObject=nextStream;preview.hidden=false;await preview.play().catch(()=>{});
-  const button=$("genieCameraSwitch");if(button)button.textContent=nextFacing==="environment"?"Switch to front camera":"Switch to back camera";
+  const button=$("genieCameraSwitch");if(button)button.textContent=nextFacing==="environment"?"Switch to front camera":"Switch to back camera";const flipButton=$("genieCameraFlip");if(flipButton)flipButton.textContent=nextFacing==="environment"?"↻ Front camera":"↻ Back camera";
   showGenieVoiceStage("listening",nextFacing==="user"?"Front camera is on.":"Back camera is on.");
   return {facing:nextFacing,message:nextFacing==="user"?"Front camera is now on.":"Back camera is now on."};
  }catch(error){
@@ -968,11 +968,10 @@ async function renderPendingMessageAction(action,options={}){
  if(!identifier||!message){appendGenieReply("I could not prepare that message. Please try again.");return;}
  if(!genieDb){appendGenieReply("Message sending needs you to sign in first.");return;}
  let person=null;
- const byId=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("genie_id",identifier).maybeSingle();
- if(byId.error){appendGenieReply("I could not check that Genie ID: "+byId.error.message);return;}
- person=byId.data;
- if(!person){
-  const byName=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("username",identifier).maybeSingle();
+ const byName=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("username",identifier.replace(/^@/,"")).maybeSingle();
+ if(byName.error){appendGenieReply("I could not check that username: "+byName.error.message);return;}
+ person=byName.data;
+ if(!person&&/^GENIE-[0-9]+$/i.test(identifier)){const byId=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("genie_id",identifier).maybeSingle();if(byId.error){appendGenieReply("I could not check that legacy account reference: "+byId.error.message);return;}person=byId.data;}
   if(byName.error){appendGenieReply("I could not check that username: "+byName.error.message);return;}
   person=byName.data;
  }
@@ -985,7 +984,7 @@ async function renderPendingMessageAction(action,options={}){
  if(options.persist!==false){
   const chat=chatHistory.find(c=>c.id===activeChatId);
   if(chat){
-   chatMessage={role:"assistant",text:"Message prepared for @"+displayName+":\\n"+message,action:{type:"send_message",recipient_identifier:person.genie_id||identifier,message,status:"pending"}};
+   chatMessage={role:"assistant",text:"Message prepared for @"+(person.username||displayName)+":\\n"+message,action:{type:"send_message",recipient_identifier:person.username||identifier,message,status:"pending"}};
    chat.messages.push(chatMessage);chat.updatedAt=Date.now();const index=chat.messages.length-1;
    const bubble=document.createElement("p");bubble.className="genie-message message-entry";const text=document.createElement("span");text.className="message-text";text.textContent=chatMessage.text;bubble.append(text);addAiMessageActions(bubble,index,"assistant");chatHost.append(bubble);saveChatHistory();renderChatHistory();
   }
@@ -994,7 +993,7 @@ async function renderPendingMessageAction(action,options={}){
  if(options.renderCard!==false){
   card=document.createElement("section");card.className="genie-action-card";
   const heading=document.createElement("b");heading.textContent="Review message before sending";
-  const recipient=document.createElement("p");recipient.textContent="To: @"+displayName+" · "+(person.genie_id||"CAM ERA member");
+  const recipient=document.createElement("p");recipient.textContent="To: @"+(person.username||displayName);
   const body=document.createElement("p");body.className="genie-action-message";body.textContent=message;
   const note=document.createElement("small");note.textContent="Nothing will be sent unless you confirm below.";
   const controls=document.createElement("div");controls.className="genie-action-controls";
@@ -1199,9 +1198,9 @@ async function executeGenieAppAction(action){
    openUpdatesView();await loadUpdatesAreaLabel();$("artisanNearbyQuery").value=query;await searchNearbyArtisans();return;
   }
   if(type==="search_people"){
-   const safe=query.replace(/[%,()]/g," ").trim();if(!safe)throw new Error("Please give me a name, username or Genie ID to search.");
+   const safe=query.replace(/[%,()]/g," ").trim().replace(/^@/,"");if(!safe)throw new Error("Please give me a name or username to search.");
    const [profiles,directory]=await Promise.all([
-    genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").or("genie_id.ilike.%"+safe+"%,username.ilike.%"+safe+"%").neq("user_id",(await genieDb.auth.getUser()).data.user?.id||"00000000-0000-0000-0000-000000000000").limit(15),
+    genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").ilike("username","%"+safe+"%").neq("user_id",(await genieDb.auth.getUser()).data.user?.id||"00000000-0000-0000-0000-000000000000").limit(15),
     genieDb.from("profile_directory").select("user_id,display_name,business_name,service_category,service_description,area_name,town_name,local_government_name").or("display_name.ilike.%"+safe+"%,business_name.ilike.%"+safe+"%").limit(15)
    ]);
    if(profiles.error)throw profiles.error;if(directory.error)throw directory.error;
@@ -1211,9 +1210,8 @@ async function executeGenieAppAction(action){
   if(type==="open_profile"){
    const safe=query.replace(/[%,()]/g," ").trim();
    let person=null;
-   const byId=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("genie_id",safe).maybeSingle();
-   if(byId.error)throw byId.error;person=byId.data;
-   if(!person){const byName=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("username",safe).maybeSingle();if(byName.error)throw byName.error;person=byName.data;}
+   const byName=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("username",safe.replace(/^@/,"")).maybeSingle();if(byName.error)throw byName.error;person=byName.data;
+   if(!person&&/^GENIE-[0-9]+$/i.test(safe)){const byId=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("genie_id",safe).maybeSingle();if(byId.error)throw byId.error;person=byId.data;}
    if(!person){const found=await genieDb.from("profile_directory").select("user_id,display_name,business_name").or("display_name.ilike.%"+safe+"%,business_name.ilike.%"+safe+"%").limit(2);if(found.error)throw found.error;if(found.data?.length===1)person=found.data[0];else if(found.data?.length>1){addResults("Several profiles match “"+query+"”. Choose the right person.",found.data,"people");return;}}
    if(!person)throw new Error("I could not find a profile matching "+query+".");
    openVisitorProfile(person.user_id);return;
@@ -1327,12 +1325,13 @@ async function executeGenieAppAction(action){
    const names=new Map();
    (profiles.data||[]).forEach(person=>names.set(person.user_id,person.username||person.genie_id||"CAM ERA member"));
    (directory.data||[]).forEach(person=>names.set(person.user_id,person.business_name||person.display_name||names.get(person.user_id)||"CAM ERA member"));
-   const rows=messages.map(item=>({sender:names.get(item.sender_id)||"CAM ERA member",message:item.body||"Shared an attachment",sent_at:item.created_at}));
+   const profileById=new Map((profiles.data||[]).map(person=>[person.user_id,person]));
+   const rows=messages.map(item=>({message_id:item.id,conversation_id:item.conversation_id,sender_user_id:item.sender_id,sender:names.get(item.sender_id)||"CAM ERA member",sender_username:profileById.get(item.sender_id)?.username||null,reply_identifier:profileById.get(item.sender_id)?.username||null,message:item.body||"Shared an attachment",sent_at:item.created_at}));
    const card=document.createElement("section");card.className="genie-action-card genie-search-results";
    const heading=document.createElement("b");heading.textContent="Recent messages from your conversations";card.append(heading);
    if(!rows.length){const empty=document.createElement("p");empty.textContent="There are no recent incoming messages to read.";card.append(empty);}
    rows.forEach(row=>{const item=document.createElement("article");item.className="space-item";const sender=document.createElement("strong");sender.textContent=row.sender;const body=document.createElement("p");body.textContent=row.message;const date=document.createElement("small");date.textContent=new Date(row.sent_at).toLocaleString();item.append(sender,body,date);card.append(item);});
-   host.append(card);host.scrollTop=host.scrollHeight;return {messages:rows};
+   host.append(card);host.scrollTop=host.scrollHeight;return {messages:rows.map(row=>({...row,reply_instruction:"If the user says reply to this message, use reply_identifier as recipient_identifier. Do not ask them for an account ID again."}))};
   }
   throw new Error("That app action is not supported yet.");
  }catch(error){const message=error.message||"Please try again.";appendGenieReply("I couldn't complete that app action: "+message);return {error:message};}
@@ -1478,7 +1477,11 @@ const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY,{
  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce",storage:window.localStorage}
 });
-let genieUser=null,genieProfile=null,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
+let genieUser=null,genieProfile=null,setupUsernameWasEdited=false,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
+function usernameBase(value){return String(value||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9_]+/g,"").replace(/^_+|_+$/g,"").slice(0,20);}
+async function suggestAvailableUsername(value,excludeUserId=null){const base=usernameBase(value)||"member";for(let n=0;n<30;n++){const candidate=(base+(n?String(n+1):"")).slice(0,24);if(candidate.length<3)continue;let q=genieDb.from("profiles").select("user_id").ilike("username",candidate).limit(1);if(excludeUserId)q=q.neq("user_id",excludeUserId);const {data,error}=await q;if(error)throw error;if(!data?.length)return candidate;}return base.slice(0,18)+String(Date.now()).slice(-5);}
+async function refreshUsernameSuggestion(){const field=$("setupUsername"),hint=$("setupUsernameHint");if(!field||setupUsernameWasEdited)return;const source=$("setupBusinessName").value.trim()||$("setupDisplayName").value.trim();if(!source)return;try{field.value=await suggestAvailableUsername(source);if(hint)hint.textContent="Suggested from your name. People can use this username to find you. You can edit it.";}catch(error){if(hint)hint.textContent="Enter a username people can use to find you.";}}
+function validUsername(value){return /^[a-zA-Z0-9_]{3,24}$/.test(String(value||"").trim());}
 function updateGenieHeaderAvatar(profile){
  const button=$("profileButton");if(!button)return;
  button.replaceChildren();
@@ -2264,7 +2267,8 @@ async function refreshGenieAccount(){
  $("profileSetup").hidden=true;
  $("profileCard").hidden=false;
  $("profileUsername").textContent=directory?.business_name||directory?.display_name||profile.username||"CAM ERA member";
- $("profileGenieId").textContent=profile.genie_id||"";
+ $("profileUsernameHandle").textContent=profile.username?"@"+profile.username:"Choose your username in profile settings.";
+ $("profileUsernameInput").value=profile.username||"";
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
  await loadProfileDiscoveryDetails(user.id);
  applyProfessionBackdrop($("profileCard"),directory?.service_category||directory?.service_description||$("profileServiceCategory")?.value||$("profileService")?.value||"");
@@ -2298,33 +2302,37 @@ async function startGeniePresence(user){
 }
 genieDb?.auth.onAuthStateChange((event,session)=>{if(session?.user){genieUser=session.user;startGeniePresence(session.user);setTimeout(()=>{refreshGenieAccount();loadGenieInbox();loadNotifications();if(!$("accountView").hidden)refreshGenieAccount();},0)}else if(event==="SIGNED_OUT"){genieUser=null;genieProfile=null;updateGenieHeaderAvatar(null);onlineGenieIds.clear();if(geniePresenceChannel)genieDb.removeChannel(geniePresenceChannel);if(genieInboxChannel){genieDb.removeChannel(genieInboxChannel);genieInboxChannel=null;}}});
 $("setupServiceCategory").addEventListener("change",()=>{$("setupServiceOther").hidden=$("setupServiceCategory").value!=="Other";if(!$("setupServiceOther").hidden)$("setupServiceOther").focus();});
+$("setupDisplayName").addEventListener("input",()=>{if(!setupUsernameWasEdited)refreshUsernameSuggestion();});
+$("setupBusinessName").addEventListener("input",()=>{if(!setupUsernameWasEdited)refreshUsernameSuggestion();});
+$("setupUsername").addEventListener("input",()=>{setupUsernameWasEdited=true;const v=$("setupUsername").value.trim();$("setupUsernameHint").textContent=validUsername(v)?"People can use this username to find you. Checking availability…":"Use 3–24 letters, numbers or underscores.";});
+$("setupUsername").addEventListener("blur",async()=>{const field=$("setupUsername"),hint=$("setupUsernameHint"),v=field.value.trim();if(!validUsername(v)){hint.textContent="Use 3–24 letters, numbers or underscores.";return;}try{const {data:{user}}=await genieDb.auth.getUser();let q=genieDb.from("profiles").select("user_id").ilike("username",v).limit(1);if(user)q=q.neq("user_id",user.id);const {data,error}=await q;if(error)throw error;hint.textContent=data?.length?"That username is already taken. Try another.":"✓ This username is available. People can use it to find you.";hint.style.color=data?.length?"#e39a4d":"#39b980";}catch(e){hint.textContent="Could not check username availability. Try again.";}});
 $("saveUsername").addEventListener("click",async()=>{
  const status=$("usernameStatus"),button=$("saveUsername");
- const displayName=$("setupDisplayName").value.trim(),businessName=$("setupBusinessName").value.trim();
+ const displayName=$("setupDisplayName").value.trim(),businessName=$("setupBusinessName").value.trim(),username=$("setupUsername").value.trim();
  const selectedCategory=$("setupServiceCategory").value,serviceCategory=selectedCategory==="Other"?$("setupServiceOther").value.trim():selectedCategory;
  const country=$("setupCountry").value.trim(),stateRegion=$("setupStateOther").hidden?$("setupStateRegion").value.trim():$("setupStateOther").value.trim();
  const localGovernment=$("setupLocalGovernmentOther").hidden?$("setupLocalGovernment").value.trim():$("setupLocalGovernmentOther").value.trim();
  const town=$("setupTownOther").hidden?$("setupTownName").value.trim():$("setupTownOther").value.trim();
  const area=$("setupAreaName").value.trim(),phone=$("setupPhone").value.trim(),phonePublic=$("setupPhonePublic").checked;
  if(!displayName){status.textContent="Please enter your name or public name.";return;}
+ if(!validUsername(username)){status.textContent="Please choose a username with 3–24 letters, numbers or underscores.";return;}
  if(!serviceCategory){status.textContent="Choose what work or business you do. Select Other if it is not listed.";return;}
  if(!country||!stateRegion||!localGovernment||!town||!area){status.textContent="Please complete Country, State / Region, Local Government / County / District, Town / City and Area / Neighbourhood.";return;}
  const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Please sign in again to complete setup.";return;}
- button.disabled=true;status.textContent="Saving your profile and location…";
+ button.disabled=true;status.textContent="Checking your username…";
+ const usernameCheck=await genieDb.from("profiles").select("user_id").ilike("username",username).neq("user_id",user.id).limit(1);
+ if(usernameCheck.error||usernameCheck.data?.length){button.disabled=false;status.textContent=usernameCheck.error?"Could not check username availability: "+usernameCheck.error.message:"That username is already taken. Please choose another.";return;}
+ const profileUpdate=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",user.id);
+ if(profileUpdate.error){button.disabled=false;status.textContent="Your username could not be saved: "+profileUpdate.error.message;return;}
+ status.textContent="Saving your profile and location…";
  const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,display_name:displayName,business_name:businessName||null,service_category:serviceCategory,service_description:serviceCategory, country_name:country,state_region_name:stateRegion,local_government_name:localGovernment,town_name:town,area_name:area,updated_at:new Date().toISOString()},{onConflict:"user_id"});
  if(directory.error){button.disabled=false;status.textContent="Your profile details could not be saved: "+directory.error.message;return;}
  const contact=await genieDb.from("profile_contact").upsert({user_id:user.id,phone_number:phone||null,phone_is_public:!!phone&&phonePublic,updated_at:new Date().toISOString()},{onConflict:"user_id"});
  if(contact.error){button.disabled=false;status.textContent="Your profile was saved, but phone settings could not be saved: "+contact.error.message;return;}
  button.disabled=false;status.textContent="Your profile is ready.";toast("Your CAM ERA profile is ready.");await refreshGenieAccount();
 });
-$("copyGenieId").addEventListener("click",async()=>{
- if(!genieProfile?.genie_id){toast("Your Genie ID is not ready yet.");return;}
- try{
-  if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(genieProfile.genie_id);
-  else {const field=document.createElement("textarea");field.value=genieProfile.genie_id;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();document.execCommand("copy");field.remove();}
-  toast("Copied! Your Genie ID is ready to share.");
- }catch(error){toast("Could not copy automatically. Your Genie ID is "+genieProfile.genie_id);}
-});
+$("copyUsernameButton").addEventListener("click",async()=>{const username=genieProfile?.username;if(!username){toast("Choose your username in your profile settings first.");return;}try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText("@"+username);else{const field=document.createElement("textarea");field.value="@"+username;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();document.execCommand("copy");field.remove();}toast("Copied! Your @"+username+" username is ready to share.");}catch(error){toast("Your username is @"+username);}});
+$("saveProfileUsername").addEventListener("click",async()=>{const field=$("profileUsernameInput"),status=$("profileUsernameStatus"),button=$("saveProfileUsername"),username=field.value.trim();if(!validUsername(username)){status.textContent="Use 3–24 letters, numbers or underscores.";return;}const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Sign in again to update your username.";return;}button.disabled=true;status.textContent="Checking username…";const check=await genieDb.from("profiles").select("user_id").ilike("username",username).neq("user_id",user.id).limit(1);if(check.error||check.data?.length){button.disabled=false;status.textContent=check.error?"Could not check username: "+check.error.message:"That username is already taken.";return;}const update=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",user.id);button.disabled=false;if(update.error){status.textContent="Could not save username: "+update.error.message;return;}if(genieProfile)genieProfile.username=username;$("profileUsernameHandle").textContent="@"+username;status.textContent="Username saved. People can now find you using @"+username+".";toast("Your username has been updated.");});
 $("signOut").addEventListener("click",async()=>{await genieDb.auth.signOut();$("accountCard")?.setAttribute("hidden","");refreshGenieAccount();toast("Signed out.");});
 $("avatarUpload").addEventListener("change",async e=>{
  const file=e.target.files?.[0];if(!file||!genieUser)return;
