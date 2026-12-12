@@ -97,3 +97,8 @@ Use measured p50, p90 and p99 feature costs from real usage. Set the allowance u
 ## 8. Transcription cost and migration risk
 
 OpenAI's current guide recommends gpt-live-transcribe for live microphone/call transcription. The existing gpt-4o-mini-transcribe model is scheduled to shut down on 26 February 2027. Current listed rates are $0.003/minute for the old model and $0.017/minute for gpt-live-transcribe. This roughly 5.7x increase must be included in any camera/voice trial price. Genie has the replacement price in its private catalogue, but the live model switch is intentionally pending a funded compatibility and quality test. A free camera/voice trial should not be priced using the old transcription rate as though it will remain available.
+
+
+## 9. Payment accounting foundation
+
+The database now has provider-neutral payment orders and an append-only provider event ledger. It is ready to support subscription payments, top-ups and a one-time First Look Pass while deduplicating webhook events and recording processor fees/taxes. It stores normalized fields and a payload digest rather than raw card data or full provider payloads. No payment provider has been selected or connected yet; the eventual integration must verify webhook signatures before any subscription activation or wallet credit grant.
