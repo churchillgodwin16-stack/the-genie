@@ -294,8 +294,11 @@ wss.on("connection", client => {
       payload = verifyTicket(message.ticket);
       session = await getSession(payload);
       if (finalizing) return;
-      if (session.status !== "issued") {
+      if (session.status === "attached" || session.status === "closed") {
         return fail("This live monitor ticket has already been claimed.", false);
+      }
+      if (session.status !== "issued") {
+        throw new Error("Realtime session is not in an attachable state.");
       }
       if (session.feature !== payload.feature || session.max_duration_seconds !== payload.max_seconds) {
         throw new Error("Monitor ticket does not match the stored session.");
