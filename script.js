@@ -1103,9 +1103,9 @@ async function extractGenieDocumentText(file){
 }
 async function appendGeneratedGenieImage(base64,caption="Here is the image you requested."){
  const chat=chatHistory.find(item=>item.id===activeChatId);if(!chat){appendGenieReply(caption);return;}
- const clean=String(base64||"").replace(/^data:image\\/[^;]+;base64,/,"");const binary=atob(clean),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ const clean=String(base64||"").replace(/^data:image\/[^;]+;base64,/,"");const binary=atob(clean),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
  const file=new File([bytes],"genie-created-"+Date.now()+".png",{type:"image/png"}),message={role:"assistant",text:caption||"Here is the image you requested."};chat.messages.push(message);chat.updatedAt=Date.now();const index=chat.messages.length-1;
- const bubble=document.createElement("p");bubble.className="genie-message message-entry";const text=document.createElement("span");text.className="message-text";text.textContent="✦ "+message.text;bubble.append(text);addAiMessageActions(bubble,index,"assistant");$("conversationMessages").append(bubble);saveChatHistory();
+ const bubble=document.createElement("div");bubble.className="genie-message message-entry";const text=document.createElement("span");text.className="message-text";text.textContent="✦ "+message.text;bubble.append(text);addAiMessageActions(bubble,index,"assistant");$("conversationMessages").append(bubble);saveChatHistory();
  try{const row=await persistAiAttachment(activeChatId,index,file);const {data:attachment,error}=await genieDb.from("genie_ai_attachments").select("id,conversation_id,storage_path,media_type,file_name,file_size,created_at").eq("id",row.id).single();if(error)throw error;await renderAiAttachmentCards(bubble,[attachment]);}
  catch(error){const image=document.createElement("img");image.className="sent-media";image.alt="Generated image";image.src="data:image/png;base64,"+clean;bubble.append(image);toast("Image created, but it could not be saved to your Genie Library: "+(error.message||"Please try again."));}
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
@@ -1130,6 +1130,9 @@ async function requestGenieReply(value,file){
   }else if(file&&file.type.startsWith("video/")){
    const frames=await extractVideoFrames(file,8);
    if(last){last.content=[{type:"input_text",text:(last.content||"Please analyse this video.")+" Analyze the video by examining these sampled frames in sequence. Explain the visible actions, changes and important details, and note that the frames are samples rather than continuous footage."},...frames];}
+  }
+  else if(!file&&last&&typeof last.content==="string"&&/\b(edit|change|replace|remove|retouch|restyle|improve)\b/i.test(last.content)&&/\b(photo|picture|image|selfie|background|portrait|it|this)\b/i.test(last.content)){
+   const {data:{user}}=await genieDb.auth.getUser();if(user){let request=genieDb.from("genie_ai_attachments").select("storage_path,file_name").eq("user_id",user.id).eq("media_type","image").eq("conversation_id",String(activeChatId)).order("created_at",{ascending:false}).limit(1);let {data:saved,error:savedError}=await request;if(savedError)throw savedError;if(!saved?.length){const fallback=await genieDb.from("genie_ai_attachments").select("storage_path,file_name").eq("user_id",user.id).eq("media_type","image").order("created_at",{ascending:false}).limit(1);if(fallback.error)throw fallback.error;saved=fallback.data;}if(saved?.length){const {data:blob,error:downloadError}=await genieDb.storage.from("genie-chat-media").download(saved[0].storage_path);if(downloadError||!blob)throw new Error("I found the saved photo but could not retrieve it for editing.");const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read the saved photo."));reader.readAsDataURL(blob);});last.content=[{type:"input_text",text:last.content+" Use the attached saved photograph as the actual source image. Make the requested edit directly while preserving the person's identity and important features unless asked otherwise."},{type:"input_image",image_url:imageData,detail:"high"}];}}
   }
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
   const data=await response.json().catch(()=>({}));
@@ -1783,7 +1786,7 @@ function renderAreaSearchResults(rows,query,searchConfirmed=false){
   const name=document.createElement("strong");name.textContent=location.area_name||location.town_name||"Area";
   const detail=document.createElement("small");
   detail.textContent=[location.town_name,location.local_government_name,location.state_region_name,location.country_name].filter(Boolean).join(", ");
-  const question=document.createElement("span");question.className="updates-area-result-question";question.textContent="Is this the area you are looking for?";
+  const question=document.createElement("span");question.className="updates-area-result-question";question.textContent="Tap here to switch to this area";
   item.append(name,detail,question);
   item.addEventListener("click",()=>selectUpdatesArea(location));host.append(item);
  });
@@ -1823,7 +1826,7 @@ async function selectUpdatesArea(location){
   const {error}=await genieDb.from("local_update_areas").insert({country_name:location.country_name,state_region_name:location.state_region_name,local_government_name:location.local_government_name,town_name:location.town_name,area_name:location.area_name,created_by:user.id});
   if(error&&error.code!=="23505")console.warn("Could not register geographic area:",error);
  }
- $("updatesTownPicker").hidden=true;saveActiveUpdatesArea(location);
+ $("updatesTownPicker").hidden=true;saveActiveUpdatesArea(location);toast("Your Local Updates area is now "+(location.area_name||location.town_name||"selected")+".");
 }
 async function loadUpdatesAreaLabel(requestedArea=""){
  const label=$("updatesAreaLabel"),feed=$("updatesFeed");if(!label||!feed)return;
