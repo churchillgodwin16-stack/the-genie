@@ -33,7 +33,11 @@ self.addEventListener("push", event => {
       silent: payload.silent === true,
       data: {
         url: payload.url ? new URL(payload.url, APP_SCOPE).href : APP_HOME,
-        kind: payload.kind || "message"
+        kind: payload.kind || "message",
+        eventId: payload.eventId || "",
+        conversationId: payload.conversationId || "",
+        senderId: payload.senderId || "",
+        senderName: payload.senderName || ""
       }
     };
     await self.registration.showNotification(title, options);
@@ -42,18 +46,22 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const target = event.notification.data?.url || APP_HOME;
+    const data = event.notification.data || {};
+    const target = new URL(data.url || APP_HOME);
+    target.searchParams.set("camEraPush", "1");
+    target.searchParams.set("kind", data.kind || "message");
+    if (data.eventId) target.searchParams.set("eventId", data.eventId);
+    if (data.conversationId) target.searchParams.set("conversationId", data.conversationId);
+    if (data.senderId) target.searchParams.set("senderId", data.senderId);
+    if (data.senderName) target.searchParams.set("senderName", data.senderName);
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
       if (new URL(client.url).origin === self.location.origin && client.url.includes("/the-genie/")) {
         await client.focus();
-        client.postMessage({
-          type: "CAM_ERA_OPEN_MESSAGES",
-          kind: event.notification.data?.kind || "message"
-        });
+        client.postMessage({ type: "CAM_ERA_OPEN_PUSH", ...data });
         return;
       }
     }
-    await self.clients.openWindow(target);
+    await self.clients.openWindow(target.href);
   })());
 });
