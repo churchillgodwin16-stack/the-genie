@@ -209,11 +209,12 @@ async function recordProviderUsage(session, eventId, usage, pricingRows, feature
 async function patchSession(id, values, status = null) {
   const q = new URLSearchParams({ id: "eq." + id });
   if (status) q.set("status", "eq." + status);
-  await supabaseRequest("/rest/v1/genie_realtime_sessions?" + q.toString(), {
+  const result = await supabaseRequest("/rest/v1/genie_realtime_sessions?" + q.toString(), {
     method: "PATCH",
-    headers: { "Content-Type": "application/json", "Prefer": "return=minimal" },
+    headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
     body: JSON.stringify(values)
   });
+  return Array.isArray(result.data) && result.data.length > 0;
 }
 
 async function hangupCall(callId) {
@@ -231,6 +232,8 @@ wss.on("connection", client => {
   let pricingRows = [];
   let authenticated = false;
   let finalizing = false;
+  let sessionClaimed = false;
+  let usageAccountingFailed = false;
   let totalCostMicroUsd = 0;
   let responseCount = 0;
   let lastEventId = null;
@@ -248,14 +251,16 @@ wss.on("connection", client => {
     if (durationTimer) clearTimeout(durationTimer);
     if (pingTimer) clearInterval(pingTimer);
     let confirmed = false;
-    if (callHangup && payload?.call_id) {
+    if (callHangup && sessionClaimed && payload?.call_id) {
       try { confirmed = await hangupCall(payload.call_id); } catch (_) {}
     }
+    if (confirmed) await new Promise(resolve => setTimeout(resolve, 2000));
     if (session) {
       try {
+        const fullyConfirmed = confirmed && !usageAccountingFailed;
         await patchSession(session.id, {
-          status: confirmed || reason === "provider_closed" ? "closed" : "unverified",
-          finalization_status: confirmed ? "confirmed" : "unconfirmed",
+          status: fullyConfirmed || reason === "provider_closed" ? "closed" : "unverified",
+          finalization_status: fullyConfirmed ? "confirmed" : "unconfirmed",
           closed_at: new Date().toISOString(),
           total_cost_micro_usd: totalCostMicroUsd,
           final_usage: { reason, responses: responseCount, total_cost_micro_usd: totalCostMicroUsd, finalization_confirmed: confirmed },
@@ -278,10 +283,15 @@ wss.on("connection", client => {
       if (message.type !== "authenticate") return fail("Monitor authentication is required.");
       payload = verifyTicket(message.ticket);
       session = await getSession(payload);
+      if (finalizing) return;
       if (session.feature !== payload.feature || session.max_duration_seconds !== payload.max_seconds) {
         throw new Error("Monitor ticket does not match the stored session.");
       }
+      const claimed = await patchSession(session.id, { status: "attached", attached_at: new Date().toISOString() }, "issued");
+      if (!claimed) throw new Error("This monitor ticket has already been claimed.");
+      sessionClaimed = true;
       pricingRows = await loadPricing();
+      if (finalizing) return;
       upstream = new WebSocket("wss://api.openai.com/v1/realtime?call_id=" + encodeURIComponent(payload.call_id), {
         headers: { "Authorization": "Bearer " + OPENAI_API_KEY }
       });
@@ -297,12 +307,12 @@ wss.on("connection", client => {
             return;
           }
           try {
-            await patchSession(session.id, {
+            const updated = await patchSession(session.id, {
               provider_session_id: providerSessionId,
               status: "attached",
-              attached_at: new Date().toISOString(),
               monitor_error: null
-            }, "issued");
+            }, "attached");
+            if (!updated) throw new Error("The Realtime session was not in the expected state.");
             authenticated = true;
             send(client, { type: "authenticated", max_seconds: payload.max_seconds });
             durationTimer = setTimeout(() => finalize("duration_limit", true), payload.max_seconds * 1000);
@@ -328,6 +338,7 @@ wss.on("connection", client => {
             }, "attached");
           } catch (error) {
             console.error("Could not account for provider Realtime response:", error.message);
+            usageAccountingFailed = true;
             await patchSession(session.id, { status: "unverified", finalization_status: "unconfirmed", monitor_error: "Provider usage accounting failed." }, "attached").catch(() => {});
             send(client, { type: "monitor_error", message: "Live usage accounting could not be confirmed. The session will be stopped for safety." });
             await finalize("usage_accounting_failed", true);
@@ -366,10 +377,10 @@ wss.on("connection", client => {
   });
 
   client.on("close", () => {
-    if (!finalizing && payload) finalize("client_disconnected", true);
+    if (!finalizing && payload && sessionClaimed) finalize("client_disconnected", true);
   });
   client.on("error", () => {
-    if (!finalizing && payload) finalize("client_socket_error", true);
+    if (!finalizing && payload && sessionClaimed) finalize("client_socket_error", true);
   });
 });
 
