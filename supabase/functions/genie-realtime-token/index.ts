@@ -48,6 +48,31 @@ async function signMonitorTicket(payload: Record<string, unknown>, secret: strin
   return body + "." + toBase64Url(signature);
 }
 
+function toMonitorHealthUrl(value: string): string {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || (url.pathname !== "" && url.pathname !== "/") || url.search || url.hash) {
+    throw new Error("The billing monitor must use its HTTPS service root URL.");
+  }
+  url.pathname = "/health/billing";
+  return url.toString();
+}
+
+async function checkRealtimeMonitorHealth(value: string, secret: string): Promise<boolean> {
+  const ticket = await signMonitorTicket({
+    type: "health",
+    expires_at: Math.floor(Date.now() / 1000) + 30,
+    nonce: crypto.randomUUID()
+  }, secret);
+  const response = await fetch(toMonitorHealthUrl(value), {
+    method: "GET",
+    headers: { "x-genie-monitor-health-ticket": ticket },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) return false;
+  const result = await response.json().catch(() => null);
+  return result?.ok === true && result?.billing_ready === true && result?.service === "genie-realtime-monitor";
+}
+
 function toMonitorWebSocketUrl(value: string): string {
   const url = new URL(value);
   if (url.protocol === "https:") url.protocol = "wss:";
@@ -284,18 +309,11 @@ Deno.serve(async (req: Request) => {
       try {
         if (monitorUrl && monitorSecret.length >= 32) {
           toMonitorWebSocketUrl(monitorUrl);
-          const healthUrl = new URL(monitorUrl);
-          healthUrl.protocol = healthUrl.protocol === "wss:" ? "https:" : healthUrl.protocol === "ws:" ? "http:" : healthUrl.protocol;
-          healthUrl.pathname = "/health";
-          healthUrl.search = "";
-          healthUrl.hash = "";
-          const healthResponse = await fetch(healthUrl.toString(), { signal: AbortSignal.timeout(3000) });
-          const healthData = await healthResponse.json().catch(() => null);
-          monitorReady = healthResponse.ok && healthData?.ok === true && healthData?.service === "genie-realtime-monitor";
+          monitorReady = await checkRealtimeMonitorHealth(monitorUrl, monitorSecret);
         }
-      } catch (error) { console.error("Realtime monitor health/configuration check failed:", String(error)); }
+      } catch (error) { console.error("Realtime monitor signed health check failed:", String(error)); }
       if (!realtimeReservationCapMicroUsd || !Number.isSafeInteger(realtimeReservationCapMicroUsd) || !monitorReady) {
-        return json({ error: "Live voice billing controls are not fully configured or the secure monitor is unavailable. No session was started." }, 503);
+        return json({ error: "The secure live usage monitor is not ready. No live session was started." }, 503);
       }
     }
 
