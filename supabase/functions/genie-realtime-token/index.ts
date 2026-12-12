@@ -34,6 +34,35 @@ function realtimePrice(rows: any[], model: string, modality: string): any | null
   return rows.find((row: any) => row.model === model && row.modality === modality) || null;
 }
 
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function signMonitorTicket(payload: Record<string, unknown>, secret: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(body)));
+  return body + "." + toBase64Url(signature);
+}
+
+async function updateRealtimeSessionRow(supabaseUrl: string, serviceKey: string, query: URLSearchParams, values: Record<string, unknown>) {
+  const url = new URL(supabaseUrl + "/rest/v1/genie_realtime_sessions");
+  url.search = query.toString();
+  return await fetch(url.toString(), {
+    method: "PATCH",
+    headers: {
+      "apikey": serviceKey,
+      "Authorization": "Bearer " + serviceKey,
+      "Content-Type": "application/json",
+      "Prefer": "return=representation"
+    },
+    body: JSON.stringify(values)
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -53,6 +82,64 @@ Deno.serve(async (req: Request) => {
 
   let requestBody: any = {};
   try { requestBody = await req.json(); } catch (_) {}
+
+  if (requestBody.mode === "register_call") {
+    if (!serviceKey) return json({ error: "Live session monitoring is not configured." }, 503);
+    const providerSessionId = typeof requestBody.session_id === "string" ? requestBody.session_id.trim() : "";
+    const providerCallId = typeof requestBody.call_id === "string" ? requestBody.call_id.trim() : "";
+    if (!/^sess_[A-Za-z0-9_-]{8,160}$/.test(providerSessionId) || !/^rtc_[A-Za-z0-9_-]{8,200}$/.test(providerCallId)) {
+      return json({ error: "The live session could not be verified." }, 400);
+    }
+    const sessionUrl = new URL(supabaseUrl + "/rest/v1/genie_realtime_sessions");
+    sessionUrl.searchParams.set("select", "id,user_id,provider_session_id,feature,max_duration_seconds,monitor_nonce");
+    sessionUrl.searchParams.set("user_id", "eq." + authUser.id);
+    sessionUrl.searchParams.set("provider_session_id", "eq." + providerSessionId);
+    sessionUrl.searchParams.set("status", "eq.issued");
+    sessionUrl.searchParams.set("created_at", "gte." + new Date(Date.now() - 10 * 60 * 1000).toISOString());
+    sessionUrl.searchParams.set("limit", "1");
+    const sessionCheck = await fetch(sessionUrl.toString(), {
+      headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey }
+    });
+    if (!sessionCheck.ok) return json({ error: "Could not verify the live session. Please try again." }, 503);
+    const sessionRows = await sessionCheck.json();
+    if (!Array.isArray(sessionRows) || sessionRows.length !== 1) {
+      return json({ error: "This live session has expired or does not belong to your account." }, 403);
+    }
+    const sessionRow = sessionRows[0];
+    const monitorUrl = Deno.env.get("GENIE_REALTIME_MONITOR_URL") || "";
+    const monitorSecret = Deno.env.get("GENIE_REALTIME_MONITOR_SECRET") || "";
+    const updateQuery = new URLSearchParams({
+      id: "eq." + sessionRow.id,
+      user_id: "eq." + authUser.id,
+      provider_session_id: "eq." + providerSessionId,
+      status: "eq.issued"
+    });
+    const updateValues: Record<string, unknown> = {
+      provider_call_id: providerCallId,
+      attached_at: new Date().toISOString(),
+      status: monitorUrl && monitorSecret ? "attached" : "unverified",
+      monitor_error: monitorUrl && monitorSecret ? null : "Cloud Run sideband monitor is not configured."
+    };
+    const registered = await updateRealtimeSessionRow(supabaseUrl, serviceKey, updateQuery, updateValues);
+    if (!registered.ok) return json({ error: "Could not register the live call for monitoring." }, 503);
+    const registeredRows = await registered.json();
+    if (!Array.isArray(registeredRows) || registeredRows.length !== 1) {
+      return json({ error: "This live call has already been registered or is no longer valid." }, 409);
+    }
+    if (!monitorUrl || !monitorSecret) {
+      return json({ monitor_ready: false });
+    }
+    const ticket = await signMonitorTicket({
+      user_id: authUser.id,
+      session_id: providerSessionId,
+      call_id: providerCallId,
+      feature: sessionRow.feature,
+      max_seconds: sessionRow.max_duration_seconds,
+      nonce: sessionRow.monitor_nonce,
+      expires_at: Math.floor(Date.now() / 1000) + 90
+    }, monitorSecret);
+    return json({ monitor_ready: true, monitor_url: monitorUrl, monitor_ticket: ticket });
+  }
 
   if (requestBody.mode !== "log_usage") {
     if (!serviceKey) return json({ error: "Live voice safety controls are not configured. Please try again later." }, 503);
@@ -209,7 +296,7 @@ Deno.serve(async (req: Request) => {
       "Authorization": "Bearer " + openAiKey,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 600 }, session: { type: "realtime", model: "gpt-realtime-2.1-mini" } })
+    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 600 }, session: { type: "realtime", model: "gpt-realtime-2.1-mini", max_output_tokens: 1200 } })
   });
 
   const result = await response.json().catch(() => ({}));
@@ -220,14 +307,37 @@ Deno.serve(async (req: Request) => {
     return json({ error: result?.error?.message || "Could not start the live voice service." }, 502);
   }
   if (!result.value) return json({ error: "The voice service did not return a temporary session key." }, 502);
+  const providerSessionId = typeof result.session?.id === "string" ? result.session.id : "";
+  if (!/^sess_[A-Za-z0-9_-]{8,160}$/.test(providerSessionId)) {
+    console.error("Realtime client secret did not include a valid provider session id.");
+    return json({ error: "The live voice service returned an invalid session." }, 502);
+  }
+  const sessionFeature = requestBody.feature === "realtime_camera" ? "realtime_camera" : "realtime_voice";
+  const sessionInsert = await fetch(supabaseUrl + "/rest/v1/genie_realtime_sessions", {
+    method: "POST",
+    headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Content-Type": "application/json", "Prefer": "return=minimal" },
+    body: JSON.stringify({
+      user_id: authUser.id,
+      provider_session_id: providerSessionId,
+      model: "gpt-realtime-2.1-mini",
+      feature: sessionFeature,
+      status: "issued",
+      max_duration_seconds: 600
+    })
+  });
+  if (!sessionInsert.ok) {
+    console.error("Realtime session ownership record could not be stored:", sessionInsert.status);
+    return json({ error: "Could not prepare safe live session monitoring. Please try again." }, 503);
+  }
+
   const startLog = await fetch(supabaseUrl + "/rest/v1/genie_ai_usage_events", {
     method: "POST",
     headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Content-Type": "application/json", "Prefer": "return=minimal" },
-    body: JSON.stringify({ user_id: authUser.id, feature: "realtime_voice", model: "gpt-realtime-2.1-mini", raw_usage: { event: "session_start" } }),
+    body: JSON.stringify({ user_id: authUser.id, feature: sessionFeature, model: "gpt-realtime-2.1-mini", raw_usage: { event: "session_start", provider_session_id: providerSessionId } }),
   });
   if (!startLog.ok) {
     console.error("Realtime session start could not be logged:", startLog.status);
     return json({ error: "Could not record the live session safety check. Please try again." }, 503);
   }
-  return json({ client_secret: result.value, expires_at: result.expires_at, model: "gpt-realtime-2.1-mini" });
+  return json({ client_secret: result.value, expires_at: result.expires_at, model: "gpt-realtime-2.1-mini", session_id: providerSessionId });
 });
