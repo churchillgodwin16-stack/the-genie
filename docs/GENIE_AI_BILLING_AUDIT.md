@@ -556,3 +556,10 @@ A new genie-billing-admin Edge Function is deployed as version 1 with JWT verifi
 The private genie_billing_admins table has RLS enabled, no client-facing policies, and service_role-only access. The allowlist is intentionally empty until the owner account is identified. The read-only test supabase/tests/genie_billing_admin_access.sql passed; normal authenticated users cannot query the allowlist or call the summary RPC directly. No owner has been added yet and no financial data is exposed to app users.
 
 **Owner setup needed later:** the owner must provide the email used to sign in to Genie/Supabase (or the Supabase Auth user ID) so the correct account can be added with role owner. This is the only missing identity detail for activating the protected dashboard; it is not needed for the current billing switch, which remains OFF.
+
+
+## 32. Owner/finance report page — 12 December 2026
+
+A separate responsive admin-billing.html page is now in the working branch. It reuses the app's Supabase sign-in session and calls only the JWT-protected genie-billing-admin endpoint. It displays revenue by currency, refunds, fees/tax, AI cost by feature, unknown usage, subscription/order counts, outstanding wallet reservations, customer wallet balances and company free-user budget. It keeps USD AI cost separate from NGN collections and displays the warning that net profit is not yet calculated.
+
+The page is not linked from the public app navigation. It is safe to publish because the Edge Function enforces the owner/finance allowlist server-side. The allowlist remains empty; the owner must provide the email used for Genie/Supabase sign-in or the Supabase Auth user ID before the report page can display financial data.
