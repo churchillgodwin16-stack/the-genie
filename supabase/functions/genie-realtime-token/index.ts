@@ -297,8 +297,17 @@ Deno.serve(async (req: Request) => {
         });
         if (!reservation?.allowed || typeof reservation.reservation_id !== "string") {
           await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId, "setup_failed", "Wallet reservation was denied.");
-          const status = reservation?.reason === "insufficient_ai_balance" || reservation?.reason === "free_company_budget_exhausted" ? 402 : 503;
-          return json({ error: status === 402 ? "Your Genie AI allowance is not enough for this live session. Buy a pass or choose a plan." : "Live session billing could not be confirmed. Please try again later." }, status);
+          const reason = reservation?.reason;
+          if (reason === "insufficient_ai_balance") {
+            return json({ error: "Your Genie AI balance is too low for this live session. Top up your allowance or choose a plan." }, 402);
+          }
+          if (reason === "user_daily_ai_cap_reached" || reason === "user_monthly_ai_cap_reached") {
+            return json({ error: "You have reached your current live AI usage limit. Please try again after the limit resets." }, 429);
+          }
+          if (reason === "free_company_budget_exhausted") {
+            return json({ error: "The free live AI allowance is temporarily used up. Please try again later or choose a paid plan when available." }, 429);
+          }
+          return json({ error: "Live session billing could not be safely confirmed. No session was started." }, 503);
         }
         realtimeWalletReservationId = reservation.reservation_id;
       } catch (error) {
