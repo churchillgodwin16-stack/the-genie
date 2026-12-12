@@ -2170,8 +2170,8 @@ function startLocalUpdateRotation(){
  localUpdateRotationTimer=setInterval(()=>{
   if($("updatesView").hidden||!$("visitorProfileView").hidden||feed.children.length<2||Date.now()<localUpdateRotationPausedUntil)return;
   const first=feed.children[0];
-  const nextRow=feed.children[2]||feed.children[1];
-  const step=nextRow?Math.max(90,nextRow.offsetTop-first.offsetTop):Math.max(90,first.getBoundingClientRect().height+9);
+  const nextPost=feed.children[1];
+  const step=nextPost?Math.max(90,nextPost.offsetTop-first.offsetTop):Math.max(90,first.getBoundingClientRect().height+9);
   if(feed.scrollTop+feed.clientHeight>=feed.scrollHeight-8){stopLocalUpdateRotation();return;}
   feed.scrollBy({top:step,behavior:"smooth"});
  },8500);
