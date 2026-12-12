@@ -142,3 +142,8 @@ Recommendation for evaluation, not yet an integration decision: Flutterwave is c
 
 
 Realtime voice/camera sessions now have a wallet reservation path designed around a server-side sideband monitor. The per-session ceiling remains unset until real usage is measured; wallet enforcement fails closed if the monitor or ceiling is missing. The owner report distinguishes provider-sourced costs from unverified browser reports and shows Realtime monitor health, so a client cannot inflate the financial cost rankings by spoofing usage events.
+
+
+## 13. First Look Pass integration status — do not sell yet
+
+The verified-payment order and entitlement database controls exist, including one grant per account and full-refund/chargeback revocation. However, the entitlement is not yet connected to a dedicated pass-only wallet reservation path for Realtime. The current Realtime wallet reservation consumes subscription/wallet credit lots, not the First Look Pass entitlement. Therefore the pass cannot yet be represented as a working customer purchase. Do not publish, sell, or activate it until the pass-specific reservation, session-duration enforcement, settlement, failed-setup restoration, expiry and refund behavior are implemented and tested.
