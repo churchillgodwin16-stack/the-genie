@@ -268,7 +268,11 @@ wss.on("connection", client => {
       try { confirmed = await hangupCall(payload.call_id); } catch (_) {}
     }
     if (confirmed) await new Promise(resolve => setTimeout(resolve, 2000));
-    await usageQueue;
+    let drainedQueue;
+    do {
+      drainedQueue = usageQueue;
+      await drainedQueue;
+    } while (drainedQueue !== usageQueue);
     finalizing = true;
     if (session) {
       try {
