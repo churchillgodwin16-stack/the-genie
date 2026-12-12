@@ -351,7 +351,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "You have reached your current daily Genie AI usage limit. Please try again after the daily reset." }, 429);
       }
       if (reason === "user_monthly_ai_cap_reached") {
-        return json({ error: "You have reached your current monthly Genie AI usage limit. Top up or wait for your allowance to renew." }, 429);
+        return json({ error: "You have reached your plan's monthly Genie AI usage limit. It resets when your billing period renews." }, 429);
       }
       if (reason === "free_company_budget_exhausted") {
         return json({ error: "The free AI allowance is temporarily used up. Please try again later or choose a paid plan when available." }, 429);
