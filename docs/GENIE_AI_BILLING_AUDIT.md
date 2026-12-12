@@ -484,3 +484,10 @@ The provider usage event is written after the settlement attempt and linked to t
 If usage is missing, the reservation is released and the event remains unverified. If the pricing snapshot is invalid, the hold is released rather than calculating a fabricated cost. If settlement RPC fails, the reservation remains held for bounded expiry cleanup and the error is logged.
 
 No live provider request was run; these paths have passed deployment compilation only. Runtime accounting still needs a funded, controlled test before activation.
+
+
+## 24. Trusted automatic expired-reservation cleanup scheduled — 12 December 2026
+
+Supabase pg_cron 1.6.4 is now enabled, and the trusted database job genie-expired-reservation-cleanup is scheduled every minute as the postgres database role. It runs the bounded service-side cleanup function with a batch limit of 200. This restores unused reservation holds after their 10-minute expiry even when no new user request arrives; the per-request cleanup remains as an additional safety net.
+
+The job is recorded in cron.job as active with the expected command. The job history had not yet recorded its first run at the time of the immediate verification query, so successful scheduler execution still needs confirmation from cron.job_run_details. No reservation existed at verification time, and wallet enforcement remained OFF. The version-controlled migration is supabase/migrations/20261212221638_genie_expired_reservation_cleanup_cron.sql.
