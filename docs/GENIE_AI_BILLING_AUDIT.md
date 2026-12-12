@@ -178,3 +178,48 @@ The earlier sample margin model is not yet investor-grade. Replace all assumed c
 ## Explicitly deferred
 
 Logo design/price, domain renewal and general hosting-cost comparison are not part of this phase. Revisit them after AI accounting, wallet controls and the real usage baseline are established.
+
+
+## 7. Additional hidden Realtime transcription charge discovered
+
+The frontend's Realtime `session.update` also configures:
+
+```js
+transcription: { model: "gpt-4o-mini-transcribe", language: "en" }
+```
+
+This is a separate transcription model used to produce the visible user transcript. OpenAI documents that input transcription in a Realtime session is billed separately from the main Realtime model. The current `gpt-4o-mini-transcribe` model is deprecated and is scheduled to shut down on **26 February 2027**. Its published estimate is $0.003 per minute.
+
+The current frontend handles `conversation.item.input_audio_transcription.completed` only to display the transcript; it does not record that event's transcription usage. Therefore, the current usage ledger can miss this separate transcription charge.
+
+**Required decision:** test whether Genie needs a separate visible transcript at all. If not, remove the extra transcription configuration and rely on the Realtime model's direct audio understanding. If the transcript is important, migrate to a supported transcription path and separately meter its duration/token usage. Do not simply change the model ID without a quality and compatibility test.
+
+Official references:
+- https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe
+- https://developers.openai.com/api/docs/guides/transcription
+- https://developers.openai.com/api/docs/guides/voice-latency-cost
+
+## 8. Stronger Realtime cost enforcement is technically possible
+
+OpenAI now documents a server-side **sideband WebSocket** for WebRTC Realtime calls. The browser's SDP response includes a `Location` header containing the call ID. The backend can attach to the same call using its secret API key, monitor server events and usage, apply session controls, and receive the final `session.closed` event. The frontend currently does not pass the SDP call ID to a backend monitor.
+
+This is the preferred direction for authoritative Realtime metering and server-controlled termination. The current client-side `response.done` usage report should remain telemetry only until a trusted backend event stream is implemented.
+
+Implementation must account for the hosting runtime's execution lifetime: a short-lived Edge Function should not be assumed to remain alive for a full voice session. Verify a suitable persistent server-side worker or supported long-lived connection architecture before selecting the deployment method.
+
+Official references:
+- https://developers.openai.com/api/docs/guides/voice-server-controls
+- https://developers.openai.com/api/docs/guides/voice-webrtc
+- https://developers.openai.com/api/docs/guides/realtime-conversations
+
+## 9. Corrected model and price baseline
+
+The deployed ordinary AI model is **GPT-6.1 Terra**, not GPT-6.2 Sol. Its model page currently publishes standard pricing of $1 per million uncached input tokens, $0.05 per million cached input tokens and $5 per million output tokens. The current `genie-ai` usage formula matches these rates.
+
+The deployed Realtime model is **GPT-Realtime-2.1 mini**, not GPT-Live. Its billing is modality-token based; do not apply GPT-Live's per-minute session price to this implementation.
+
+This corrects earlier planning examples that used a different model's rates. Recalculate all unit economics using the actual deployed models and the exact request usage returned by OpenAI.
+
+Official references:
+- https://developers.openai.com/api/docs/models/gpt-6.1-terra
+- https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini
