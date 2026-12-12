@@ -8,7 +8,7 @@ declare
   o1 uuid; o2 uuid; o3 uuid; e1 uuid; e2 uuid; e3 uuid;
   slot1 jsonb; slot2 jsonb; r1 jsonb; r2 jsonb; settled jsonb; released jsonb; revoked jsonb; denied jsonb;
   session1 uuid; session2 uuid; res1 uuid; res2 uuid; ent1 uuid; ent2 uuid; ent3 uuid;
-  st text; used smallint; linked uuid; wallet_count bigint;
+  st text; used smallint; linked uuid; wallet_count bigint; ledger_blocked boolean:=false;
 begin
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   values
@@ -76,6 +76,13 @@ begin
   if linked<>res1 then raise exception 'Realtime session is not linked to pass reservation.'; end if;
   select count(*) into wallet_count from public.genie_wallet_accounts where user_id=u1;
   if wallet_count<>0 then raise exception 'First Look Pass incorrectly created a wallet account.'; end if;
+  begin
+    update public.genie_first_look_pass_usage_ledger set metadata='{"tampered":true}'::jsonb
+    where entitlement_id=ent1 and entry_type='grant';
+  exception when others then
+    ledger_blocked:=true;
+  end;
+  if not ledger_blocked then raise exception 'First Look Pass usage ledger allowed mutation.'; end if;
 
   slot2:=public.genie_reserve_realtime_session_slot(u2,'realtime_voice',6,86400,600);
   if coalesce((slot2->>'allowed')::boolean,false) is not true then raise exception 'Pass user 2 session slot failed: %',slot2; end if;
