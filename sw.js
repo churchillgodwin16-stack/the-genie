@@ -19,7 +19,7 @@ self.addEventListener("push", event => {
     }
     const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const visibleClients = openClients.filter(client => client.visibilityState === "visible");
-    if (visibleClients.length) {
+    if (visibleClients.length && payload.test !== true) {
       for (const client of visibleClients) client.postMessage({ type: "CAM_ERA_PUSH_RECEIVED", kind: payload.kind || "message" });
       return;
     }
