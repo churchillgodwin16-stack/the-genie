@@ -1,0 +1,81 @@
+create or replace function public.genie_billing_admin_summary(
+  p_from timestamptz default date_trunc('month',now()),
+  p_to timestamptz default now()
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_revenue jsonb; v_cost_by_feature jsonb;
+  v_actual_ai_cost numeric; v_estimated_ai_cost numeric; v_unknown_usage bigint;
+  v_payment_events bigint; v_pending_orders bigint; v_paid_orders bigint;
+  v_active_subscriptions bigint; v_open_reservations bigint; v_reserved_micro bigint;
+  v_absorbed_micro bigint; v_wallet_balance_micro bigint; v_free_spend_micro bigint; v_free_cap_micro bigint;
+begin
+  if p_from is null or p_to is null or p_to<=p_from then raise exception 'Invalid reporting window.'; end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'currency',x.currency,'gross_payments_minor',x.gross_minor,'refunds_minor',x.refund_minor,
+    'net_collected_minor',x.gross_minor-x.refund_minor,'processor_fees_minor',x.fee_minor,
+    'taxes_minor',x.tax_minor,'net_after_fees_and_tax_minor',x.gross_minor-x.refund_minor-x.fee_minor-x.tax_minor
+  ) order by x.currency),'[]'::jsonb) into v_revenue
+  from (
+    select e.currency,
+      coalesce(sum(e.amount_minor) filter(where e.event_type in ('payment_succeeded','subscription_payment_succeeded','topup_payment_succeeded','first_look_pass_payment_succeeded')),0)::bigint gross_minor,
+      coalesce(sum(e.amount_minor) filter(where e.event_type='refund_succeeded'),0)::bigint refund_minor,
+      coalesce(sum(e.fee_minor) filter(where e.event_type in ('payment_succeeded','subscription_payment_succeeded','topup_payment_succeeded','first_look_pass_payment_succeeded')),0)::bigint fee_minor,
+      coalesce(sum(e.tax_minor) filter(where e.event_type in ('payment_succeeded','subscription_payment_succeeded','topup_payment_succeeded','first_look_pass_payment_succeeded')),0)::bigint tax_minor
+    from public.genie_payment_events e
+    where e.received_at>=p_from and e.received_at<p_to and e.signature_valid=true and e.verified_at is not null and e.event_status='succeeded'
+    group by e.currency
+  ) x;
+
+  select coalesce(jsonb_agg(jsonb_build_object('feature',x.feature,'actual_cost_usd',x.actual_cost_usd,
+    'estimated_cost_usd',x.estimated_cost_usd,'events',x.events) order by x.actual_cost_usd+x.estimated_cost_usd desc),'[]'::jsonb)
+  into v_cost_by_feature
+  from (
+    select e.feature,
+      coalesce(sum(e.actual_cost_micro_usd) filter(where e.actual_cost_micro_usd is not null),0)::numeric/1000000 actual_cost_usd,
+      coalesce(sum(e.estimated_cost_usd) filter(where e.actual_cost_micro_usd is null),0)::numeric estimated_cost_usd,
+      count(*)::bigint events
+    from public.genie_ai_usage_events e where e.created_at>=p_from and e.created_at<p_to group by e.feature
+  ) x;
+
+  select coalesce(sum(e.actual_cost_micro_usd),0)::numeric/1000000,
+    coalesce(sum(e.estimated_cost_usd) filter(where e.actual_cost_micro_usd is null),0)::numeric,
+    count(*) filter(where e.billing_status='unverified' or (e.actual_cost_micro_usd is null and e.estimated_cost_usd is null))::bigint
+  into v_actual_ai_cost,v_estimated_ai_cost,v_unknown_usage
+  from public.genie_ai_usage_events e where e.created_at>=p_from and e.created_at<p_to;
+
+  select count(*) into v_payment_events from public.genie_payment_events e
+  where e.received_at>=p_from and e.received_at<p_to and e.signature_valid=true and e.verified_at is not null;
+  select count(*) filter(where o.status in ('created','pending')),count(*) filter(where o.status in ('paid','partially_refunded'))
+  into v_pending_orders,v_paid_orders from public.genie_payment_orders o where o.created_at>=p_from and o.created_at<p_to;
+  select count(*) into v_active_subscriptions from public.genie_user_subscriptions s where s.status in ('active','trialing');
+  select count(*),coalesce(sum(r.reserved_cost_micro_usd),0) into v_open_reservations,v_reserved_micro
+  from public.genie_ai_usage_reservations r where r.status='reserved';
+  select coalesce(sum(r.company_absorbed_micro_usd),0) into v_absorbed_micro
+  from public.genie_ai_usage_reservations r where r.created_at>=p_from and r.created_at<p_to;
+  select coalesce(sum(a.included_balance_micro_usd+a.topup_balance_micro_usd),0) into v_wallet_balance_micro from public.genie_wallet_accounts a;
+  select free_user_monthly_spend_micro_usd,free_user_monthly_cap_micro_usd into v_free_spend_micro,v_free_cap_micro
+  from public.genie_company_ai_budget where singleton_id=1;
+
+  return jsonb_build_object(
+    'window',jsonb_build_object('from',p_from,'to',p_to),
+    'verified_payment_revenue_by_currency',v_revenue,'verified_payment_events',v_payment_events,
+    'pending_payment_orders',coalesce(v_pending_orders,0),'paid_payment_orders',coalesce(v_paid_orders,0),
+    'active_subscriptions',coalesce(v_active_subscriptions,0),
+    'ai_cost_usd',jsonb_build_object('actual',coalesce(v_actual_ai_cost,0),'estimated_unverified',coalesce(v_estimated_ai_cost,0),'unknown_usage_events',coalesce(v_unknown_usage,0)),
+    'ai_cost_by_feature',v_cost_by_feature,'company_absorbed_overage_usd',coalesce(v_absorbed_micro,0)::numeric/1000000,
+    'open_wallet_reservations',coalesce(v_open_reservations,0),'open_wallet_reservations_usd',coalesce(v_reserved_micro,0)::numeric/1000000,
+    'wallet_customer_balances_usd',coalesce(v_wallet_balance_micro,0)::numeric/1000000,
+    'free_user_budget_usd',jsonb_build_object('period','current_month','spent',coalesce(v_free_spend_micro,0)::numeric/1000000,'cap',coalesce(v_free_cap_micro,0)::numeric/1000000),
+    'profit_calculation_ready',false,
+    'profit_note','Revenue remains grouped by currency. Convert to a reporting currency and subtract infrastructure, refunds/chargebacks, support and tax obligations before presenting net profit.'
+  );
+end;
+$$;
+revoke all on function public.genie_billing_admin_summary(timestamptz,timestamptz) from public,anon,authenticated;
+grant execute on function public.genie_billing_admin_summary(timestamptz,timestamptz) to service_role;

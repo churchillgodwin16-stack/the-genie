@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <title>Genie Finance | Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{color-scheme:dark;--bg:#071426;--panel:#0d2038;--line:#1b3552;--text:#edf5ff;--muted:#9eb2c9;--blue:#52a8ff;--good:#62d6ad;--warn:#ffcb73}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#102b49 0,#071426 52%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    main{width:min(1100px,100%);margin:auto;padding:24px 16px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+    .brand{font-size:13px;letter-spacing:.14em;color:var(--blue);font-weight:800}.top h1{font-size:27px;margin:4px 0 0}.sub{color:var(--muted);margin:4px 0 0}
+    .pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px}
+    .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:18px}
+    label{display:grid;gap:5px;color:var(--muted);font-size:12px}input{background:#091a2d;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+    button{border:0;border-radius:10px;background:var(--blue);color:#041326;font-weight:800;padding:11px 17px;font:inherit;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+    .status{color:var(--muted);min-height:24px;margin:8px 0 16px}.status.error{color:#ff9b9b}.status.ok{color:var(--good)}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric{background:linear-gradient(145deg,rgba(17,43,70,.92),rgba(9,25,44,.9));border:1px solid var(--line);border-radius:15px;padding:15px;min-height:104px}
+    .metric small{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:23px;margin-top:7px;overflow-wrap:anywhere}.metric .hint{font-size:11px;color:var(--muted);margin-top:3px}
+    section{margin-top:24px}h2{font-size:16px;margin:0 0 10px}.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:rgba(8,24,42,.7)}
+    table{width:100%;border-collapse:collapse;min-width:540px}th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:600}tr:last-child td{border-bottom:0}
+    .note{border:1px solid rgba(255,203,115,.35);background:rgba(255,203,115,.07);border-radius:12px;padding:13px;color:#f8d99f;font-size:13px;margin-top:18px}
+    .empty{color:var(--muted);padding:14px}.hidden{display:none}
+    @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start;flex-direction:column}.top h1{font-size:24px}}
+    @media(max-width:380px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><div class="brand">THE GENIE · PRIVATE</div><h1>Financial overview</h1><p class="sub">Verified collections, AI cost exposure and account health.</p></div>
+    <div class="pill">Owner / Finance access only</div>
+  </header>
+  <div class="controls">
+    <label>From<input id="fromDate" type="date"></label>
+    <label>To<input id="toDate" type="date"></label>
+    <button id="loadButton" type="button">Load report</button>
+  </div>
+  <p id="status" class="status">Checking your signed-in account…</p>
+  <div id="report" class="hidden">
+    <div class="grid" id="metrics"></div>
+    <section><h2>Verified collections</h2><div class="table-wrap" id="revenueTable"></div></section>
+    <section><h2>First Look Pass performance</h2><div class="table-wrap" id="passRevenueTable"></div></section>
+    <section><h2>AI cost by feature</h2><div class="table-wrap" id="featureTable"></div></section>
+    <section><h2>AI cost by model</h2><div class="table-wrap" id="modelTable"></div></section>
+    <section><h2>Highest AI cost accounts</h2><div class="table-wrap" id="topUsersTable"></div></section>
+    <div id="profitNote" class="note"></div>
+  </div>
+</main>
+<script>
+(() => {
+  const PROJECT_URL = "https://cmfvslnpgzkkzwqhaagy.supabase.co";
+  const PUBLISHABLE_KEY = "sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
+  const $ = id => document.getElementById(id);
+  const client = window.supabase?.createClient(PROJECT_URL, PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce", storage: window.localStorage }
+  });
+  const today = new Date();
+  const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+  const dateValue = d => d.toISOString().slice(0,10);
+  $("fromDate").value = dateValue(first);
+  $("toDate").value = dateValue(today);
+  const status = (message,kind="") => { $("status").textContent=message; $("status").className="status "+kind; };
+  const money = (value,currency="USD") => {
+    const amount=Number(value)||0;
+    try{return new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(amount);}
+    catch(_){return amount.toFixed(2)+" "+currency;}
+  };
+  const metric = (label,value,hint="") => {
+    const card=document.createElement("div");card.className="metric";
+    const small=document.createElement("small");small.textContent=label;
+    const strong=document.createElement("strong");strong.textContent=value;
+    card.append(small,strong);
+    if(hint){const note=document.createElement("div");note.className="hint";note.textContent=hint;card.append(note);}
+    $("metrics").append(card);
+  };
+  const table = (headers,rows) => {
+    const wrap=document.createElement("div");wrap.className="table-wrap";
+    const table=document.createElement("table");const thead=document.createElement("thead");const hr=document.createElement("tr");
+    headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;hr.append(th);});thead.append(hr);table.append(thead);
+    const tbody=document.createElement("tbody");
+    if(!rows.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=headers.length;td.className="empty";td.textContent="No verified records in this period.";tr.append(td);tbody.append(tr);}
+    rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td);});tbody.append(tr);});
+    table.append(tbody);wrap.append(table);return wrap;
+  };
+  async function loadReport(){
+    if(!client){status("The secure account client could not load. Refresh and try again.","error");return;}
+    const {data:{session},error:sessionError}=await client.auth.getSession();
+    if(sessionError||!session){status("Sign in to Genie first, then return to this private page.","error");return;}
+    const from=$("fromDate").value,to=$("toDate").value;
+    if(!from||!to||to<from){status("Choose a valid reporting date range.","error");return;}
+    const fromIso=new Date(from+"T00:00:00.000Z").toISOString();
+    const toExclusive=new Date(new Date(to+"T00:00:00.000Z").getTime()+86400000).toISOString();
+    $("loadButton").disabled=true;status("Loading verified financial data…");
+    const {data,error}=await client.functions.invoke("genie-billing-admin",{body:{from:fromIso,to:toExclusive}});
+    $("loadButton").disabled=false;
+    if(error){const code=error.context?.status||error.status;const message=error.message||"Report request failed.";status(code===403?"This account is not on the Genie owner/finance allowlist yet.":code===401?"Your Genie sign-in has expired. Sign in again and retry.":message,"error");return;}
+    const report=data?.report;
+    if(!report){status("The report response was empty.","error");return;}
+    render(report);status("Financial summary loaded. Provider costs remain separate from revenue currencies.","ok");
+  }
+  function render(r){
+    $("metrics").replaceChildren();
+    const ai=r.ai_cost_usd||{};
+    const budget=r.free_user_budget_usd||{};
+    metric("Usage-based AI cost",money(ai.actual||0),"Calculated from provider-reported usage; invoice reconciliation pending");
+    metric("Estimated provider cost",money(ai.estimated_from_provider_usage||0),"Provider usage evidence with incomplete cost details");
+    metric("Active subscriptions",String(r.active_subscriptions||0),"Current active/trialing plans");
+    metric("Paid orders",String(r.paid_payment_orders||0),"Pending: "+(r.pending_payment_orders||0));
+    metric("Open AI usage reservations",String(r.open_ai_usage_reservations||0),money(r.open_ai_usage_reservations_usd||0)+" currently held");
+    metric("Wallet balances",money(r.wallet_customer_balances_usd||0),"Outstanding customer credits");
+    metric("Company overage absorbed",money(r.company_absorbed_overage_usd||0));
+    metric("Free-user AI budget",money(budget.spent||0), "Cap: "+money(budget.cap||0)+" · "+(budget.period||"current month"));
+    metric("Unverified usage events",String(ai.unknown_usage_events||0),"Client-reported or missing provider evidence; excluded from cost totals");
+    const realtime=r.realtime_session_health||{};
+    metric("Active Realtime sessions",String(realtime.active_sessions||0),"Currently issued or attached");
+    metric("Unconfirmed Realtime sessions",String(realtime.unconfirmed_closed_sessions||0),"Require billing evidence review");
+    metric("Monitor failures",String(realtime.monitor_failed_sessions||0),"Sideband monitor failures");
+    const pass=r.first_look_pass_performance||{};
+    metric("First Look Passes granted",String(pass.granted||0),"In selected reporting period");
+    metric("Pass sessions used",String(pass.sessions_used||0),"Of "+String(pass.sessions_allowed||0)+" allowed; includes active holds");
+    metric("First Look Pass AI cost",money((pass.ai_usage_cost_micro_usd||0)/1000000),"Provider-usage cost, not invoice-reconciled");
+    metric("Pass overage absorbed",money((pass.company_absorbed_micro_usd||0)/1000000),"Company-funded usage above pass caps");
+    const revenueRows=(r.verified_payment_revenue_by_currency||[]).map(x=>[
+      x.currency,
+      money((x.gross_payments_minor||0)/100,x.currency),
+      money((x.refunds_minor||0)/100,x.currency),
+      money((x.chargebacks_minor||0)/100,x.currency),
+      money((x.net_collected_minor||0)/100,x.currency),
+      money((x.processor_fees_minor||0)/100,x.currency),
+      money((x.taxes_minor||0)/100,x.currency),
+      money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
+    ]);
+    $("revenueTable").replaceChildren(table(["Currency","Gross","Refunds","Chargebacks","Net collected","Fees","Taxes","Net after fees/tax"],revenueRows));
+    const passRevenueRows=(r.first_look_pass_revenue_by_currency||[]).map(x=>[
+      x.currency,
+      money((x.gross_payments_minor||0)/100,x.currency),
+      money((x.refunds_minor||0)/100,x.currency),
+      money((x.chargebacks_minor||0)/100,x.currency),
+      money((x.net_collected_minor||0)/100,x.currency),
+      money((x.processor_fees_minor||0)/100,x.currency),
+      money((x.taxes_minor||0)/100,x.currency),
+      money((x.net_after_fees_and_tax_minor||0)/100,x.currency)
+    ]);
+    $("passRevenueTable").replaceChildren(table(["Currency","Gross","Refunds","Chargebacks","Net collected","Fees","Taxes","Net after fees/tax"],passRevenueRows));
+    const costs=(r.ai_cost_by_feature||[]).map(x=>[
+      x.feature,
+      money(x.actual_cost_usd||0),
+      money(x.estimated_cost_usd||0),
+      String(x.events||0)
+    ]);
+    $("featureTable").replaceChildren(table(["Feature","Actual cost","Estimated cost","Events"],costs));
+    const models=(r.ai_cost_by_model||[]).map(x=>[x.model,money(x.actual_cost_usd||0),money(x.estimated_cost_usd||0),String(x.events||0)]);
+    $("modelTable").replaceChildren(table(["Model","Actual cost","Estimated cost","Events"],models));
+    const topUsers=(r.top_users_by_ai_cost||[]).map(x=>[x.user_id,money(x.actual_cost_usd||0),money(x.estimated_cost_usd||0),String(x.events||0)]);
+    $("topUsersTable").replaceChildren(table(["User ID","Actual cost","Estimated cost","Events"],topUsers));
+    $("profitNote").textContent=r.profit_note||"Net profit is not yet calculated.";
+    $("report").classList.remove("hidden");
+  }
+  $("loadButton").addEventListener("click",loadReport);
+  if(client) client.auth.getSession().then(({data})=>{if(data.session)loadReport();else status("Sign in to Genie first, then return to this private page.");});
+  else status("The secure account client could not load. Refresh and try again.","error");
+})();
+</script>
+</body>
+</html>

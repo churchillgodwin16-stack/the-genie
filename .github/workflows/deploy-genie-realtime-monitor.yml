@@ -1,0 +1,54 @@
+name: Deploy Genie Realtime Monitor
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: genie-realtime-monitor
+    steps:
+      - name: Checkout billing foundation
+        uses: actions/checkout@v4
+        with:
+          ref: genie-billing-foundation
+
+      - name: Authenticate to Google Cloud with Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: the-genie-517216
+
+      - name: Deploy monitor to Cloud Run
+        run: |
+          gcloud run deploy genie-realtime-monitor \
+            --source services/genie-realtime-monitor \
+            --project the-genie-517216 \
+            --region us-east1 \
+            --platform managed \
+            --allow-unauthenticated \
+            --service-account genie-realtime-monitor@the-genie-517216.iam.gserviceaccount.com \
+            --timeout 660 \
+            --min 0 \
+            --max 5 \
+            --concurrency 1 \
+            --cpu 1 \
+            --memory 1Gi \
+            --set-env-vars SUPABASE_URL=https://cmfvslnpgzkkzwqhaagy.supabase.co,ALLOWED_ORIGINS=https://churchillgodwin16-stack.github.io,PORT=8080 \
+            --set-secrets SUPABASE_SERVICE_ROLE_KEY=genie-supabase-service-role-key:latest,OPENAI_API_KEY=genie-openai-api-key:latest,GENIE_REALTIME_MONITOR_SECRET=genie-realtime-monitor-secret:latest
+
+      - name: Show deployed service URL
+        run: |
+          gcloud run services describe genie-realtime-monitor \
+            --project the-genie-517216 \
+            --region us-east1 \
+            --format='value(status.url)'

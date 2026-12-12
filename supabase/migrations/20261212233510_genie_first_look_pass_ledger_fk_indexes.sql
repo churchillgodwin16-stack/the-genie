@@ -1,0 +1,8 @@
+create index if not exists genie_first_look_pass_usage_ledger_entitlement_id_idx
+  on public.genie_first_look_pass_usage_ledger(entitlement_id);
+create index if not exists genie_first_look_pass_usage_ledger_user_id_idx
+  on public.genie_first_look_pass_usage_ledger(user_id);
+create index if not exists genie_first_look_pass_usage_ledger_payment_order_id_idx
+  on public.genie_first_look_pass_usage_ledger(payment_order_id);
+create index if not exists genie_first_look_pass_usage_ledger_reservation_id_idx
+  on public.genie_first_look_pass_usage_ledger(reservation_id) where reservation_id is not null;

@@ -1,0 +1,32 @@
+name: Genie Realtime Monitor Checks
+
+on:
+  pull_request:
+    paths:
+      - "services/genie-realtime-monitor/**"
+      - ".github/workflows/genie-realtime-monitor.yml"
+  push:
+    branches:
+      - genie-billing-foundation
+    paths:
+      - "services/genie-realtime-monitor/**"
+
+jobs:
+  syntax-and-dependency-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/genie-realtime-monitor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install runtime dependencies
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: node --check server.js && node --check pricing.js && node --check health.js && node --check session.js
+      - name: Run monitor security tests
+        run: npm test
+      - name: Verify Cloud Run container builds
+        run: docker build --tag genie-realtime-monitor:test .
