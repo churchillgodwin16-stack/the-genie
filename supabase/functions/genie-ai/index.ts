@@ -102,6 +102,42 @@ async function recordUsage(userId: string, feature: string, model: string, usage
   }
 }
 
+
+async function billingRpc(name: string, args: Record<string, unknown>) {
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  if (!serviceKey || !supabaseUrl) throw new Error("Billing service credentials are unavailable.");
+  const response = await fetch(supabaseUrl + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      "apikey": serviceKey,
+      "Authorization": "Bearer " + serviceKey,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(args)
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error("Billing RPC failed: " + name + " (" + response.status + ")");
+  return data;
+}
+
+async function getWalletEnforcementEnabled(): Promise<boolean> {
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  if (!serviceKey || !supabaseUrl) throw new Error("Billing service credentials are unavailable.");
+  const url = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
+  url.searchParams.set("select", "wallet_enforcement_enabled");
+  url.searchParams.set("singleton_id", "eq.1");
+  url.searchParams.set("limit", "1");
+  const response = await fetch(url.toString(), {
+    headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey }
+  });
+  if (!response.ok) throw new Error("Could not read Genie billing controls.");
+  const rows = await response.json();
+  if (!Array.isArray(rows) || rows.length !== 1) throw new Error("Genie billing control row is missing.");
+  return rows[0].wallet_enforcement_enabled === true;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -200,6 +236,57 @@ Deno.serve(async (req: Request) => {
 
   if (!messages.length) return json({ error: "Please enter a message or attach an image." }, 400);
 
+  // Billing remains completely dormant until the private server-side switch is enabled.
+  // While enabled, only bounded text + app-function requests are admitted. Image input,
+  // web search and image generation remain available in normal (switch-off) operation,
+  // but are excluded from the billable mode until their cost ceilings are validated.
+  let walletEnforcementEnabled = false;
+  try {
+    walletEnforcementEnabled = await getWalletEnforcementEnabled();
+  } catch (error) {
+    console.error("Could not read billing control:", String(error));
+    return json({ error: "The AI service is temporarily unavailable. Please try again." }, 503);
+  }
+
+  let reservationId: string | null = null;
+  if (walletEnforcementEnabled) {
+    if (imageCount > 0) {
+      return json({ error: "Image requests are temporarily unavailable while account usage controls are being finalised. Text and app features remain available." }, 503);
+    }
+    const billableInputBytes = new TextEncoder().encode(JSON.stringify(messages)).byteLength;
+    if (billableInputBytes > 64 * 1024) {
+      return json({ error: "This conversation is too long for the current account usage limit. Please start a new chat or shorten the conversation." }, 413);
+    }
+    // gpt-6.1-terra: $1/M uncached input, $0.05/M cached input, $5/M output.
+    // The 2x byte-to-token allowance plus fixed prompt/framing reserve is deliberately
+    // conservative. This is a provisional text-only ceiling, not a validated tariff.
+    const estimatedInputTokenCeiling = Math.ceil((billableInputBytes + 20000) * 2);
+    const maxCostMicroUsd = estimatedInputTokenCeiling + (1200 * 5);
+    const requestKey = crypto.randomUUID();
+    let reservation: any;
+    try {
+      reservation = await billingRpc("genie_reserve_ai_usage", {
+        p_user_id: authUser.id,
+        p_idempotency_key: requestKey,
+        p_feature: "text",
+        p_max_cost_micro_usd: maxCostMicroUsd
+      });
+    } catch (error) {
+      console.error("Genie AI reservation failed:", String(error));
+      return json({ error: "Your AI usage allowance could not be checked. Please try again shortly." }, 503);
+    }
+    if (!reservation?.allowed || typeof reservation.reservation_id !== "string") {
+      const reason = reservation?.reason;
+      const message = reason === "insufficient_ai_balance" || reason === "free_company_budget_exhausted"
+        ? "Your included Genie AI allowance is not available for this request right now."
+        : reason === "company_emergency_stop"
+          ? "Genie AI is temporarily paused. Please try again later."
+          : "Your AI usage allowance could not be confirmed.";
+      return json({ error: message }, 402);
+    }
+    reservationId = reservation.reservation_id;
+  }
+
   const aiResponse = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
@@ -211,7 +298,10 @@ Deno.serve(async (req: Request) => {
       reasoning: { effort: "low" },
       instructions: "You are THE GENIE, the user's central, app-wide AI assistant. Your tagline is 'The world, seen and understood.' Categories and subcategories are navigation shortcuts and helpful context, never capability restrictions. Users can ask you to analyse something, search the web for current information, view relevant examples, generate original images, edit user-supplied photographs, search for people by username, artisans, services or local updates, open any supported app area, open a member profile, and prepare a message forwarding the current analysis or other selected information to a named CAM ERA user. Understand natural language, including requests such as 'open Local Updates', 'go to My Space', 'find a plumber nearby', 'search for @churchillgodwin', 'edit this uploaded photograph', 'change this photo background', 'create a picture of a modern POP ceiling', and 'forward this to @username'. Use the web_search tool for live internet questions and image_generation for actual image creation or editing. When an image is attached and the user asks for an edit, edit that actual image; never substitute a text prompt or tell the user to use another editor. Use app_action_for_confirmation for app navigation and actions: navigate, change_area, search_artisans, search_people, search_local_updates, read_recent_local_updates, open_profile, search_my_space and search_saved_visuals. The app executes these actions and returns real results. Use search_my_space and search_saved_visuals only for the signed-in user's private records; never expose private records to anyone else. For change_area, select an existing registered area; if ambiguous or unavailable, show the area selector and do not create an area unless the user asks. For saved photos, use search_saved_visuals when the user asks to see a picture saved earlier. Do not merely explain how to navigate when the user asked you to navigate. Do not invent search results or claim an action succeeded before the app confirms it. For search requests, ask one short clarifying question only when the search term or area is genuinely missing. When the user asks to take or save a picture from the active live camera, call capture_camera_photo with a clear descriptive title and accurate visual description; the app will capture and store the actual image. When the user later asks to see that picture, use search_saved_visuals. When the user asks what changed since a saved camera picture, or asks to compare an earlier picture with the current live camera, call app_action_for_confirmation with action compare_saved_photo. Use an empty query for the most recently saved photo, or a short descriptive query when the user identifies a particular saved picture. The app will retrieve the actual private image and send it together with a fresh live camera frame for visual comparison; do not guess the result. When the user asks to zoom the active live camera, use app_action_for_confirmation with action set_camera_zoom and zoom_level 1 to 3; use 1 for normal view. The app will use hardware zoom if available and otherwise use digital zoom. For sending messages in a live voice conversation, prepare the recipient and exact text first, ask the user whether to send it, and only after an unambiguous verbal yes call app_action_for_confirmation with action confirm_pending_message. If the user says no or cancels, call cancel_pending_message. Never confirm a message without a pending message and explicit consent. For My Space saves, prepare the correct category and item for review, ask whether the user wants it saved, and only after an unambiguous yes call app_action_for_confirmation with action confirm_pending_space_save. If the user says no or cancels, call cancel_pending_space_save. Never save private information without explicit consent. For private saved information, use search_my_space only for the signed-in user's own records. For requests to read recent posts aloud, use read_recent_local_updates. For requests to read incoming messages, use read_recent_messages and read only messages visible to the signed-in user. The result includes sender_username, reply_identifier, message_id and conversation_id. If the user then says reply to that message, reply to that same sender using reply_identifier as the recipient username; do not ask for an ID or username again. If several messages were read, resolve phrases such as 'that message' or 'the last message' using the most recently read matching message. Prepare the reply for confirmation before sending. For forwarding, prepare the exact message and recipient for the user to review; never send without the user pressing Confirm & send. Use prepare_message_for_confirmation for ordinary explicit send requests and app_action_for_confirmation with forward_message when the user asks to forward the current analysis or content. Private My Space information must never be exposed or forwarded to another person. Use prepare_space_item_for_confirmation only when the user explicitly asks to save something privately; it never saves until the user presses Save privately. Choose people, family, children, documents, stories, memories, personal, or other. Analyse only media actually supplied; never claim to see a live camera feed unless a live stream is actually supplied. Be warm, practical, truthful and concise.",
       input: messages,
-      tools: [{ type: "web_search", search_context_size: "medium" }, { type: "image_generation", model: "gpt-image-2.6-sunburst", quality: "medium", size: "1024x1024" }, {
+      tools: [...(walletEnforcementEnabled ? [] : [
+        { type: "web_search", search_context_size: "medium" },
+        { type: "image_generation", model: "gpt-image-2.6-sunburst", quality: "medium", size: "1024x1024" }
+      ]), {
         type: "function",
         name: "prepare_message_for_confirmation",
         description: "Prepare a private message for the signed-in user to review. This never sends a message. Only call when the user explicitly asks to send and supplies the recipient username and exact message.",
@@ -282,6 +372,11 @@ Deno.serve(async (req: Request) => {
 
   const result = await aiResponse.json().catch(() => ({}));
   if (!aiResponse.ok) {
+    if (reservationId) {
+      try { await billingRpc("genie_release_ai_reservation", { p_reservation_id: reservationId, p_reason: "provider_http_" + aiResponse.status }); }
+      catch (error) { console.error("Genie AI reservation release failed:", String(error)); }
+      reservationId = null;
+    }
     console.error("OpenAI request failed:", aiResponse.status, result?.error?.code || "unknown");
     if (aiResponse.status === 401) return json({ error: "The OpenAI key was rejected. Check that OPENAI_API_KEY was saved correctly in Supabase." }, 502);
     if (aiResponse.status === 429) return json({ error: "The OpenAI account has reached a usage or billing limit. Check API billing and limits." }, 429);
@@ -291,6 +386,33 @@ Deno.serve(async (req: Request) => {
   const outputItems = result.output || [];
   const feature = outputItems.some((item: any) => item.type === "image_generation_call") ? "image_generation" : outputItems.some((item: any) => item.type === "web_search_call") ? "web_search" : "text";
   await recordUsage(authUser.id, feature, "gpt-6.1-terra", result.usage || {}, outputItems, result.tool_usage || null, typeof result.id === "string" ? result.id : null);
+
+  if (reservationId) {
+    const usage = result.usage;
+    const inputTokens = Number(usage?.input_tokens);
+    const outputTokens = Number(usage?.output_tokens);
+    if (Number.isFinite(inputTokens) && inputTokens >= 0 && Number.isFinite(outputTokens) && outputTokens >= 0) {
+      const cached = Math.min(inputTokens, Math.max(0, Number(usage?.input_tokens_details?.cached_tokens) || 0));
+      const actualUsd = ((inputTokens - cached) * 1 + cached * 0.05 + outputTokens * 5) / 1000000;
+      const actualMicroUsd = Math.ceil(actualUsd * 1000000);
+      try {
+        await billingRpc("genie_settle_ai_usage", {
+          p_reservation_id: reservationId,
+          p_actual_cost_micro_usd: actualMicroUsd,
+          p_provider_event_id: typeof result.id === "string" ? result.id : "response-without-id",
+          p_provider_request_id: typeof result.id === "string" ? result.id : null,
+          p_evidence_status: "estimated"
+        });
+        reservationId = null;
+      } catch (error) {
+        console.error("Genie AI settlement failed; reservation will expire and be released:", String(error));
+      }
+    } else {
+      try { await billingRpc("genie_release_ai_reservation", { p_reservation_id: reservationId, p_reason: "provider_usage_missing" }); }
+      catch (error) { console.error("Genie AI unknown-usage release failed:", String(error)); }
+      reservationId = null;
+    }
+  }
 
   const spaceAction = (result.output || []).find((item: any) => item.type === "function_call" && item.name === "prepare_space_item_for_confirmation");
   if (spaceAction) {
