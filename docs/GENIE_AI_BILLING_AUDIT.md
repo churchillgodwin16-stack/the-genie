@@ -444,3 +444,23 @@ When the flag is eventually enabled, the current provisional billable mode is de
 **Safety status:** wallet enforcement is still OFF; no plans were activated, no wallet credits granted, no customer balances changed, and no customer charge occurred. The Edge Function deployment compiled and Supabase reports version 26 ACTIVE. The control row was independently read as false after deployment. No live OpenAI request was run because the API credit balance remains exhausted.
 
 **Not yet approved for activation:** the text reservation formula still needs validation against real provider usage, pricing-catalogue integration, plan allowance configuration, and operational monitoring. Background cleanup scheduling, complete settlement reconciliation, Realtime sideband metering, and image/search ceilings remain launch blockers. Do not enable the global switch based solely on this provisional text-only path.
+
+
+## 21. Central pricing catalogue and Realtime billing-bypass gate — 12 December 2026
+
+The deployed Edge Functions now read the active, date-effective rows from public.genie_ai_model_pricing rather than relying on separate hard-coded rate constants for new accounting:
+- genie-ai uses the catalogue for the Responses text reservation ceiling, text usage cost, image-generation modality usage, and per-call web-search charges.
+- genie-realtime-token uses the catalogue for Realtime audio, text and image modality estimates, plus auxiliary transcription token/minute rates.
+- Pricing rows are cached in each warm Edge Function isolate for up to 60 seconds. If catalogue pricing is unavailable, the text reservation path fails closed; usage-only accounting marks the cost unverified rather than inventing a price.
+- Pricing version is written with each usage event, preserving which rate row was used.
+
+The realtime-token function now also reads the private wallet-enforcement control before issuing a new Realtime client secret. If the global wallet switch is ON, new Realtime voice/camera sessions are refused until authoritative server-side sideband metering is deployed. This closes a future bypass where customers could otherwise avoid the text wallet reservation by using the separate Realtime token endpoint. With the switch OFF, current Realtime behaviour and the existing six-starts-per-24-hour limit are unchanged.
+
+**Deployment verification:** genie-ai is ACTIVE at version 27; genie-realtime-token is ACTIVE at version 17; both retain JWT verification. Wallet enforcement was checked and remains OFF. No OpenAI request or Realtime session was started as part of this change.
+
+**Remaining Realtime launch blockers:** the current browser sends usage logs marked client_reported/unverified, and its 10-minute timer is not an authoritative server control. A server-side monitor must attach to the WebRTC call immediately using the trusted call ID, consume authoritative response/session usage, close sessions at the approved trial/plan ceiling, and settle only after final usage is confirmed. Official implementation references:
+- https://developers.openai.com/api/docs/guides/voice-server-controls?api=realtime
+- https://developers.openai.com/api/reference/resources/realtime/subresources/client_secrets/methods/create
+- https://docs.cloud.google.com/run/docs/triggering/websockets
+
+**Commercial decision remains open:** no free Realtime camera/voice duration, free AI budget, plan price or included allowance is activated. A one-time guided camera trial may be offered only after server-side duration and cost enforcement is operational. Local camera preview and ordinary non-AI app features can remain available without cloud inference.
