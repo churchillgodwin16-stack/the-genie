@@ -692,3 +692,8 @@ Rollback-only tests passed for verified-payment grant, session reservation and d
 A deployment review found that the Cloud Run Dockerfile copied `server.js` but omitted its runtime modules. The image now copies `server.js`, `pricing.js` and `health.js`; a `.dockerignore` keeps local dependencies, tests and Git metadata out of the build context. The monitor package pins `ws` to version 8.18.3.
 
 Signed health-ticket verification was extracted into a small testable module. Node's built-in test runner now verifies valid signatures, mismatched secrets, expiry, excessive ticket lifetime and malformed payload rejection. GitHub Actions passed all steps: dependency install, JavaScript syntax, monitor security tests, and a full Docker image build. This validates that the Cloud Run image is complete and buildable, but it has not yet been deployed to a Google Cloud project.
+
+
+## 46. Cloud Run shutdown finalization — 12 December 2026
+
+The monitor now handles SIGTERM/SIGINT by closing active browser WebSockets, which invokes the normal client-disconnect path to hang up provider calls and finalize usage. A bounded eight-second fallback prevents a stuck process from exceeding Cloud Run's termination grace period. If shutdown interrupts settlement, the scheduled reservation-expiry cleanup remains the fallback. The monitor security tests and Docker image build passed after these runtime changes.
