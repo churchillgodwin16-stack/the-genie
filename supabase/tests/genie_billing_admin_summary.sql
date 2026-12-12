@@ -5,12 +5,18 @@ declare
   v_user uuid := 'e2f55e90-70e2-4e0f-8f7d-202612120006';
   v_order uuid;
   v_summary jsonb;
+  v_slot jsonb;
+  v_session uuid;
   v_from timestamptz := now()-interval '5 minutes';
   v_to timestamptz := now()+interval '5 minutes';
 begin
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   values(v_user,'authenticated','authenticated','genie-admin-summary-test-20261212-006@example.invalid','',now(),
     '{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
+  v_slot:=public.genie_reserve_realtime_session_slot(v_user,'realtime_voice',6,86400,600);
+  if coalesce((v_slot->>'allowed')::boolean,false) is not true then raise exception 'Test Realtime slot could not be created: %',v_slot; end if;
+  v_session:=(v_slot->>'session_record_id')::uuid;
+  update public.genie_realtime_sessions set status='unverified',finalization_status='unconfirmed' where id=v_session;
 
   insert into public.genie_payment_orders(user_id,order_type,amount_minor,currency,idempotency_key,status)
   values(v_user,'first_look_pass',10000,'NGN','admin-summary-order-test-20261212','paid')
@@ -62,6 +68,9 @@ begin
   end if;
   if (v_summary->'top_users_by_ai_cost'->0->>'events')::bigint <> 1 then
     raise exception 'Session-start telemetry was counted as a billable event: %',v_summary;
+  end if;
+  if (v_summary->'realtime_session_health'->>'unconfirmed_closed_sessions')::bigint <> 1 then
+    raise exception 'Unconfirmed Realtime session health was not reported: %',v_summary;
   end if;
   if has_function_privilege('anon','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE')
      or has_function_privilege('authenticated','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
