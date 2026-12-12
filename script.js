@@ -1045,6 +1045,7 @@ async function openDirectVoiceMode(options={}){
     if(!sdpResponse.ok)throw new Error("Voice connection ("+sdpResponse.status+"): "+(callData.error||"Could not create the live call."));
     if(typeof callData.answer_sdp!=="string"||!callData.answer_sdp.startsWith("v=0"))throw new Error("The live service returned an invalid connection answer.");
     await pc.setRemoteDescription({type:"answer",sdp:callData.answer_sdp});
+    genieVoiceConnection=pc;
     if(callData.monitor_ready&&callData.monitor_url&&callData.monitor_ticket){
       await new Promise((resolve,reject)=>{
         let authenticated=false;
@@ -1069,7 +1070,7 @@ async function openDirectVoiceMode(options={}){
       });
     }
     await configureGenieRealtimeSession();
-    genieVoiceConnection=pc;genieVoiceStarting=false;genieVoiceStartedAt=Date.now();genieVoiceMaxTimer=setTimeout(()=>{stopGenieVoice(false);toast("This live session reached its 10-minute safety limit. You can start another session whenever you need.");},600000);button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening",options.withCamera?"Opening the Genie's eyes…":"I'm listening. Speak naturally.");
+    genieVoiceStarting=false;genieVoiceStartedAt=Date.now();genieVoiceMaxTimer=setTimeout(()=>{stopGenieVoice(false);toast("This live session reached its 10-minute safety limit. You can start another session whenever you need.");},600000);button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening",options.withCamera?"Opening the Genie's eyes…":"I'm listening. Speak naturally.");
     pc.onconnectionstatechange=()=>{if(["failed","disconnected","closed"].includes(pc.connectionState)&&genieVoiceConnection){stopGenieVoice(false);toast("Live voice connection ended. Tap the voice button to reconnect.");}};
     if(options.withCamera){
       try{
