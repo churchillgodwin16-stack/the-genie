@@ -123,7 +123,7 @@ The owner report also highlights the 20 highest AI-cost accounts in the selected
 The First Look Pass has a private entitlement record that permits one grant per account, plus a database guard against multiple live checkout orders. The entitlement stores the eventual session limit, duration and maximum cost ceiling. It is not granted until a verified payment is received and its limits are calibrated from actual provider usage.
 
 
-The First Look Pass can only be granted after a signed, successful provider payment event matches the order amount and currency. Repeated payment notifications do not create duplicate passes. A verified full refund or chargeback revokes the pass; an unsigned or partial refund cannot alter entitlement. The session duration and cost ceiling are deliberately left unset until real provider usage has been measured.
+The First Look Pass can only be granted after a signed, successful provider payment event matches the order amount and currency. Repeated payment notifications do not create duplicate passes. Any verified refund (including a partial refund) or chargeback revokes the pass; unsigned or unverified events cannot alter entitlement. The session duration and cost ceiling are deliberately left unset until real provider usage has been measured.
 
 
 ## 12. Nigeria payment-provider comparison (current published fees)
@@ -146,7 +146,7 @@ Realtime voice/camera sessions now have a wallet reservation path designed aroun
 
 ## 13. First Look Pass integration status — do not sell yet
 
-The verified-payment order and entitlement database controls exist, including one grant per account and full-refund/chargeback revocation. However, the entitlement is not yet connected to a dedicated pass-only wallet reservation path for Realtime. The current Realtime wallet reservation consumes subscription/wallet credit lots, not the First Look Pass entitlement. Therefore the pass cannot yet be represented as a working customer purchase. Do not publish, sell, or activate it until the pass-specific reservation, session-duration enforcement, settlement, failed-setup restoration, expiry and refund behavior are implemented and tested.
+The verified-payment order and entitlement controls now connect to a dedicated First Look Pass reservation path for Realtime. The pass uses a separate append-only usage ledger, reserves a per-session cost ceiling before provider connection, enforces the entitlement's maximum session duration and feature scope, settles provider-reported speech and transcription costs, restores the session allowance after a failed setup, and revokes on any verified refund or chargeback. It does not create wallet credit. Rollback-only lifecycle tests pass. The Edge Function accepts an explicit pass-use flag, but customer checkout/UI is not connected. Do not publish or sell the pass until a payment provider and signed webhook are integrated, the Cloud Run sideband monitor is deployed, cost/duration ceilings are calibrated from real usage, and owner reporting is accessible.
 
 
 
