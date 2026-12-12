@@ -566,7 +566,8 @@ let genieVoicePeer=null;
 let genieVoiceChannel=null;
 let genieVoiceAudio=null;
 let genieVoiceStarting=false;
-let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionZoom=1,genieVisionFacingMode="environment";
+let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionCaptureFrame=null,genieVisionLastFrameAt=0,genieVisionFrameItemIds=[],genieVisionZoom=1,genieVisionFacingMode="environment";
+let genieVoiceStartedAt=0,genieVoiceMaxTimer=null;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
@@ -586,6 +587,7 @@ function showGenieVoiceStage(state,message){
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
 function stopGenieVision(){
  if(genieVisionTimer)clearInterval(genieVisionTimer);genieVisionTimer=null;
+ genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];
  if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
  const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
  const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}
@@ -605,13 +607,18 @@ async function startGenieVision(){
    genieVisionCanvas.width=width;genieVisionCanvas.height=height;
    const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;genieVisionCanvas.getContext("2d").drawImage(video,sx,sy,cropWidth,cropHeight,0,0,width,height);
    const image=genieVisionCanvas.toDataURL("image/jpeg",.42);
-   genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"Live camera frame. This is a sampled view from the user's camera."},{type:"input_image",image_url:image,detail:"low"}]}}));
+   genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"CAMERA_FRAME_MARKER: Live camera frame. This is a recent sampled view from the user's camera."},{type:"input_image",image_url:image,detail:"low"}]}}));
   };
-  sendFrame();genieVisionTimer=setInterval(sendFrame,6500);
+  genieVisionCaptureFrame=()=>{
+   const now=Date.now();if(now-genieVisionLastFrameAt<2500)return;
+   genieVisionLastFrameAt=now;sendFrame();
+  };
+  genieVisionCaptureFrame();
   toast("Live camera is sharing sampled frames with your Genie. Speak to ask about what it sees.");
  }catch(error){stopGenieVision();toast("Could not start live camera: "+(error.message||"Check camera permission."));}
 }
 function stopGenieVoice(showMessage=true){
+  if(genieVoiceMaxTimer)clearTimeout(genieVoiceMaxTimer);genieVoiceMaxTimer=null;genieVoiceStartedAt=0;
   stopGenieVision();
   if(genieVoiceChannel){try{genieVoiceChannel.close()}catch(e){}}
   if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
@@ -770,7 +777,20 @@ async function openDirectVoiceMode(options={}){
       let data;try{data=JSON.parse(event.data)}catch(e){return;}
       if(data.type==="input_audio_transcription.completed"||data.type==="conversation.item.input_audio_transcription.completed")addVoiceTranscript(data.transcript,"user");
       if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
-      if(data.type==="input_audio_buffer.speech_started")showGenieVoiceStage("speaking","I hear you…");
+      if(data.type==="input_audio_buffer.speech_started"){
+        showGenieVoiceStage("speaking","I hear you…");
+        if(genieVisionStream&&genieVisionCaptureFrame)genieVisionCaptureFrame();
+      }
+      if(data.type==="conversation.item.created"&&data.item?.type==="message"&&data.item?.role==="user"){
+        const textParts=(data.item.content||[]).filter(part=>part.type==="input_text").map(part=>part.text||"").join(" ");
+        if(textParts.includes("CAMERA_FRAME_MARKER")&&data.item.id){
+          genieVisionFrameItemIds.push(data.item.id);
+          while(genieVisionFrameItemIds.length>2){
+            const oldId=genieVisionFrameItemIds.shift();
+            genieVoiceChannel?.send(JSON.stringify({type:"conversation.item.delete",item_id:oldId}));
+          }
+        }
+      }
       if(data.type==="response.created")showGenieVoiceStage("thinking","Thinking…");
       if(data.type==="response.done"){
         const calls=(data.response?.output||[]).filter(item=>item.type==="function_call"&&["prepare_message_for_confirmation","prepare_space_item_for_confirmation","app_action_for_confirmation","capture_camera_photo","genie_web_search","genie_image_task"].includes(item.name));
@@ -819,7 +839,7 @@ async function openDirectVoiceMode(options={}){
     if(!sdpResponse.ok){const detail=await sdpResponse.text();throw new Error("Voice connection ("+sdpResponse.status+"): "+detail.slice(0,240));}
     const answer=await sdpResponse.text();await pc.setRemoteDescription({type:"answer",sdp:answer});
     await configureGenieRealtimeSession();
-    genieVoiceConnection=pc;genieVoiceStarting=false;button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening",options.withCamera?"Opening the Genie's eyes…":"I'm listening. Speak naturally.");
+    genieVoiceConnection=pc;genieVoiceStarting=false;genieVoiceStartedAt=Date.now();genieVoiceMaxTimer=setTimeout(()=>{stopGenieVoice(false);toast("This live session reached its 10-minute safety limit. You can start another session whenever you need.");},600000);button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening",options.withCamera?"Opening the Genie's eyes…":"I'm listening. Speak naturally.");
     pc.onconnectionstatechange=()=>{if(["failed","disconnected","closed"].includes(pc.connectionState)&&genieVoiceConnection){stopGenieVoice(false);toast("Live voice connection ended. Tap the voice button to reconnect.");}};
     if(options.withCamera){
       try{
