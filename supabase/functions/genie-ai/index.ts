@@ -129,24 +129,73 @@ Deno.serve(async (req: Request) => {
   const authUser = await authCheck.json().catch(() => ({}));
   if (!authUser?.id) return json({ error: "Could not verify your account." }, 401);
 
+  const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
+  const MAX_IMAGES_PER_REQUEST = 4;
+  const MAX_IMAGE_DATA_URL_BYTES = 8 * 1024 * 1024;
+  const MAX_TOTAL_IMAGE_DATA_URL_BYTES = 12 * 1024 * 1024;
+  const MAX_TEXT_CHARS_PER_MESSAGE = 12000;
+
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REQUEST_BYTES) return json({ error: "This request is too large. Please reduce the attachment size and try again." }, 413);
+  let rawBody = "";
+  try { rawBody = await req.text(); } catch (_) { return json({ error: "Could not read the request." }, 400); }
+  if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+    return json({ error: "This request is too large. Please reduce the attachment size and try again." }, 413);
+  }
+
   let body: any;
-  try { body = await req.json(); } catch (_) { return json({ error: "Invalid request." }, 400); }
+  try { body = JSON.parse(rawBody); } catch (_) { return json({ error: "Invalid request." }, 400); }
   if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 20) {
     return json({ error: "Send a conversation with between 1 and 20 messages." }, 400);
   }
 
-  const messages = body.messages.map((m: any) => {
-    if (!m || !["user", "assistant", "system", "developer"].includes(m.role)) throw new Error("Invalid message role.");
-    const content = typeof m.content === "string" ? m.content.slice(0, 12000) : m.content;
-    if (Array.isArray(content)) {
-      const safeParts = content.filter((part: any) =>
-        part && ((part.type === "input_text" && typeof part.text === "string") ||
-        (part.type === "input_image" && typeof part.image_url === "string" && part.image_url.startsWith("data:image/")))
-      );
-      return { role: m.role, content: safeParts };
+  let imageCount = 0;
+  let totalImageBytes = 0;
+  const messages: any[] = [];
+  try {
+    for (const m of body.messages) {
+      if (!m || !["user", "assistant", "system", "developer"].includes(m.role)) {
+        return json({ error: "The conversation contains an invalid message." }, 400);
+      }
+      if (typeof m.content === "string" || m.content == null) {
+        messages.push({ role: m.role, content: String(m.content || "").slice(0, MAX_TEXT_CHARS_PER_MESSAGE) });
+        continue;
+      }
+      if (!Array.isArray(m.content)) return json({ error: "A message contains unsupported content." }, 400);
+
+      const safeParts: any[] = [];
+      let messageTextChars = 0;
+      for (const part of m.content) {
+        if (!part || typeof part !== "object") continue;
+        if (part.type === "input_text" && typeof part.text === "string") {
+          const remaining = MAX_TEXT_CHARS_PER_MESSAGE - messageTextChars;
+          if (remaining <= 0) break;
+          const text = part.text.slice(0, remaining);
+          messageTextChars += text.length;
+          if (text) safeParts.push({ type: "input_text", text });
+          continue;
+        }
+        if (part.type === "input_image" && typeof part.image_url === "string") {
+          if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(part.image_url)) {
+            return json({ error: "Only PNG, JPEG, WEBP or GIF image attachments are supported." }, 400);
+          }
+          const imageBytes = new TextEncoder().encode(part.image_url).byteLength;
+          if (imageBytes > MAX_IMAGE_DATA_URL_BYTES) {
+            return json({ error: "One image is too large. Please attach a smaller image." }, 413);
+          }
+          imageCount += 1;
+          totalImageBytes += imageBytes;
+          if (imageCount > MAX_IMAGES_PER_REQUEST || totalImageBytes > MAX_TOTAL_IMAGE_DATA_URL_BYTES) {
+            return json({ error: "Please attach no more than four images, with a combined size under 12 MB." }, 413);
+          }
+          safeParts.push({ type: "input_image", image_url: part.image_url, ...(part.detail ? { detail: part.detail } : {}) });
+        }
+      }
+      if (safeParts.length) messages.push({ role: m.role, content: safeParts });
     }
-    return { role: m.role, content: String(content || "").slice(0, 12000) };
-  }).filter((m: any) => (typeof m.content === "string" ? m.content.trim() : m.content.length > 0));
+  } catch (_) {
+    return json({ error: "The conversation could not be prepared safely." }, 400);
+  }
 
   if (!messages.length) return json({ error: "Please enter a message or attach an image." }, 400);
 
@@ -224,6 +273,7 @@ Deno.serve(async (req: Request) => {
         }
       }],
       tool_choice: "auto",
+      max_tool_calls: 3,
       max_output_tokens: 1200,
       store: false
     }),
