@@ -2435,3 +2435,43 @@ body.theme-light .space-items .space-item{
  #updatesFeed .updates-card-media{min-height:108px}
  #updatesFeed .updates-card-copy{padding:8px}
 }
+
+
+/* CAM ERA Local Update: keep the board controls fixed and scroll posts only. */
+#updatesView.updates-view.app-subview{
+  inset:65px 0 0!important;
+  margin:0!important;
+  padding:0 9px calc(125px + env(safe-area-inset-bottom))!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:0!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+#updatesView .updates-heading{
+  position:relative!important;
+  top:auto!important;
+  flex:0 0 auto!important;
+  margin:0!important;
+  padding:7px 0!important;
+}
+#updatesView .artisan-nearby-search{
+  flex:0 0 auto!important;
+  margin:10px 0 12px!important;
+}
+#updatesView .artisan-nearby-results{
+  flex:0 0 auto!important;
+  max-height:22dvh!important;
+  overflow-y:auto!important;
+}
+#updatesView #updatesFeed.updates-feed{
+  flex:1 1 0!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  touch-action:pan-y!important;
+  padding:2px 3px 18px!important;
+}
