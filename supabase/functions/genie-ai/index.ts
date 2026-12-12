@@ -11,6 +11,33 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
+let geniePricingCache: { fetchedAt: number; rows: any[] } | null = null;
+
+async function loadPricingCatalogue(): Promise<any[]> {
+  if (geniePricingCache && Date.now() - geniePricingCache.fetchedAt < 60000) return geniePricingCache.rows;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  if (!serviceKey || !supabaseUrl) throw new Error("Pricing catalogue credentials unavailable.");
+  const today = new Date().toISOString().slice(0, 10);
+  const url = new URL(supabaseUrl + "/rest/v1/genie_ai_model_pricing");
+  url.searchParams.set("select", "model,modality,pricing_version,input_usd_per_million,cached_input_usd_per_million,output_usd_per_million,per_call_usd,per_minute_usd,effective_from,effective_to");
+  url.searchParams.set("effective_from", "lte." + today);
+  url.searchParams.set("or", "(effective_to.is.null,effective_to.gte." + today + ")");
+  url.searchParams.set("order", "effective_from.desc");
+  const response = await fetch(url.toString(), {
+    headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey }
+  });
+  if (!response.ok) throw new Error("Pricing catalogue lookup failed (" + response.status + ").");
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error("Pricing catalogue response is invalid.");
+  geniePricingCache = { fetchedAt: Date.now(), rows };
+  return rows;
+}
+
+function pricingFor(rows: any[], model: string, modality: string): any | null {
+  return rows.find((row: any) => row.model === model && row.modality === modality) || null;
+}
+
 async function recordUsage(userId: string, feature: string, model: string, usage: any, output: any[], toolUsage: any, responseId: string | null) {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
@@ -22,8 +49,15 @@ async function recordUsage(userId: string, feature: string, model: string, usage
   const inputTokens = hasModelUsage ? Math.max(0, safeUsage.input_tokens) : 0;
   const outputTokens = hasModelUsage ? Math.max(0, safeUsage.output_tokens) : 0;
   const cachedInput = Math.min(inputTokens, Math.max(0, Number(safeUsage.input_tokens_details?.cached_tokens) || 0));
-  const baseModelCost = hasModelUsage
-    ? ((inputTokens - cachedInput) * 1 + cachedInput * 0.05 + outputTokens * 5) / 1000000
+  const pricingRows = await loadPricingCatalogue().catch((error) => {
+    console.error("Genie pricing catalogue unavailable:", String(error));
+    return [];
+  });
+  const textPricing = pricingFor(pricingRows, model, "text");
+  const baseModelCost = hasModelUsage && textPricing
+    ? ((inputTokens - cachedInput) * Number(textPricing.input_usd_per_million)
+      + cachedInput * Number(textPricing.cached_input_usd_per_million)
+      + outputTokens * Number(textPricing.output_usd_per_million)) / 1000000
     : null;
   const imageCalls = (output || []).filter((item: any) => item.type === "image_generation_call");
   const outputSearchCalls = (output || []).filter((item: any) => item.type === "web_search_call").length;
@@ -33,7 +67,8 @@ async function recordUsage(userId: string, feature: string, model: string, usage
     feature: "text",
     model,
     cost: baseModelCost,
-    status: hasModelUsage ? "estimated" : "unverified",
+    status: hasModelUsage && baseModelCost !== null ? "estimated" : "unverified",
+    pricingVersion: textPricing?.pricing_version || "unverified",
     raw: { usage: safeUsage, component: "responses_model", response_id: responseId }
   }];
 
@@ -41,7 +76,10 @@ async function recordUsage(userId: string, feature: string, model: string, usage
     const imageGen = toolUsage?.image_gen;
     let imageCost: number | null = null;
     let imageAccounting = "usage_missing";
-    if (imageGen?.input_tokens_details && Number.isFinite(Number(imageGen.output_tokens))) {
+    const imagePricing = pricingFor(pricingRows, "gpt-image-2.6-sunburst", "image");
+    const imageTextPricing = pricingFor(pricingRows, "gpt-image-2.6-sunburst", "text");
+    if (imageGen?.input_tokens_details && Number.isFinite(Number(imageGen.output_tokens))
+      && imagePricing && imageTextPricing) {
       const imageInput = Math.max(0, Number(imageGen.input_tokens_details.image_tokens) || 0);
       const textInput = Math.max(0, Number(imageGen.input_tokens_details.text_tokens) || 0);
       const cachedImage = Math.min(imageInput, Math.max(0, Number(imageGen.cached_tokens_details?.cached_image_tokens) || 0));
@@ -50,9 +88,11 @@ async function recordUsage(userId: string, feature: string, model: string, usage
         ? Math.max(0, Number(imageGen.output_tokens_details.image_tokens) || 0)
         : Math.max(0, Number(imageGen.output_tokens) || 0);
       imageCost = (
-        (imageInput - cachedImage) * 8 + cachedImage * 2 +
-        (textInput - cachedText) * 5 + cachedText * 1.25 +
-        outputImage * 30
+        (imageInput - cachedImage) * (Number(imagePricing.input_usd_per_million) * 1)
+        + cachedImage * (Number(imagePricing.cached_input_usd_per_million) * 1)
+        + (textInput - cachedText) * (Number(imageTextPricing.input_usd_per_million) * 1)
+        + cachedText * (Number(imageTextPricing.cached_input_usd_per_million) * 1)
+        + outputImage * (Number(imagePricing.output_usd_per_million) * 1)
       ) / 1000000;
       imageAccounting = imageGen.cached_tokens_details && imageGen.output_tokens_details
         ? "modality_breakdown"
@@ -63,6 +103,7 @@ async function recordUsage(userId: string, feature: string, model: string, usage
       model: "gpt-image-2.6-sunburst",
       cost: imageCost,
       status: imageCost === null ? "unverified" : "estimated",
+      pricingVersion: pricingFor(pricingRows, "gpt-image-2.6-sunburst", "image")?.pricing_version || "unverified",
       raw: { tool_usage: imageGen || null, image_accounting: imageAccounting, response_id: responseId }
     });
   }
@@ -71,8 +112,11 @@ async function recordUsage(userId: string, feature: string, model: string, usage
     events.push({
       feature: "web_search",
       model: "web_search_tool",
-      cost: searchCalls * 0.01,
-      status: "estimated",
+      cost: pricingFor(pricingRows, "web_search_tool", "call")
+        ? searchCalls * Number(pricingFor(pricingRows, "web_search_tool", "call").per_call_usd)
+        : null,
+      status: pricingFor(pricingRows, "web_search_tool", "call") ? "estimated" : "unverified",
+      pricingVersion: pricingFor(pricingRows, "web_search_tool", "call")?.pricing_version || "unverified",
       raw: { billable_search_calls: searchCalls, tool_usage: toolUsage?.web_search || null, response_id: responseId }
     });
   }
@@ -95,7 +139,7 @@ async function recordUsage(userId: string, feature: string, model: string, usage
         provider_event_id: responseId,
         accounting_source: "provider_response",
         billing_status: event.status,
-        pricing_version: "2026-12-12-v1",
+        pricing_version: event.pricingVersion || "unverified",
         input_tokens: event.feature === "text" ? inputTokens : 0,
         output_tokens: event.feature === "text" ? outputTokens : 0,
         estimated_cost_usd: event.cost,
@@ -261,11 +305,23 @@ Deno.serve(async (req: Request) => {
     if (billableInputBytes > 64 * 1024) {
       return json({ error: "This conversation is too long for the current account usage limit. Please start a new chat or shorten the conversation." }, 413);
     }
-    // gpt-6.1-terra: $1/M uncached input, $0.05/M cached input, $5/M output.
-    // The 2x byte-to-token allowance plus fixed prompt/framing reserve is deliberately
-    // conservative. This is a provisional text-only ceiling, not a validated tariff.
+    // Read the current versioned catalogue; never reserve against stale hard-coded rates.
+    let textPricing: any | null = null;
+    try {
+      textPricing = pricingFor(await loadPricingCatalogue(), "gpt-6.1-terra", "text");
+    } catch (error) {
+      console.error("Genie pricing catalogue unavailable for reservation:", String(error));
+      return json({ error: "AI usage pricing could not be verified. Please try again shortly." }, 503);
+    }
+    const inputRate = Number(textPricing?.input_usd_per_million);
+    const outputRate = Number(textPricing?.output_usd_per_million);
+    if (!textPricing || !Number.isFinite(inputRate) || inputRate <= 0 || !Number.isFinite(outputRate) || outputRate <= 0) {
+      return json({ error: "AI usage pricing is not configured safely. Please try again later." }, 503);
+    }
+    // 2x UTF-8 byte-to-token allowance plus 20,000 tokens for system prompt/framing.
+    // Reserve all input at the uncached rate and the full output ceiling.
     const estimatedInputTokenCeiling = Math.ceil((billableInputBytes + 20000) * 2);
-    const maxCostMicroUsd = estimatedInputTokenCeiling + (1200 * 5);
+    const maxCostMicroUsd = Math.ceil(estimatedInputTokenCeiling * inputRate + (1200 * outputRate));
     const requestKey = crypto.randomUUID();
     let reservation: any;
     try {
