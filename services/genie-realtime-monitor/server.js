@@ -1,0 +1,378 @@
+"use strict";
+
+const http = require("node:http");
+const crypto = require("node:crypto");
+const { WebSocket, WebSocketServer } = require("ws");
+
+const PORT = Number(process.env.PORT || 8080);
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
+const MONITOR_SECRET = process.env.GENIE_REALTIME_MONITOR_SECRET || "";
+const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || "https://churchillgodwin16-stack.github.io").split(",").map(x => x.trim()).filter(Boolean));
+
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !OPENAI_API_KEY || !MONITOR_SECRET) {
+  throw new Error("SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY and GENIE_REALTIME_MONITOR_SECRET are required.");
+}
+
+const server = http.createServer((req, res) => {
+  if (req.url === "/health") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify({ ok: true, service: "genie-realtime-monitor" }));
+    return;
+  }
+  res.writeHead(404, { "content-type": "application/json" });
+  res.end(JSON.stringify({ error: "Not found" }));
+});
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 });
+server.on("upgrade", (req, socket, head) => {
+  const origin = req.headers.origin || "";
+  if (req.url !== "/monitor" || !ALLOWED_ORIGINS.has(origin)) {
+    socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, ws => wss.emit("connection", ws, req));
+});
+
+function send(ws, value) {
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value));
+}
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  return Buffer.from(normalized + "=".repeat((4 - normalized.length % 4) % 4), "base64");
+}
+
+function verifyTicket(ticket) {
+  if (typeof ticket !== "string" || ticket.length > 4096) throw new Error("Invalid monitor ticket.");
+  const parts = ticket.split(".");
+  if (parts.length !== 2) throw new Error("Invalid monitor ticket.");
+  const expected = crypto.createHmac("sha256", MONITOR_SECRET).update(parts[0]).digest();
+  const supplied = decodeBase64Url(parts[1]);
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) throw new Error("Monitor ticket signature is invalid.");
+  const payload = JSON.parse(decodeBase64Url(parts[0]).toString("utf8"));
+  if (!payload || typeof payload !== "object") throw new Error("Monitor ticket payload is invalid.");
+  if (!Number.isInteger(payload.expires_at) || payload.expires_at < Math.floor(Date.now() / 1000)) throw new Error("Monitor ticket expired.");
+  if (typeof payload.user_id !== "string" || typeof payload.call_id !== "string" || typeof payload.nonce !== "string") throw new Error("Monitor ticket is incomplete.");
+  if (!/^rtc_[A-Za-z0-9_-]{8,200}$/.test(payload.call_id)) throw new Error("Invalid provider call ID.");
+  if (!["realtime_voice", "realtime_camera"].includes(payload.feature)) throw new Error("Invalid Realtime feature.");
+  payload.max_seconds = Math.max(30, Math.min(3600, Number(payload.max_seconds) || 600));
+  return payload;
+}
+
+async function supabaseRequest(path, options = {}) {
+  const response = await fetch(SUPABASE_URL + path, {
+    ...options,
+    headers: {
+      "apikey": SUPABASE_SERVICE_ROLE_KEY,
+      "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+      ...(options.headers || {})
+    }
+  });
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) {}
+  if (!response.ok) throw new Error("Supabase request failed (" + response.status + "): " + text.slice(0, 300));
+  return { response, data };
+}
+
+async function getSession(payload) {
+  const q = new URLSearchParams({
+    select: "id,user_id,provider_call_id,provider_session_id,feature,model,status,max_duration_seconds,monitor_nonce",
+    user_id: "eq." + payload.user_id,
+    provider_call_id: "eq." + payload.call_id,
+    status: "eq.issued",
+    monitor_nonce: "eq." + payload.nonce,
+    limit: "1"
+  });
+  const result = await supabaseRequest("/rest/v1/genie_realtime_sessions?" + q.toString());
+  if (!Array.isArray(result.data) || result.data.length !== 1) throw new Error("This Realtime monitor ticket has already been used or is invalid.");
+  return result.data[0];
+}
+
+async function loadPricing() {
+  const today = new Date().toISOString().slice(0, 10);
+  const q = new URLSearchParams({
+    select: "model,modality,pricing_version,input_usd_per_million,cached_input_usd_per_million,output_usd_per_million,per_minute_usd",
+    effective_from: "lte." + today,
+    or: "(effective_to.is.null,effective_to.gte." + today + ")",
+    order: "effective_from.desc"
+  });
+  const result = await supabaseRequest("/rest/v1/genie_ai_model_pricing?" + q.toString());
+  if (!Array.isArray(result.data)) throw new Error("Pricing catalogue response invalid.");
+  return result.data;
+}
+
+function findPrice(rows, model, modality) {
+  return rows.find(row => row.model === model && row.modality === modality) || null;
+}
+
+function numeric(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function calculateRealtimeUsage(usage, pricingRows) {
+  const input = usage.input_token_details || usage.input_tokens_details || {};
+  const output = usage.output_token_details || usage.output_tokens_details || {};
+  const cached = input.cached_tokens_details || {};
+  const audioIn = Math.max(0, Number(input.audio_tokens) || 0);
+  const imageIn = Math.max(0, Number(input.image_tokens) || 0);
+  const textIn = Math.max(0, Number(input.text_tokens) || 0);
+  const audioOut = Math.max(0, Number(output.audio_tokens) || 0);
+  const textOut = Math.max(0, Number(output.text_tokens) || 0);
+  const cachedAudio = Math.min(audioIn, Math.max(0, Number(cached.audio_tokens) || 0));
+  const cachedImage = Math.min(imageIn, Math.max(0, Number(cached.image_tokens) || 0));
+  const cachedText = Math.min(textIn, Math.max(0, Number(cached.text_tokens) || 0));
+  const audioPrice = findPrice(pricingRows, "gpt-realtime-2.1-mini", "audio");
+  const imagePrice = findPrice(pricingRows, "gpt-realtime-2.1-mini", "image");
+  const textPrice = findPrice(pricingRows, "gpt-realtime-2.1-mini", "text");
+  if (!audioPrice || !imagePrice || !textPrice) throw new Error("Realtime modality pricing is incomplete.");
+  const terms = [
+    [(audioIn - cachedAudio), numeric(audioPrice.input_usd_per_million)],
+    [cachedAudio, numeric(audioPrice.cached_input_usd_per_million)],
+    [(imageIn - cachedImage), numeric(imagePrice.input_usd_per_million)],
+    [cachedImage, numeric(imagePrice.cached_input_usd_per_million)],
+    [(textIn - cachedText), numeric(textPrice.input_usd_per_million)],
+    [cachedText, numeric(textPrice.cached_input_usd_per_million)],
+    [audioOut, numeric(audioPrice.output_usd_per_million)],
+    [textOut, numeric(textPrice.output_usd_per_million)]
+  ];
+  if (terms.some(([tokens, rate]) => tokens > 0 && rate === null)) throw new Error("Realtime pricing contains a missing modality rate.");
+  const costUsd = terms.reduce((sum, [tokens, rate]) => sum + tokens * (rate || 0), 0) / 1000000;
+  return {
+    input_tokens: audioIn + imageIn + textIn,
+    output_tokens: audioOut + textOut,
+    cost_usd: costUsd,
+    cost_micro_usd: Math.ceil(costUsd * 1000000),
+    pricing_version: audioPrice.pricing_version || "unverified",
+    breakdown: { audioIn, imageIn, textIn, audioOut, textOut, cachedAudio, cachedImage, cachedText }
+  };
+}
+
+async function recordProviderUsage(session, eventId, usage, pricingRows, feature = session.feature, model = session.model) {
+  if (!eventId || !usage || typeof usage !== "object") return 0;
+  let cost;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let pricingVersion = "unverified";
+  if (feature === "realtime_transcription") {
+    const p = findPrice(pricingRows, "gpt-4o-mini-transcribe", "audio");
+    if (!p) throw new Error("Transcription pricing is missing.");
+    const audioSeconds = Math.max(0, Math.floor(Number(usage.seconds ?? usage.audio_seconds) || 0));
+    if (audioSeconds > 0 && p.per_minute_usd != null) {
+      cost = (audioSeconds / 60) * Number(p.per_minute_usd);
+    } else {
+      const inTokens = Math.max(0, Number(usage.input_tokens) || 0);
+      const outTokens = Math.max(0, Number(usage.output_tokens) || 0);
+      cost = (inTokens * Number(p.input_usd_per_million) + outTokens * Number(p.output_usd_per_million)) / 1000000;
+      inputTokens = inTokens;
+      outputTokens = outTokens;
+    }
+    pricingVersion = p.pricing_version || "unverified";
+  } else {
+    const calc = calculateRealtimeUsage(usage, pricingRows);
+    cost = calc.cost_usd;
+    inputTokens = calc.input_tokens;
+    outputTokens = calc.output_tokens;
+    pricingVersion = calc.pricing_version;
+  }
+  if (!Number.isFinite(cost) || cost < 0) throw new Error("Provider usage cost is invalid.");
+  const payload = {
+    user_id: session.user_id,
+    feature,
+    model,
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    audio_seconds: Math.max(0, Math.floor(Number(usage.seconds ?? usage.audio_seconds) || 0)),
+    image_frames: 0,
+    estimated_cost_usd: cost,
+    raw_usage: { ...usage, _genie_metering: { source: "provider_sideband", billing_status: "confirmed", pricing_version: pricingVersion } },
+    provider_event_id: eventId,
+    accounting_source: "provider_sideband",
+    billing_status: "confirmed",
+    pricing_version: pricingVersion,
+    provider_request_id: eventId,
+    actual_cost_micro_usd: Math.ceil(cost * 1000000)
+  };
+  const q = new URLSearchParams({ on_conflict: "user_id,feature,provider_event_id" });
+  const result = await supabaseRequest("/rest/v1/genie_ai_usage_events?" + q.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Prefer": "resolution=ignore-duplicates,return=representation" },
+    body: JSON.stringify(payload)
+  });
+  return Array.isArray(result.data) && result.data.length === 1 ? Math.ceil(cost * 1000000) : 0;
+}
+
+async function patchSession(id, values, status = null) {
+  const q = new URLSearchParams({ id: "eq." + id });
+  if (status) q.set("status", "eq." + status);
+  await supabaseRequest("/rest/v1/genie_realtime_sessions?" + q.toString(), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "Prefer": "return=minimal" },
+    body: JSON.stringify(values)
+  });
+}
+
+async function hangupCall(callId) {
+  const response = await fetch("https://api.openai.com/v1/realtime/calls/" + encodeURIComponent(callId) + "/hangup", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + OPENAI_API_KEY }
+  });
+  return response.ok;
+}
+
+wss.on("connection", client => {
+  let upstream = null;
+  let session = null;
+  let payload = null;
+  let pricingRows = [];
+  let authenticated = false;
+  let finalizing = false;
+  let totalCostMicroUsd = 0;
+  let responseCount = 0;
+  let lastEventId = null;
+  let durationTimer = null;
+  let pingTimer = null;
+
+  const fail = message => {
+    send(client, { type: "monitor_error", message });
+    try { client.close(1011, "monitor setup failed"); } catch (_) {}
+  };
+
+  const finalize = async (reason, callHangup = true) => {
+    if (finalizing) return;
+    finalizing = true;
+    if (durationTimer) clearTimeout(durationTimer);
+    if (pingTimer) clearInterval(pingTimer);
+    let confirmed = false;
+    if (callHangup && payload?.call_id) {
+      try { confirmed = await hangupCall(payload.call_id); } catch (_) {}
+    }
+    if (session) {
+      try {
+        await patchSession(session.id, {
+          status: confirmed || reason === "provider_closed" ? "closed" : "unverified",
+          finalization_status: confirmed ? "confirmed" : "unconfirmed",
+          closed_at: new Date().toISOString(),
+          total_cost_micro_usd: totalCostMicroUsd,
+          final_usage: { reason, responses: responseCount, total_cost_micro_usd: totalCostMicroUsd, finalization_confirmed: confirmed },
+          last_provider_event_id: lastEventId
+        });
+      } catch (error) {
+        console.error("Could not finalize Genie Realtime session:", error.message);
+      }
+    }
+    if (reason === "duration_limit") send(client, { type: "session_limit_reached" });
+    else if (authenticated) send(client, { type: "session_ended", reason, finalization_confirmed: confirmed });
+    try { if (upstream && upstream.readyState === WebSocket.OPEN) upstream.close(); } catch (_) {}
+    try { if (client.readyState === WebSocket.OPEN) client.close(1000, "session ended"); } catch (_) {}
+  };
+
+  client.on("message", async raw => {
+    if (authenticated) return;
+    try {
+      const message = JSON.parse(raw.toString());
+      if (message.type !== "authenticate") return fail("Monitor authentication is required.");
+      payload = verifyTicket(message.ticket);
+      session = await getSession(payload);
+      if (session.feature !== payload.feature || session.max_duration_seconds !== payload.max_seconds) {
+        throw new Error("Monitor ticket does not match the stored session.");
+      }
+      pricingRows = await loadPricing();
+      upstream = new WebSocket("wss://api.openai.com/v1/realtime?call_id=" + encodeURIComponent(payload.call_id), {
+        headers: { "Authorization": "Bearer " + OPENAI_API_KEY }
+      });
+      const connectTimer = setTimeout(() => fail("Could not attach to the live provider session."), 10000);
+      upstream.on("message", async data => {
+        let event;
+        try { event = JSON.parse(data.toString()); } catch (_) { return; }
+        if (event.type === "session.created") {
+          clearTimeout(connectTimer);
+          const providerSessionId = event.session?.id;
+          if (typeof providerSessionId !== "string" || !/^sess_[A-Za-z0-9_-]{8,160}$/.test(providerSessionId)) {
+            await finalize("invalid_provider_session", true);
+            return;
+          }
+          try {
+            await patchSession(session.id, {
+              provider_session_id: providerSessionId,
+              status: "attached",
+              attached_at: new Date().toISOString(),
+              monitor_error: null
+            }, "issued");
+            authenticated = true;
+            send(client, { type: "authenticated", max_seconds: payload.max_seconds });
+            durationTimer = setTimeout(() => finalize("duration_limit", true), payload.max_seconds * 1000);
+            pingTimer = setInterval(() => {
+              try { if (client.readyState === WebSocket.OPEN) client.ping(); } catch (_) {}
+            }, 25000);
+          } catch (error) {
+            console.error("Could not attach Genie Realtime session:", error.message);
+            await finalize("database_attach_failed", true);
+          }
+          return;
+        }
+        if (event.type === "response.done" && event.response?.usage) {
+          responseCount++;
+          lastEventId = event.event_id || event.response.id || lastEventId;
+          try {
+            const added = await recordProviderUsage(session, event.response.id || event.event_id, event.response.usage, pricingRows);
+            totalCostMicroUsd += added;
+            await patchSession(session.id, {
+              total_cost_micro_usd: totalCostMicroUsd,
+              cumulative_usage: { responses: responseCount, total_cost_micro_usd: totalCostMicroUsd },
+              last_provider_event_id: lastEventId
+            }, "attached");
+          } catch (error) {
+            console.error("Could not account for provider Realtime response:", error.message);
+            await patchSession(session.id, { status: "unverified", finalization_status: "unconfirmed", monitor_error: "Provider usage accounting failed." }, "attached").catch(() => {});
+            send(client, { type: "monitor_error", message: "Live usage accounting could not be confirmed. The session will be stopped for safety." });
+            await finalize("usage_accounting_failed", true);
+          }
+        }
+        if ((event.type === "input_audio_transcription.completed" || event.type === "conversation.item.input_audio_transcription.completed") && event.usage) {
+          const transcriptionId = event.event_id || event.item_id;
+          try {
+            const added = await recordProviderUsage(session, transcriptionId, event.usage, pricingRows, "realtime_transcription", "gpt-4o-mini-transcribe");
+            totalCostMicroUsd += added;
+            await patchSession(session.id, {
+              total_cost_micro_usd: totalCostMicroUsd,
+              cumulative_usage: { responses: responseCount, total_cost_micro_usd: totalCostMicroUsd },
+              last_provider_event_id: transcriptionId || lastEventId
+            }, "attached");
+          } catch (error) {
+            console.error("Could not account for Realtime transcription:", error.message);
+            await finalize("transcription_accounting_failed", true);
+          }
+        }
+        if (event.type === "error") send(client, { type: "provider_error", message: event.error?.message || "Realtime provider error." });
+      });
+      upstream.on("open", () => {});
+      upstream.on("error", error => {
+        console.error("Genie Realtime sideband socket error:", error.message);
+        if (!authenticated) fail("Could not attach the secure usage monitor.");
+        else finalize("sideband_connection_error", true);
+      });
+      upstream.on("close", () => {
+        if (!finalizing) finalize("provider_closed", false);
+      });
+    } catch (error) {
+      console.error("Genie monitor authentication failed:", error.message);
+      fail("The live session could not be securely monitored.");
+    }
+  });
+
+  client.on("close", () => {
+    if (!finalizing && payload) finalize("client_disconnected", true);
+  });
+  client.on("error", () => {
+    if (!finalizing && payload) finalize("client_socket_error", true);
+  });
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log("Genie Realtime monitor listening on", PORT);
+});
