@@ -641,3 +641,10 @@ The First Look Pass currently has verified-payment and one-per-account entitleme
 Added covering indexes for the new billing foreign keys on billing-admin creator, payment-order plan/subscription/wallet-lot references, and Realtime-session reservation reference. Supabase performance advisor no longer reports those five billing foreign keys as unindexed. Remaining performance notices concern older app tables and pre-existing policy/index patterns; they were not changed as part of billing work.
 
 The current app frontend was checked: live voice/camera starts through the authenticated `create_call` proxy path and sends the SDP offer to `genie-realtime-token`; it then opens the sideband WebSocket when the server returns a monitor ticket. Thus the frontend is already using the secure proxy protocol required by the new Realtime billing gate. Its separate `log_usage` path is explicitly rejected as authoritative when wallet enforcement is ON.
+
+
+## 43. Provider-side transcription metering and model migration control — 12 December 2026
+
+The sideband monitor already receives Realtime transcription-completed events; its accounting path now uses their provider usage object directly. It supports both duration-based usage (including fractional seconds for cost calculation) and token-based usage, and rejects incomplete token usage rather than recording zero cost. The configured transcription model is stored on each private Realtime session and passed from the server to the client. The live default remains gpt-4o-mini-transcribe; gpt-live-transcribe is an available configuration option but has not been activated because the new path still requires funded compatibility and quality testing. This prevents browser-reported audio duration from being the authority for customer settlement.
+
+Added a pure pricing module and four passing Node tests covering cached/uncached Realtime modality pricing, fractional-duration gpt-live-transcribe pricing, token-priced gpt-4o-mini-transcribe usage, and rejection of incomplete transcription evidence. The Realtime transcription usage is included in the same reservation settlement as the speech model usage.
