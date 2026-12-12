@@ -57,6 +57,32 @@ function toMonitorWebSocketUrl(value: string): string {
   return url.toString();
 }
 
+async function reserveRealtimeSessionSlot(supabaseUrl: string, serviceKey: string, userId: string, feature: string) {
+  const response = await fetch(supabaseUrl + "/rest/v1/rpc/genie_reserve_realtime_session_slot", {
+    method: "POST",
+    headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_feature: feature,
+      p_max_sessions: 6,
+      p_window_seconds: 86400,
+      p_max_duration_seconds: 600
+    })
+  });
+  if (!response.ok) throw new Error("Realtime session slot reservation failed (" + response.status + ").");
+  return await response.json();
+}
+
+async function markRealtimeSlotFailed(supabaseUrl: string, serviceKey: string, sessionRecordId: string, status: "setup_failed" | "monitor_failed", reason: string) {
+  const query = new URLSearchParams({ id: "eq." + sessionRecordId });
+  await updateRealtimeSessionRow(supabaseUrl, serviceKey, query, {
+    status,
+    finalization_status: "unconfirmed",
+    closed_at: new Date().toISOString(),
+    monitor_error: reason
+  }).catch(error => console.error("Could not release Realtime session slot:", String(error)));
+}
+
 async function updateRealtimeSessionRow(supabaseUrl: string, serviceKey: string, query: URLSearchParams, values: Record<string, unknown>) {
   const url = new URL(supabaseUrl + "/rest/v1/genie_realtime_sessions");
   url.search = query.toString();
@@ -91,6 +117,10 @@ Deno.serve(async (req: Request) => {
 
   let requestBody: any = {};
   try { requestBody = await req.json(); } catch (_) {}
+
+  if (!["create_call", "register_call", "log_usage", undefined].includes(requestBody.mode)) {
+    return json({ error: "Unsupported live voice request." }, 400);
+  }
 
   if (requestBody.mode === "register_call") {
     if (!serviceKey) return json({ error: "Live session monitoring is not configured." }, 503);
@@ -152,12 +182,19 @@ Deno.serve(async (req: Request) => {
     return json({ monitor_ready: true, monitor_url: monitorWebSocketUrl, monitor_ticket: ticket });
   }
 
+  let realtimeSessionRecordId: string | null = null;
+  let realtimeSessionNonce: string | null = null;
+  let realtimeMaxDurationSeconds = 600;
+  let sessionFeature = requestBody.feature === "realtime_camera" ? "realtime_camera" : "realtime_voice";
+  let openAiKey: string | null = null;
+
   if (requestBody.mode !== "log_usage") {
     if (!serviceKey) return json({ error: "Live voice safety controls are not configured. Please try again later." }, 503);
+    openAiKey = Deno.env.get("OPENAI_API_KEY") || "";
+    if (!openAiKey) return json({ error: "The AI service key is not configured on the server." }, 503);
 
-    // Live Realtime voice/camera does not yet have authoritative server-side
-    // sideband metering. If wallet billing is ever switched on, block new sessions
-    // here rather than allowing this endpoint to bypass the wallet reservation path.
+    // Realtime has no wallet settlement yet. Never issue new sessions while the
+    // global wallet switch is ON, so voice/camera cannot bypass customer billing.
     const billingControlUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_controls");
     billingControlUrl.searchParams.set("select", "wallet_enforcement_enabled");
     billingControlUrl.searchParams.set("singleton_id", "eq.1");
@@ -177,20 +214,21 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Live voice and camera are temporarily paused while their usage billing controls are being finalised. Text and app features remain available." }, 503);
     }
 
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const usageQuery = new URLSearchParams({
-      select: "id",
-      user_id: "eq." + authUser.id,
-      feature: "in.(realtime_voice,realtime_camera)",
-      created_at: "gte." + since,
-      "raw_usage->>event": "eq.session_start",
-    });
-    const usageCheck = await fetch(supabaseUrl + "/rest/v1/genie_ai_usage_events?" + usageQuery.toString(), {
-      headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Prefer": "count=exact", "Range": "0-0" },
-    });
-    if (!usageCheck.ok) return json({ error: "Could not check your live voice allowance. Please try again." }, 503);
-    const usageCount = Number((usageCheck.headers.get("content-range") || "").split("/").pop() || 0);
-    if (usageCount >= 6) return json({ error: "You have reached the temporary limit of 6 live voice sessions in 24 hours. This protects your account while we measure usage." }, 429);
+    let slot: any;
+    try { slot = await reserveRealtimeSessionSlot(supabaseUrl, serviceKey, authUser.id, sessionFeature); }
+    catch (error) {
+      console.error("Realtime session slot check failed:", String(error));
+      return json({ error: "Could not check your live voice allowance. Please try again shortly." }, 503);
+    }
+    if (!slot?.allowed) {
+      return json({ error: "You have reached the temporary limit of 6 live voice sessions in 24 hours. This protects your account while we measure usage." }, 429);
+    }
+    if (typeof slot.session_record_id !== "string" || typeof slot.monitor_nonce !== "string") {
+      return json({ error: "Could not reserve a safe live session slot. Please try again." }, 503);
+    }
+    realtimeSessionRecordId = slot.session_record_id;
+    realtimeSessionNonce = slot.monitor_nonce;
+    realtimeMaxDurationSeconds = Math.max(30, Math.min(3600, Number(slot.max_duration_seconds) || 600));
   }
 
   if (requestBody.mode === "log_usage") {
@@ -299,13 +337,10 @@ Deno.serve(async (req: Request) => {
   }
 
   if (requestBody.mode === "create_call") {
-    const openAiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!openAiKey) return json({ error: "The AI service key is not configured on the server." }, 503);
     const offerSdp = typeof requestBody.offer_sdp === "string" ? requestBody.offer_sdp : "";
     if (!offerSdp.startsWith("v=0") || offerSdp.length > 1024 * 1024) {
       return json({ error: "The live connection offer is invalid or too large." }, 400);
     }
-    const sessionFeature = requestBody.feature === "realtime_camera" ? "realtime_camera" : "realtime_voice";
     let callResponse: Response;
     try {
       callResponse = await fetch("https://api.openai.com/v1/realtime/calls", {
@@ -314,12 +349,14 @@ Deno.serve(async (req: Request) => {
         body: offerSdp
       });
     } catch (error) {
+      await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider network failure before call creation.");
       console.error("Realtime call creation network failure:", String(error));
       return json({ error: "Could not connect to the live voice service. Please try again." }, 502);
     }
     const answerSdp = await callResponse.text();
     if (!callResponse.ok) {
       console.error("Realtime call creation failed:", callResponse.status, answerSdp.slice(0, 200));
+      await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected call creation.");
       if (callResponse.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
       if (callResponse.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
       return json({ error: "The live voice service could not create a call." }, 502);
@@ -331,6 +368,7 @@ Deno.serve(async (req: Request) => {
       providerCallId = callUrl.pathname.split("/").filter(Boolean).pop() || "";
     } catch (_) {}
     if (!/^rtc_[A-Za-z0-9_-]{8,200}$/.test(providerCallId) || !answerSdp.startsWith("v=0")) {
+      await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider response lacked a valid call ID or SDP answer.");
       console.error("Realtime call response lacked a valid call ID or SDP answer.");
       return json({ error: "The live service returned an incomplete connection response." }, 502);
     }
@@ -338,28 +376,24 @@ Deno.serve(async (req: Request) => {
     const monitorSecret = Deno.env.get("GENIE_REALTIME_MONITOR_SECRET") || "";
     let monitorWebSocketUrl = "";
     try { if (monitorUrl && monitorSecret) monitorWebSocketUrl = toMonitorWebSocketUrl(monitorUrl); } catch (error) { console.error("Invalid Realtime monitor URL:", String(error)); }
-    const nonce = crypto.randomUUID();
-    const sessionInsert = await fetch(supabaseUrl + "/rest/v1/genie_realtime_sessions", {
-      method: "POST",
-      headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Content-Type": "application/json", "Prefer": "return=minimal" },
-      body: JSON.stringify({
-        user_id: authUser.id,
-        provider_call_id: providerCallId,
-        provider_session_id: null,
-        model: "gpt-realtime-2.1-mini",
-        feature: sessionFeature,
-        status: monitorWebSocketUrl ? "issued" : "unverified",
-        finalization_status: "pending",
-        max_duration_seconds: 600,
-        monitor_nonce: nonce,
-        monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured."
-      })
+    const nonce = realtimeSessionNonce!;
+    const sessionUpdateQuery = new URLSearchParams({ id: "eq." + realtimeSessionRecordId, status: "eq.issued" });
+    const sessionUpdate = await updateRealtimeSessionRow(supabaseUrl, serviceKey, sessionUpdateQuery, {
+      provider_call_id: providerCallId,
+      provider_session_id: null,
+      status: monitorWebSocketUrl ? "issued" : "unverified",
+      finalization_status: "pending",
+      max_duration_seconds: realtimeMaxDurationSeconds,
+      monitor_nonce: nonce,
+      monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured."
     });
-    if (!sessionInsert.ok) {
+    const sessionRows = sessionUpdate.ok ? await sessionUpdate.json() : [];
+    if (!Array.isArray(sessionRows) || sessionRows.length !== 1) {
       await fetch("https://api.openai.com/v1/realtime/calls/" + encodeURIComponent(providerCallId) + "/hangup", {
         method: "POST", headers: { "Authorization": "Bearer " + openAiKey }
       }).catch(() => null);
-      console.error("Realtime call ownership record could not be stored:", sessionInsert.status);
+      await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not store the provider call mapping.");
+      console.error("Realtime call ownership record could not be stored:", sessionUpdate.status);
       return json({ error: "Could not prepare safe live session monitoring. Please try again." }, 503);
     }
     const startLog = await fetch(supabaseUrl + "/rest/v1/genie_ai_usage_events", {
@@ -372,7 +406,7 @@ Deno.serve(async (req: Request) => {
         method: "POST", headers: { "Authorization": "Bearer " + openAiKey }
       }).catch(() => null);
       const failQuery = new URLSearchParams({ provider_call_id: "eq." + providerCallId });
-      await updateRealtimeSessionRow(supabaseUrl, serviceKey, failQuery, { status: "setup_failed", finalization_status: "unconfirmed", monitor_error: "Could not record session start." });
+      await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not record session start.");
       console.error("Realtime session start could not be logged:", startLog.status);
       return json({ error: "Could not record the live session safety check. Please try again." }, 503);
     }
@@ -382,7 +416,7 @@ Deno.serve(async (req: Request) => {
         user_id: authUser.id,
         call_id: providerCallId,
         feature: sessionFeature,
-        max_seconds: 600,
+        max_seconds: realtimeMaxDurationSeconds,
         nonce,
         expires_at: Math.floor(Date.now() / 1000) + 90
       }, monitorSecret) : null;
@@ -404,9 +438,6 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const openAiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!openAiKey) return json({ error: "The AI service key is not configured on the server." }, 503);
-
   const response = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
     method: "POST",
     headers: {
@@ -423,27 +454,28 @@ Deno.serve(async (req: Request) => {
     if (response.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
     return json({ error: result?.error?.message || "Could not start the live voice service." }, 502);
   }
-  if (!result.value) return json({ error: "The voice service did not return a temporary session key." }, 502);
+  if (!result.value) {
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider client secret returned no value.");
+    return json({ error: "The voice service did not return a temporary session key." }, 502);
+  }
   const providerSessionId = typeof result.session?.id === "string" ? result.session.id : "";
   if (!/^sess_[A-Za-z0-9_-]{8,160}$/.test(providerSessionId)) {
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider client secret returned no valid session ID.");
     console.error("Realtime client secret did not include a valid provider session id.");
     return json({ error: "The live voice service returned an invalid session." }, 502);
   }
-  const sessionFeature = requestBody.feature === "realtime_camera" ? "realtime_camera" : "realtime_voice";
-  const sessionInsert = await fetch(supabaseUrl + "/rest/v1/genie_realtime_sessions", {
-    method: "POST",
-    headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Content-Type": "application/json", "Prefer": "return=minimal" },
-    body: JSON.stringify({
-      user_id: authUser.id,
-      provider_session_id: providerSessionId,
-      model: "gpt-realtime-2.1-mini",
-      feature: sessionFeature,
-      status: "issued",
-      max_duration_seconds: 600
-    })
+  const sessionUpdateQuery = new URLSearchParams({ id: "eq." + realtimeSessionRecordId, status: "eq.issued" });
+  const sessionUpdate = await updateRealtimeSessionRow(supabaseUrl, serviceKey, sessionUpdateQuery, {
+    provider_session_id: providerSessionId,
+    model: "gpt-realtime-2.1-mini",
+    feature: sessionFeature,
+    status: "issued",
+    max_duration_seconds: realtimeMaxDurationSeconds
   });
-  if (!sessionInsert.ok) {
-    console.error("Realtime session ownership record could not be stored:", sessionInsert.status);
+  const sessionRows = sessionUpdate.ok ? await sessionUpdate.json() : [];
+  if (!Array.isArray(sessionRows) || sessionRows.length !== 1) {
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not store provider session ownership.");
+    console.error("Realtime session ownership record could not be stored:", sessionUpdate.status);
     return json({ error: "Could not prepare safe live session monitoring. Please try again." }, 503);
   }
 
@@ -453,6 +485,7 @@ Deno.serve(async (req: Request) => {
     body: JSON.stringify({ user_id: authUser.id, feature: sessionFeature, model: "gpt-realtime-2.1-mini", raw_usage: { event: "session_start", provider_session_id: providerSessionId } }),
   });
   if (!startLog.ok) {
+    await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Could not record session start.");
     console.error("Realtime session start could not be logged:", startLog.status);
     return json({ error: "Could not record the live session safety check. Please try again." }, 503);
   }
