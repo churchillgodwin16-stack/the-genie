@@ -27,3 +27,5 @@ jobs:
         run: node --check server.js
       - name: Run monitor security tests
         run: npm test
+      - name: Verify Cloud Run container builds
+        run: docker build --tag genie-realtime-monitor:test .
