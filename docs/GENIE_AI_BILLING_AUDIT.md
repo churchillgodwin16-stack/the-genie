@@ -394,3 +394,6 @@ Verification on the active Supabase project confirmed:
 
 This migration is tracked on the `genie-billing-foundation` branch. The wallet remains disconnected from live AI requests. A scheduler or authenticated backend invocation must call the cleanup function regularly before wallet enforcement is enabled; expiry timestamps alone do not automatically restore reserved balances.
 
+
+A rollback-only integration test was also run against a synthetic auth user: the test reserved credits, forced the reservation expiry timestamp into the past, invoked cleanup, and verified that the wallet balance was fully restored, the reservation became `expired`, the free-user company-budget hold returned to zero, and exactly one reservation was counted. The transaction rolled back, leaving no test account or balance behind. The repeatable test is tracked at `supabase/tests/genie_expired_reservation_cleanup.sql`.
+
