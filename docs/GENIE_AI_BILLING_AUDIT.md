@@ -356,3 +356,26 @@ References:
 - https://docs.cloud.google.com/run/docs/configuring/request-timeout
 - https://developers.openai.com/api/docs/guides/voice-server-controls
 - https://developers.openai.com/api/reference/resources/realtime/server-events
+
+
+## 17. Atomic wallet operations implemented and tested — 12 December 2026
+
+The backend now has service-role-only database functions for:
+- Idempotent wallet credit grants, with a separate expiring lot for each grant.
+- Atomic pre-request reservation, using a per-user advisory lock and row locks so simultaneous requests cannot spend the same balance.
+- Included credits consumed before top-ups; expiring credits are consumed before non-expiring credits within each bucket.
+- Automatic expiry of unused credit lots before a reservation, with the aggregate wallet balance adjusted.
+- Settlement from provider usage, returning unused reserved amounts to their original lots if those lots are still valid.
+- Release of the full reservation after a failed provider request.
+- Company free-user budget reservation, settlement and release, including a company-wide emergency stop.
+- Idempotent duplicate handling for grant keys, reservation keys and settlement calls.
+- Explicit recording of any provider cost above the reserved amount as company-absorbed exposure rather than allowing a negative customer wallet.
+- Append-only ledger protection. Direct edits/deletes are blocked; internal foreign-key cleanup actions are allowed so account deletion/cascade behavior is not accidentally broken.
+
+The database functions use a fixed empty search path, explicitly qualified table names, and EXECUTE permission only for `service_role`. Verification confirmed that `authenticated` and `anon` cannot execute these functions.
+
+**Rollback-only tests passed** for grant, reservation, duplicate reservation, expired-credit handling, settlement, duplicate settlement, company budget accounting, release, overage absorption, and ledger immutability. The test created a synthetic auth user inside a transaction and rolled the entire transaction back; no test user or wallet balance remains.
+
+The SQL migration and repeatable test script are now tracked in the working branch. No actual customer AI request has been charged or blocked. The functions are ready for integration, but the app's AI request path has not yet been switched to enforce wallet reservations. This remains deliberately off until safe reservation ceilings and commercial plan allowances are configured.
+
+**Remaining integration work:** calculate conservative per-feature pre-request reservation ceilings, connect the Edge Functions to reserve before calling OpenAI, settle only after provider usage arrives, and release on provider failure. Realtime still needs server-side sideband metering before any customer voice wallet can be settled from authoritative usage.
