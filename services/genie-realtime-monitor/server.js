@@ -3,6 +3,7 @@
 const http = require("node:http");
 const crypto = require("node:crypto");
 const { WebSocket, WebSocketServer } = require("ws");
+const { findPrice, numeric, calculateRealtimeUsage, calculateTranscriptionUsage } = require("./pricing");
 
 const PORT = Number(process.env.PORT || 8080);
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -101,57 +102,7 @@ async function loadPricing() {
     order: "effective_from.desc"
   });
   const result = await supabaseRequest("/rest/v1/genie_ai_model_pricing?" + q.toString());
-  if (!Array.isArray(result.data)) throw new Error("Pricing catalogue response invalid.");
-  return result.data;
-}
-
-function findPrice(rows, model, modality) {
-  return rows.find(row => row.model === model && row.modality === modality) || null;
-}
-
-function numeric(value) {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
-
-function calculateRealtimeUsage(usage, pricingRows) {
-  const input = usage.input_token_details || usage.input_tokens_details || {};
-  const output = usage.output_token_details || usage.output_tokens_details || {};
-  const cached = input.cached_tokens_details || {};
-  const audioIn = Math.max(0, Number(input.audio_tokens) || 0);
-  const imageIn = Math.max(0, Number(input.image_tokens) || 0);
-  const textIn = Math.max(0, Number(input.text_tokens) || 0);
-  const audioOut = Math.max(0, Number(output.audio_tokens) || 0);
-  const textOut = Math.max(0, Number(output.text_tokens) || 0);
-  const modalityTokenTotal = audioIn + imageIn + textIn + audioOut + textOut;
-  const providerTotalTokens = Math.max(0, Number(usage.total_tokens) || 0);
-  if (providerTotalTokens > 0 && modalityTokenTotal === 0) throw new Error("Realtime provider usage omitted modality token details.");
-  const cachedAudio = Math.min(audioIn, Math.max(0, Number(cached.audio_tokens) || 0));
-  const cachedImage = Math.min(imageIn, Math.max(0, Number(cached.image_tokens) || 0));
-  const cachedText = Math.min(textIn, Math.max(0, Number(cached.text_tokens) || 0));
-  const audioPrice = findPrice(pricingRows, "gpt-realtime-2.1-mini", "audio");
-  const imagePrice = findPrice(pricingRows, "gpt-realtime-2.1-mini", "image");
-  const textPrice = findPrice(pricingRows, "gpt-realtime-2.1-mini", "text");
-  if (!audioPrice || !imagePrice || !textPrice) throw new Error("Realtime modality pricing is incomplete.");
-  const terms = [
-    [(audioIn - cachedAudio), numeric(audioPrice.input_usd_per_million)],
-    [cachedAudio, numeric(audioPrice.cached_input_usd_per_million)],
-    [(imageIn - cachedImage), numeric(imagePrice.input_usd_per_million)],
-    [cachedImage, numeric(imagePrice.cached_input_usd_per_million)],
-    [(textIn - cachedText), numeric(textPrice.input_usd_per_million)],
-    [cachedText, numeric(textPrice.cached_input_usd_per_million)],
-    [audioOut, numeric(audioPrice.output_usd_per_million)],
-    [textOut, numeric(textPrice.output_usd_per_million)]
-  ];
-  if (terms.some(([tokens, rate]) => tokens > 0 && rate === null)) throw new Error("Realtime pricing contains a missing modality rate.");
-  const costUsd = terms.reduce((sum, [tokens, rate]) => sum + tokens * (rate || 0), 0) / 1000000;
-  return {
-    input_tokens: audioIn + imageIn + textIn,
-    output_tokens: audioOut + textOut,
-    cost_usd: costUsd,
-    cost_micro_usd: Math.ceil(costUsd * 1000000),
-    pricing_version: audioPrice.pricing_version || "unverified",
-    breakdown: { audioIn, imageIn, textIn, audioOut, textOut, cachedAudio, cachedImage, cachedText }
+  if (!Arr breakdown: { audioIn, imageIn, textIn, audioOut, textOut, cachedAudio, cachedImage, cachedText }
   };
 }
 
@@ -163,31 +114,12 @@ async function recordProviderUsage(session, eventId, usage, pricingRows, feature
   let audioSecondsForRow = 0;
   let pricingVersion = "unverified";
   if (feature === "realtime_transcription") {
-    const transcriptionModel = model || session.transcription_model || "gpt-4o-mini-transcribe";
-    const p = findPrice(pricingRows, transcriptionModel, "audio");
-    if (!p) throw new Error("Transcription pricing is missing for " + transcriptionModel + ".");
-    const durationSeconds = Number(usage.seconds ?? usage.audio_seconds);
-    if (usage.type === "duration" && Number.isFinite(durationSeconds) && durationSeconds >= 0 && p.per_minute_usd != null) {
-      cost = (durationSeconds / 60) * Number(p.per_minute_usd);
-      audioSecondsForRow = Math.ceil(durationSeconds);
-    } else if (usage.type === "tokens" || Number.isFinite(Number(usage.input_tokens)) || Number.isFinite(Number(usage.output_tokens))) {
-      if (usage.type === "tokens" && (!Number.isFinite(Number(usage.input_tokens)) || !Number.isFinite(Number(usage.output_tokens)))) {
-        throw new Error("Transcription token usage is incomplete.");
-      }
-      const inRate = numeric(p.input_usd_per_million);
-      const outRate = numeric(p.output_usd_per_million);
-      const inTokens = Math.max(0, Number(usage.input_tokens) || 0);
-      const outTokens = Math.max(0, Number(usage.output_tokens) || 0);
-      if ((inTokens > 0 && inRate === null) || (outTokens > 0 && outRate === null)) {
-        throw new Error("Transcription token pricing is incomplete for " + transcriptionModel + ".");
-      }
-      cost = (inTokens * (inRate || 0) + outTokens * (outRate || 0)) / 1000000;
-      inputTokens = inTokens;
-      outputTokens = outTokens;
-    } else {
-      throw new Error("Transcription usage evidence has an unsupported shape.");
-    }
-    pricingVersion = p.pricing_version || "unverified";
+    const calc = calculateTranscriptionUsage(usage, pricingRows, model || session.transcription_model || "gpt-4o-mini-transcribe");
+    cost = calc.cost_usd;
+    inputTokens = calc.input_tokens;
+    outputTokens = calc.output_tokens;
+    audioSecondsForRow = calc.audio_seconds;
+    pricingVersion = calc.pricing_version;
   } else {
     const calc = calculateRealtimeUsage(usage, pricingRows);
     cost = calc.cost_usd;
