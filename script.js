@@ -745,6 +745,87 @@ if(genieVoiceChoice){
   const status=$("genieVoicePreferenceStatus");if(status)status.textContent="Saved. Genie will use this voice next time you start a live conversation.";
  });
 }
+const genieNotificationVoiceToggle=$("genieNotificationVoiceEnabled");
+function isGenieNotificationVoiceEnabled(){try{return localStorage.getItem("genie-notification-voice")==="on";}catch(error){return false;}}
+if(genieNotificationVoiceToggle){
+ genieNotificationVoiceToggle.checked=isGenieNotificationVoiceEnabled();
+ genieNotificationVoiceToggle.addEventListener("change",()=>{
+  try{localStorage.setItem("genie-notification-voice",genieNotificationVoiceToggle.checked?"on":"off");}catch(error){}
+  const status=$("genieNotificationPreferenceStatus");
+  if(status)status.textContent=genieNotificationVoiceToggle.checked?"Genie voice alerts are on.":"Notifications will remain visible but silent.";
+ });
+}
+const enablePhoneNotifications=$("enableBrowserNotifications");
+if(enablePhoneNotifications)enablePhoneNotifications.addEventListener("click",async()=>{
+ const status=$("genieNotificationPreferenceStatus");
+ if(!("Notification" in window)){if(status)status.textContent="This browser does not support phone notifications. In-app alerts will still work.";return;}
+ try{
+  const permission=await Notification.requestPermission();
+  if(status)status.textContent=permission==="granted"?"Phone notification permission is enabled. Background delivery on iPhone also requires an installed web app and push-service setup.":permission==="denied"?"Notifications are blocked in browser settings. You can still see alerts inside CAM ERA.":"Notification permission was not granted.";
+ }catch(error){if(status)status.textContent="Could not request notification permission in this browser.";}
+});
+function speakGenieNotification(message){
+ if(!isGenieNotificationVoiceEnabled()||!window.speechSynthesis||!message)return;
+ try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(message);utterance.rate=0.96;utterance.pitch=1;window.speechSynthesis.speak(utterance);}catch(error){console.warn("Notification speech unavailable:",error);}
+}
+function addGenieNotificationPrompt({id,kind,sender,message,conversationId,requestId}){
+ const host=$("notificationFeed");if(!host||host.querySelector('[data-genie-notice="'+CSS.escape(String(id))+'"]'))return;
+ const card=document.createElement("section");card.className="genie-notification-prompt";card.dataset.genieNotice=String(id);
+ const heading=document.createElement("strong");heading.textContent=kind==="message"?"New message from @"+sender:"Friend request from @"+sender;
+ const detail=document.createElement("p");detail.textContent=kind==="message"?"Would you like me to read this message aloud, or open the conversation?":"Would you like to review this friend request?";
+ const actions=document.createElement("div");actions.className="genie-notification-actions";
+ if(kind==="message"){
+  const read=document.createElement("button");read.type="button";read.textContent="Read aloud";read.addEventListener("click",()=>{speakGenieNotification(message||"The message contains an attachment.");read.disabled=true;read.textContent="Reading…";});
+  const open=document.createElement("button");open.type="button";open.textContent="Open chat";open.addEventListener("click",async()=>{try{await openIncomingGenieConversation(conversationId,senderUserIdFromNotice); }catch(error){toast("Could not open this conversation.");}});
+  actions.append(read,open);
+ }else{
+  const review=document.createElement("button");review.type="button";review.textContent="Review request";review.addEventListener("click",()=>{openMessagesView();loadGenieInbox();});
+  actions.append(review);
+ }
+ card.append(heading,detail,actions);host.prepend(card);
+}
+async function openIncomingGenieConversation(conversationId,senderUserId){
+ const {data:{user}}=await genieDb.auth.getUser();if(!user)throw new Error("Sign in first.");
+ const [{data:person},{data:members}]=await Promise.all([
+  genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("user_id",senderUserId).maybeSingle(),
+  genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id).eq("conversation_id",conversationId).maybeSingle()
+ ]);
+ if(!person||!members)throw new Error("Conversation is not available.");
+ await openDirectChat(conversationId,person);
+}
+async function handleIncomingGenieMessage(messageRow){
+ if(!messageRow?.id||messageRow.sender_id===genieUser?.id)return;
+ const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",messageRow.sender_id).maybeSingle();
+ const sender=person?.username||person?.genie_id||"a CAM ERA member";
+ if("Notification" in window&&Notification.permission==="granted"&&document.hidden){
+  try{const notice=new Notification("CAM ERA · New message",{body:"You have a message from @"+sender+". Open CAM ERA to respond.",tag:"cam-era-message-"+messageRow.id});notice.onclick=()=>{window.focus();openMessagesView();};}catch(error){}
+ }
+ if(isGenieNotificationVoiceEnabled()){
+  if(!document.hidden)speakGenieNotification("You have a new message from "+sender+". Would you like me to read it?");
+  addGenieNotificationPrompt({id:"message-"+messageRow.id,kind:"message",sender,message:messageRow.body,conversationId:messageRow.conversation_id,senderUserIdFromNotice:messageRow.sender_id});
+ }
+}
+async function handleIncomingGenieFriendRequest(requestRow){
+ if(!requestRow?.id||requestRow.recipient_id!==genieUser?.id||requestRow.status!=="pending")return;
+ const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",requestRow.sender_id).maybeSingle();
+ const sender=person?.username||person?.genie_id||"a CAM ERA member";
+ if("Notification" in window&&Notification.permission==="granted"&&document.hidden){
+  try{const notice=new Notification("CAM ERA · Friend request",{body:"You have a friend request from @"+sender+".",tag:"cam-era-request-"+requestRow.id});notice.onclick=()=>{window.focus();openMessagesView();};}catch(error){}
+ }
+ if(isGenieNotificationVoiceEnabled()){
+  if(!document.hidden)speakGenieNotification("You have a friend request from "+sender+". Would you like to review it?");
+  addGenieNotificationPrompt({id:"request-"+requestRow.id,kind:"request",sender,requestId:requestRow.id});
+ }
+}
+let notificationRefreshTimer=null;
+function queueNotificationRefresh(){
+ if(notificationRefreshTimer)clearTimeout(notificationRefreshTimer);
+ notificationRefreshTimer=setTimeout(()=>{notificationRefreshTimer=null;loadNotifications();},350);
+}
+window.addEventListener("focus",()=>{queueNotificationRefresh();if(!genieInboxChannel)loadGenieInbox();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)queueNotificationRefresh();});
+setInterval(()=>{if(!document.hidden&&genieUser){queueNotificationRefresh();}},30000);
+
 async function configureGenieRealtimeSession(){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
  const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const instructions="You are CAM ERA, the app-wide visual and personal assistant. "+categoryFocus+" Open by saying which category is active and asking the category-specific opening question: "+welcome+" You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames. When asked to compare an earlier saved photo with the current live camera, use the compare_saved_photo app action; it will supply both actual images for comparison. Use genie_web_search for current internet research. Use genie_image_task to create new images or edit the actual latest saved photo or current camera frame; never give only an editing prompt when the user asked for an edit. When replying to a message just read, use the sender username already returned by read_recent_messages.";
@@ -2052,16 +2133,22 @@ async function loadLocalTownPosts(){
  startLocalUpdateRotation();
 }
 let localUpdateRotationTimer=null;
+let localUpdateRotationPausedUntil=0;
 function stopLocalUpdateRotation(){if(localUpdateRotationTimer){clearInterval(localUpdateRotationTimer);localUpdateRotationTimer=null;}}
 function startLocalUpdateRotation(){
  stopLocalUpdateRotation();
  const feed=$("updatesFeed");
  if(!feed||feed.children.length<2)return;
+ if(!feed.dataset.rotationTouchBound){
+  feed.dataset.rotationTouchBound="1";
+  ["touchstart","pointerdown","wheel"].forEach(type=>feed.addEventListener(type,()=>{localUpdateRotationPausedUntil=Date.now()+14000;},{passive:true}));
+ }
  localUpdateRotationTimer=setInterval(()=>{
-  if($("updatesView").hidden||!$("visitorProfileView").hidden||feed.children.length<2)return;
+  if($("updatesView").hidden||!$("visitorProfileView").hidden||feed.children.length<2||Date.now()<localUpdateRotationPausedUntil)return;
   const first=feed.children[0];
-  const step=Math.max(90,first.getBoundingClientRect().height+9);
-  if(feed.scrollTop+feed.clientHeight>=feed.scrollHeight-12){feed.scrollTo({top:0,behavior:"smooth"});return;}
+  const nextRow=feed.children[2]||feed.children[1];
+  const step=nextRow?Math.max(90,nextRow.offsetTop-first.offsetTop):Math.max(90,first.getBoundingClientRect().height+9);
+  if(feed.scrollTop+feed.clientHeight>=feed.scrollHeight-8){stopLocalUpdateRotation();return;}
   feed.scrollBy({top:step,behavior:"smooth"});
  },8500);
 }
@@ -2508,10 +2595,10 @@ async function loadGenieInbox(){
  if(!genieDb)return;
  if(!genieInboxChannel){
   genieInboxChannel=genieDb.channel("genie-inbox")
-   .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id){loadGenieInbox();loadNotifications();}})
+   .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.recipient_id===genieUser?.id&&payload.new?.status==="pending")handleIncomingGenieFriendRequest(payload.new);}})
    .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadGenieInbox())
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id){loadGenieInbox();loadNotifications();if(payload.new?.conversation_id!==activeDirectConversationId)toast("You have a new message.");}})
-   .subscribe();
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.conversation_id!==activeDirectConversationId){toast("You have a new message.");handleIncomingGenieMessage(payload.new);}}})
+   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("CAM ERA inbox realtime status:",status);});
  }
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  const list=$("chatList");if(!list)return;list.replaceChildren();
@@ -2560,10 +2647,10 @@ async function loadGenieInbox(){
   const openFriendChat=async()=>{row.classList.add("chat-opening");try{const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in again to open this conversation.");genieUser=user;if(conv)await openDirectChat(conv.id,person);else await startDirectConversation(person);$("directChatView")?.scrollIntoView({behavior:"instant",block:"start"});}catch(error){toast("Could not open chat: "+(error.message||"Please try again."));}finally{row.classList.remove("chat-opening");}};row.addEventListener("click",openFriendChat);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openFriendChat();}});const remove=document.createElement("button");remove.type="button";remove.className="friend-remove-button";remove.textContent="Unfollow";remove.setAttribute("aria-label","Remove "+(person.username||"friend"));remove.addEventListener("click",async e=>{e.stopPropagation();if(!confirm("Remove this friend? They will disappear from your friend list. Your old messages will remain in the conversation history."))return;remove.disabled=true;const low=user.id<person.user_id?user.id:person.user_id,high=user.id<person.user_id?person.user_id:user.id;const {error}=await genieDb.from("friendships").delete().eq("user_low",low).eq("user_high",high);if(error){remove.disabled=false;toast("Could not remove friend: "+error.message);return;}if(activeDirectFriend?.user_id===person.user_id){if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);activeDirectChannel=null;activeDirectConversationId=null;activeDirectFriend=null;const panel=$("activeChatPanel");panel?.classList.remove("chat-active");if(panel){panel.replaceChildren();const empty=document.createElement("div");empty.className="chat-empty";empty.textContent="Select a friend to open your private conversation.";panel.append(empty);}}toast("Friend removed from your space.");await loadGenieInbox();});row.append(remove);list.append(row);
  });
  if(!friendIds.length){const note=document.createElement("p");note.className="empty-note";note.textContent="Your accepted friends will appear here with their photo, username and Genie ID. Use search above to find someone.";list.append(note);} $("friendCount").textContent=friendIds.length;
- const pending=pendingResult.count;
- totalUnread+=pending||0;$("notificationCount").textContent=totalUnread>99?"99+":totalUnread;$("notificationCount").hidden=totalUnread===0;$("inboxUnread").textContent=totalUnread?totalUnread+" unread":"";
+ // The notification feed is the single source of truth for the bell count.
 }
 async function loadNotifications(){
+ if(!genieDb)return;
  const host=$("notificationFeed");host.replaceChildren();
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  if(!user){host.textContent="Sign in to receive notifications.";return;}
@@ -2679,6 +2766,7 @@ async function openDirectChat(conversationId,person){
   messageRows.forEach(m=>appendDirectMessage(m,byMessage.get(m.id)||[]));
  }
  await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);
+ queueNotificationRefresh();
  if(activeDirectChannel)genieDb.removeChannel(activeDirectChannel);
  activeDirectChannel=genieDb.channel("conversation-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+conversationId},async payload=>{if(payload.new.sender_id!==genieUser.id){appendDirectMessage(payload.new,[]);const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",payload.new.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}if(enriched.length)appendDirectMessage(payload.new,enriched);await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",conversationId).eq("user_id",genieUser.id);loadGenieInbox();}}).on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},payload=>{const messageId=payload.new?.message_id||payload.old?.message_id;const bubble=messageId?$("directMessages").querySelector('[data-message-id="'+messageId+'"]'):null;if(bubble)refreshMessageReactions({id:messageId},bubble);}).subscribe();
  // Keep the chat opening lightweight; only show the keyboard when the user taps the composer.
