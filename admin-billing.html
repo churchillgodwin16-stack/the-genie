@@ -103,8 +103,8 @@
     $("metrics").replaceChildren();
     const ai=r.ai_cost_usd||{};
     const budget=r.free_user_budget_usd||{};
-    metric("Actual AI cost",money(ai.actual||0),"Provider usage with recorded actual micro-cost");
-    metric("Estimated provider cost",money(ai.estimated_from_provider_usage||0),"Provider-reported usage priced from the catalogue; not yet invoice-reconciled");
+    metric("Usage-based AI cost",money(ai.actual||0),"Calculated from provider-reported usage; invoice reconciliation pending");
+    metric("Estimated provider cost",money(ai.estimated_from_provider_usage||0),"Provider usage evidence with incomplete cost details");
     metric("Active subscriptions",String(r.active_subscriptions||0));
     metric("Paid orders",String(r.paid_payment_orders||0),"Pending: "+(r.pending_payment_orders||0));
     metric("Open reservations",String(r.open_wallet_reservations||0),money(r.open_wallet_reservations_usd||0)+" held");
