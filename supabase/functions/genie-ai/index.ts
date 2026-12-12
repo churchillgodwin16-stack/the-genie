@@ -335,7 +335,8 @@ Deno.serve(async (req: Request) => {
         p_user_id: authUser.id,
         p_idempotency_key: requestKey,
         p_feature: "text",
-        p_max_cost_micro_usd: maxCostMicroUsd
+        p_max_cost_micro_usd: maxCostMicroUsd,
+        p_reservation_ttl_seconds: 600
       });
     } catch (error) {
       console.error("Genie AI reservation failed:", String(error));
