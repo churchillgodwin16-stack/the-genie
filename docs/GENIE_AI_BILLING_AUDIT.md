@@ -648,3 +648,12 @@ The current app frontend was checked: live voice/camera starts through the authe
 The sideband monitor already receives Realtime transcription-completed events; its accounting path now uses their provider usage object directly. It supports both duration-based usage (including fractional seconds for cost calculation) and token-based usage, and rejects incomplete token usage rather than recording zero cost. The configured transcription model is stored on each private Realtime session and passed from the server to the client. The live default remains gpt-4o-mini-transcribe; gpt-live-transcribe is an available configuration option but has not been activated because the new path still requires funded compatibility and quality testing. This prevents browser-reported audio duration from being the authority for customer settlement.
 
 Added a pure pricing module and four passing Node tests covering cached/uncached Realtime modality pricing, fractional-duration gpt-live-transcribe pricing, token-priced gpt-4o-mini-transcribe usage, and rejection of incomplete transcription evidence. The Realtime transcription usage is included in the same reservation settlement as the speech model usage.
+
+
+## 41. Per-user daily and billing-period spend caps — 12 December 2026
+
+Added nullable daily and monthly hard-spend cap fields to each versioned billing plan. The atomic wallet reservation function now requires both limits to be configured for every active plan and fails closed if either is missing. Before reserving, it calculates each account's committed spend as open reservations plus actual settled cost, separately for the current UTC day and the active subscription billing period (or calendar month for Free). The wallet-account row lock serializes concurrent reservations for the same account, so simultaneous requests cannot race past the caps.
+
+The Edge Functions return distinct customer-facing rate-limit responses for daily/monthly exhaustion, insufficient balance, free company budget exhaustion and emergency/configuration failures. The per-user caps are intentionally NULL on inactive plan templates; no commercial values have been chosen.
+
+All 11 rollback-only SQL tests passed after this change, including the new `genie_user_spend_caps.sql` test. It verifies daily denial, monthly denial, and that subsequent reservations use actual settled cost rather than the larger temporary hold. Test accounts and balances were rolled back. Wallet enforcement remains OFF.
