@@ -21,7 +21,7 @@
 - Text reservation/settlement path behind the global OFF switch; provisional cost ceiling is not approved.
 - Realtime reservation/settlement path behind the global OFF switch; monitor and per-session ceiling are mandatory before activation.
 - Provider-neutral payment orders and append-only verified payment events.
-- One-time First Look Pass order/entitlement guards, verified-payment grant and verified full-refund/chargeback revocation.
+- One-time First Look Pass order/entitlement guards, verified-payment grant and verified full-refund/chargeback revocation. The pass now has a separate usage ledger and connects to Realtime reservation/settlement without creating wallet credits.
 - Private owner/finance report endpoint and responsive admin-billing.html page.
 - Reports separate NGN revenue from USD AI cost, distinguish provider usage from unverified browser reports, and show top-cost accounts and Realtime monitor health.
 - Minute-based cleanup schedule for expired wallet holds and stale Realtime session slots.
