@@ -26,6 +26,10 @@ begin
     estimated_cost_usd,raw_usage,provider_event_id,accounting_source,billing_status,pricing_version,provider_request_id,actual_cost_micro_usd)
   values(v_user,'text','gpt-6.1-terra',1000,100,0,0,0.5,'{}'::jsonb,'evt-admin-ai-20261212',
     'provider_sideband','confirmed','2026-12-12-v1','evt-admin-ai-20261212',500000);
+  insert into public.genie_ai_usage_events(user_id,feature,model,input_tokens,output_tokens,audio_seconds,image_frames,
+    estimated_cost_usd,raw_usage,provider_event_id,accounting_source,billing_status)
+  values(v_user,'realtime_voice','gpt-realtime-2.1-mini',0,0,0,0,null,'{"event":"session_start"}'::jsonb,
+    'evt-admin-session-start-20261212','legacy','unverified');
 
   v_summary := public.genie_billing_admin_summary(v_from,v_to);
   if (v_summary->'verified_payment_revenue_by_currency'->0->>'gross_payments_minor')::bigint <> 10000 then
@@ -45,6 +49,12 @@ begin
   end if;
   if (v_summary->'top_users_by_ai_cost'->0->>'user_id') <> v_user::text then
     raise exception 'Top user cost breakdown missing: %',v_summary;
+  end if;
+  if (v_summary->'ai_cost_usd'->>'unknown_usage_events')::bigint <> 0 then
+    raise exception 'Session-start telemetry was counted as unknown cost: %',v_summary;
+  end if;
+  if (v_summary->'top_users_by_ai_cost'->0->>'events')::bigint <> 1 then
+    raise exception 'Session-start telemetry was counted as a billable event: %',v_summary;
   end if;
   if has_function_privilege('anon','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE')
      or has_function_privilege('authenticated','public.genie_billing_admin_summary(timestamptz,timestamptz)','EXECUTE') then
