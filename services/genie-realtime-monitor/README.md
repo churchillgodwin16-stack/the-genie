@@ -89,3 +89,10 @@ Cloud Run sends a termination signal when an instance is being replaced or shut 
 
 
 The monitor validates the session lookup as exactly one row before attaching. A failed lookup or failed attach for a valid signed call ticket triggers a provider hangup; a replay of a ticket for an already-attached/closed session is rejected without interrupting the active session. The single-row lookup helper has dedicated unit tests and is included in the Cloud Run image.
+
+
+## Live reservation and pass revocation enforcement
+
+When a session has a wallet reservation, the monitor loads the exact open reservation ceiling before attaching. Provider-reported Realtime response and transcription usage is accumulated in micro-USD; when the ceiling is reached, the monitor stops further queued usage processing, signals the client, and hangs up the provider call. The final settlement charges no more than the reservation; a final usage event may cross the threshold, and that excess is recorded as company-absorbed rather than charged beyond the hold.
+
+For a First Look Pass, the monitor verifies the entitlement is active before sideband attachment and rechecks its status every 15 seconds while the session is live. A refund, chargeback revocation, expiry or status-check failure safely ends the live call. If secure monitor attachment fails before the session is authenticated/delivered, the pass session count is restored; after delivery, an unverified finalization consumes the pass rather than restoring it.
