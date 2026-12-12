@@ -265,6 +265,7 @@ Deno.serve(async (req: Request) => {
     const requestKey = crypto.randomUUID();
     let reservation: any;
     try {
+      await billingRpc("genie_cleanup_expired_ai_reservations", { p_limit: 200 });
       reservation = await billingRpc("genie_reserve_ai_usage", {
         p_user_id: authUser.id,
         p_idempotency_key: requestKey,
