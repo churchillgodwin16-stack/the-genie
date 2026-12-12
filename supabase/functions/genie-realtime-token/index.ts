@@ -1,0 +1,169 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://churchillgodwin16-stack.github.io",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+
+  const authorization = req.headers.get("Authorization") || "";
+  const token = authorization.replace(/^Bearer\s+/i, "").trim();
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!token || !supabaseUrl || !publishableKey) return json({ error: "Sign in to THE GENIE before using live voice." }, 401);
+  const authCheck = await fetch(supabaseUrl + "/auth/v1/user", {
+    headers: { "Authorization": "Bearer " + token, "apikey": publishableKey },
+  });
+  if (!authCheck.ok) return json({ error: "Your sign-in session has expired. Please sign in again." }, 401);
+  const authUser = await authCheck.json();
+  if (!authUser?.id) return json({ error: "Could not verify your account." }, 401);
+
+  let requestBody: any = {};
+  try { requestBody = await req.json(); } catch (_) {}
+
+  if (requestBody.mode !== "log_usage") {
+    if (!serviceKey) return json({ error: "Live voice safety controls are not configured. Please try again later." }, 503);
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const usageQuery = new URLSearchParams({
+      select: "id",
+      user_id: "eq." + authUser.id,
+      feature: "eq.realtime_voice",
+      created_at: "gte." + since,
+      "raw_usage->>event": "eq.session_start",
+    });
+    const usageCheck = await fetch(supabaseUrl + "/rest/v1/genie_ai_usage_events?" + usageQuery.toString(), {
+      headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Prefer": "count=exact", "Range": "0-0" },
+    });
+    if (!usageCheck.ok) return json({ error: "Could not check your live voice allowance. Please try again." }, 503);
+    const usageCount = Number((usageCheck.headers.get("content-range") || "").split("/").pop() || 0);
+    if (usageCount >= 6) return json({ error: "You have reached the temporary limit of 6 live voice sessions in 24 hours. This protects your account while we measure usage." }, 429);
+  }
+
+  if (requestBody.mode === "log_usage") {
+    if (!serviceKey) return json({ error: "Usage logging is not configured." }, 503);
+    const allowedFeatures = ["realtime_voice", "realtime_camera", "realtime_transcription"];
+    const feature = allowedFeatures.includes(requestBody.feature) ? requestBody.feature : "realtime_voice";
+    const usage = requestBody.usage && typeof requestBody.usage === "object" ? requestBody.usage : {};
+    const inputTokens = Math.max(0, Math.min(10000000, Number(usage.input_tokens) || 0));
+    const outputTokens = Math.max(0, Math.min(10000000, Number(usage.output_tokens) || 0));
+    const audioSeconds = Math.max(0, Math.min(3600, Math.floor(Number(usage.seconds ?? usage.audio_seconds) || 0)));
+    const imageFrames = Math.max(0, Math.min(10000, Math.floor(Number(requestBody.image_frames) || 0)));
+    const providerEventId = typeof requestBody.provider_event_id === "string" && requestBody.provider_event_id.trim()
+      ? requestBody.provider_event_id.trim().slice(0, 200)
+      : null;
+
+    let model = "gpt-realtime-2.1-mini";
+    let estimatedCost: number | null = null;
+    let cachedTokensAccounted = false;
+
+    if (feature === "realtime_transcription") {
+      model = "gpt-4o-mini-transcribe";
+      if (usage.type === "duration" && audioSeconds > 0) {
+        estimatedCost = (audioSeconds / 60) * 0.003;
+      } else if (usage.type === "tokens" || inputTokens + outputTokens > 0) {
+        estimatedCost = (inputTokens * 1.25 + outputTokens * 5) / 1000000;
+      }
+    } else {
+      const inputDetails = usage.input_token_details || {};
+      const outputDetails = usage.output_token_details || {};
+      const audioIn = Math.max(0, Number(inputDetails.audio_tokens) || 0);
+      const imageIn = Math.max(0, Number(inputDetails.image_tokens) || 0);
+      const textIn = Math.max(0, Number(inputDetails.text_tokens) || 0);
+      const audioOut = Math.max(0, Number(outputDetails.audio_tokens) || 0);
+      const textOut = Math.max(0, Number(outputDetails.text_tokens) || 0);
+      const cachedDetails = inputDetails.cached_tokens_details || {};
+      const cachedAudioIn = Math.min(audioIn, Math.max(0, Number(cachedDetails.audio_tokens) || 0));
+      const cachedImageIn = Math.min(imageIn, Math.max(0, Number(cachedDetails.image_tokens) || 0));
+      const cachedTextIn = Math.min(textIn, Math.max(0, Number(cachedDetails.text_tokens) || 0));
+      const hasBreakdown = audioIn + imageIn + textIn + audioOut + textOut > 0;
+      estimatedCost = hasBreakdown ? (
+        (audioIn - cachedAudioIn) * 10 + cachedAudioIn * 0.3 +
+        (imageIn - cachedImageIn) * 0.8 + cachedImageIn * 0.08 +
+        (textIn - cachedTextIn) * 0.6 + cachedTextIn * 0.06 +
+        audioOut * 20 + textOut * 2.4
+      ) / 1000000 : null;
+      cachedTokensAccounted = true;
+    }
+
+    const insertUrl = new URL(supabaseUrl + "/rest/v1/genie_ai_usage_events");
+    insertUrl.searchParams.set("on_conflict", "user_id,feature,provider_event_id");
+    const insertResponse = await fetch(insertUrl.toString(), {
+      method: "POST",
+      headers: {
+        "apikey": serviceKey,
+        "Authorization": "Bearer " + serviceKey,
+        "Content-Type": "application/json",
+        "Prefer": "resolution=ignore-duplicates,return=minimal"
+      },
+      body: JSON.stringify({
+        user_id: authUser.id,
+        feature,
+        model,
+        provider_event_id: providerEventId,
+        accounting_source: "client_reported",
+        billing_status: "unverified",
+        pricing_version: "2026-12-12-v1",
+        input_tokens: inputTokens,
+        output_tokens: outputTokens,
+        audio_seconds: audioSeconds,
+        image_frames: imageFrames,
+        estimated_cost_usd: estimatedCost,
+        raw_usage: {
+          ...usage,
+          _genie_metering: {
+            source: "client_reported",
+            billing_status: "unverified",
+            cached_tokens_accounted: cachedTokensAccounted,
+            provider_event_id: providerEventId
+          }
+        }
+      }),
+    });
+    if (!insertResponse.ok) {
+      console.error("Usage event insert failed:", insertResponse.status);
+      return json({ error: "Could not record usage." }, 502);
+    }
+    return json({ recorded: true, billing_status: "unverified" });
+  }
+
+  const openAiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!openAiKey) return json({ error: "The AI service key is not configured on the server." }, 503);
+
+  const response = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + openAiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 600 }, session: { type: "realtime", model: "gpt-realtime-2.1-mini" } })
+  });
+
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.error("Realtime client secret failed:", response.status, result?.error?.code || "unknown");
+    if (response.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
+    if (response.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
+    return json({ error: result?.error?.message || "Could not start the live voice service." }, 502);
+  }
+  if (!result.value) return json({ error: "The voice service did not return a temporary session key." }, 502);
+  const startLog = await fetch(supabaseUrl + "/rest/v1/genie_ai_usage_events", {
+    method: "POST",
+    headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Content-Type": "application/json", "Prefer": "return=minimal" },
+    body: JSON.stringify({ user_id: authUser.id, feature: "realtime_voice", model: "gpt-realtime-2.1-mini", raw_usage: { event: "session_start" } }),
+  });
+  if (!startLog.ok) {
+    console.error("Realtime session start could not be logged:", startLog.status);
+    return json({ error: "Could not record the live session safety check. Please try again." }, 503);
+  }
+  return json({ client_secret: result.value, expires_at: result.expires_at, model: "gpt-realtime-2.1-mini" });
+});
