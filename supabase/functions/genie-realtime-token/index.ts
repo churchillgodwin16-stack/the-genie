@@ -334,16 +334,30 @@ Deno.serve(async (req: Request) => {
     realtimeMaxDurationSeconds = Math.max(30, Math.min(600, Number(slot.max_duration_seconds) || realtimeMaxDurationSeconds));
     if (walletEnforcementEnabled) {
       try {
-        const reservation = await billingRpc(supabaseUrl, serviceKey, "genie_reserve_ai_usage", {
-          p_user_id: authUser.id,
-          p_idempotency_key: "realtime-session:" + realtimeSessionRecordId,
-          p_feature: sessionFeature,
-          p_max_cost_micro_usd: realtimeReservationCapMicroUsd,
-          p_reservation_ttl_seconds: realtimeReservationTtlSeconds
-        });
+        const useFirstLookPass = requestBody.use_first_look_pass === true;
+        const reservation = useFirstLookPass
+          ? await billingRpc(supabaseUrl, serviceKey, "genie_reserve_first_look_pass_usage", {
+              p_user_id: authUser.id,
+              p_idempotency_key: "realtime-pass-session:" + realtimeSessionRecordId,
+              p_feature: sessionFeature,
+              p_reservation_ttl_seconds: realtimeReservationTtlSeconds
+            })
+          : await billingRpc(supabaseUrl, serviceKey, "genie_reserve_ai_usage", {
+              p_user_id: authUser.id,
+              p_idempotency_key: "realtime-session:" + realtimeSessionRecordId,
+              p_feature: sessionFeature,
+              p_max_cost_micro_usd: realtimeReservationCapMicroUsd,
+              p_reservation_ttl_seconds: realtimeReservationTtlSeconds
+            });
         if (!reservation?.allowed || typeof reservation.reservation_id !== "string") {
-          await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId, "setup_failed", "Wallet reservation was denied.");
+          await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId, "setup_failed", "Wallet or pass reservation was denied.");
           const reason = reservation?.reason;
+          if (useFirstLookPass) {
+            if (reason === "company_emergency_stop") {
+              return json({ error: "Live Genie is temporarily paused for safety. Please try again later." }, 503);
+            }
+            return json({ error: "Your First Look Pass is unavailable, expired, or already used. Please check your pass or choose a subscription." }, 402);
+          }
           if (reason === "insufficient_ai_balance") {
             return json({ error: "Your Genie AI balance is too low for this live session. Top up your allowance or choose a plan." }, 402);
           }
@@ -356,6 +370,9 @@ Deno.serve(async (req: Request) => {
           return json({ error: "Live session billing could not be safely confirmed. No session was started." }, 503);
         }
         realtimeWalletReservationId = reservation.reservation_id;
+        if (useFirstLookPass && Number.isFinite(Number(reservation.max_duration_seconds))) {
+          realtimeMaxDurationSeconds = Math.max(30, Math.min(realtimeMaxDurationSeconds, Number(reservation.max_duration_seconds)));
+        }
       } catch (error) {
         await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId, "setup_failed", "Wallet reservation service failed.");
         console.error("Realtime wallet reservation failed:", String(error));
@@ -535,7 +552,8 @@ Deno.serve(async (req: Request) => {
       monitor_nonce: nonce,
       monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured.",
       reservation_id: realtimeWalletReservationId,
-      transcription_model: realtimeTranscriptionModel
+      transcription_model: realtimeTranscriptionModel,
+      max_duration_seconds: realtimeMaxDurationSeconds
     });
     const sessionRows = sessionUpdate.ok ? await sessionUpdate.json() : [];
     if (!Array.isArray(sessionRows) || sessionRows.length !== 1) {
