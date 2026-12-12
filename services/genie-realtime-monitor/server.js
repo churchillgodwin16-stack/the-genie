@@ -89,21 +89,8 @@ async function getSession(payload) {
     limit: "1"
   });
   const result = await supabaseRequest("/rest/v1/genie_realtime_sessions?" + q.toString());
-  if (!Array.isArray(result.data) || result.data.length !== 1) throw new Error("This Realtime monitor ticket has already been used or is invalid.");
-  return result.data[0];
-}
-
-async function loadPricing() {
-  const today = new Date().toISOString().slice(0, 10);
-  const q = new URLSearchParams({
-    select: "model,modality,pricing_version,input_usd_per_million,cached_input_usd_per_million,output_usd_per_million,per_minute_usd",
-    effective_from: "lte." + today,
-    or: "(effective_to.is.null,effective_to.gte." + today + ")",
-    order: "effective_from.desc"
-  });
-  const result = await supabaseRequest("/rest/v1/genie_ai_model_pricing?" + q.toString());
-  if (!Arr breakdown: { audioIn, imageIn, textIn, audioOut, textOut, cachedAudio, cachedImage, cachedText }
-  };
+  if (!Array.isArray(result.data)) throw new Error("Pricing catalogue response invalid.");
+  return result.data;
 }
 
 async function recordProviderUsage(session, eventId, usage, pricingRows, feature = session.feature, model = session.model) {
