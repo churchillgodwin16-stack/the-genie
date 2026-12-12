@@ -5,7 +5,8 @@
   "description": "Server-side OpenAI Realtime sideband monitor for Genie",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=22"
