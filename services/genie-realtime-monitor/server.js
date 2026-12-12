@@ -335,6 +335,9 @@ wss.on("connection", client => {
       const reservationDetails = await getReservationDetails(session);
       session.reservation_cap_micro_usd = reservationDetails.cap_micro_usd;
       session.first_look_pass_entitlement_id = reservationDetails.pass_entitlement_id;
+      if (session.first_look_pass_entitlement_id && await getFirstLookPassStatus(session) !== "active") {
+        throw new Error("First Look Pass is no longer active.");
+      }
       if (session.feature !== payload.feature || session.max_duration_seconds !== payload.max_seconds) {
         throw new Error("Monitor ticket does not match the stored session.");
       }
