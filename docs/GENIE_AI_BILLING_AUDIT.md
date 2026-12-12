@@ -298,3 +298,12 @@ References:
 - https://developers.openai.com/api/reference/python/resources/responses/methods/create
 - https://developers.openai.com/api/docs/guides/image-generation
 - https://developers.openai.com/api/docs/pricing
+
+
+## 14. Versioned provider pricing catalogue added — 12 December 2026
+
+A private, RLS-protected table `public.genie_ai_model_pricing` has been added and seeded with the current standard rates used in this audit: GPT-6.1 Terra, GPT-Realtime-2.1 mini (audio/text/image), GPT-4o mini Transcribe, GPT-Image-2.6 Sunburst (image/text), and web search per-call pricing. Each row records a pricing version, effective date and official source URL.
+
+The table is restricted to server-side service-role access; no anon/authenticated policies or grants were added. This creates an auditable rate-card reference for the usage ledger and future admin reporting. The deployed functions currently carry the matching immutable pricing version in each usage event; moving all calculations to dynamic catalogue reads is a later hardening step so a pricing update cannot silently change the interpretation of historical events.
+
+The migration was applied successfully. It does not alter customer balances, subscriptions, app access or AI request behaviour.
