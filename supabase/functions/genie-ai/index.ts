@@ -158,7 +158,8 @@ Deno.serve(async (req: Request) => {
         return json({ error: "The conversation contains an invalid message." }, 400);
       }
       if (typeof m.content === "string" || m.content == null) {
-        messages.push({ role: m.role, content: String(m.content || "").slice(0, MAX_TEXT_CHARS_PER_MESSAGE) });
+        const text = String(m.content || "").slice(0, MAX_TEXT_CHARS_PER_MESSAGE);
+        if (text.trim()) messages.push({ role: m.role, content: text });
         continue;
       }
       if (!Array.isArray(m.content)) return json({ error: "A message contains unsupported content." }, 400);
