@@ -2389,3 +2389,12 @@ body.theme-light .space-items .space-item{
 .genie-live-controls button:focus-visible,.genie-camera-switch:focus-visible{outline:2px solid #9fc9ff;outline-offset:3px}
 
 .username-help{display:block;margin:6px 0 12px;color:var(--muted,#8494a9);font-size:12px;line-height:1.45}.profile-username-handle{font-weight:800;color:var(--accent,#59aaff);letter-spacing:.02em}.genie-camera-flip{position:absolute!important;top:calc(env(safe-area-inset-top) + 14px)!important;right:14px!important;z-index:8!important;border:1px solid #ffffffa8!important;border-radius:24px!important;background:#10233be8!important;color:#fff!important;padding:12px 16px!important;font-weight:850!important;font-size:13px!important;box-shadow:0 5px 22px #0008!important;backdrop-filter:blur(12px)!important}.genie-camera-flip[hidden]{display:none!important}
+
+
+/* My Space category selection uses the same subtle blue console as the home boards. */
+.space-category-card.is-current-category{
+ border-color:rgba(112,190,255,.92)!important;
+ box-shadow:0 0 0 1px rgba(112,190,255,.46),0 0 17px rgba(67,160,239,.22),inset 0 0 0 1px rgba(112,190,255,.12)!important;
+}
+.space-category-card.is-current-category>b{color:#c9e8ff!important}
+.space-category-card.is-current-category .space-art{filter:brightness(1.28) saturate(1.16)!important}
