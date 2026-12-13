@@ -34,6 +34,10 @@ Deno.test("not-renew preserves current access until period end", () => {
   if (paystackSubscriptionCancelAtPeriodEnd("invoice.payment_failed", false)) throw new Error("failed invoice changed cancellation flag");
 });
 
+Deno.test("subscription identity notification never grants access by itself", () => {
+  if (paystackSubscriptionStatus("subscription.create", "pending") !== "pending") throw new Error("subscription.create granted access without a verified charge");
+});
+
 Deno.test("disable cancels; create does not reactivate a cancelled subscription", () => {
   if (paystackSubscriptionStatus("subscription.disable", "active") !== "cancelled") throw new Error("disable did not cancel");
   if (paystackSubscriptionStatus("subscription.create", "cancelled") !== "cancelled") throw new Error("duplicate create reactivated cancellation");
