@@ -1,4 +1,4 @@
-const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" };
 function reply(body: unknown, status=200) {
   return new Response(JSON.stringify(body), { status, headers });
 }
@@ -80,7 +80,18 @@ Deno.serve(async (req: Request) => {
     }
     return reply({ error: "Subscription checkout is not open yet; its recurring billing lifecycle is still being completed." }, 409);
   }
-  if (product.order_type === "topup" && !(Number(product.wallet_credit_micro_usd) > 0)) {
+  if (product.order_type === "first_look_pass" &&
+      (!Number.isInteger(Number(product.pass_max_duration_seconds)) ||
+       Number(product.pass_max_duration_seconds) < 30 || Number(product.pass_max_duration_seconds) > 600 ||
+       !Number.isSafeInteger(Number(product.pass_max_cost_micro_usd)) ||
+       Number(product.pass_max_cost_micro_usd) <= 0 ||
+       !Number.isInteger(Number(product.pass_validity_days)) ||
+       Number(product.pass_validity_days) < 1 || Number(product.pass_validity_days) > 30)) {
+    return reply({ error: "The First Look Pass grant settings are not configured safely." }, 409);
+  }
+  if (product.order_type === "topup" &&
+      (!Number.isSafeInteger(Number(product.wallet_credit_micro_usd)) ||
+       Number(product.wallet_credit_micro_usd) <= 0)) {
     return reply({ error: "The wallet credit amount is not configured." }, 409);
   }
 
