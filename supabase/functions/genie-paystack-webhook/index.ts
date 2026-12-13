@@ -77,6 +77,10 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Payment order was not found or is ambiguous." }, 404);
   }
   const order = orders[0];
+  if (eventName === "charge.success" &&
+      !["created", "pending", "paid"].includes(String(order.status))) {
+    return json({ error: "This payment order is not eligible for payment finalization." }, 409);
+  }
 
   let verifiedAt: string | null = null;
   let amountMinor = Number(data.amount);
