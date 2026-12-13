@@ -38,6 +38,20 @@ function pricingFor(rows: any[], model: string, modality: string): any | null {
   return rows.find((row: any) => row.model === model && row.modality === modality) || null;
 }
 
+function calculatePricedTokenCost(components: Array<{ tokens: number; rate: unknown }>): number | null {
+  let total = 0;
+  for (const component of components) {
+    const tokens = Number(component.tokens);
+    if (!Number.isFinite(tokens) || tokens < 0) return null;
+    if (tokens === 0) continue;
+    if (component.rate === null || component.rate === undefined || component.rate === "") return null;
+    const rate = Number(component.rate);
+    if (!Number.isFinite(rate) || rate < 0) return null;
+    total += tokens * rate;
+  }
+  return total / 1000000;
+}
+
 async function recordUsage(userId: string, feature: string, model: string, usage: any, output: any[], toolUsage: any, responseId: string | null, reservedTextPricing: any | null = null, reservationId: string | null = null, actualCostMicroUsd: number | null = null) {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
@@ -55,9 +69,11 @@ async function recordUsage(userId: string, feature: string, model: string, usage
   });
   const textPricing = reservedTextPricing || pricingFor(pricingRows, model, "text");
   const baseModelCost = hasModelUsage && textPricing
-    ? ((inputTokens - cachedInput) * Number(textPricing.input_usd_per_million)
-      + cachedInput * Number(textPricing.cached_input_usd_per_million)
-      + outputTokens * Number(textPricing.output_usd_per_million)) / 1000000
+    ? calculatePricedTokenCost([
+      { tokens: inputTokens - cachedInput, rate: textPricing.input_usd_per_million },
+      { tokens: cachedInput, rate: textPricing.cached_input_usd_per_million },
+      { tokens: outputTokens, rate: textPricing.output_usd_per_million }
+    ])
     : null;
   const imageCalls = (output || []).filter((item: any) => item.type === "image_generation_call");
   const outputSearchCalls = (output || []).filter((item: any) => item.type === "web_search_call").length;
@@ -106,14 +122,15 @@ async function recordUsage(userId: string, feature: string, model: string, usage
   }
 
   if (searchCalls > 0) {
+    const searchPricing = pricingFor(pricingRows, "web_search_tool", "call");
+    const searchRate = searchPricing?.per_call_usd == null ? null : Number(searchPricing.per_call_usd);
+    const hasSearchRate = searchRate !== null && Number.isFinite(searchRate) && searchRate >= 0;
     events.push({
       feature: "web_search",
       model: "web_search_tool",
-      cost: pricingFor(pricingRows, "web_search_tool", "call")
-        ? searchCalls * Number(pricingFor(pricingRows, "web_search_tool", "call").per_call_usd)
-        : null,
-      status: pricingFor(pricingRows, "web_search_tool", "call") ? "estimated" : "unverified",
-      pricingVersion: pricingFor(pricingRows, "web_search_tool", "call")?.pricing_version || "unverified",
+      cost: hasSearchRate ? searchCalls * searchRate : null,
+      status: hasSearchRate ? "estimated" : "unverified",
+      pricingVersion: searchPricing?.pricing_version || "unverified",
       raw: { billable_search_calls: searchCalls, tool_usage: toolUsage?.web_search || null, response_id: responseId }
     });
   }
