@@ -8,6 +8,7 @@ create table if not exists public.genie_payment_products (
   currency char(3) not null default 'NGN' check (currency = upper(currency)),
   amount_minor bigint not null check (amount_minor > 0),
   plan_id uuid references public.genie_billing_plans(id) on delete restrict,
+  paystack_plan_code text,
   wallet_credit_micro_usd bigint,
   pass_max_duration_seconds integer,
   pass_max_cost_micro_usd bigint,
@@ -16,14 +17,14 @@ create table if not exists public.genie_payment_products (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint genie_payment_products_type_config_check check (
-    (order_type='first_look_pass' and plan_id is null and wallet_credit_micro_usd is null
+    (order_type='first_look_pass' and plan_id is null and paystack_plan_code is null and wallet_credit_micro_usd is null
       and pass_max_duration_seconds between 30 and 600
       and pass_max_cost_micro_usd > 0 and pass_validity_days between 1 and 30)
     or
-    (order_type='subscription' and plan_id is not null and wallet_credit_micro_usd is null
+    (order_type='subscription' and plan_id is not null and paystack_plan_code is not null and length(paystack_plan_code)>0 and wallet_credit_micro_usd is null
       and pass_max_duration_seconds is null and pass_max_cost_micro_usd is null and pass_validity_days is null)
     or
-    (order_type='topup' and plan_id is null and wallet_credit_micro_usd > 0
+    (order_type='topup' and plan_id is null and paystack_plan_code is null and wallet_credit_micro_usd > 0
       and pass_max_duration_seconds is null and pass_max_cost_micro_usd is null and pass_validity_days is null)
   )
 );
