@@ -122,18 +122,15 @@ async function recordUsage(userId: string, feature: string, model: string, usage
   }
 
   if (searchCalls > 0) {
+    const searchPricing = pricingFor(pricingRows, "web_search_tool", "call");
+    const searchRate = searchPricing?.per_call_usd == null ? null : Number(searchPricing.per_call_usd);
+    const hasSearchRate = searchRate !== null && Number.isFinite(searchRate) && searchRate >= 0;
     events.push({
       feature: "web_search",
       model: "web_search_tool",
-      cost: pricingFor(pricingRows, "web_search_tool", "call")?.per_call_usd != null
-        && Number.isFinite(Number(pricingFor(pricingRows, "web_search_tool", "call").per_call_usd))
-        && Number(pricingFor(pricingRows, "web_search_tool", "call").per_call_usd) >= 0
-        ? searchCalls * Number(pricingFor(pricingRows, "web_search_tool", "call").per_call_usd)
-        : null,
-      status: pricingFor(pricingRows, "web_search_tool", "call")?.per_call_usd != null
-        && Number.isFinite(Number(pricingFor(pricingRows, "web_search_tool", "call").per_call_usd))
-        && Number(pricingFor(pricingRows, "web_search_tool", "call").per_call_usd) >= 0 ? "estimated" : "unverified",
-      pricingVersion: pricingFor(pricingRows, "web_search_tool", "call")?.pricing_version || "unverified",
+      cost: hasSearchRate ? searchCalls * searchRate : null,
+      status: hasSearchRate ? "estimated" : "unverified",
+      pricingVersion: searchPricing?.pricing_version || "unverified",
       raw: { billable_search_calls: searchCalls, tool_usage: toolUsage?.web_search || null, response_id: responseId }
     });
   }
