@@ -25,6 +25,8 @@ Never put any of these values in browser code, Git, issue comments, or chat.
 - For processed refunds, records the signed event and invokes the privileged,
   idempotent First Look Pass revocation RPC when the order is a pass.
 
+- Before accepting `refund.processed`, the handler now independently fetches the refund by Paystack refund ID, requires the provider's status to be `processed`, matches refund amount/currency/transaction ID, and independently verifies that the original transaction belongs to the stored Genie order. Pending, processing, failed, mismatched, or unverifiable refunds cannot revoke an entitlement.
+
 ## Not yet implemented / launch blockers
 
 - No customer checkout/order-creation endpoint is connected.
