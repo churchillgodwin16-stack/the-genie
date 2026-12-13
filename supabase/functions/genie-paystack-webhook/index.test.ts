@@ -1,4 +1,4 @@
-import { verifyPaystackWebhookSignature } from "./index.ts";
+import { verifyPaystackWebhookSignature } from "./signature.ts";
 
 async function sign(secret: string, timestamp: number, body: string): Promise<string> {
   const key = await crypto.subtle.importKey(
