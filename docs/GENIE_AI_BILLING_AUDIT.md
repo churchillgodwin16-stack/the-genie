@@ -809,3 +809,13 @@ Safety state:
 - Subscription checkout remains deliberately blocked. The current webhook still does not activate recurring subscriptions or process renewals, invoice failures, cancellation windows, or subscription refunds. Paystack sends `subscription.create`, `invoice.create`, `charge.success`, `invoice.payment_failed`, `invoice.update`, `subscription.not_renew`, and `subscription.disable`; these events must be implemented with verified transaction-to-subscription association before recurring access can be safely granted.
 - No plan prices, wallet credits, First Look Pass settings, Paystack keys, live checkout, database migration, or Edge Function deployment were activated.
 - Branch comparison remains divergent: `genie-billing-foundation` is 339 commits ahead and 14 behind `main`. Do not merge blindly. Reconcile the 14 main-only commits and review the full file diffs before opening/merging a release PR.
+
+
+## 56. Independent refund verification and unit tests (Dec 13, 2026)
+
+- `refund.processed` no longer relies on the webhook body alone. The handler fetches the refund record from Paystack, checks its ID/status/amount/currency/original transaction ID, then verifies the original transaction and matches its ID/reference/currency to the Genie order before recording the event or revoking a First Look Pass.
+- Extracted the refund/event matching checks into `refund.ts` and added tests covering a valid processed refund, pending status, amount mismatch, wrong transaction, and wrong refund ID.
+- Updated CI to run the complete webhook test directory. GitHub Actions run 49157738500 completed successfully; Deno type-check and both signature/refund test files passed.
+- Paystack refund states are not equivalent: only `processed` means the refund has completed; pending/processing/needs-attention/failed have different meanings. See Paystack Refund API and Refunds guide.
+- Subscription checkout remains closed. The recurring lifecycle is not yet implemented; no subscription entitlements are activated by webhook events.
+- Branch comparison remains divergent. Main has additional security/performance migrations and application changes not present in the working branch. These must be reviewed and selectively reconciled before any release merge.
