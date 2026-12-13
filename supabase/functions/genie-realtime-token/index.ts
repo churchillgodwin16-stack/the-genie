@@ -504,10 +504,19 @@ Deno.serve(async (req: Request) => {
     }
     let callResponse: Response;
     try {
+      const callForm = new FormData();
+      callForm.set("sdp", new Blob([offerSdp], { type: "application/sdp" }));
+      callForm.set("session", new Blob([JSON.stringify({
+        type: "realtime",
+        model: "gpt-realtime-2.1-mini"
+      })], { type: "application/json" }));
       callResponse = await fetch("https://api.openai.com/v1/realtime/calls", {
         method: "POST",
-        headers: { "Authorization": "Bearer " + openAiKey, "Content-Type": "application/sdp" },
-        body: offerSdp
+        headers: {
+          "Authorization": "Bearer " + openAiKey,
+          "Accept": "application/sdp"
+        },
+        body: callForm
       });
     } catch (error) {
       await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider network failure before call creation.", realtimeWalletReservationId);
