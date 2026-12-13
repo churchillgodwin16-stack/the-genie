@@ -2623,9 +2623,24 @@ $("saveProfileDiscovery").addEventListener("click",async()=>{
  $("profileDiscoverySettings")?.removeAttribute("open");
  toast("Profile details saved.");
 });
+async function refreshGenieAdminShortcut(){
+ const link=$("genieAdminDashboardLink");
+ if(!link)return;
+ link.hidden=true;
+ const userId=genieUser?.id;
+ if(!genieDb||!userId)return;
+ try{
+  const {data,error}=await genieDb.functions.invoke("genie-billing-admin",{body:{action:"check_access"}});
+  if(!error&&data?.authorized===true&&(data.role==="owner"||data.role==="finance")&&genieUser?.id===userId){
+   link.hidden=false;
+  }
+ }catch(error){
+  console.warn("Could not verify Genie admin shortcut access.",error);
+ }
+}
 async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
- const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
+ const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;void refreshGenieAdminShortcut();
  $("accountAuth").hidden=!!user;$("profileSetup").hidden=true;$("profileCard").hidden=true;
  if(!user){updateGenieHeaderAvatar(null);return;}
  let {data:profile,error}=await genieDb.from("profiles").select("*").eq("user_id",user.id).maybeSingle();
