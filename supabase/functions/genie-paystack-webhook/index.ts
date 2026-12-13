@@ -1,5 +1,11 @@
 import { verifyPaystackWebhookSignature } from "./signature.ts";
 import { paystackRefundMatchesEvent } from "./refund.ts";
+import {
+  normalizePaystackSubscriptionEvent,
+  paystackSubscriptionCode,
+  paystackSubscriptionStatus,
+  paystackSubscriptionCancelAtPeriodEnd
+} from "./subscription.ts";
 
 const corsHeaders = {
   "Content-Type": "application/json",
@@ -54,6 +60,63 @@ Deno.serve(async (req: Request) => {
 
   const eventName = payload.event;
   const data = payload.data;
+
+  // Subscription lifecycle notifications are signed but never treated as payment.
+  // In particular, subscription.create alone must not activate access.
+  const subscriptionEvent = normalizePaystackSubscriptionEvent(eventName);
+  if (subscriptionEvent) {
+    const subscriptionCode = paystackSubscriptionCode(data);
+    if (!subscriptionCode) return json({ error: "Subscription event is missing its subscription code." }, 400);
+
+    const subscriptionUrl = new URL(supabaseUrl + "/rest/v1/genie_user_subscriptions");
+    subscriptionUrl.searchParams.set("select", "id,status,cancel_at_period_end,current_period_end");
+    subscriptionUrl.searchParams.set("payment_provider", "eq.paystack");
+    subscriptionUrl.searchParams.set("provider_subscription_id", "eq." + subscriptionCode);
+    subscriptionUrl.searchParams.set("limit", "2");
+    const subscriptionResponse = await rest(subscriptionUrl.toString(), serviceKey);
+    if (!subscriptionResponse.ok) return json({ error: "Could not load Genie subscription." }, 503);
+    const matches = await subscriptionResponse.json().catch(() => []);
+    if (!Array.isArray(matches)) return json({ error: "Invalid subscription lookup response." }, 503);
+    if (matches.length === 0) {
+      // Do not create or activate a Genie subscription from an unlinked provider event.
+      return json({ received: true, linked: false, access_changed: false });
+    }
+    if (matches.length !== 1) return json({ error: "Provider subscription identity is ambiguous." }, 409);
+
+    const current = matches[0];
+    const currentStatus = String(current.status) as
+      "pending" | "trialing" | "active" | "past_due" | "cancelled" | "expired" | "incomplete";
+    const nextStatus = paystackSubscriptionStatus(subscriptionEvent, currentStatus);
+    const nextCancelAtPeriodEnd = paystackSubscriptionCancelAtPeriodEnd(
+      subscriptionEvent, current.cancel_at_period_end === true
+    );
+    const patch: Record<string, unknown> = {};
+    if (nextStatus !== currentStatus) patch.status = nextStatus;
+    if (nextCancelAtPeriodEnd !== (current.cancel_at_period_end === true)) {
+      patch.cancel_at_period_end = nextCancelAtPeriodEnd;
+    }
+    // Paystack's disable notification does not prove the paid-through date has elapsed.
+    // Keep current_period_end intact; expiry is handled by the period-end cleanup.
+    if (Object.keys(patch).length > 0) {
+      patch.updated_at = new Date().toISOString();
+      const patchUrl = new URL(supabaseUrl + "/rest/v1/genie_user_subscriptions");
+      patchUrl.searchParams.set("id", "eq." + current.id);
+      const patchResponse = await rest(patchUrl.toString(), serviceKey, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "Prefer": "return=minimal" },
+        body: JSON.stringify(patch)
+      });
+      if (!patchResponse.ok) return json({ error: "Subscription status update needs retry." }, 503);
+    }
+    return json({
+      received: true,
+      linked: true,
+      access_changed: nextStatus !== currentStatus,
+      status: nextStatus,
+      cancel_at_period_end: nextCancelAtPeriodEnd
+    });
+  }
+
   if (eventName !== "charge.success" && eventName !== "refund.processed") {
     return json({ received: true, ignored: true });
   }
