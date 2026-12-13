@@ -25,4 +25,4 @@ jobs:
       - name: Type-check webhook
         run: deno check supabase/functions/genie-paystack-webhook/index.ts
       - name: Run signature tests
-        run: deno test --allow-env supabase/functions/genie-paystack-webhook/index.test.ts
+        run: deno test --allow-env supabase/functions/genie-paystack-webhook/
