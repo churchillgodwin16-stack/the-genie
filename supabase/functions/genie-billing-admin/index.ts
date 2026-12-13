@@ -65,6 +65,8 @@ Deno.serve(async (req: Request) => {
     input.to = url.searchParams.get("to") || undefined;
   }
 
+  if (input.action === "check_access") return json({ authorized: true, role });
+
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const from = parseDate(input.from, monthStart);
