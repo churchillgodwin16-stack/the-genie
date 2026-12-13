@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
   });
   if (!userResponse.ok) return reply({ error: "Your session is invalid or expired." }, 401);
   const user = await userResponse.json().catch(() => null);
-  if (!user?.id || !user?.email) return reply({ error: "A verified account email is required for checkout." }, 400);
+  if (!user?.id || !user?.email || !user?.email_confirmed_at) return reply({ error: "A verified account email is required for checkout." }, 400);
 
   let input: any;
   try { input = await req.json(); } catch (_) { return reply({ error: "Invalid JSON body." }, 400); }
