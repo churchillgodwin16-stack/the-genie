@@ -760,3 +760,41 @@ Extended the service-role-only financial summary with every plan version's price
 ## 53. Database-level activation guardrails — 13 December 2026
 
 Added database triggers that prevent an active plan from being saved without a non-negative price and included allowance, positive daily and monthly hard AI cost caps, and a current effective date. A second trigger prevents the global wallet switch from changing from OFF to ON unless at least one valid free plan exists, every active plan has its mandatory caps, and exactly one current complete GPT-6.1 Terra text-pricing row is available. These checks are enforced in PostgreSQL, not just in the admin UI or Edge Function. A rollback-only test verified that activation is rejected before prerequisites are configured and succeeds inside the test transaction only after all prerequisites are supplied. The transaction rolls back, so production remains unchanged and the wallet switch remains OFF.
+
+
+## 54. Paystack provider foundation — 13 December 2026
+
+Paystack is the selected first payment provider. Work is isolated on
+`genie-billing-foundation`; nothing in this section has been deployed to the
+live Supabase project and no payment credentials have been added.
+
+Added:
+- `supabase/migrations/20261213100000_genie_paystack_product_catalog.sql`:
+  private service-role-only product catalogue. It stores server-owned NGN
+  prices, plan bindings, wallet credit grants, and First Look Pass limits.
+  It deliberately inserts no products and activates none.
+- `supabase/functions/genie-paystack-checkout/index.ts`: authenticated
+  checkout initializer. It derives identity/email from Supabase Auth, accepts
+  only a catalogue product code and idempotency key, creates a private order,
+  initializes Paystack server-side, and stores the hosted checkout URL. The
+  subscription branch is deliberately closed until recurring lifecycle
+  handling is complete.
+- `supabase/functions/genie-paystack-webhook/index.ts` and
+  `signature.ts`: timestamped raw-body signature verification, server-side
+  transaction verification, amount/currency/reference matching, immutable
+  payment-event recording, and idempotent fulfilment calls for First Look Pass
+  and wallet top-ups.
+- `supabase/functions/genie-paystack-webhook/index.test.ts`: signature
+  regression tests for valid, tampered, stale, and missing-signature cases.
+
+Safety state:
+- No product prices or allowances have been approved or inserted.
+- No product is active; no checkout is available.
+- Subscription checkout remains blocked until recurring subscription creation,
+  renewal, failed invoice, cancellation, and refund handling are implemented.
+- No provider keys or webhook signing secret have been configured.
+- No function has been deployed; no customer payment or billing activation
+  has been attempted.
+- Before deployment, add integration tests for amount/currency mismatch,
+  duplicate webhook delivery, payment/order state recovery, wallet/pass grant
+  idempotency, refunds, and provider failure scenarios.
