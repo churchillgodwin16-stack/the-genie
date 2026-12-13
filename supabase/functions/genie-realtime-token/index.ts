@@ -505,11 +505,11 @@ Deno.serve(async (req: Request) => {
     let callResponse: Response;
     try {
       const callForm = new FormData();
-      callForm.set("sdp", new Blob([offerSdp], { type: "application/sdp" }));
-      callForm.set("session", new Blob([JSON.stringify({
+      callForm.set("sdp", offerSdp);
+      callForm.set("session", JSON.stringify({
         type: "realtime",
         model: "gpt-realtime-2.1-mini"
-      })], { type: "application/json" }));
+      }));
       callResponse = await fetch("https://api.openai.com/v1/realtime/calls", {
         method: "POST",
         headers: {
