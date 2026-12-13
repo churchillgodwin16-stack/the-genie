@@ -40,7 +40,8 @@ export function paystackSubscriptionStatus(
 ): GenieSubscriptionStatus {
   switch (event) {
     case "subscription.create":
-      return current === "pending" || current === "incomplete" ? "active" : current;
+      // Identity notification alone is not proof of a successful first charge.
+      return current;
     case "invoice.payment_failed":
       return current === "active" || current === "trialing" ? "past_due" : current;
     case "subscription.not_renew":
