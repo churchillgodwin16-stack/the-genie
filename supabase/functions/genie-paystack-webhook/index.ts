@@ -110,8 +110,46 @@ Deno.serve(async (req: Request) => {
   } else {
     if (eventStatus !== "processed" || !Number.isSafeInteger(amountMinor) || amountMinor <= 0 ||
         currency !== String(order.currency).trim().toUpperCase()) {
-      return json({ received: true, ignored: true, reason: "Refund is not in a verified processed state." });
+      return json({ received: true, ignored: true, reason: "Refund is not in a processed state." });
     }
+
+    // A signed webhook is not sufficient by itself to grant a refund reversal.
+    // Independently retrieve the refund and original transaction from Paystack.
+    const refundResponse = await fetch(
+      "https://api.paystack.co/refund/" + encodeURIComponent(String(providerObjectId)),
+      { headers: { "Authorization": "Bearer " + paystackSecret } }
+    );
+    if (!refundResponse.ok) return json({ error: "Could not independently verify the Paystack refund." }, 503);
+    const refundEnvelope = await refundResponse.json().catch(() => null);
+    const verifiedRefund = refundEnvelope?.status === true ? refundEnvelope.data : null;
+    const eventTransactionId = Number(data.transaction?.id);
+    const verifiedTransactionId = Number(verifiedRefund?.transaction);
+    if (!verifiedRefund ||
+        Number(verifiedRefund.id) !== Number(providerObjectId) ||
+        String(verifiedRefund.status || "").toLowerCase() !== "processed" ||
+        Number(verifiedRefund.amount) !== amountMinor ||
+        String(verifiedRefund.currency || "").toUpperCase() !== currency ||
+        !Number.isSafeInteger(eventTransactionId) ||
+        verifiedTransactionId !== eventTransactionId ||
+        !Number.isSafeInteger(verifiedTransactionId)) {
+      return json({ error: "Paystack refund details do not match the signed event." }, 409);
+    }
+
+    const originalResponse = await fetch(
+      "https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference),
+      { headers: { "Authorization": "Bearer " + paystackSecret } }
+    );
+    if (!originalResponse.ok) return json({ error: "Could not verify the original refunded transaction." }, 503);
+    const originalEnvelope = await originalResponse.json().catch(() => null);
+    const original = originalEnvelope?.status === true ? originalEnvelope.data : null;
+    if (!original || original.status !== "success" || original.reference !== reference ||
+        Number(original.id) !== verifiedTransactionId ||
+        String(original.currency || "").toUpperCase() !== currency) {
+      return json({ error: "Refund does not belong to the stored Genie payment order." }, 409);
+    }
+
+    amountMinor = Number(verifiedRefund.amount);
+    currency = String(verifiedRefund.currency).toUpperCase();
     eventStatus = "succeeded";
     verifiedAt = new Date().toISOString();
   }
