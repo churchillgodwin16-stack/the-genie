@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const productUrl = new URL(supabaseUrl + "/rest/v1/genie_payment_products");
-  productUrl.searchParams.set("select", "id,product_code,order_type,display_name,currency,amount_minor,plan_id,wallet_credit_micro_usd,pass_max_duration_seconds,pass_max_cost_micro_usd,pass_validity_days,is_active");
+  productUrl.searchParams.set("select", "id,product_code,order_type,display_name,currency,amount_minor,plan_id,paystack_plan_code,wallet_credit_micro_usd,pass_max_duration_seconds,pass_max_cost_micro_usd,pass_validity_days,is_active");
   productUrl.searchParams.set("product_code", "eq." + productCode);
   productUrl.searchParams.set("is_active", "eq.true");
   productUrl.searchParams.set("limit", "2");
@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
   if (!Number.isSafeInteger(amount) || amount <= 0 || product.currency !== "NGN") {
     return reply({ error: "This product has an invalid or unsupported checkout configuration." }, 409);
   }
-  if (product.order_type === "subscription" && !product.plan_id) {
+  if (product.order_type === "subscription" && (!product.plan_id || !product.paystack_plan_code)) {
     return reply({ error: "The subscription plan is not configured." }, 409);
   }
   if (product.order_type === "topup" && !(Number(product.wallet_credit_micro_usd) > 0)) {
@@ -127,11 +127,12 @@ Deno.serve(async (req: Request) => {
 
   const initializeBody: Record<string, unknown> = {
     email: user.email,
-    amount,
     currency: product.currency,
     reference,
     metadata: { genie_order_id: order.id, product_code: product.product_code }
   };
+  if (product.order_type === "subscription") initializeBody.plan = product.paystack_plan_code;
+  else initializeBody.amount = amount;
   if (callbackUrl) initializeBody.callback_url = callbackUrl;
   const paystackResponse = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
