@@ -1,0 +1,28 @@
+name: Genie Paystack webhook tests
+
+on:
+  push:
+    branches: [genie-billing-foundation]
+    paths:
+      - "supabase/functions/genie-paystack-webhook/**"
+      - ".github/workflows/test-genie-paystack.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/genie-paystack-webhook/**"
+      - ".github/workflows/test-genie-paystack.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  webhook-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check webhook
+        run: deno check supabase/functions/genie-paystack-webhook/index.ts
+      - name: Run signature tests
+        run: deno test --allow-env supabase/functions/genie-paystack-webhook/index.test.ts
