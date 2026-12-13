@@ -66,6 +66,20 @@ Deno.serve(async (req: Request) => {
   if (product.order_type === "subscription" && (!product.plan_id || !product.paystack_plan_code)) {
     return reply({ error: "The subscription plan is not configured." }, 409);
   }
+  if (product.order_type === "subscription") {
+    const planUrl = new URL(supabaseUrl + "/rest/v1/genie_billing_plans");
+    planUrl.searchParams.set("select", "id,currency,price_minor_units,is_active");
+    planUrl.searchParams.set("id", "eq." + product.plan_id);
+    planUrl.searchParams.set("limit", "1");
+    const planResponse = await db(planUrl.toString(), serviceKey);
+    const plans = planResponse.ok ? await planResponse.json().catch(() => []) : [];
+    if (!Array.isArray(plans) || plans.length !== 1 || plans[0].is_active !== true ||
+        Number(plans[0].price_minor_units) !== amount ||
+        String(plans[0].currency).trim() !== product.currency) {
+      return reply({ error: "The subscription price does not match an active Genie plan." }, 409);
+    }
+    return reply({ error: "Subscription checkout is not open yet; its recurring billing lifecycle is still being completed." }, 409);
+  }
   if (product.order_type === "topup" && !(Number(product.wallet_credit_micro_usd) > 0)) {
     return reply({ error: "The wallet credit amount is not configured." }, 409);
   }
