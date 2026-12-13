@@ -42,9 +42,9 @@
     <div class="grid" id="metrics"></div>
     <section><h2>Verified collections</h2><div class="table-wrap" id="revenueTable"></div></section>
     <section><h2>First Look Pass performance</h2><div class="table-wrap" id="passRevenueTable"></div></section>
-    <section><h2>AI cost by feature</h2><div class="table-wrap" id="featureTable"></div></section>
-    <section><h2>AI cost by model</h2><div class="table-wrap" id="modelTable"></div></section>
-    <section><h2>Highest AI cost accounts</h2><div class="table-wrap" id="topUsersTable"></div></section>
+    <section><h2>AI cost by feature</h2><p class="sub">Usage-confirmed amounts are calculated from provider-reported tokens and the saved price catalogue; they are estimates, not provider invoice totals.</p><div class="table-wrap" id="featureTable"></div></section>
+    <section><h2>AI cost by model</h2><p class="sub">Missing or incomplete pricing is kept separate rather than being silently treated as zero.</p><div class="table-wrap" id="modelTable"></div></section>
+    <section><h2>Highest AI cost accounts</h2><p class="sub">Customer account IDs are shown here as private account identifiers, not email addresses.</p><div class="table-wrap" id="topUsersTable"></div></section>
     <div id="profitNote" class="note"></div>
   </div>
 </main>
@@ -150,11 +150,11 @@
       money(x.estimated_cost_usd||0),
       String(x.events||0)
     ]);
-    $("featureTable").replaceChildren(table(["Feature","Actual cost","Estimated cost","Events"],costs));
+    $("featureTable").replaceChildren(table(["Feature","Usage-confirmed estimate","Incomplete estimate","Events"],costs));
     const models=(r.ai_cost_by_model||[]).map(x=>[x.model,money(x.actual_cost_usd||0),money(x.estimated_cost_usd||0),String(x.events||0)]);
-    $("modelTable").replaceChildren(table(["Model","Actual cost","Estimated cost","Events"],models));
+    $("modelTable").replaceChildren(table(["Model","Usage-confirmed estimate","Incomplete estimate","Events"],models));
     const topUsers=(r.top_users_by_ai_cost||[]).map(x=>[x.user_id,money(x.actual_cost_usd||0),money(x.estimated_cost_usd||0),String(x.events||0)]);
-    $("topUsersTable").replaceChildren(table(["User ID","Actual cost","Estimated cost","Events"],topUsers));
+    $("topUsersTable").replaceChildren(table(["Customer account ID","Usage-confirmed estimate","Incomplete estimate","Events"],topUsers));
     $("profitNote").textContent=r.profit_note||"Net profit is not yet calculated.";
     $("report").classList.remove("hidden");
   }
