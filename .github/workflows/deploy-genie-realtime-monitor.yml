@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: genie-realtime-monitor
     steps:
-      - name: Checkout billing foundation
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: genie-billing-foundation
+          ref: main
 
       - name: Authenticate to Google Cloud with Workload Identity Federation
         uses: google-github-actions/auth@v2
