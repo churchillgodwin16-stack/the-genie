@@ -59,11 +59,14 @@ Deno.serve(async (req: Request) => {
   let input: any = {};
   if (req.method === "POST") {
     try { input = await req.json(); } catch (_) { return json({ error: "Invalid report request." }, 400); }
+    if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Invalid report request." }, 400);
   } else {
     const url = new URL(req.url);
     input.from = url.searchParams.get("from") || undefined;
     input.to = url.searchParams.get("to") || undefined;
   }
+
+  if (input.action === "check_access") return json({ authorized: true, role });
 
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
