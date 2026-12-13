@@ -1,4 +1,5 @@
 import { verifyPaystackWebhookSignature } from "./signature.ts";
+import { paystackRefundMatchesEvent } from "./refund.ts";
 
 const corsHeaders = {
   "Content-Type": "application/json",
@@ -122,18 +123,10 @@ Deno.serve(async (req: Request) => {
     if (!refundResponse.ok) return json({ error: "Could not independently verify the Paystack refund." }, 503);
     const refundEnvelope = await refundResponse.json().catch(() => null);
     const verifiedRefund = refundEnvelope?.status === true ? refundEnvelope.data : null;
-    const eventTransactionId = Number(data.transaction?.id);
-    const verifiedTransactionId = Number(verifiedRefund?.transaction);
-    if (!verifiedRefund ||
-        Number(verifiedRefund.id) !== Number(providerObjectId) ||
-        String(verifiedRefund.status || "").toLowerCase() !== "processed" ||
-        Number(verifiedRefund.amount) !== amountMinor ||
-        String(verifiedRefund.currency || "").toUpperCase() !== currency ||
-        !Number.isSafeInteger(eventTransactionId) ||
-        verifiedTransactionId !== eventTransactionId ||
-        !Number.isSafeInteger(verifiedTransactionId)) {
+    if (!paystackRefundMatchesEvent(verifiedRefund, data, providerObjectId, amountMinor, currency)) {
       return json({ error: "Paystack refund details do not match the signed event." }, 409);
     }
+    const verifiedTransactionId = Number(verifiedRefund.transaction);
 
     const originalResponse = await fetch(
       "https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference),
