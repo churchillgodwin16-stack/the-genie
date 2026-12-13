@@ -177,6 +177,50 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({ status: "paid", paid_at: verifiedAt, updated_at: verifiedAt })
     });
     if (!updateResponse.ok) return json({ error: "Payment was verified and recorded; order finalization needs retry." }, 503);
+
+    if (order.order_type === "first_look_pass") {
+      const duration = Number(order.metadata?.pass_max_duration_seconds);
+      const maxCost = Number(order.metadata?.pass_max_cost_micro_usd);
+      const validityDays = Number(order.metadata?.pass_validity_days);
+      if (!Number.isInteger(duration) || duration < 30 || duration > 600 ||
+          !Number.isSafeInteger(maxCost) || maxCost <= 0 ||
+          !Number.isInteger(validityDays) || validityDays < 1 || validityDays > 30) {
+        return json({ error: "Payment verified, but First Look Pass product grant settings are invalid." }, 503);
+      }
+      const expiresAt = new Date(Date.now() + validityDays * 86400000).toISOString();
+      const grant = await db(supabaseUrl + "/rest/v1/rpc/genie_grant_first_look_pass", serviceKey, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          p_payment_order_id: order.id,
+          p_max_duration_seconds: duration,
+          p_max_cost_micro_usd: maxCost,
+          p_expires_at: expiresAt
+        })
+      });
+      if (!grant.ok) return json({ error: "Payment verified; First Look Pass grant needs retry." }, 503);
+    } else if (order.order_type === "topup") {
+      const walletCredit = Number(order.metadata?.wallet_credit_micro_usd);
+      if (!Number.isSafeInteger(walletCredit) || walletCredit <= 0) {
+        return json({ error: "Payment verified, but wallet credit settings are invalid." }, 503);
+      }
+      const grant = await db(supabaseUrl + "/rest/v1/rpc/genie_grant_wallet_credit", serviceKey, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          p_user_id: order.user_id,
+          p_bucket: "topup",
+          p_source_type: "topup_purchase",
+          p_amount_micro_usd: walletCredit,
+          p_expires_at: null,
+          p_idempotency_key: "paystack-order:" + order.id,
+          p_source_reference: order.id
+        })
+      });
+      if (!grant.ok) return json({ error: "Payment verified; wallet credit grant needs retry." }, 503);
+    } else if (order.order_type === "subscription") {
+      return json({ error: "Payment verified; subscription lifecycle handler is not yet enabled." }, 503);
+    }
     return json({ received: true, verified: true, order_id: order.id });
   }
 
