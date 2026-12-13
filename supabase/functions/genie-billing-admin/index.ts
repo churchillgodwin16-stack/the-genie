@@ -59,6 +59,7 @@ Deno.serve(async (req: Request) => {
   let input: any = {};
   if (req.method === "POST") {
     try { input = await req.json(); } catch (_) { return json({ error: "Invalid report request." }, 400); }
+    if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Invalid report request." }, 400);
   } else {
     const url = new URL(req.url);
     input.from = url.searchParams.get("from") || undefined;
