@@ -621,7 +621,7 @@ function startGenieVisionSampling(){
    return;
   }
   genieVisionCaptureFrame?.();
- },2500);
+ },5000);
 }
 function stopGenieVision(){
  stopGenieVisionSampling();
