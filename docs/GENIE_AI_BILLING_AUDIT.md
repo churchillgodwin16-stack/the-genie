@@ -798,3 +798,14 @@ Safety state:
 - Before deployment, add integration tests for amount/currency mismatch,
   duplicate webhook delivery, payment/order state recovery, wallet/pass grant
   idempotency, refunds, and provider failure scenarios.
+
+
+## 55. Paystack webhook validation and subscription identity follow-up (Dec 13, 2026)
+
+- Fixed a real webhook implementation defect: the handler called an undefined `db()` helper even though the defined REST helper is `rest()`. Both calls now use the defined helper.
+- Added `.github/workflows/test-genie-paystack.yml`: GitHub Actions runs `deno check` against the webhook and the signature unit tests on webhook changes.
+- GitHub Actions run 49156857446 completed successfully. This confirms the current webhook type-check and signature tests passed in CI; it does not validate live Paystack delivery or database grant flows.
+- Added branch-only migration `20261213110000_genie_paystack_subscription_identity.sql` to add `provider_customer_id` and a unique partial index on provider + subscription ID, plus a customer lookup index. It has NOT been applied to Supabase production.
+- Subscription checkout remains deliberately blocked. The current webhook still does not activate recurring subscriptions or process renewals, invoice failures, cancellation windows, or subscription refunds. Paystack sends `subscription.create`, `invoice.create`, `charge.success`, `invoice.payment_failed`, `invoice.update`, `subscription.not_renew`, and `subscription.disable`; these events must be implemented with verified transaction-to-subscription association before recurring access can be safely granted.
+- No plan prices, wallet credits, First Look Pass settings, Paystack keys, live checkout, database migration, or Edge Function deployment were activated.
+- Branch comparison remains divergent: `genie-billing-foundation` is 339 commits ahead and 14 behind `main`. Do not merge blindly. Reconcile the 14 main-only commits and review the full file diffs before opening/merging a release PR.
