@@ -607,8 +607,24 @@ function showGenieVoiceStage(state,message){
   stage.hidden=false;
 }
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
+function stopGenieVisionSampling(){
+ if(genieVisionTimer)clearInterval(genieVisionTimer);
+ genieVisionTimer=null;
+}
+function startGenieVisionSampling(){
+ stopGenieVisionSampling();
+ if(!genieVisionStream||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"||!genieVisionCaptureFrame)return;
+ genieVisionCaptureFrame();
+ genieVisionTimer=setInterval(()=>{
+  if(!genieVisionStream||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){
+   stopGenieVisionSampling();
+   return;
+  }
+  genieVisionCaptureFrame?.();
+ },5000);
+}
 function stopGenieVision(){
- if(genieVisionTimer)clearInterval(genieVisionTimer);genieVisionTimer=null;
+ stopGenieVisionSampling();
  genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];genieVisionFrameCount=0;
  if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
  const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
@@ -983,8 +999,9 @@ async function openDirectVoiceMode(options={}){
       if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
       if(data.type==="input_audio_buffer.speech_started"){
         showGenieVoiceStage("speaking","I hear you…");
-        if(genieVisionStream&&genieVisionCaptureFrame)genieVisionCaptureFrame();
+        if(genieVisionStream&&genieVisionCaptureFrame)startGenieVisionSampling();
       }
+      if(data.type==="input_audio_buffer.speech_stopped")stopGenieVisionSampling();
       if(data.type==="conversation.item.created"&&data.item?.type==="message"&&data.item?.role==="user"){
         const textParts=(data.item.content||[]).filter(part=>part.type==="input_text").map(part=>part.text||"").join(" ");
         if(textParts.includes("CAMERA_FRAME_MARKER")&&data.item.id){
