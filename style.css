@@ -340,6 +340,7 @@ body.theme-light .app-subview{--page-bg:#fff}
 .account-auth p,.profile-setup p{color:var(--muted);font-size:13px;line-height:1.5}
 .account-auth input,.profile-setup input,.friend-search input{width:100%;min-height:45px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit;outline:none}
 .auth-google,.signout-button,.copy-id-button{width:100%;min-height:44px;border:1px solid var(--line);border-radius:24px;background:transparent;color:inherit;font-weight:700;margin:8px 0}
+.genie-admin-link{display:block;text-align:center;text-decoration:none;padding:10px 14px}
 .auth-google{background:#fff;color:#222;border-color:#ddd}
 .auth-divider{font-size:11px;color:var(--muted);margin:16px}
 .account-auth .primary-button,.profile-setup .primary-button{width:100%;margin-top:12px}
