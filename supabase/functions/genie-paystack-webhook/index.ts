@@ -122,6 +122,10 @@ Deno.serve(async (req: Request) => {
 
   const eventId = eventName + ":" + String(providerObjectId);
   const digest = await sha256Hex(rawBody);
+  const rawFee = Number(data.fees ?? 0);
+  const feeMinor = Number.isSafeInteger(rawFee) && rawFee >= 0 ? rawFee : 0;
+  const netMinor = Number.isSafeInteger(amountMinor - feeMinor)
+    ? Math.max(0, amountMinor - feeMinor) : null;
   const eventInsert = await rest(supabaseUrl + "/rest/v1/genie_payment_events", serviceKey, {
     method: "POST",
     headers: {
@@ -137,10 +141,9 @@ Deno.serve(async (req: Request) => {
       event_type: eventType,
       event_status: eventStatus,
       amount_minor: amountMinor,
-      fee_minor: Number(data.fees ?? 0),
+      fee_minor: feeMinor,
       tax_minor: 0,
-      net_minor: Number.isSafeInteger(Number(data.amount) - Number(data.fees || 0))
-        ? Math.max(0, Number(data.amount) - Number(data.fees || 0)) : null,
+      net_minor: netMinor,
       currency,
       signature_valid: true,
       verified_at: verifiedAt,
