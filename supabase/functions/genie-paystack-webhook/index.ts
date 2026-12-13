@@ -188,7 +188,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Payment verified, but First Look Pass product grant settings are invalid." }, 503);
       }
       const expiresAt = new Date(Date.now() + validityDays * 86400000).toISOString();
-      const grant = await db(supabaseUrl + "/rest/v1/rpc/genie_grant_first_look_pass", serviceKey, {
+      const grant = await rest(supabaseUrl + "/rest/v1/rpc/genie_grant_first_look_pass", serviceKey, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -204,7 +204,7 @@ Deno.serve(async (req: Request) => {
       if (!Number.isSafeInteger(walletCredit) || walletCredit <= 0) {
         return json({ error: "Payment verified, but wallet credit settings are invalid." }, 503);
       }
-      const grant = await db(supabaseUrl + "/rest/v1/rpc/genie_grant_wallet_credit", serviceKey, {
+      const grant = await rest(supabaseUrl + "/rest/v1/rpc/genie_grant_wallet_credit", serviceKey, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
