@@ -185,8 +185,21 @@ Deno.serve(async (req: Request) => {
   });
   if (!eventInsert.ok) return json({ error: "Could not record the verified payment event." }, 503);
   const inserted = await eventInsert.json().catch(() => []);
-  if (!Array.isArray(inserted) || inserted.length === 0) {
-    return json({ received: true, duplicate: true });
+  if (!Array.isArray(inserted)) return json({ error: "Payment event insert returned an invalid response." }, 503);
+  if (inserted.length === 0) {
+    const existingUrl = new URL(supabaseUrl + "/rest/v1/genie_payment_events");
+    existingUrl.searchParams.set("select", "payload_digest,signature_valid,verified_at");
+    existingUrl.searchParams.set("payment_provider", "eq.paystack");
+    existingUrl.searchParams.set("provider_event_id", "eq." + eventId);
+    existingUrl.searchParams.set("limit", "1");
+    const existingResponse = await rest(existingUrl.toString(), serviceKey);
+    if (!existingResponse.ok) return json({ error: "Could not confirm duplicate payment event." }, 503);
+    const existingRows = await existingResponse.json().catch(() => []);
+    if (!Array.isArray(existingRows) || existingRows.length !== 1 ||
+        existingRows[0].payload_digest !== digest ||
+        existingRows[0].signature_valid !== true || !existingRows[0].verified_at) {
+      return json({ error: "Conflicting or unverified duplicate provider event." }, 409);
+    }
   }
 
   if (eventName === "charge.success") {
