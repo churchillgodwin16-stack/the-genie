@@ -309,6 +309,10 @@ function openLiveCameraWorkspace(){
 }
 function closeLiveCameraWorkspace(){
  if(!liveCameraWorkspace||liveCameraWorkspace.hidden)return;
+ stopLiveCameraPreview();
+ liveCameraExpanded=false;liveCameraPanelHidden=false;liveCameraPanel.hidden=false;liveCameraPanel.classList.remove("is-expanded");
+ $("liveCameraRestore").hidden=true;$("liveCameraExpand").textContent="⛶";
+
  liveCameraWorkspace.hidden=true;$("conversationSection").hidden=true;
  document.querySelector("main").append($("conversationSection"));
  document.body.classList.remove("live-camera-workspace-mode","conversation-mode","camera-preview-expanded");
@@ -332,6 +336,7 @@ function stopLiveCameraPreview(){
  liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;
  $("liveCameraStatus").textContent="Camera is off";
 }
+$("liveCameraBack").addEventListener("click",()=>{closeLiveCameraWorkspace();});
 $("liveCameraStart").addEventListener("click",startLiveCameraPreview);
 $("liveCameraStop").addEventListener("click",stopLiveCameraPreview);
 $("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").hidden=false;});
