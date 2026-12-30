@@ -2897,3 +2897,30 @@ body.live-camera-workspace-mode .composer-dock{
   right:16px!important;
   z-index:2147483647!important;
 }
+
+
+/* Composer-only fix: keep the global message composer present during every
+   live-camera entry path (dedicated workspace and voice-stage camera). */
+body.live-camera-workspace-mode #messageForm,
+body.genie-camera-split-open #messageForm,
+body.genie-camera-expanded #messageForm{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:fixed!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:calc(env(safe-area-inset-bottom) + 8px)!important;
+  transform:translateX(-50%)!important;
+  width:calc(100% - 22px)!important;
+  max-width:720px!important;
+  min-height:58px!important;
+  margin:0!important;
+  z-index:2147483000!important;
+  pointer-events:auto!important;
+}
+body.live-camera-workspace-mode #messageForm *,
+body.genie-camera-split-open #messageForm *,
+body.genie-camera-expanded #messageForm *{
+  pointer-events:auto;
+}
