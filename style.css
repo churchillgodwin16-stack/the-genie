@@ -2666,3 +2666,10 @@ body.space-browse-mode .space-with-conversation .connection-notice{display:none}
 .live-camera-active-indicator[hidden]{display:none!important}
 @keyframes liveCameraActiveBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.22;transform:scale(.82)}}
 @media(prefers-reduced-motion:reduce){.live-camera-active-indicator{animation:none;opacity:1}}
+
+.live-camera-restore.camera-is-active::before{
+ content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;
+ background:#ff3038;box-shadow:0 0 0 2px #ff303833,0 0 9px #ff3038b8;
+ animation:liveCameraActiveBlink 1s ease-in-out infinite;vertical-align:middle;
+}
+@media(prefers-reduced-motion:reduce){.live-camera-restore.camera-is-active::before{animation:none;opacity:1}}
