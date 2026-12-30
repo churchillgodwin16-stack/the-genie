@@ -436,6 +436,97 @@ $("cameraVideoMode").addEventListener("click",()=>setGenieCameraMode("video"));
 $("cameraCaptureButton").addEventListener("click",()=>genieCameraMode==="photo"?captureGeniePhoto():toggleGenieVideoRecording());
 $("cameraCloseButton").addEventListener("click",()=>closeGenieCamera(true));
 $("cameraFlipButton").addEventListener("click",async()=>{const old=genieCameraFacing;genieCameraFacing=old==="environment"?"user":"environment";try{await startGenieCameraStream();}catch(e){genieCameraFacing=old;toast("Could not switch camera.");}});
+/* CAM ERA live measurement workspace */
+let measurementActiveTool="plumb",measurementOrientationReady=false,measurementBeta=0,measurementGamma=0,tapePhotoUrl=null,tapePoints=[],tapeScale=null,tapeMode="calibrate";
+const measurementPanel=$("measurementPanel");
+function setMeasurementTool(name){
+ measurementActiveTool=name;
+ document.querySelectorAll("[data-measure-tool]").forEach(b=>b.classList.toggle("is-active",b.dataset.measureTool===name));
+ ["plumb","level","tape","angle"].forEach(key=>$(key+"ToolScreen").hidden=key!==name);
+ $("measurementPanelTitle").textContent=({plumb:"PLUMB",level:"SPIRIT LEVEL",tape:"TAPE MEASURE",angle:"ANGLE FINDER"})[name];
+ if(name!=="tape")startMeasurementSensors();
+}
+async function startMeasurementSensors(){
+ if(measurementOrientationReady)return;
+ if(!("DeviceOrientationEvent" in window)){$("measurementSensorStatus").textContent="This device does not provide a motion sensor. Tape Measure can still be used.";return;}
+ try{
+  if(typeof DeviceOrientationEvent.requestPermission==="function"){
+   const permission=await DeviceOrientationEvent.requestPermission();
+   if(permission!=="granted")throw new Error("Motion permission was not granted.");
+  }
+  window.addEventListener("deviceorientation",onMeasurementOrientation,true);
+  measurementOrientationReady=true;$("measurementSensorStatus").textContent="Phone motion sensor connected · live readings";
+ }catch(error){$("measurementSensorStatus").textContent=error.message||"Allow Motion & Orientation access in your browser settings.";}
+}
+function onMeasurementOrientation(event){
+ if(event.beta==null||event.gamma==null)return;
+ measurementBeta=event.beta;measurementGamma=event.gamma;
+ const tilt=Math.max(-90,Math.min(90,measurementGamma));
+ $("plumbBob").style.transform="translateX("+Math.max(-62,Math.min(62,tilt*1.05))+"px)";
+ $("plumbReading").textContent=Math.abs(tilt).toFixed(1)+"°";
+ $("plumbStatus").textContent=Math.abs(tilt)<1.5?"Phone is upright":tilt>0?"Tilted right":"Tilted left";
+ const level=Math.max(-90,Math.min(90,measurementBeta));
+ $("levelBubble").style.transform="translateX("+Math.max(-110,Math.min(110,measurementGamma*3.4))+"px) translateY("+Math.max(-34,Math.min(34,level*1.05))+"px)";
+ const levelAngle=Math.hypot(measurementBeta,measurementGamma);
+ $("levelReading").textContent=levelAngle.toFixed(1)+"°";
+ $("levelStatus").textContent=levelAngle<1.5?"Level · bubble centred":"Adjust until the bubble is centred";
+ const angle=Math.abs(measurementBeta);
+ $("angleReading").textContent=angle.toFixed(1)+"°";
+ $("angleArm").style.transform="rotate("+Math.max(-90,Math.min(90,measurementGamma))+"deg)";
+}
+function openMeasurementPanel(){
+ measurementPanel.hidden=false;$("cameraCaptureControls").hidden=true;
+ $("genieCamera").classList.add("measurement-open");
+ setMeasurementTool("plumb");startMeasurementSensors();
+}
+function closeMeasurementPanel(){
+ measurementPanel.hidden=true;$("cameraCaptureControls").hidden=false;
+ $("genieCamera").classList.remove("measurement-open");
+}
+$("measurementOpenButton").addEventListener("click",openMeasurementPanel);
+$("measurementBackButton").addEventListener("click",closeMeasurementPanel);
+document.querySelectorAll("[data-measure-tool]").forEach(button=>button.addEventListener("click",()=>setMeasurementTool(button.dataset.measureTool)));
+$("tapeCaptureButton").addEventListener("click",()=>{
+ const video=$("genieCameraVideo");
+ if(!video.videoWidth){$("tapeStatus").textContent="Camera is still starting. Try again in a moment.";return;}
+ const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+ canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+ if(tapePhotoUrl)URL.revokeObjectURL(tapePhotoUrl);
+ tapePhotoUrl=canvas.toDataURL("image/jpeg",.92);tapePoints=[];tapeScale=null;tapeMode="calibrate";
+ const image=new Image();image.src=tapePhotoUrl;image.alt="Captured measurement reference";
+ image.addEventListener("load",()=>{const wrap=$("tapePhotoWrap");wrap.replaceChildren(image);image.className="tape-photo";image.addEventListener("pointerdown",onTapePhotoPoint);});
+ $("tapeStatus").textContent="Tap the two ends of a known-length reference.";
+ $("tapeReading").textContent="Choose reference points";
+});
+function onTapePhotoPoint(event){
+ if(tapePoints.length>=4){tapePoints=[];tapeScale=null;tapeMode="calibrate";}
+ const image=event.currentTarget,rect=image.getBoundingClientRect();
+ const x=(event.clientX-rect.left)/rect.width*image.naturalWidth,y=(event.clientY-rect.top)/rect.height*image.naturalHeight;
+ tapePoints.push({x,y});
+ const dot=document.createElement("span");dot.className="tape-point";dot.textContent=String(tapePoints.length);dot.style.left=((event.clientX-rect.left)/rect.width*100)+"%";dot.style.top=((event.clientY-rect.top)/rect.height*100)+"%";$("tapePhotoWrap").append(dot);
+ if(tapePoints.length===2)$("tapeStatus").textContent="Enter the real length of those two reference points, then tap Calibrate.";
+ if(tapePoints.length===3)$("tapeStatus").textContent="Now tap the first end of the object you want to measure.";
+ if(tapePoints.length===4){
+  const px=Math.hypot(tapePoints[3].x-tapePoints[2].x,tapePoints[3].y-tapePoints[2].y);
+  if(tapeScale){const val=px*tapeScale;const unit=$("tapeUnit").value;$("tapeReading").textContent=val.toFixed(1)+" "+unit;$("tapeStatus").textContent="Estimated photo measurement";}
+  else $("tapeStatus").textContent="Calibrate the reference first, then reset and mark the object.";
+ }
+}
+$("tapeCalibrateButton").addEventListener("click",()=>{
+ if(tapePoints.length!==2){$("tapeStatus").textContent="Tap exactly two points on your known reference first.";return;}
+ const length=Number($("tapeKnownLength").value);
+ if(!(length>0)){$("tapeStatus").textContent="Enter a valid reference length.";return;}
+ const pixels=Math.hypot(tapePoints[1].x-tapePoints[0].x,tapePoints[1].y-tapePoints[0].y);
+ if(!pixels){$("tapeStatus").textContent="Those points are too close. Choose them again.";return;}
+ tapeScale=length/pixels;tapeMode="measure";tapePoints=[];
+ $("tapePhotoWrap").querySelectorAll(".tape-point").forEach(el=>el.remove());
+ $("tapeReading").textContent="Ready to measure";$("tapeStatus").textContent="Tap two ends of the object in this same photo.";
+});
+$("tapeResetButton").addEventListener("click",()=>{
+ tapePoints=[];tapeScale=null;tapeMode="calibrate";$("tapePhotoWrap").querySelectorAll(".tape-point").forEach(el=>el.remove());
+ $("tapeReading").textContent="Not calibrated";$("tapeStatus").textContent="Tap two points on a known-length reference.";
+});
+
 
 function getGenieAttachmentKind(file){
  const type=String(file?.type||"").toLowerCase(),name=String(file?.name||"").toLowerCase();
