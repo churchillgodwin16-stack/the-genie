@@ -330,6 +330,7 @@ function openLiveCameraWorkspace(){
  document.documentElement.append(liveCameraWorkspace);
  liveCameraWorkspace.hidden=false;conversationSection.hidden=false;
  $("liveCameraConversationSlot").append(conversationSection);
+ const existingVoiceStage=$("genieVoiceStage");if(existingVoiceStage)existingVoiceStage.hidden=true;
  document.body.classList.add("conversation-mode","live-camera-workspace-mode");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
  $("liveCameraStatus").textContent=liveCameraStream?"Camera is on":"Requesting camera permission…";
