@@ -295,7 +295,7 @@ async function loadChat(id){
 }
 
 // Dedicated Live Camera workspace: preserve the exact conversation and screen that opened it.
-let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false,liveCameraReturnState=null;
+let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false,liveCameraReturnState=null,liveCameraFacingMode="environment",liveCameraSwitchBusy=false;
 const liveCameraWorkspace=$("liveCameraWorkspace"),liveCameraPanel=$("liveCameraPanel"),liveCameraPreview=$("liveCameraPreview");
 function openLiveCameraWorkspace(){
  if(!liveCameraWorkspace||!liveCameraWorkspace.hidden)return;
@@ -377,7 +377,7 @@ async function startLiveCameraPreview(){
  start.disabled=true;status.textContent="Requesting camera permission…";indicator.hidden=true;
  try{
   // Start the camera independently so a Realtime voice/API failure cannot block the preview.
-  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
+  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:liveCameraFacingMode},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
   const stream=liveCameraStream,liveTrack=stream.getVideoTracks()[0];
   if(liveTrack){
    liveTrack.contentHint="detail";
@@ -391,7 +391,7 @@ async function startLiveCameraPreview(){
  }catch(error){
   const failedStream=liveCameraStream;liveCameraStream=null;
   failedStream?.getTracks().forEach(track=>track.stop());
-  liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;start.hidden=false;stop.hidden=true;indicator.hidden=true;
+  liveCameraPreview.pause();liveCameraPreview.srcObject=null;liveCameraPreview.style.transform="none";$("liveCameraPlaceholder").hidden=false;start.hidden=false;stop.hidden=true;indicator.hidden=true;$("liveCameraSwitch").disabled=true;
   status.textContent=error?.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":(error?.message||"Could not start the camera.");
  }
  finally{start.disabled=false;}
@@ -406,6 +406,36 @@ function stopLiveCameraPreview(){
 $("liveCameraBack").addEventListener("click",()=>{closeLiveCameraWorkspace();});
 $("liveCameraStart").addEventListener("click",startLiveCameraPreview);
 $("liveCameraStop").addEventListener("click",stopLiveCameraPreview);
+async function switchLiveCameraFacing(){
+ if(!liveCameraStream||liveCameraSwitchBusy)return;
+ const button=$("liveCameraSwitch"),oldStream=liveCameraStream,oldFacing=liveCameraFacingMode;
+ const nextFacing=oldFacing==="environment"?"user":"environment";
+ liveCameraSwitchBusy=true;button.disabled=true;
+ $("liveCameraStatus").textContent="Switching camera…";
+ try{
+  oldStream.getTracks().forEach(track=>track.stop());
+  liveCameraStream=null;liveCameraPreview.pause();liveCameraPreview.srcObject=null;
+  const nextStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextFacing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
+  liveCameraStream=nextStream;liveCameraFacingMode=nextFacing;
+  const track=nextStream.getVideoTracks()[0];
+  if(track)track.addEventListener("ended",()=>{if(liveCameraStream===nextStream)stopLiveCameraPreview();},{once:true});
+  liveCameraPreview.style.transform="none";liveCameraPreview.style.objectFit="contain";
+  liveCameraPreview.srcObject=nextStream;await liveCameraPreview.play();
+  $("liveCameraStatus").textContent=nextFacing==="environment"?"Back camera is on":"Front camera is on";
+  button.textContent=nextFacing==="environment"?"↻ Front camera":"↻ Back camera";
+  $("liveCameraActiveIndicator").hidden=false;
+ }catch(error){
+  try{
+   const restored=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:oldFacing},width:{ideal:1920},height:{ideal:1080}},audio:false});
+   liveCameraStream=restored;liveCameraFacingMode=oldFacing;
+   liveCameraPreview.srcObject=restored;await liveCameraPreview.play();
+   button.textContent=oldFacing==="environment"?"↻ Front camera":"↻ Back camera";
+   $("liveCameraStatus").textContent=oldFacing==="environment"?"Back camera is on":"Front camera is on";
+  }catch(restoreError){stopLiveCameraPreview();$("liveCameraStatus").textContent="Could not switch camera. Please start it again.";}
+  if(liveCameraStream)toast("Could not switch camera. The previous camera has been restored.");
+ }finally{liveCameraSwitchBusy=false;button.disabled=!liveCameraStream;}
+}
+$("liveCameraSwitch").addEventListener("click",switchLiveCameraFacing);
 $("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").classList.toggle("camera-is-active",Boolean(liveCameraStream));$("liveCameraRestore").hidden=false;});
 $("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").classList.remove("camera-is-active");$("liveCameraRestore").hidden=true;});
 function setLiveCameraExpanded(expanded){liveCameraExpanded=Boolean(expanded);liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);$("liveCameraExpand").hidden=liveCameraExpanded;$("liveCameraCollapse").hidden=!liveCameraExpanded;$("liveCameraExpand").title="Expand camera";$("liveCameraExpand").setAttribute("aria-label","Expand camera");}
