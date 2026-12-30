@@ -312,7 +312,7 @@ function closeLiveCameraWorkspace(){
  if(!liveCameraWorkspace||liveCameraWorkspace.hidden)return;
  stopLiveCameraPreview();
  liveCameraExpanded=false;liveCameraPanelHidden=false;liveCameraPanel.hidden=false;liveCameraPanel.classList.remove("is-expanded");
- $("liveCameraRestore").hidden=true;$("liveCameraExpand").textContent="⛶";
+ $("liveCameraRestore").hidden=true;$("liveCameraExpand").textContent="⛶ Expand";
 
  liveCameraWorkspace.hidden=true;$("conversationSection").hidden=true;
  document.querySelector("main").append($("conversationSection"));
@@ -344,15 +344,17 @@ $("liveCameraStart").addEventListener("click",startLiveCameraPreview);
 $("liveCameraStop").addEventListener("click",stopLiveCameraPreview);
 $("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").hidden=false;});
 $("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").hidden=true;});
-$("liveCameraExpand").addEventListener("click",()=>{liveCameraExpanded=!liveCameraExpanded;liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);$("liveCameraExpand").textContent=liveCameraExpanded?"⤢":"⛶";$("liveCameraExpand").title=liveCameraExpanded?"Return to camera and conversation":"Expand camera";$("liveCameraExpand").setAttribute("aria-label",liveCameraExpanded?"Return to normal camera size":"Expand camera");});
+$("liveCameraExpand").addEventListener("click",()=>{liveCameraExpanded=!liveCameraExpanded;liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);$("liveCameraExpand").textContent=liveCameraExpanded?"↙ Minimise":"⛶ Expand";$("liveCameraExpand").title=liveCameraExpanded?"Return to camera and conversation":"Expand camera";$("liveCameraExpand").setAttribute("aria-label",liveCameraExpanded?"Minimise camera and restore conversation":"Expand camera");});
 // The workspace Back action exits only the workspace; it does not silently leave a camera running.
 $("closeConversation").addEventListener("click",event=>{if(!liveCameraWorkspace.hidden){event.preventDefault();stopLiveCameraPreview();closeLiveCameraWorkspace();}},true);
 function openConversation(){
  if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();
- $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("updatesView").hidden=true;
+ const keepSpaceVisible=document.body.classList.contains("space-browse-mode")&&!$("spaceView").hidden;
+ $("accountView").hidden=true;$("inboxView").hidden=true;if(!keepSpaceVisible)$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("updatesView").hidden=true;
+ if(keepSpaceVisible){$("spaceView").append($("conversationSection"));$("conversationSection").hidden=false;$("spaceView").classList.add("space-with-conversation");}
  document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;
  document.body.classList.add("conversation-mode");
- $("spaceConversationItems")?.setAttribute("hidden","");
+ if(!keepSpaceVisible)$("spaceConversationItems")?.setAttribute("hidden","");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
 }
 
@@ -364,13 +366,7 @@ function resizeDraft(){const field=$("messageInput");const limit=Math.min(window
 $("messageInput").addEventListener("input",resizeDraft);
 $("messageInput").addEventListener("focus",()=>{
  if(conversation.hidden){if(!$("updatesView").hidden)previousView="updates";else if(!$("spaceView").hidden){previousView="space";spaceDetailScrollY=window.scrollY||window.pageYOffset||0;}else if(!detail.hidden)previousView="detail";else previousView="home";}
- if(document.body.classList.contains("space-browse-mode")){
-  document.body.classList.remove("space-browse-mode");
-  startNewChat();
-  $("conversationSection").querySelector("h2").textContent=spaceKinds[activeSpaceKind]?.title||"Talk to your Genie";
-  $("messageInput").value="";resizeDraft();updateComposerState();
-  openConversation();
- }else if(conversation.hidden)openConversation();
+ if(conversation.hidden&&!document.body.classList.contains("space-browse-mode"))openConversation();
  requestAnimationFrame(()=>{updateKeyboardInset();const messages=$("conversationMessages");messages.scrollTop=messages.scrollHeight});
 });
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("messageForm").requestSubmit()}});
@@ -2576,7 +2572,7 @@ $("publishLocalPost").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 $("updatesBack").addEventListener("click",closeAppSubview);
-function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
+function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
 
 function openSpaceCategory(kind,preserveGridScroll=false){
