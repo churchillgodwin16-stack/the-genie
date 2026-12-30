@@ -404,7 +404,7 @@ function renderCategorySavedChats(categoryKey){
 $("backHome").addEventListener("click",()=>{detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";restoreReturnScroll()});
 // No #startChat control exists in the current page; do not abort app initialisation.
 $("closeConversation").addEventListener("click",showPreviousView);
-$("inboxButton").addEventListener("click",openInboxView);
+$("inboxButton")?.addEventListener("click",openInboxView);
 $("profileButton").addEventListener("click",openAccountView);
 $("shareGenieApp").addEventListener("click",async()=>{
  const shareData={title:"CAM ERA",text:"Join me on CAM ERA — The world, seen and understood.",url:"https://churchillgodwin16-stack.github.io/the-genie/"};
@@ -648,13 +648,13 @@ function showGenieVoiceStage(state,message){
   if(!stage){
     stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><div class="genie-camera-view-actions"><button type="button" class="genie-camera-expand" id="genieCameraExpand" aria-label="Expand camera view" title="Expand camera">⤢</button><button type="button" class="genie-camera-collapse" id="genieCameraCollapse" aria-label="Minimize camera view" title="Minimize camera" hidden>⤡</button><button type="button" class="genie-camera-hide" id="genieCameraHide" aria-label="Hide camera view" title="Hide camera view">×</button></div><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
     $("conversationSection").append(stage);
-    $("genieVoiceStart").addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
-    $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
-    $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():openDirectVoiceMode({withCamera:true,autoGreeting:true}));
-    $("genieCameraExpand").addEventListener("click",()=>setGenieCameraExpanded(true));
-    $("genieCameraCollapse").addEventListener("click",()=>setGenieCameraExpanded(false));
-    $("genieCameraHide").addEventListener("click",()=>hideGenieCameraPanel());
-     $("genieCameraSwitch").addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip").addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
+    $("genieVoiceStart")?.addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
+    $("genieVoiceEnd")?.addEventListener("click",()=>stopGenieVoice());
+    $("genieVisionToggle")?.addEventListener("click",()=>genieVisionStream?stopGenieVision():openDirectVoiceMode({withCamera:true,autoGreeting:true}));
+    $("genieCameraExpand")?.addEventListener("click",()=>setGenieCameraExpanded(true));
+    $("genieCameraCollapse")?.addEventListener("click",()=>setGenieCameraExpanded(false));
+    $("genieCameraHide")?.addEventListener("click",()=>hideGenieCameraPanel());
+     $("genieCameraSwitch")?.addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip")?.addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
   }
   stage.dataset.state=state;
   stage.classList.toggle("genie-camera-active",Boolean(genieVisionStream));
@@ -1943,7 +1943,7 @@ if(camEraPushParams.get("camEraPush")==="1"){
  history.replaceState({}, "", cleanUrl);
  setTimeout(()=>handleCamEraPushOpen(pushData),900);
 }
-$("messagesButton").addEventListener("click",openMessagesView);
+$("messagesButton")?.addEventListener("click",openMessagesView);
 $("messagesBack").addEventListener("click",closeAppSubview);
 $("newMessageButton").addEventListener("click",()=>{const panel=$("newMessagePanel");panel.hidden=!panel.hidden;if(!panel.hidden)$("messagePeopleSearch").focus();});
 $("messagePeopleSearchButton").addEventListener("click",searchMessagePeople);
