@@ -325,8 +325,10 @@ async function startLiveCameraPreview(){
  if(!navigator.mediaDevices?.getUserMedia){status.textContent="Camera access is not supported in this browser.";return;}
  start.disabled=true;status.textContent="Requesting camera permission…";
  try{
-  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
-  liveCameraPreview.srcObject=liveCameraStream;await liveCameraPreview.play();
+  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
+  const liveTrack=liveCameraStream.getVideoTracks()[0];
+  if(liveTrack){liveTrack.contentHint="detail";try{await liveTrack.applyConstraints({advanced:[{focusMode:"continuous"}]});}catch(_){/* Continuous focus is not exposed by every phone/browser camera. */}}
+  liveCameraPreview.srcObject=liveCameraStream;liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");await liveCameraPreview.play();
   $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;
   status.textContent="Camera is on · Genie chat remains available";
  }catch(error){liveCameraStream=null;status.textContent=error?.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":(error?.message||"Could not start the camera.");}
