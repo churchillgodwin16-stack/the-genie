@@ -413,8 +413,9 @@ async function switchLiveCameraFacing(){
  liveCameraSwitchBusy=true;button.disabled=true;
  $("liveCameraStatus").textContent="Switching camera…";
  try{
+  liveCameraStream=null;
   oldStream.getTracks().forEach(track=>track.stop());
-  liveCameraStream=null;liveCameraPreview.pause();liveCameraPreview.srcObject=null;
+  liveCameraPreview.pause();liveCameraPreview.srcObject=null;
   const nextStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextFacing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
   liveCameraStream=nextStream;liveCameraFacingMode=nextFacing;
   const track=nextStream.getVideoTracks()[0];
