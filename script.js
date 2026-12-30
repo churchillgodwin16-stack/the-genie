@@ -371,33 +371,33 @@ function closeLiveCameraWorkspace(){
 }
 async function startLiveCameraPreview(){
  const status=$("liveCameraStatus"),start=$("liveCameraStart"),stop=$("liveCameraStop"),indicator=$("liveCameraActiveIndicator");
- if(liveCameraStream)return;
+ if(liveCameraStream&&genieVoiceConnection&&genieVisionStream)return;
  if(!navigator.mediaDevices?.getUserMedia){status.textContent="Camera access is not supported in this browser.";indicator.hidden=true;return;}
- start.disabled=true;status.textContent="Requesting camera permission…";indicator.hidden=true;
+ start.disabled=true;status.textContent="Connecting live voice and requesting camera…";indicator.hidden=true;
  try{
-  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
-  const stream=liveCameraStream,liveTrack=stream.getVideoTracks()[0];
-  if(liveTrack){
-   liveTrack.contentHint="detail";
-   liveTrack.addEventListener("ended",()=>{if(liveCameraStream===stream)stopLiveCameraPreview();},{once:true});
-   try{await liveTrack.applyConstraints({advanced:[{focusMode:"continuous"}]});}catch(_){/* Continuous focus is not exposed by every phone/browser camera. */}
-  }
-  liveCameraPreview.srcObject=stream;liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
+  // The dedicated camera workspace must start the Realtime voice + vision session,
+  // not just a silent local video preview.
+  await openDirectVoiceMode({withCamera:true});
+  if(!genieVoiceConnection||!genieVisionStream||genieVoiceChannel?.readyState!=="open")throw new Error("Genie's live voice and camera connection did not finish starting.");
+  liveCameraStream=genieVisionStream;
+  liveCameraPreview.srcObject=liveCameraStream;liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
   await liveCameraPreview.play();
   $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;
   indicator.hidden=false;
-  status.textContent="Camera is on · Genie chat remains available";
+  status.textContent="Camera and live voice are active";
  }catch(error){
+  if(genieVoiceConnection||genieVisionStream)stopGenieVoice(false);
   const failedStream=liveCameraStream;liveCameraStream=null;
   failedStream?.getTracks().forEach(track=>track.stop());
   liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;start.hidden=false;stop.hidden=true;indicator.hidden=true;
-  status.textContent=error?.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":(error?.message||"Could not start the camera.");
+  status.textContent=error?.name==="NotAllowedError"?"Camera or microphone permission was denied. Allow access in your browser settings.":(error?.message||"Could not start live camera and voice.");
  }
  finally{start.disabled=false;}
 }
 function stopLiveCameraPreview(){
  const stream=liveCameraStream;liveCameraStream=null;
- stream?.getTracks().forEach(track=>track.stop());
+ if(genieVoiceConnection||genieVisionStream)stopGenieVoice(false);
+ else stream?.getTracks().forEach(track=>track.stop());
  liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;
  $("liveCameraStatus").textContent="Camera is off";
 }
@@ -724,7 +724,7 @@ function showGenieVoiceStage(state,message){
   stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection)&&!genieVisionStream);
   if(genieVisionStream){document.body.classList.add("genie-camera-split-open");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;}
   $("genieVoiceStatus").textContent=message;
-  stage.hidden=false;
+  stage.hidden=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
 }
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
 function setGenieCameraExpanded(expanded){
@@ -761,21 +761,30 @@ function startGenieVisionSampling(){
 function stopGenieVision(){
  stopGenieVisionSampling();
  genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];genieVisionFrameCount=0;
- if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
- const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
+ const stoppedStream=genieVisionStream;
+ if(stoppedStream)stoppedStream.getTracks().forEach(track=>track.stop());
+ if(liveCameraStream===stoppedStream)liveCameraStream=null;
+ genieVisionStream=null;
+ const normalPreview=$("genieVisionPreview");if(normalPreview){normalPreview.pause();normalPreview.srcObject=null;normalPreview.hidden=true;normalPreview.style.transform="none";}
+ const workspacePreview=liveCameraWorkspace&&!liveCameraWorkspace.hidden?liveCameraPreview:null;
+ if(workspacePreview){workspacePreview.pause();workspacePreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraStatus").textContent="Camera is off";}
+ genieVisionZoom=1;
  const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation","genie-camera-split","genie-camera-expanded");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}document.body.classList.remove("genie-camera-split-open","genie-camera-expanded");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;
 }
 async function startGenieVision(){
  if(!genieVoiceConnection||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){toast("Connect to live voice first.");return;}
  try{
   genieVisionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieVisionFacingMode},width:{ideal:1280},height:{ideal:960}},audio:false});
-  const preview=$("genieVisionPreview");preview.srcObject=genieVisionStream;preview.hidden=false;await preview.play().catch(()=>{});
-  const toggle=$("genieVisionToggle");toggle.textContent="Stop live camera";const switchButton=$("genieCameraSwitch");if(switchButton){switchButton.hidden=false;switchButton.textContent=genieVisionFacingMode==="environment"?"Switch to front camera":"Switch to back camera";}const flipButton=$("genieCameraFlip");if(flipButton){flipButton.hidden=false;flipButton.textContent=genieVisionFacingMode==="environment"?"↻ Front camera":"↻ Back camera";}const stage=$("genieVoiceStage");if(stage)stage.classList.add("genie-camera-active","genie-camera-split");document.body.classList.add("genie-camera-split-open");
+  const workspaceCamera=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+  const preview=workspaceCamera?liveCameraPreview:$("genieVisionPreview");
+  if(!workspaceCamera)preview.hidden=false;
+  preview.srcObject=genieVisionStream;await preview.play().catch(()=>{});
+  const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Stop live camera";const switchButton=$("genieCameraSwitch");if(switchButton){switchButton.hidden=false;switchButton.textContent=genieVisionFacingMode==="environment"?"Switch to front camera":"Switch to back camera";}const flipButton=$("genieCameraFlip");if(flipButton){flipButton.hidden=false;flipButton.textContent=genieVisionFacingMode==="environment"?"↻ Front camera":"↻ Back camera";}const stage=$("genieVoiceStage");if(stage)stage.classList.add("genie-camera-active","genie-camera-split");if(!workspaceCamera)document.body.classList.add("genie-camera-split-open");
   genieVisionCanvas=document.createElement("canvas");
   genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has enabled live camera sharing. Incoming images are recent sampled frames from the camera, in time order. Use the latest frames to answer what the user asks; describe visible details carefully, compare changes across frames when useful, and never imply you can see anything outside the supplied frames."}]}}));
   const sendFrame=()=>{
    if(!genieVisionStream||!genieVoiceChannel||genieVoiceChannel.readyState!=="open")return;
-   const video=$("genieVisionPreview");if(!video?.videoWidth)return;
+   const video=preview;if(!video?.videoWidth)return;
    const width=Math.min(448,video.videoWidth),height=Math.round(video.videoHeight*(width/video.videoWidth));
    genieVisionCanvas.width=width;genieVisionCanvas.height=height;
    const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;genieVisionCanvas.getContext("2d").drawImage(video,sx,sy,cropWidth,cropHeight,0,0,width,height);
