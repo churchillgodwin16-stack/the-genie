@@ -324,6 +324,9 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  const key=button.dataset.category;
  rememberReturnScroll();
  if(key==="space"){openSpaceView();return;}
+ if(key==="livecamera"){
+  activeCategoryKey="livecamera";activeCategoryTopic="Live Camera";markActiveCategory(key);previousView="home";startNewChat();$("conversationSection").querySelector("h2").textContent="Live Camera";$("messageInput").value="";resizeDraft();updateComposerState();openConversation();openDirectVoiceMode({withCamera:true,autoGreeting:true});return;
+ }
  if(!categories[key])return;
  activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
  if(key==="localupdate"){openUpdatesView();return;}
@@ -593,20 +596,40 @@ let genieRealtimeMonitorSocket=null,genieRealtimeMonitorActive=false;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><div class="genie-camera-view-actions"><button type="button" class="genie-camera-expand" id="genieCameraExpand" aria-label="Expand camera view" title="Expand camera">⤢</button><button type="button" class="genie-camera-collapse" id="genieCameraCollapse" aria-label="Minimize camera view" title="Minimize camera" hidden>⤡</button><button type="button" class="genie-camera-hide" id="genieCameraHide" aria-label="Hide camera view" title="Hide camera view">×</button></div><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
     $("conversationSection").append(stage);
     $("genieVoiceStart").addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
     $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
     $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():openDirectVoiceMode({withCamera:true,autoGreeting:true}));
+    $("genieCameraExpand").addEventListener("click",()=>setGenieCameraExpanded(true));
+    $("genieCameraCollapse").addEventListener("click",()=>setGenieCameraExpanded(false));
+    $("genieCameraHide").addEventListener("click",()=>hideGenieCameraPanel());
      $("genieCameraSwitch").addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip").addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
   }
   stage.dataset.state=state;
   stage.classList.toggle("genie-camera-active",Boolean(genieVisionStream));
+  stage.classList.toggle("genie-camera-split",Boolean(genieVisionStream));
   stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection)&&!genieVisionStream);
+  if(genieVisionStream){document.body.classList.add("genie-camera-split-open");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;}
   $("genieVoiceStatus").textContent=message;
   stage.hidden=false;
 }
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
+function setGenieCameraExpanded(expanded){
+ const stage=$("genieVoiceStage");if(!stage||!genieVisionStream)return;
+ stage.classList.toggle("genie-camera-expanded",Boolean(expanded));
+ const expand=$("genieCameraExpand"),collapse=$("genieCameraCollapse");
+ if(expand)expand.hidden=Boolean(expanded);if(collapse)collapse.hidden=!expanded;
+ document.body.classList.toggle("genie-camera-expanded",Boolean(expanded));
+}
+function hideGenieCameraPanel(){
+ const stage=$("genieVoiceStage");if(!stage||!genieVisionStream)return;
+ setGenieCameraExpanded(false);stage.hidden=true;document.body.classList.remove("genie-camera-split-open");
+ let restore=$("genieCameraRestoreButton");
+ if(!restore){restore=document.createElement("button");restore.id="genieCameraRestoreButton";restore.type="button";restore.className="genie-camera-restore";restore.textContent="Show live camera · still active";$("conversationSection").append(restore);restore.addEventListener("click",()=>{const current=$("genieVoiceStage");if(current)current.hidden=false;restore.hidden=true;document.body.classList.add("genie-camera-split-open");});}
+ restore.hidden=false;
+}
+
 function stopGenieVisionSampling(){
  if(genieVisionTimer)clearInterval(genieVisionTimer);
  genieVisionTimer=null;
@@ -628,7 +651,7 @@ function stopGenieVision(){
  genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];genieVisionFrameCount=0;
  if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
  const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
- const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}
+ const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation","genie-camera-split","genie-camera-expanded");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}document.body.classList.remove("genie-camera-split-open","genie-camera-expanded");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;
 }
 async function startGenieVision(){
  if(!genieVoiceConnection||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){toast("Connect to live voice first.");return;}
@@ -1117,7 +1140,10 @@ async function openDirectVoiceMode(options={}){
 }
 $("voiceChatButton").addEventListener("click",()=>openDirectVoiceMode({lobby:true}));
 const categoryCameraButton=$("conversationCameraButton");
-if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openDirectVoiceMode({withCamera:true,autoGreeting:true}));
+if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>{
+ if(genieVisionStream){const stage=$("genieVoiceStage");if(stage?.hidden){stage.hidden=false;const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;document.body.classList.add("genie-camera-split-open");}else if(stage?.classList.contains("genie-camera-expanded")){setGenieCameraExpanded(false);}return;}
+ openDirectVoiceMode({withCamera:true,autoGreeting:true});
+});
 function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
 function closeHistoryDrawer(){historyPage.hidden=true;document.body.classList.remove("history-open");}
 function openMediaViewer(media){
