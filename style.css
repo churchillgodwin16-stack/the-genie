@@ -2628,3 +2628,8 @@ body.space-browse-mode .space-with-conversation .connection-notice{display:none}
 .live-camera-panel.is-expanded .live-camera-panel-actions button#liveCameraExpand{display:grid!important;place-items:center!important;width:46px!important;min-width:46px!important;height:46px!important;padding:0!important;border:1px solid #ffffffb8!important;border-radius:50%!important;background:#071326ed!important;color:#fff!important;font-size:28px!important;line-height:1!important;box-shadow:0 3px 18px #0008!important}
 .live-camera-panel.is-expanded .live-camera-panel-actions button#liveCameraHide{display:none!important}
 .live-camera-panel.is-expanded #liveCameraCollapse{display:none!important}
+
+/* Explicit restore control: keep a real, tappable minimize button in the upper-right of full-screen camera. */
+.live-camera-panel.is-expanded #liveCameraCollapse{display:grid!important;position:fixed!important;top:max(16px,calc(env(safe-area-inset-top) + 12px))!important;right:16px!important;left:auto!important;bottom:auto!important;z-index:2147483000!important;width:52px!important;height:52px!important;min-width:52px!important;margin:0!important;padding:0!important;place-items:center!important;border:2px solid #fff!important;border-radius:50%!important;background:#102b49!important;color:#fff!important;font-size:32px!important;font-weight:900!important;line-height:1!important;box-shadow:0 4px 22px #000b!important;pointer-events:auto!important;touch-action:manipulation!important}
+.live-camera-panel.is-expanded #liveCameraCollapse[hidden]{display:none!important}
+.live-camera-panel.is-expanded .live-camera-panel-actions{display:none!important}
