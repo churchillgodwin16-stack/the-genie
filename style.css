@@ -2575,3 +2575,21 @@ body.live-camera-workspace-mode.camera-preview-expanded #liveCameraConversationS
 body.live-camera-workspace-mode .composer-dock{z-index:80}
 body.live-camera-workspace-mode .topbar{z-index:70}
 @media(max-width:600px){.live-camera-workspace{inset:65px 0 calc(76px + env(safe-area-inset-bottom))}.live-camera-panel{flex-basis:38vh;min-height:190px;margin:10px 10px 0;border:0;box-shadow:none}#liveCameraConversationSlot .conversation-section{padding:0 12px 4px}}
+
+
+/* Live Camera workspace refinements requested: obvious exit, photographic tile,
+   no location chip, and no injected Vercel preview controls over the app. */
+.live-camera-back{border:1px solid #ffffff48!important;border-radius:22px!important;padding:8px 12px!important;background:#071326d9!important;color:#fff!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important}
+.live-camera-panel-top{justify-content:flex-start!important;gap:10px!important}
+.live-camera-panel-top #liveCameraStatus{margin-right:auto!important}
+.visual-livecamera{position:relative!important;overflow:hidden!important;background:linear-gradient(135deg,#07172c66,#07172ccc),url("https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=85") center/cover!important;border:1px solid #80caff45!important}
+.visual-livecamera i{display:none!important}
+.live-camera-workspace .current-area,
+.live-camera-workspace .current-area-label,
+.live-camera-workspace .my-area,
+.live-camera-workspace .my-area-label,
+.live-camera-workspace .area-chip,
+.live-camera-workspace .area-indicator,
+.live-camera-workspace [data-area-indicator],
+.live-camera-workspace [data-current-area]{display:none!important}
+vercel-live-feedback,#vercel-toolbar,[data-vercel-toolbar],#vercel-feedback,vercel-toolbar,nextjs-portal{display:none!important;visibility:hidden!important;pointer-events:none!important}
