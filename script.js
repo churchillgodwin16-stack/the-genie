@@ -292,6 +292,52 @@ async function loadChat(id){
   if(String(activeChatId)===String(id)){host.scrollTop=host.scrollHeight;}
  }catch(error){console.warn("Conversation attachments could not be restored:",error);toast("Some conversation attachments could not be displayed. Please check your connection and reopen this chat.");}
 }
+
+// Dedicated Live Camera workspace: camera preview and the existing Genie chat are independent.
+let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false;
+const liveCameraWorkspace=$("liveCameraWorkspace"),liveCameraPanel=$("liveCameraPanel"),liveCameraPreview=$("liveCameraPreview");
+function openLiveCameraWorkspace(){
+ rememberReturnScroll();previousView="home";activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");
+ startNewChat();$("conversationSection").querySelector("h2").textContent="Live Camera";$("messageInput").value="";resizeDraft();updateComposerState();
+ hideMainViews();liveCameraWorkspace.hidden=false;$("conversationSection").hidden=false;
+ $("liveCameraConversationSlot").append($("conversationSection"));
+ document.body.classList.add("conversation-mode","live-camera-workspace-mode");
+ $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ $("liveCameraStatus").textContent=liveCameraStream?"Camera is on":"Camera is off";
+ $("messageInput").placeholder="Talk to Genie about anything…";
+}
+function closeLiveCameraWorkspace(){
+ if(!liveCameraWorkspace||liveCameraWorkspace.hidden)return;
+ liveCameraWorkspace.hidden=true;$("conversationSection").hidden=true;
+ document.querySelector("main").append($("conversationSection"));
+ document.body.classList.remove("live-camera-workspace-mode","conversation-mode");
+ home.hidden=false;categorySection.hidden=false;detail.hidden=true;restoreReturnScroll();
+}
+async function startLiveCameraPreview(){
+ const status=$("liveCameraStatus"),start=$("liveCameraStart"),stop=$("liveCameraStop");
+ if(liveCameraStream)return;
+ if(!navigator.mediaDevices?.getUserMedia){status.textContent="Camera access is not supported in this browser.";return;}
+ start.disabled=true;status.textContent="Requesting camera permission…";
+ try{
+  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+  liveCameraPreview.srcObject=liveCameraStream;await liveCameraPreview.play();
+  $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;
+  status.textContent="Camera is on · Genie chat remains available";
+ }catch(error){liveCameraStream=null;status.textContent=error?.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":(error?.message||"Could not start the camera.");}
+ finally{start.disabled=false;}
+}
+function stopLiveCameraPreview(){
+ if(liveCameraStream){liveCameraStream.getTracks().forEach(track=>track.stop());liveCameraStream=null;}
+ liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;
+ $("liveCameraStatus").textContent="Camera is off";
+}
+$("liveCameraStart").addEventListener("click",startLiveCameraPreview);
+$("liveCameraStop").addEventListener("click",stopLiveCameraPreview);
+$("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").hidden=false;});
+$("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").hidden=true;});
+$("liveCameraExpand").addEventListener("click",()=>{liveCameraExpanded=!liveCameraExpanded;liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);$("liveCameraExpand").textContent=liveCameraExpanded?"⤢":"⛶";});
+// The workspace Back action exits only the workspace; it does not silently leave a camera running.
+$("closeConversation").addEventListener("click",event=>{if(!liveCameraWorkspace.hidden){event.preventDefault();stopLiveCameraPreview();closeLiveCameraWorkspace();}},true);
 function openConversation(){
  if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();
  $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("updatesView").hidden=true;
@@ -324,9 +370,7 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  const key=button.dataset.category;
  rememberReturnScroll();
  if(key==="space"){openSpaceView();return;}
- if(key==="livecamera"){
-  activeCategoryKey="livecamera";activeCategoryTopic="Live Camera";markActiveCategory(key);previousView="home";startNewChat();$("conversationSection").querySelector("h2").textContent="Live Camera";$("messageInput").value="";resizeDraft();updateComposerState();openConversation();openDirectVoiceMode({withCamera:true,autoGreeting:true});return;
- }
+ if(key==="livecamera"){openLiveCameraWorkspace();return;}
  if(!categories[key])return;
  activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
  if(key==="localupdate"){openUpdatesView();return;}
@@ -432,7 +476,7 @@ function toggleGenieVideoRecording(){
  genieCameraRecorder.start(500);$("cameraRecordingIndicator").hidden=false;setGenieCameraMode("video");$("cameraCaptureHint").textContent="Tap to stop recording · up to 3 minutes";
  genieCameraLimit=setTimeout(()=>{if(genieCameraRecorder?.state==="recording"){toast("Three-minute recording limit reached.");genieCameraRecorder.stop();}},180000);
 }
-$("composerCameraButton").addEventListener("click",()=>openGenieCamera());
+$("composerCameraButton").addEventListener("click",()=>openLiveCameraWorkspace());
 // The old #openCamera control is not present in index.html. The visible #composerCameraButton above is the active camera entry point.
 $("cameraPhotoMode").addEventListener("click",()=>setGenieCameraMode("photo"));
 $("cameraVideoMode").addEventListener("click",()=>setGenieCameraMode("video"));
@@ -1140,10 +1184,7 @@ async function openDirectVoiceMode(options={}){
 }
 $("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection&&genieVisionStream){showGenieVoiceStage("listening","Live camera and voice conversation are still active. Speak naturally or type below.");return;}openDirectVoiceMode({lobby:true});});
 const categoryCameraButton=$("conversationCameraButton");
-if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>{
- if(genieVisionStream){const stage=$("genieVoiceStage");if(stage?.hidden){stage.hidden=false;const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;document.body.classList.add("genie-camera-split-open");}else if(stage?.classList.contains("genie-camera-expanded")){setGenieCameraExpanded(false);}return;}
- openDirectVoiceMode({withCamera:true,autoGreeting:true});
-});
+if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openLiveCameraWorkspace());
 function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
 function closeHistoryDrawer(){historyPage.hidden=true;document.body.classList.remove("history-open");}
 function openMediaViewer(media){
