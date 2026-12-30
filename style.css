@@ -2616,3 +2616,7 @@ body.space-browse-mode .space-with-conversation .conversation-top{min-height:48p
 body.space-browse-mode .space-with-conversation .connection-notice{display:none}
 .live-camera-panel.is-expanded .live-camera-panel-top{z-index:8!important;padding-top:max(12px,env(safe-area-inset-top))!important}
 .live-camera-panel.is-expanded .live-camera-panel-actions button{min-width:92px!important;width:auto!important;padding:0 12px!important;font-size:14px!important;font-weight:800!important}
+
+
+/* Dedicated, always-visible return control while Live Camera is expanded. */
+.live-camera-collapse{position:absolute!important;top:max(14px,calc(env(safe-area-inset-top) + 10px))!important;right:16px!important;z-index:9999!important;width:46px!important;height:46px!important;display:grid!important;place-items:center!important;border:1px solid #ffffff99!important;border-radius:50%!important;background:#071326ed!important;color:#fff!important;font-size:28px!important;font-weight:800!important;box-shadow:0 3px 18px #0008!important;cursor:pointer!important}.live-camera-collapse[hidden]{display:none!important}.live-camera-panel.is-expanded .live-camera-panel-top{padding-right:72px!important}
