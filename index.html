@@ -237,7 +237,44 @@
   <section class="genie-camera" id="genieCamera" hidden aria-label="CAM ERA camera">
     <div class="genie-camera-top"><button type="button" id="cameraCloseButton" aria-label="Close camera">×</button><strong>CAM ERA CAMERA</strong><button type="button" id="cameraFlipButton" aria-label="Switch camera">↻</button></div>
     <div class="genie-camera-stage"><video id="genieCameraVideo" autoplay playsinline muted></video><canvas id="genieCameraCanvas" hidden></canvas><div class="camera-recording-indicator" id="cameraRecordingIndicator" hidden>● RECORDING</div></div>
-    <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
+    <div class="genie-camera-controls">
+      <button type="button" id="measurementOpenButton" class="measurement-open-button">⌖ &nbsp; MEASUREMENT TOOLS</button>
+      <section id="measurementPanel" class="measurement-panel" hidden aria-label="Camera measurement tools">
+        <div class="measurement-panel-head"><button type="button" id="measurementBackButton">← Camera</button><strong id="measurementPanelTitle">MEASUREMENT</strong><span class="measurement-live-dot">● LIVE</span></div>
+        <div class="measurement-tool-tabs">
+          <button type="button" data-measure-tool="plumb" class="is-active">Plumb</button>
+          <button type="button" data-measure-tool="level">Spirit level</button>
+          <button type="button" data-measure-tool="tape">Tape measure</button>
+          <button type="button" data-measure-tool="angle">Angle finder</button>
+        </div>
+        <div class="measurement-tool-content">
+          <div class="measurement-tool-screen" id="plumbToolScreen">
+            <div class="plumb-visual"><div class="plumb-line"></div><div class="plumb-bob" id="plumbBob"></div><div class="plumb-crosshair"></div></div>
+            <div class="measurement-reading"><strong id="plumbReading">0.0°</strong><span id="plumbStatus">Hold your phone upright</span></div>
+            <p class="measurement-help">The hanging line follows your phone's orientation sensor. Keep the camera open and hold the phone against the edge you want to check.</p>
+          </div>
+          <div class="measurement-tool-screen" id="levelToolScreen" hidden>
+            <div class="spirit-level-visual"><div class="level-track"><div class="level-bubble" id="levelBubble"></div></div><div class="level-crosshair"></div></div>
+            <div class="measurement-reading"><strong id="levelReading">0.0°</strong><span id="levelStatus">Move the phone until the bubble is centred</span></div>
+            <p class="measurement-help">Place the phone flat against the surface. The bubble moves with the phone's live tilt sensor.</p>
+          </div>
+          <div class="measurement-tool-screen" id="angleToolScreen" hidden>
+            <div class="angle-gauge"><div class="angle-arm" id="angleArm"></div><span class="angle-zero">0°</span><span class="angle-ninety">90°</span></div>
+            <div class="measurement-reading"><strong id="angleReading">0.0°</strong><span id="angleStatus">Live angle</span></div>
+            <p class="measurement-help">Use the live reading to check a slope, wall, ceiling or other surface. Rotate the phone to measure its angle.</p>
+          </div>
+          <div class="measurement-tool-screen tape-tool-screen" id="tapeToolScreen" hidden>
+            <div class="tape-actions"><button type="button" id="tapeCaptureButton">Capture reference photo</button><button type="button" id="tapeResetButton">Reset points</button></div>
+            <div class="tape-photo-wrap" id="tapePhotoWrap"><p>Capture a photo, then tap two points on a known-length object to calibrate.</p></div>
+            <label class="tape-length-label" for="tapeKnownLength">Known reference length</label>
+            <div class="tape-length-row"><input id="tapeKnownLength" type="number" min="0.01" step="any" placeholder="e.g. 100"><select id="tapeUnit"><option value="cm">cm</option><option value="mm">mm</option><option value="m">m</option><option value="in">in</option><option value="ft">ft</option></select><button type="button" id="tapeCalibrateButton">Calibrate</button></div>
+            <div class="measurement-reading"><strong id="tapeReading">Not calibrated</strong><span id="tapeStatus">Capture a photo to begin</span></div>
+            <p class="measurement-help">For a useful estimate, keep the reference and the object you measure on the same plane and at a similar distance from the camera. This is photo-based, not LiDAR.</p>
+          </div>
+        </div>
+        <p class="measurement-sensor-status" id="measurementSensorStatus">Waiting for phone motion permission…</p>
+      </section>
+      <div id="cameraCaptureControls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-40"></script>
