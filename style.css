@@ -2593,3 +2593,15 @@ body.live-camera-workspace-mode .topbar{z-index:70}
 .live-camera-workspace [data-area-indicator],
 .live-camera-workspace [data-current-area]{display:none!important}
 vercel-live-feedback,#vercel-toolbar,[data-vercel-toolbar],#vercel-feedback,vercel-toolbar,nextjs-portal{display:none!important;visibility:hidden!important;pointer-events:none!important}
+
+
+/* Focused Explore cleanup and a crisp Live Camera lens identity. */
+body:not(.conversation-mode) .composer-dock{display:none!important}
+#messagesButton,#inboxButton,.messages-button,.notification-button{display:none!important}
+.category-card[data-category="localupdate"]{display:none!important}
+#updatesAreaLabel{display:none!important}
+.visual-livecamera{position:relative!important;overflow:hidden!important;display:grid!important;place-items:center!important;background:radial-gradient(circle at 50% 45%,#174f7d 0%,#0b2947 44%,#07182d 100%)!important;border:1px solid rgba(112,190,255,.28)!important}
+.live-lens-art{position:relative;display:flex;width:100%;height:100%;min-height:94px;align-items:center;justify-content:center;flex-direction:column;gap:5px;background:radial-gradient(ellipse at 50% 0%,rgba(63,166,255,.20),transparent 68%)}
+.lens-ring{width:66px;height:66px;display:grid;place-items:center;border-radius:50%;border:2px solid rgba(177,224,255,.9);background:radial-gradient(circle,#0d3152 0 37%,#2878b0 39% 43%,#0a2039 47% 62%,#7fcaff 64% 67%,#102d4b 70%);box-shadow:0 0 0 5px rgba(85,169,231,.12),0 0 24px rgba(55,166,255,.42),inset 0 0 16px rgba(113,202,255,.32)}
+.lens-core{width:24px;height:24px;border-radius:50%;border:2px solid #a8e4ff;background:radial-gradient(circle at 35% 30%,#c9f4ff 0 5%,#3189c6 18%,#07182e 67%);box-shadow:0 0 12px #42b9ff}
+.lens-label{font:800 9px/1 'DM Sans',sans-serif;letter-spacing:3px;color:#bdeaff;text-shadow:0 0 10px #38aaff}
