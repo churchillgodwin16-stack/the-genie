@@ -76,6 +76,7 @@ function markActiveCategory(key,spaceKind=activeSpaceSelection){
 }
 markActiveCategory(null);
 function showPreviousView(){
+ if(typeof liveCameraWorkspace!=="undefined"&&!liveCameraWorkspace.hidden){stopLiveCameraPreview();closeLiveCameraWorkspace();return;}
  document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;
  home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";
  $("updatesView").hidden=previousView!=="updates";
