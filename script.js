@@ -1138,7 +1138,7 @@ async function openDirectVoiceMode(options={}){
     }
   }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);showGenieVoiceStage("error",message);toast(message);}
 }
-$("voiceChatButton").addEventListener("click",()=>openDirectVoiceMode({lobby:true}));
+$("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection&&genieVisionStream){showGenieVoiceStage("listening","Live camera and voice conversation are still active. Speak naturally or type below.");return;}openDirectVoiceMode({lobby:true});});
 const categoryCameraButton=$("conversationCameraButton");
 if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>{
  if(genieVisionStream){const stage=$("genieVoiceStage");if(stage?.hidden){stage.hidden=false;const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;document.body.classList.add("genie-camera-split-open");}else if(stage?.classList.contains("genie-camera-expanded")){setGenieCameraExpanded(false);}return;}
