@@ -384,9 +384,16 @@ $("attachVideoButton").addEventListener("click",()=>{$("attachmentMenu").hidden=
 document.addEventListener("click",event=>{if(!$("attachmentMenu").contains(event.target)&&event.target!==$("uploadButton"))$("attachmentMenu").hidden=true;});
 let genieCameraStream=null,genieCameraRecorder=null,genieCameraChunks=[],genieCameraMode="photo",genieCameraFacing="environment",genieCameraLimit=null,genieCameraDiscardOnStop=false;
 async function openGenieCamera(){
- // Open the voice conversation first. The user chooses separately when to share live camera frames.
- if(!genieVoiceConnection)await openDirectVoiceMode({withCamera:false});
- const toggle=$("genieVisionToggle");if(toggle){toggle.hidden=false;toggle.textContent=genieVisionStream?"Stop live camera":"Start live camera";}
+ // The camera opens directly. Voice is optional and is started separately by its own control.
+ $("genieCamera").hidden=false;document.body.classList.add("camera-open");
+ closeMeasurementPanel();
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera access is not supported in this browser.");
+  await startGenieCameraStream();
+ }catch(error){
+  $("genieCamera").hidden=true;document.body.classList.remove("camera-open");
+  toast(error.name==="NotAllowedError"?"Allow camera access for CAM ERA in your browser settings.":error.message||"Could not open the camera.");
+ }
 }
 async function startGenieCameraStream(){
  if(genieCameraStream)genieCameraStream.getTracks().forEach(track=>track.stop());
@@ -404,6 +411,9 @@ function closeGenieCamera(discard=false){
  if(genieCameraRecorder&&genieCameraRecorder.state!=="inactive"){genieCameraDiscardOnStop=discard;try{genieCameraRecorder.stop()}catch(e){}}
  if(genieCameraLimit)clearTimeout(genieCameraLimit);genieCameraLimit=null;
  if(genieCameraStream)genieCameraStream.getTracks().forEach(track=>track.stop());genieCameraStream=null;
+ if(measurementOrientationReady){window.removeEventListener("deviceorientation",onMeasurementOrientation,true);measurementOrientationReady=false;}
+ if(measurementPanel){measurementPanel.hidden=true;$("cameraCaptureControls").hidden=false;}
+ $("genieCamera").classList.remove("measurement-open");
  $("genieCameraVideo").srcObject=null;$("genieCamera").hidden=true;document.body.classList.remove("camera-open");
 }
 function prepareCameraAttachment(file){
