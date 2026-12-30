@@ -2803,3 +2803,36 @@ body.space-browse-mode .space-with-conversation .connection-notice{display:none}
  #liveCameraConversationSlot{flex-basis:50%!important;height:50%!important;max-height:50%!important}
  #liveCameraWorkspace .live-camera-panel-bottom{gap:10px!important}
 }
+
+
+/* Expand/minimize repair: explicit full-viewport geometry must override the
+   normal 50/50 flex sizing while expanded, then return to the exact split. */
+#liveCameraWorkspace .live-camera-panel.is-expanded{
+ position:fixed!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;
+ width:100vw!important;height:100dvh!important;min-width:0!important;min-height:0!important;
+ max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+ flex:none!important;z-index:2147482000!important;border:0!important;border-radius:0!important;
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded video{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;
+ object-fit:contain!important;object-position:center!important;
+}
+body.live-camera-workspace-mode.camera-preview-expanded #liveCameraConversationSlot{
+ display:none!important;visibility:hidden!important;
+}
+#liveCameraWorkspace .live-camera-panel:not(.is-expanded) video{
+ object-fit:contain!important;object-position:center center!important;
+ transform:none!important;
+}
+.genie-voice-stage.genie-camera-active.genie-camera-expanded{
+ position:fixed!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;
+ width:100vw!important;height:100dvh!important;min-width:0!important;min-height:0!important;
+ max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+ border:0!important;border-radius:0!important;z-index:2147482000!important;overflow:hidden!important;
+}
+.genie-voice-stage.genie-camera-active.genie-camera-expanded .genie-vision-preview{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;
+ object-fit:contain!important;object-position:center center!important;transform:none!important;
+}
