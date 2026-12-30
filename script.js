@@ -294,18 +294,42 @@ async function loadChat(id){
  }catch(error){console.warn("Conversation attachments could not be restored:",error);toast("Some conversation attachments could not be displayed. Please check your connection and reopen this chat.");}
 }
 
-// Dedicated Live Camera workspace: camera preview and the existing Genie chat are independent.
-let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false;
+// Dedicated Live Camera workspace: preserve the exact conversation and screen that opened it.
+let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false,liveCameraReturnState=null;
 const liveCameraWorkspace=$("liveCameraWorkspace"),liveCameraPanel=$("liveCameraPanel"),liveCameraPreview=$("liveCameraPreview");
 function openLiveCameraWorkspace(){
- rememberReturnScroll();previousView="home";activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");
- startNewChat();$("conversationSection").querySelector("h2").textContent="Live Camera";$("messageInput").value="";resizeDraft();updateComposerState();
+ if(!liveCameraWorkspace||!liveCameraWorkspace.hidden)return;
+ rememberReturnScroll();
+ const conversationSection=$("conversationSection");
+ const wasConversationOpen=!conversation.hidden&&!!activeChatId&&chatHistory.some(chat=>String(chat.id)===String(activeChatId));
+ const visibilityTargets=[home,detail,categorySection,conversation,historyPage,$("updatesView"),$("spaceView"),$("directChatView"),$("messagesView"),$("visitorProfileView"),$("accountView"),$("inboxView")].filter(Boolean);
+ liveCameraReturnState={
+  wasConversationOpen,
+  bodyClassName:document.body.className,
+  previousView,
+  activeCategoryKey,
+  activeCategoryTopic,
+  activeChatId,
+  conversationTitle:conversationSection.querySelector("h2")?.textContent||"",
+  messagePlaceholder:$("messageInput").placeholder,
+  returnScrollY,
+  visibility:visibilityTargets.map(element=>({element,hidden:element.hidden})),
+  conversationParent:conversationSection.parentNode,
+  conversationNextSibling:conversationSection.nextSibling,
+  workspaceParent:liveCameraWorkspace.parentNode,
+  workspaceNextSibling:liveCameraWorkspace.nextSibling
+ };
+ if(!wasConversationOpen){
+  previousView="home";activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");
+  startNewChat();
+  conversationSection.querySelector("h2").textContent="Live Camera";
+  $("messageInput").value="";resizeDraft();updateComposerState();
+ }
  hideMainViews();
- // Keep the fixed Live Camera workspace outside main: conversation-mode fixes main
- // to the viewport, which otherwise becomes the containing block for this fixed panel.
+ // Keep the fixed Live Camera workspace outside main so its viewport sizing is consistent.
  document.body.append(liveCameraWorkspace);
- liveCameraWorkspace.hidden=false;$("conversationSection").hidden=false;
- $("liveCameraConversationSlot").append($("conversationSection"));
+ liveCameraWorkspace.hidden=false;conversationSection.hidden=false;
+ $("liveCameraConversationSlot").append(conversationSection);
  document.body.classList.add("conversation-mode","live-camera-workspace-mode");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
  $("liveCameraStatus").textContent=liveCameraStream?"Camera is on":"Requesting camera permission…";
@@ -317,12 +341,33 @@ function closeLiveCameraWorkspace(){
  stopLiveCameraPreview();
  liveCameraPanelHidden=false;liveCameraPanel.hidden=false;setLiveCameraExpanded(false);
  $("liveCameraRestore").hidden=true;
-
- liveCameraWorkspace.hidden=true;$("conversationSection").hidden=true;
- const main=document.querySelector("main");
- main.append(liveCameraWorkspace,$("conversationSection"));
- document.body.classList.remove("live-camera-workspace-mode","conversation-mode","camera-preview-expanded");
- home.hidden=false;categorySection.hidden=false;detail.hidden=true;restoreReturnScroll();
+ const state=liveCameraReturnState;
+ liveCameraWorkspace.hidden=true;
+ const conversationSection=$("conversationSection");
+ if(state?.conversationParent){
+  const parent=state.conversationParent;
+  if(state.conversationNextSibling?.parentNode===parent)parent.insertBefore(conversationSection,state.conversationNextSibling);
+  else parent.append(conversationSection);
+ }else document.querySelector("main").append(conversationSection);
+ if(state?.workspaceParent){
+  const parent=state.workspaceParent;
+  if(state.workspaceNextSibling?.parentNode===parent)parent.insertBefore(liveCameraWorkspace,state.workspaceNextSibling);
+  else parent.append(liveCameraWorkspace);
+ }else document.querySelector("main").append(liveCameraWorkspace);
+ if(state){
+  state.visibility.forEach(item=>{item.element.hidden=item.hidden;});
+  previousView=state.previousView;activeCategoryKey=state.activeCategoryKey;activeCategoryTopic=state.activeCategoryTopic;activeChatId=state.activeChatId;
+  const heading=conversationSection.querySelector("h2");if(heading)heading.textContent=state.conversationTitle;
+  $("messageInput").placeholder=state.messagePlaceholder;
+  document.body.className=state.bodyClassName;
+  returnScrollY=state.returnScrollY;
+  liveCameraReturnState=null;
+  restoreReturnScroll();
+ }else{
+  document.body.classList.remove("live-camera-workspace-mode","conversation-mode","camera-preview-expanded");
+  home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;
+  restoreReturnScroll();
+ }
 }
 async function startLiveCameraPreview(){
  const status=$("liveCameraStatus"),start=$("liveCameraStart"),stop=$("liveCameraStop");
