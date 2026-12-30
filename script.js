@@ -388,6 +388,7 @@ async function startLiveCameraPreview(){
   liveCameraPreview.srcObject=stream;liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
   await liveCameraPreview.play();
   $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;indicator.hidden=false;
+  $("liveCameraSwitch").disabled=false;
   status.textContent="Camera is on";
   liveCameraTorchOn=false;updateLiveCameraFlashControl();
  }catch(error){
@@ -421,7 +422,7 @@ function stopLiveCameraPreview(){
  const stream=liveCameraStream;liveCameraStream=null;
  stream?.getTracks().forEach(track=>track.stop());
  if(genieVisionStream===stream)genieVisionStream=null;
- liveCameraPreview.srcObject=null;liveCameraTorchOn=false;updateLiveCameraFlashControl();$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraRestore").classList.remove("camera-is-active");
+ liveCameraPreview.srcObject=null;liveCameraTorchOn=false;$("liveCameraSwitch").disabled=true;updateLiveCameraFlashControl();$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraRestore").classList.remove("camera-is-active");
  $("liveCameraStatus").textContent="Camera is off";
 }
 $("liveCameraBack").addEventListener("click",()=>{closeLiveCameraWorkspace();});
@@ -438,7 +439,7 @@ async function switchLiveCameraFacing(){
   oldStream.getTracks().forEach(track=>track.stop());
   liveCameraPreview.pause();liveCameraPreview.srcObject=null;
   const nextStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextFacing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
-  liveCameraStream=nextStream;liveCameraFacingMode=nextFacing;
+  liveCameraStream=nextStream;liveCameraFacingMode=nextFacing;button.disabled=false;
   const track=nextStream.getVideoTracks()[0];
   if(track)track.addEventListener("ended",()=>{if(liveCameraStream===nextStream)stopLiveCameraPreview();},{once:true});
   liveCameraPreview.style.transform="none";liveCameraPreview.style.objectFit="contain";liveCameraTorchOn=false;updateLiveCameraFlashControl();
@@ -450,7 +451,7 @@ async function switchLiveCameraFacing(){
  }catch(error){
   try{
    const restored=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:oldFacing},width:{ideal:1920},height:{ideal:1080}},audio:false});
-   liveCameraStream=restored;liveCameraFacingMode=oldFacing;
+   liveCameraStream=restored;liveCameraFacingMode=oldFacing;button.disabled=false;
    liveCameraPreview.srcObject=restored;await liveCameraPreview.play();
    button.textContent="↻";
     liveCameraTorchOn=false;updateLiveCameraFlashControl();
