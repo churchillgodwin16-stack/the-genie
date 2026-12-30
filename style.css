@@ -2633,3 +2633,9 @@ body.space-browse-mode .space-with-conversation .connection-notice{display:none}
 .live-camera-panel.is-expanded #liveCameraCollapse{display:grid!important;position:fixed!important;top:max(16px,calc(env(safe-area-inset-top) + 12px))!important;right:16px!important;left:auto!important;bottom:auto!important;z-index:2147483000!important;width:52px!important;height:52px!important;min-width:52px!important;margin:0!important;padding:0!important;place-items:center!important;border:2px solid #fff!important;border-radius:50%!important;background:#102b49!important;color:#fff!important;font-size:32px!important;font-weight:900!important;line-height:1!important;box-shadow:0 4px 22px #000b!important;pointer-events:auto!important;touch-action:manipulation!important}
 .live-camera-panel.is-expanded #liveCameraCollapse[hidden]{display:none!important}
 .live-camera-panel.is-expanded .live-camera-panel-actions{display:none!important}
+
+
+/* Keep the expanded-camera return control clear of the app header and profile avatar. */
+.live-camera-panel.is-expanded #liveCameraCollapse{top:max(76px,calc(env(safe-area-inset-top) + 18px))!important;right:18px!important;z-index:2147483647!important;width:54px!important;height:54px!important;min-width:54px!important;border:2px solid #fff!important;background:#102b49!important;box-shadow:0 5px 24px #000d!important;}
+.live-camera-panel.is-expanded #liveCameraCollapse[hidden]{display:none!important}
+#legacyProfileDetails[hidden]{display:none!important}
