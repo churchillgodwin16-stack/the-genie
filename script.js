@@ -463,7 +463,20 @@ async function switchLiveCameraFacing(){
 $("liveCameraSwitch").addEventListener("click",switchLiveCameraFacing);
 $("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").classList.toggle("camera-is-active",Boolean(liveCameraStream));$("liveCameraRestore").hidden=false;});
 $("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").classList.remove("camera-is-active");$("liveCameraRestore").hidden=true;});
-function setLiveCameraExpanded(expanded){liveCameraExpanded=Boolean(expanded);liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);$("liveCameraExpand").hidden=liveCameraExpanded;$("liveCameraCollapse").hidden=!liveCameraExpanded;$("liveCameraExpand").title="Expand camera";$("liveCameraExpand").setAttribute("aria-label","Expand camera");}
+function setLiveCameraExpanded(expanded){
+ liveCameraExpanded=Boolean(expanded);
+ liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);
+ document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);
+ if(liveCameraExpanded){
+  Object.assign(liveCameraPanel.style,{position:"fixed",top:"0",right:"0",bottom:"0",left:"0",inset:"0",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",minHeight:"0",margin:"0",borderRadius:"0",zIndex:"2147482000",flex:"none"});
+ }else{
+  ["position","top","right","bottom","left","inset","width","height","maxWidth","maxHeight","minHeight","margin","borderRadius","zIndex","flex"].forEach(k=>liveCameraPanel.style[k]="");
+ }
+ $("liveCameraExpand").hidden=liveCameraExpanded;
+ $("liveCameraCollapse").hidden=!liveCameraExpanded;
+ $("liveCameraExpand").title="Expand camera";
+ $("liveCameraExpand").setAttribute("aria-label","Expand camera");
+}
 $("liveCameraExpand").addEventListener("click",()=>setLiveCameraExpanded(true));
 $("liveCameraCollapse").addEventListener("click",()=>setLiveCameraExpanded(false));
 // The workspace Back action exits only the workspace; it does not silently leave a camera running.
@@ -786,10 +799,16 @@ function showGenieVoiceStage(state,message){
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
 function setGenieCameraExpanded(expanded){
  const stage=$("genieVoiceStage");if(!stage||!genieVisionStream)return;
- stage.classList.toggle("genie-camera-expanded",Boolean(expanded));
+ const full=Boolean(expanded);
+ stage.classList.toggle("genie-camera-expanded",full);
+ if(full){
+  Object.assign(stage.style,{position:"fixed",top:"0",right:"0",bottom:"0",left:"0",inset:"0",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",minHeight:"0",margin:"0",borderRadius:"0",zIndex:"2147482000",overflow:"hidden"});
+ }else{
+  ["position","top","right","bottom","left","inset","width","height","maxWidth","maxHeight","minHeight","margin","borderRadius","zIndex","overflow"].forEach(k=>stage.style[k]="");
+ }
  const expand=$("genieCameraExpand"),collapse=$("genieCameraCollapse");
- if(expand)expand.hidden=Boolean(expanded);if(collapse)collapse.hidden=!expanded;
- document.body.classList.toggle("genie-camera-expanded",Boolean(expanded));
+ if(expand)expand.hidden=full;if(collapse)collapse.hidden=!full;
+ document.body.classList.toggle("genie-camera-expanded",full);
 }
 function hideGenieCameraPanel(){
  const stage=$("genieVoiceStage");if(!stage||!genieVisionStream)return;
