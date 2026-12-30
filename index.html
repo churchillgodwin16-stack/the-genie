@@ -93,6 +93,17 @@
        <button type="button" id="publishLocalPost" class="primary-button">Post update</button><p id="localPostStatus" class="auth-status" aria-live="polite"></p>
       </section>
     </section>
+
+    <section id="liveCameraWorkspace" class="live-camera-workspace" hidden aria-label="Genie live camera workspace">
+      <div class="live-camera-panel" id="liveCameraPanel">
+        <video id="liveCameraPreview" autoplay playsinline muted></video>
+        <div class="live-camera-placeholder" id="liveCameraPlaceholder"><span class="live-camera-placeholder-icon">◉</span><strong>Your camera space</strong><small>Start the camera whenever you're ready. You can chat with Genie before or after you turn it on.</small></div>
+        <div class="live-camera-panel-top"><span id="liveCameraStatus">Camera is off</span><div class="live-camera-panel-actions"><button type="button" id="liveCameraExpand" aria-label="Expand camera">⛶</button><button type="button" id="liveCameraHide" aria-label="Hide camera">⌄</button></div></div>
+        <div class="live-camera-panel-bottom"><button type="button" id="liveCameraStart" class="live-camera-primary">Start camera</button><button type="button" id="liveCameraStop" hidden>End camera</button></div>
+      </div>
+      <button type="button" id="liveCameraRestore" class="live-camera-restore" hidden>◉ Show camera</button>
+      <div id="liveCameraConversationSlot"></div>
+    </section>
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><div class="conversation-actions"><button class="conversation-camera-button" id="conversationCameraButton" type="button" aria-label="Open live camera" title="Talk with Genie using live camera">◉</button><button class="new-chat-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat">＋</button><button class="history-button" id="historyButton" type="button" aria-label="Conversation history">☰</button></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
 
     <section class="account-view app-subview" id="accountView" hidden>
