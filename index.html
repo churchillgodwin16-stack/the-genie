@@ -145,6 +145,7 @@
           <h3 id="profileDiscoveryTitle">Your public details</h3>
           <label for="profileUsernameInput">Your username</label><input id="profileUsernameInput" maxlength="24" minlength="3" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="Your username">
           <small id="profileUsernameStatus" class="username-help">People can use this username to find you.</small><button type="button" class="copy-id-button" id="saveProfileUsername">Save username</button>
+          <div id="legacyProfileDetails" hidden>
           <label for="profileDisplayName">Your name or public name</label><input id="profileDisplayName" maxlength="100" placeholder="Your name">
           <label for="profileBusinessName">Business name (optional)</label><input id="profileBusinessName" maxlength="120" placeholder="Your business or shop name">
           <label for="profileServiceCategory">Profession or business category</label><input id="profileServiceCategory" maxlength="160" placeholder="What work or business do you do?">
@@ -163,6 +164,7 @@
           <small id="phoneVisibilityHelp">Off means your number stays private and only you can see it. Turn it on only if you want people to contact you directly.</small>
           <button class="primary-button" id="saveProfileDiscovery" type="button">Save profile details</button>
           <p class="auth-status" id="profileDiscoveryStatus" aria-live="polite"></p>
+          </div>
         </div></details><details class="genie-voice-preference" id="genieVoicePreference">
           <summary>Genie speaking voice</summary>
           <label for="genieVoiceChoice">Choose the voice Genie uses</label>
