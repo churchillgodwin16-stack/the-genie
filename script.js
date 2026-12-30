@@ -352,7 +352,6 @@ function openConversation(){
  $("spaceConversationItems")?.setAttribute("hidden","");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
 }
-renderChatHistory();
 
 function updateKeyboardInset(){const viewport=window.visualViewport;let inset=0;if(viewport){inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);if(inset<100)inset=0}document.documentElement.style.setProperty("--keyboard-inset",inset+"px")}
 if(window.visualViewport){window.visualViewport.addEventListener("resize",updateKeyboardInset);window.visualViewport.addEventListener("scroll",updateKeyboardInset)}
