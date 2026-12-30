@@ -2924,3 +2924,23 @@ body.genie-camera-split-open #messageForm *,
 body.genie-camera-expanded #messageForm *{
   pointer-events:auto;
 }
+
+
+/* Global composer visibility: Explore, categories, app subviews and every live-camera mode. */
+body #messageForm.composer-dock{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:fixed!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:calc(env(safe-area-inset-bottom) + 8px)!important;
+  transform:translateX(-50%)!important;
+  width:calc(100% - 22px)!important;
+  max-width:720px!important;
+  min-height:58px!important;
+  margin:0!important;
+  z-index:2147483647!important;
+  pointer-events:auto!important;
+}
+body #messageForm.composer-dock *{pointer-events:auto;}
