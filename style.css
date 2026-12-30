@@ -2673,3 +2673,36 @@ body.space-browse-mode .space-with-conversation .connection-notice{display:none}
  animation:liveCameraActiveBlink 1s ease-in-out infinite;vertical-align:middle;
 }
 @media(prefers-reduced-motion:reduce){.live-camera-restore.camera-is-active::before{animation:none;opacity:1}}
+
+
+/* Live Camera: show the complete image and keep the front/back switch in both sizes. */
+#liveCameraWorkspace .live-camera-panel video{
+ object-fit:contain!important;
+ object-position:center center!important;
+ background:#050b14!important;
+}
+#liveCameraWorkspace .live-camera-panel-bottom{
+ justify-content:center!important;
+ flex-wrap:wrap!important;
+ gap:8px!important;
+ padding:10px 8px max(10px,env(safe-area-inset-bottom))!important;
+}
+#liveCameraWorkspace .live-camera-panel-bottom .live-camera-switch{
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ min-width:116px!important;
+ padding:10px 12px!important;
+ background:#071326e8!important;
+ color:#fff!important;
+ border:1px solid #ffffff88!important;
+}
+#liveCameraWorkspace .live-camera-panel-bottom .live-camera-switch:disabled{
+ opacity:.55!important;
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded .live-camera-panel-bottom{
+ position:absolute!important;
+ left:0!important;right:0!important;bottom:0!important;
+ z-index:220!important;
+ padding-bottom:max(14px,env(safe-area-inset-bottom))!important;
+}
