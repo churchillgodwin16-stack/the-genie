@@ -39,7 +39,7 @@ const $=id=>document.getElementById(id);
 document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;
  if(!target)return;
- const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation");
+ const button=target.closest("#spaceBack,#backHome,#closeConversation");
  if(!button)return;
  event.preventDefault();
  event.stopImmediatePropagation();
@@ -2575,7 +2575,7 @@ $("publishLocalPost").addEventListener("click",async()=>{
 $("updatesBack").addEventListener("click",closeAppSubview);
 function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
-$("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
+
 function openSpaceCategory(kind,preserveGridScroll=false){
  const item=spaceKinds[kind];if(!item)return;if(!preserveGridScroll)spaceGridScrollY=window.scrollY||window.pageYOffset||0;activeSpaceKind=kind;activeSpaceSelection=kind;
  activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";markActiveCategory("space",kind);
