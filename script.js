@@ -372,34 +372,35 @@ function closeLiveCameraWorkspace(){
 }
 async function startLiveCameraPreview(){
  const status=$("liveCameraStatus"),start=$("liveCameraStart"),stop=$("liveCameraStop"),indicator=$("liveCameraActiveIndicator");
- if(liveCameraStream&&genieVoiceConnection&&genieVisionStream)return;
+ if(liveCameraStream)return;
  if(!navigator.mediaDevices?.getUserMedia){status.textContent="Camera access is not supported in this browser.";indicator.hidden=true;return;}
- start.disabled=true;status.textContent="Connecting live voice and requesting camera…";indicator.hidden=true;
+ start.disabled=true;status.textContent="Requesting camera permission…";indicator.hidden=true;
  try{
-  // The dedicated camera workspace must start the Realtime voice + vision session,
-  // not just a silent local video preview.
-  await openDirectVoiceMode({withCamera:true});
-  if(!genieVoiceConnection||!genieVisionStream||genieVoiceChannel?.readyState!=="open")throw new Error("Genie's live voice and camera connection did not finish starting.");
-  liveCameraStream=genieVisionStream;
-  liveCameraPreview.srcObject=liveCameraStream;liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
+  // Start the camera independently so a Realtime voice/API failure cannot block the preview.
+  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
+  const stream=liveCameraStream,liveTrack=stream.getVideoTracks()[0];
+  if(liveTrack){
+   liveTrack.contentHint="detail";
+   liveTrack.addEventListener("ended",()=>{if(liveCameraStream===stream)stopLiveCameraPreview();},{once:true});
+   try{await liveTrack.applyConstraints({advanced:[{focusMode:"continuous"}]});}catch(_){/* Continuous focus is not exposed by every phone/browser camera. */}
+  }
+  liveCameraPreview.srcObject=stream;liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
   await liveCameraPreview.play();
-  $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;
-  indicator.hidden=false;
-  status.textContent="Camera and live voice are active";
+  $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;indicator.hidden=false;
+  status.textContent="Camera is on";
  }catch(error){
-  if(genieVoiceConnection||genieVisionStream)stopGenieVoice(false);
   const failedStream=liveCameraStream;liveCameraStream=null;
   failedStream?.getTracks().forEach(track=>track.stop());
   liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;start.hidden=false;stop.hidden=true;indicator.hidden=true;
-  status.textContent=error?.name==="NotAllowedError"?"Camera or microphone permission was denied. Allow access in your browser settings.":(error?.message||"Could not start live camera and voice.");
+  status.textContent=error?.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":(error?.message||"Could not start the camera.");
  }
  finally{start.disabled=false;}
 }
 function stopLiveCameraPreview(){
  const stream=liveCameraStream;liveCameraStream=null;
- if(genieVoiceConnection||genieVisionStream)stopGenieVoice(false);
- else stream?.getTracks().forEach(track=>track.stop());
- liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;
+ stream?.getTracks().forEach(track=>track.stop());
+ if(genieVisionStream===stream)genieVisionStream=null;
+ liveCameraPreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraRestore").classList.remove("camera-is-active");
  $("liveCameraStatus").textContent="Camera is off";
 }
 $("liveCameraBack").addEventListener("click",()=>{closeLiveCameraWorkspace();});
