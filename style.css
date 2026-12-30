@@ -2706,3 +2706,45 @@ body.space-browse-mode .space-with-conversation .connection-notice{display:none}
  z-index:220!important;
  padding-bottom:max(14px,env(safe-area-inset-bottom))!important;
 }
+
+
+/* Final Live Camera layout: full-width preview, no forced crop, compact controls. */
+#liveCameraWorkspace{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;
+ box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+}
+#liveCameraWorkspace[hidden]{display:none!important}
+#liveCameraWorkspace .live-camera-panel{
+ flex:0 0 68%!important;width:100%!important;min-width:0!important;max-width:none!important;
+ min-height:0!important;margin:0!important;border:0!important;border-radius:0!important;
+}
+#liveCameraWorkspace .live-camera-panel video{
+ width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+ object-fit:contain!important;object-position:center center!important;background:#050b14!important;
+}
+#liveCameraWorkspace .live-camera-panel-bottom{
+ justify-content:center!important;flex-wrap:nowrap!important;gap:12px!important;
+ padding:8px 10px max(10px,env(safe-area-inset-bottom))!important;
+}
+#liveCameraWorkspace .live-camera-panel-bottom button{padding:9px 15px!important}
+#liveCameraWorkspace .live-camera-panel-bottom .live-camera-switch{
+ width:42px!important;min-width:42px!important;height:42px!important;padding:0!important;
+ border-radius:50%!important;font-size:25px!important;line-height:1!important;
+}
+#liveCameraWorkspace .live-camera-panel-top{padding-top:max(9px,env(safe-area-inset-top))!important}
+#liveCameraWorkspace .live-camera-panel-actions button,
+#liveCameraWorkspace .live-camera-panel-top .live-camera-flash{
+ width:36px!important;min-width:36px!important;height:36px!important;padding:0!important;
+ display:grid;place-items:center;border:1px solid #ffffff88;border-radius:50%;
+ background:#071326d9;color:#fff;font-size:20px;line-height:1;
+}
+#liveCameraWorkspace .live-camera-panel-top .live-camera-flash[disabled]{opacity:.45}
+#liveCameraWorkspace .live-camera-panel-top .live-camera-flash[aria-pressed="true"]{
+ background:#ffd54a;color:#172033;border-color:#ffe68a;
+}
+#liveCameraConversationSlot{flex:1 1 32%!important;min-height:0!important;overflow:hidden!important}
+@media(max-width:600px){
+ #liveCameraWorkspace .live-camera-panel{flex-basis:68%!important;min-height:0!important}
+ #liveCameraWorkspace .live-camera-panel-bottom{gap:10px!important}
+}
