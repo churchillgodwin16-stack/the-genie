@@ -344,8 +344,8 @@ $("liveCameraStart").addEventListener("click",startLiveCameraPreview);
 $("liveCameraStop").addEventListener("click",stopLiveCameraPreview);
 $("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").hidden=false;});
 $("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").hidden=true;});
-function setLiveCameraExpanded(expanded){liveCameraExpanded=Boolean(expanded);liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);$("liveCameraExpand").hidden=liveCameraExpanded;$("liveCameraCollapse").hidden=!liveCameraExpanded;$("liveCameraExpand").textContent="⛶";$("liveCameraExpand").title="Expand camera";$("liveCameraExpand").setAttribute("aria-label","Expand camera");}
-$("liveCameraExpand").addEventListener("click",()=>setLiveCameraExpanded(true));
+function setLiveCameraExpanded(expanded){liveCameraExpanded=Boolean(expanded);liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);$("liveCameraExpand").hidden=false;$("liveCameraCollapse").hidden=true;$("liveCameraExpand").textContent=liveCameraExpanded?"↙":"⛶";$("liveCameraExpand").title=liveCameraExpanded?"Minimize camera":"Expand camera";$("liveCameraExpand").setAttribute("aria-label",liveCameraExpanded?"Minimize camera":"Expand camera");}
+$("liveCameraExpand").addEventListener("click",()=>setLiveCameraExpanded(!liveCameraExpanded));
 $("liveCameraCollapse").addEventListener("click",()=>setLiveCameraExpanded(false));
 // The workspace Back action exits only the workspace; it does not silently leave a camera running.
 $("closeConversation").addEventListener("click",event=>{if(!liveCameraWorkspace.hidden){event.preventDefault();stopLiveCameraPreview();closeLiveCameraWorkspace();}},true);
