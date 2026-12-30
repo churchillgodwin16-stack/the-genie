@@ -404,8 +404,8 @@ function stopLiveCameraPreview(){
 $("liveCameraBack").addEventListener("click",()=>{closeLiveCameraWorkspace();});
 $("liveCameraStart").addEventListener("click",startLiveCameraPreview);
 $("liveCameraStop").addEventListener("click",stopLiveCameraPreview);
-$("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").hidden=false;});
-$("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").hidden=true;});
+$("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").classList.toggle("camera-is-active",Boolean(liveCameraStream));$("liveCameraRestore").hidden=false;});
+$("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").classList.remove("camera-is-active");$("liveCameraRestore").hidden=true;});
 function setLiveCameraExpanded(expanded){liveCameraExpanded=Boolean(expanded);liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);$("liveCameraExpand").hidden=liveCameraExpanded;$("liveCameraCollapse").hidden=!liveCameraExpanded;$("liveCameraExpand").title="Expand camera";$("liveCameraExpand").setAttribute("aria-label","Expand camera");}
 $("liveCameraExpand").addEventListener("click",()=>setLiveCameraExpanded(true));
 $("liveCameraCollapse").addEventListener("click",()=>setLiveCameraExpanded(false));
@@ -767,7 +767,7 @@ function stopGenieVision(){
  genieVisionStream=null;
  const normalPreview=$("genieVisionPreview");if(normalPreview){normalPreview.pause();normalPreview.srcObject=null;normalPreview.hidden=true;normalPreview.style.transform="none";}
  const workspacePreview=liveCameraWorkspace&&!liveCameraWorkspace.hidden?liveCameraPreview:null;
- if(workspacePreview){workspacePreview.pause();workspacePreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraStatus").textContent="Camera is off";}
+ if(workspacePreview){workspacePreview.pause();workspacePreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraStatus").textContent="Camera is off";$("liveCameraRestore").classList.remove("camera-is-active");}
  genieVisionZoom=1;
  const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation","genie-camera-split","genie-camera-expanded");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}document.body.classList.remove("genie-camera-split-open","genie-camera-expanded");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;
 }
