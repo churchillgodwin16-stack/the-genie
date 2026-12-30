@@ -300,7 +300,11 @@ const liveCameraWorkspace=$("liveCameraWorkspace"),liveCameraPanel=$("liveCamera
 function openLiveCameraWorkspace(){
  rememberReturnScroll();previousView="home";activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");
  startNewChat();$("conversationSection").querySelector("h2").textContent="Live Camera";$("messageInput").value="";resizeDraft();updateComposerState();
- hideMainViews();liveCameraWorkspace.hidden=false;$("conversationSection").hidden=false;
+ hideMainViews();
+ // Keep the fixed Live Camera workspace outside main: conversation-mode fixes main
+ // to the viewport, which otherwise becomes the containing block for this fixed panel.
+ document.body.append(liveCameraWorkspace);
+ liveCameraWorkspace.hidden=false;$("conversationSection").hidden=false;
  $("liveCameraConversationSlot").append($("conversationSection"));
  document.body.classList.add("conversation-mode","live-camera-workspace-mode");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
@@ -315,7 +319,8 @@ function closeLiveCameraWorkspace(){
  $("liveCameraRestore").hidden=true;
 
  liveCameraWorkspace.hidden=true;$("conversationSection").hidden=true;
- document.querySelector("main").append($("conversationSection"));
+ const main=document.querySelector("main");
+ main.append(liveCameraWorkspace,$("conversationSection"));
  document.body.classList.remove("live-camera-workspace-mode","conversation-mode","camera-preview-expanded");
  home.hidden=false;categorySection.hidden=false;detail.hidden=true;restoreReturnScroll();
 }
