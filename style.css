@@ -2620,3 +2620,11 @@ body.space-browse-mode .space-with-conversation .connection-notice{display:none}
 
 /* Dedicated, always-visible return control while Live Camera is expanded. */
 .live-camera-collapse{position:absolute!important;top:max(14px,calc(env(safe-area-inset-top) + 10px))!important;right:16px!important;z-index:9999!important;width:46px!important;height:46px!important;display:grid!important;place-items:center!important;border:1px solid #ffffff99!important;border-radius:50%!important;background:#071326ed!important;color:#fff!important;font-size:28px!important;font-weight:800!important;box-shadow:0 3px 18px #0008!important;cursor:pointer!important}.live-camera-collapse[hidden]{display:none!important}.live-camera-panel.is-expanded .live-camera-panel-top{padding-right:72px!important}
+
+/* Final Live Camera expand/minimize control: keep it above the chat composer and app header. */
+.live-camera-panel.is-expanded{z-index:200!important}
+.live-camera-panel.is-expanded .live-camera-panel-top{z-index:210!important;padding-right:12px!important}
+.live-camera-panel.is-expanded .live-camera-panel-actions{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;right:14px!important;z-index:10000!important}
+.live-camera-panel.is-expanded .live-camera-panel-actions button#liveCameraExpand{display:grid!important;place-items:center!important;width:46px!important;min-width:46px!important;height:46px!important;padding:0!important;border:1px solid #ffffffb8!important;border-radius:50%!important;background:#071326ed!important;color:#fff!important;font-size:28px!important;line-height:1!important;box-shadow:0 3px 18px #0008!important}
+.live-camera-panel.is-expanded .live-camera-panel-actions button#liveCameraHide{display:none!important}
+.live-camera-panel.is-expanded #liveCameraCollapse{display:none!important}
