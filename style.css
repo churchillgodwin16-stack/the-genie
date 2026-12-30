@@ -2836,3 +2836,64 @@ body.live-camera-workspace-mode.camera-preview-expanded #liveCameraConversationS
  min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;
  object-fit:contain!important;object-position:center center!important;transform:none!important;
 }
+
+
+/* Final camera workspace correction: edge-to-edge preview, persistent composer,
+   and a flashlight control that remains available in expanded camera mode. */
+body.live-camera-workspace-mode .composer-dock{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:fixed!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:calc(env(safe-area-inset-bottom) + 8px)!important;
+  transform:translateX(-50%)!important;
+  width:calc(100% - 22px)!important;
+  max-width:720px!important;
+  z-index:2147482500!important;
+}
+#liveCameraWorkspace .live-camera-panel:not(.is-expanded) video{
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  object-position:center center!important;
+  transform:none!important;
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded video{
+  object-fit:contain!important;
+  object-position:center center!important;
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded .live-camera-panel-actions{
+  display:flex!important;
+  position:fixed!important;
+  top:max(76px,calc(env(safe-area-inset-top) + 18px))!important;
+  right:16px!important;
+  z-index:2147483000!important;
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded #liveCameraFlash{
+  display:grid!important;
+  position:fixed!important;
+  top:max(76px,calc(env(safe-area-inset-top) + 18px))!important;
+  right:62px!important;
+  width:36px!important;
+  min-width:36px!important;
+  height:36px!important;
+  padding:0!important;
+  place-items:center!important;
+  border:1px solid #ffffffaa!important;
+  border-radius:50%!important;
+  background:#071326ed!important;
+  color:#fff!important;
+  font-size:22px!important;
+  z-index:2147483646!important;
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded #liveCameraExpand,
+#liveCameraWorkspace .live-camera-panel.is-expanded #liveCameraHide{
+  display:none!important;
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded #liveCameraCollapse{
+  top:max(76px,calc(env(safe-area-inset-top) + 18px))!important;
+  right:16px!important;
+  z-index:2147483647!important;
+}
