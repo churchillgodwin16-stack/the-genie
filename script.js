@@ -2503,14 +2503,14 @@ function openCreateShareImageViewer(url,altText="Shared image",stageItem=null){
  let viewer=document.getElementById("createShareImageViewer");
  if(!viewer){
   viewer=document.createElement("div");viewer.id="createShareImageViewer";viewer.className="create-share-image-viewer";viewer.hidden=true;
-  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-zoom=\"reset\" aria-label=\"Reset view\">↺</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-delete aria-label=\"Delete shared item\">Delete</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
+  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-rotate aria-label=\"Rotate image\">↻</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button><button type=\"button\" data-delete aria-label=\"Delete shared item\">Delete</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
   document.body.append(viewer);
-  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");let scale=1;
-  const paint=()=>{if(!image.naturalWidth||!image.naturalHeight)return;const fit=Math.min((viewport.clientWidth-24)/image.naturalWidth,(viewport.clientHeight-24)/image.naturalHeight,1);image.style.width=Math.max(1,image.naturalWidth*fit*scale)+"px";image.style.height="auto";image.style.transform="none";};
+  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");let rotation=0;
+  const paint=()=>{if(!image.naturalWidth||!image.naturalHeight)return;const quarterTurn=Math.abs(rotation%180)===90;const width=quarterTurn?image.naturalHeight:image.naturalWidth,height=quarterTurn?image.naturalWidth:image.naturalHeight;const fit=Math.min((viewport.clientWidth-24)/width,(viewport.clientHeight-24)/height,1);image.style.width=Math.max(1,image.naturalWidth*fit)+"px";image.style.height="auto";image.style.transform="rotate("+rotation+"deg)";};
   viewer.querySelector("[data-close]").addEventListener("click",()=>{viewer.hidden=true;});
-  viewer.querySelector("[data-zoom=reset]").addEventListener("click",()=>{scale=1;paint();});
+  viewer.querySelector("[data-rotate]").addEventListener("click",()=>{rotation=(rotation+90)%360;paint();});
   viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});
-  image.addEventListener("load",()=>{scale=1;paint();});
+  image.addEventListener("load",()=>{rotation=0;paint();});
   window.addEventListener("resize",()=>{if(!viewer.hidden)paint();});
  }
  const image=viewer.querySelector("img"),deleteButton=viewer.querySelector("[data-delete]"),saveButton=viewer.querySelector("[data-save]");
