@@ -231,6 +231,7 @@ function getCurrentGeniePageContext(){
  return "CURRENT CAM ERA SCREEN: "+view+". ACTIVE CATEGORY: "+(category||"none; the user is on the app-wide Explore experience")+". ACTIVE SUBCATEGORY: "+(topic||"none")+". LIVE CAMERA STATUS: "+(cameraOn?"on":"off")+". The main Explore categories include "+visibleCategories.join(", ")+". If this is the first response to a new general Explore conversation, greet with the exact words 'What would you like to do with your CAM ERA today?', briefly explain these five areas and ask which one the user wants. If the user has already stated a specific goal, skip the introduction and help with that goal immediately. Understand this screen context, continue the same task when the user moves between screens, and use supported CAM ERA navigation/actions when asked. Never claim a camera is active unless the app reports it is on.";
 }
 let genieVoiceExploreIntroPending=false;
+let genieVoiceStartedFromExplore=false;
 function getExploreIntroduction(){
  return "You are Genie inside CAM ERA. The user deliberately started you from Explore, where they can see these main areas: Live Camera, My Space, Help You See, Help You Read and Help You Find. Welcome them by saying: 'What would you like to do with your CAM ERA today?' Briefly explain each area in plain, short language, then ask which one they would like help with. Do not force a category. If the user interrupts or starts a request, stop the introduction immediately and help with that request. Do not narrate or scroll the page automatically. Let the user choose. You may open any category they request using the app navigation action, and continue this same conversation there.";
 }
@@ -327,7 +328,9 @@ function openLiveCameraWorkspace(){
  if(!liveCameraWorkspace||!liveCameraWorkspace.hidden)return;
  rememberReturnScroll();
  const conversationSection=$("conversationSection");
- const wasConversationOpen=!conversation.hidden&&!!activeChatId&&chatHistory.some(chat=>String(chat.id)===String(activeChatId));
+ const wasConversationOpen=!!activeChatId&&chatHistory.some(chat=>String(chat.id)===String(activeChatId))&&(
+  !conversation.hidden||Boolean(genieVoiceConnection||genieVoiceStarting)||Boolean(genieVoiceStartedFromExplore)
+ );
  const visibilityTargets=[home,detail,categorySection,conversation,historyPage,$("updatesView"),$("spaceView"),$("directChatView"),$("messagesView"),$("visitorProfileView"),$("accountView"),$("inboxView")].filter(Boolean);
  liveCameraReturnState={
   wasConversationOpen,
@@ -940,6 +943,15 @@ function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
   const button=$("voiceChatButton");if(button){button.classList.remove("voice-live-active");button.textContent="◖))";button.setAttribute("aria-label","Start voice conversation");button.title="Talk to the Genie";}
   $("genieVoiceStage")?.classList.remove("genie-camera-conversation");
   hideGenieVoiceStage();
+  if(genieVoiceStartedFromExplore&&!(liveCameraWorkspace&&!liveCameraWorkspace.hidden)){
+   genieVoiceStartedFromExplore=false;
+   if(activeChatId&&chatHistory.some(chat=>String(chat.id)===String(activeChatId))){
+    $("conversationSection").querySelector("h2").textContent="Talk to Genie";
+    openConversation();
+   }
+  }else if(!(liveCameraWorkspace&&!liveCameraWorkspace.hidden)){
+   genieVoiceStartedFromExplore=false;
+  }
   if(showMessage)toast("Live voice conversation ended.");
 }
 function addVoiceTranscript(text,role){
@@ -1238,6 +1250,16 @@ function displayGenieVoiceNotice(message){
   notice.textContent=customerFacingVoiceMessage(message);
   host.append(notice);
   host.scrollTop=host.scrollHeight;
+ }else if(genieVoiceStartedFromExplore){
+  const notice=document.createElement("p");
+  notice.className="genie-explore-credit-notice";
+  notice.setAttribute("role","status");
+  notice.textContent=customerFacingVoiceMessage(message);
+  const anchor=$("homeView");
+  const prior=anchor?.querySelector(".genie-explore-credit-notice");
+  if(prior)prior.remove();
+  anchor?.append(notice);
+  setTimeout(()=>notice.remove(),9000);
  }else{
   toast(customerFacingVoiceMessage(message));
  }
@@ -1246,7 +1268,12 @@ async function openDirectVoiceMode(options={}){
   const startedFromExplore=Boolean(conversation.hidden&&home&&!home.hidden&&detail.hidden&&$("updatesView").hidden&&$("spaceView").hidden&&!(liveCameraWorkspace&&!liveCameraWorkspace.hidden));
   if(startedFromExplore){
     genieVoiceExploreIntroPending=true;
-    previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();$("conversationSection").querySelector("h2").textContent="Talk to Genie";openConversation();
+    genieVoiceStartedFromExplore=true;
+    previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);
+    startNewChat();
+    $("conversationSection").querySelector("h2").textContent="Talk to Genie";
+    // Keep the person on Explore while they talk. The conversation view is opened
+    // only if they request a workspace or finish the voice session on Explore.
   }else if(conversation.hidden&&!$("spaceView").hidden)spaceDetailScrollY=window.scrollY||window.pageYOffset||0;
   if(genieVoiceConnection){
     if(options.withCamera){
