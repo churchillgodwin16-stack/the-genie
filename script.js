@@ -2357,7 +2357,7 @@ async function handleCreateShareCameraSignal(event){
   createShareCameraRole="viewer";createShareCameraRequestedHosts.add(data.from);
   const pc=new RTCPeerConnection(createShareCameraPeerConfig());createShareRemotePeer=pc;createShareCameraPendingIce.set("host",[]);
   pc.onicecandidate=event=>{if(event.candidate)sendCreateShareCameraSignal(data.from,"ice",{candidate:event.candidate.toJSON()});};
-  pc.ontrack=event=>{const stream=event.streams?.[0]||new MediaStream([event.track]);createShareCameraVideoElement(stream);};
+  pc.ontrack=event=>{const stream=event.streams?.[0]||new MediaStream([event.track]);event.track.addEventListener("ended",()=>{if(createShareRemotePeer===pc)clearCreateShareRemoteCamera();},{once:true});createShareCameraVideoElement(stream);};
   pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)&&createShareRemotePeer===pc){clearCreateShareRemoteCamera();}};
   try{
    await pc.setRemoteDescription(data.description);
@@ -2571,12 +2571,13 @@ async function loadCreateShareRoom(preferredRoomId=null){
  const {data:members,error}=await genieDb.from("conversation_members").select("conversation_id,joined_at").eq("user_id",user.id).order("joined_at",{ascending:false});
  if(error){setCreateShareRoomStatus("Your rooms could not load: "+error.message,true);return;}
  const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
- if(!ids.length){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareStageFooter").hidden=false;const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=false;const count=$("createSharePeopleCount");if(count)count.textContent="Just you";return;}
+ if(!ids.length){if(activeCreateShareRoomId)await teardownCreateShareCameraRoom();activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareStageFooter").hidden=false;const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=false;const count=$("createSharePeopleCount");if(count)count.textContent="Just you";return;}
  const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,created_by,updated_at").eq("is_group",true).in("id",ids);
  if(roomError){setCreateShareRoomStatus("Your shared room could not load: "+roomError.message,true);return;}
  const roomById=new Map((rooms||[]).map(room=>[room.id,room]));
  const selectedRoom=(preferredRoomId?roomById.get(preferredRoomId):null)||ids.map(id=>roomById.get(id)).find(Boolean);
- if(!selectedRoom){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
+ if(!selectedRoom){if(activeCreateShareRoomId)await teardownCreateShareCameraRoom();activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
+ if(activeCreateShareRoomId&&activeCreateShareRoomId!==selectedRoom.id)await teardownCreateShareCameraRoom();
  activeCreateShareRoomId=selectedRoom.id;
  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
