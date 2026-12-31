@@ -2350,7 +2350,10 @@ function createShareCameraVideoElement(stream){
  const wrap=document.createElement("div");wrap.className="stage-live-camera";
  const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;video.setAttribute("playsinline","");video.className="stage-live-camera-video";
  const label=document.createElement("div");label.className="stage-live-camera-label";label.textContent="LIVE CAMERA · ROOM MEMBER";
- wrap.append(video,label);host.append(wrap);host.hidden=false;if(welcome)welcome.hidden=true;
+ wrap.append(video,label);host.append(wrap);
+ const actions=document.createElement("div");actions.className="create-share-stage-actions";
+ const addMedia=document.createElement("button");addMedia.type="button";addMedia.className="create-share-stage-action";addMedia.textContent="Add Media";addMedia.addEventListener("click",()=> $("createShareFileInput")?.click());actions.append(addMedia);host.append(actions);
+ host.hidden=false;if(welcome)welcome.hidden=true;
  createShareRemoteVideo=video;createShareRemoteStream=stream;
  video.play().catch(()=>{label.textContent="LIVE CAMERA · Tap to play";});
  const footer=$("createShareStageFooter");if(footer){footer.querySelector("span").textContent="Live camera shared in this room";footer.querySelector("small").textContent="A room member is broadcasting live video.";}
@@ -2549,11 +2552,21 @@ async function renderCreateShareStage(roomId=activeCreateShareRoomId){
   const openViewer=()=>openCreateShareImageViewer(signed.signedUrl,item.file_name,item);media.addEventListener("click",openViewer);
   host.append(media);
  }else if(item.media_type==="video"){
-  const wrap=document.createElement("div");wrap.className="stage-shared-video-wrap";const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";wrap.append(media);if(String(item.created_by)===String(genieUser?.id)){const remove=document.createElement("button");remove.type="button";remove.className="stage-shared-delete";remove.textContent="Delete";remove.addEventListener("click",()=>deleteCreateShareStageItem(item,remove));wrap.append(remove);}host.append(wrap);
+  const wrap=document.createElement("div");wrap.className="stage-shared-video-wrap";const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";wrap.append(media);host.append(wrap);
  }else{
   const card=document.createElement("a");card.className="stage-document-preview";card.href=signed.signedUrl;card.target="_blank";card.rel="noopener";card.textContent="Open shared document · "+item.file_name;host.append(card);
  }
  const label=document.createElement("p");label.className="stage-file-name";label.textContent=item.file_name+" · Shared by "+(owner?.username?"@"+owner.username:(owner?.genie_id||"a room member"));host.append(label);
+ const actions=document.createElement("div");actions.className="create-share-stage-actions";
+ if(item.media_type==="image"){
+  const startCamera=document.createElement("button");startCamera.type="button";startCamera.className="create-share-stage-action";startCamera.textContent="Start Live Camera";startCamera.addEventListener("click",openCreateShareInlineCamera);actions.append(startCamera);
+ }else if(item.media_type==="video"){
+  const addMedia=document.createElement("button");addMedia.type="button";addMedia.className="create-share-stage-action";addMedia.textContent="Add Media";addMedia.addEventListener("click",()=>$("createShareFileInput")?.click());actions.append(addMedia);
+  if(String(item.created_by)===String(genieUser?.id)){const remove=document.createElement("button");remove.type="button";remove.className="stage-shared-delete";remove.textContent="Delete";remove.addEventListener("click",()=>deleteCreateShareStageItem(item,remove));actions.append(remove);}
+ }else{
+  const addMedia=document.createElement("button");addMedia.type="button";addMedia.className="create-share-stage-action";addMedia.textContent="Add Media";addMedia.addEventListener("click",()=>$("createShareFileInput")?.click());actions.append(addMedia);
+ }
+ host.append(actions);
  welcome.hidden=true;host.hidden=false;
  if(footer){footer.querySelector("span").textContent="Shared with everyone in this room";footer.querySelector("small").textContent="Latest shared item · "+new Date(item.created_at).toLocaleString();}
 }
