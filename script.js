@@ -2783,7 +2783,7 @@ async function loadCreateShareRoomHistory(){
  roomsWithActivity.forEach(room=>{
   const button=document.createElement("button");button.type="button";button.className="create-share-history-item";
   const name=document.createElement("strong");name.textContent=room.title||"Shared room";
-  const status=document.createElement("span");status.className="create-share-history-status"+(activeCreateShareRoomId===room.id?" is-active":"");status.textContent=activeCreateShareRoomId===room.id?"ACTIVE":"ROOM";
+  const status=document.createElement("span");status.className="create-share-history-status is-active";status.textContent="ACTIVE";
   const date=document.createElement("small");date.textContent=room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
   button.append(name,status,date);button.addEventListener("click",async()=>{
    $("createShareHistoryMenu").hidden=true;$("createShareHistoryButton").setAttribute("aria-expanded","false");
