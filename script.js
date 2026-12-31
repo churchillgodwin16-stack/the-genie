@@ -1082,13 +1082,13 @@ function getGenieVoicePreference(){
 }
 
 const GENIE_IDENTITIES=[
- {id:"churchill",name:"Churchill",voice:"cedar",description:"The male Genie identity selected for this device.",style:"Male Genie"},
- {id:"jennifer",name:"Jennifer",voice:"coral",description:"The female Genie identity selected for this device.",style:"Female Genie"},
- {id:"marin",name:"Agent 03",voice:"marin",description:"Genie identity 03.",style:"Genie 03"},
- {id:"echo",name:"Agent 04",voice:"echo",description:"Genie identity 04.",style:"Genie 04"},
- {id:"ash",name:"Agent 05",voice:"ash",description:"Genie identity 05.",style:"Genie 05"},
- {id:"shimmer",name:"Agent 06",voice:"shimmer",description:"Genie identity 06.",style:"Genie 06"},
- {id:"alloy",name:"Agent 07",voice:"alloy",description:"Genie identity 07.",style:"Genie 07"}
+ {id:"churchill",name:"Churchill",gender:"male",voice:"cedar",description:"A confident male humanoid Genie with a calm, grounded presence.",style:"Male · Signature"},
+ {id:"jennifer",name:"Jennifer",gender:"female",voice:"coral",description:"A warm female humanoid Genie with an expressive, welcoming presence.",style:"Female · Signature"},
+ {id:"marin",name:"Agent 03",gender:"male",voice:"marin",description:"A male Genie with a broad, angular frame and cool blue armour.",style:"Male · Azure"},
+ {id:"echo",name:"Agent 04",gender:"female",voice:"echo",description:"A female Genie with a sleek silhouette and violet-lit details.",style:"Female · Violet"},
+ {id:"ash",name:"Agent 05",gender:"male",voice:"ash",description:"A male Genie with a strong compact build and silver graphite finish.",style:"Male · Graphite"},
+ {id:"shimmer",name:"Agent 06",gender:"female",voice:"shimmer",description:"A female Genie with a refined frame and warm gold illumination.",style:"Female · Gold"},
+ {id:"alloy",name:"Agent 07",gender:"female",voice:"alloy",description:"A female Genie with a sculpted silhouette and emerald energy accents.",style:"Female · Emerald"}
 ];
 function getSelectedGenie(){
  let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"churchill";}}catch(error){id="churchill";}
@@ -1124,7 +1124,7 @@ function selectGenieIdentity(id){
  const agent=GENIE_IDENTITIES.find(item=>item.id===id);if(!agent)return;
  try{localStorage.setItem("cam-era-selected-genie",agent.id);localStorage.setItem("genie-realtime-voice",agent.voice);}catch(error){}
  const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
- const robot=$("genieProfileRobot");if(robot)robot.className="genie-character agent-"+agent.id;
+ const robot=$("genieProfileRobot");if(robot)robot.className="genie-character agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");
  const name=$("genieProfileName"),description=$("genieProfileDescription");
  if(name)name.textContent=agent.name;if(description)description.textContent=agent.description;
  const status=$("genieProfileStatus");if(status)status.textContent="● READY";
