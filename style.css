@@ -3343,3 +3343,9 @@ body.genie-profile-mode main,body.genie-profile-mode #messageForm,body.genie-pro
  .genie-profile-actions button{min-width:0;flex:1;min-height:40px;padding:8px 9px;font-size:10px}
  .genie-profile-live-caption{margin-top:7px;padding:7px 9px;font-size:10px}
 }
+
+.genie-character.agent-gender-male .genie-character-body{width:116%;border-radius:23% 23% 7% 7%}
+.genie-character.agent-gender-male .genie-shoulder{width:34%;height:27%}
+.genie-character.agent-gender-female .genie-character-body{width:98%;border-radius:34% 34% 12% 12%}
+.genie-character.agent-gender-female .genie-shoulder{width:27%;height:22%}
+.genie-character.agent-gender-female .genie-character-head{border-radius:43% 43% 35% 35%}
