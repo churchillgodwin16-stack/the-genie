@@ -3534,6 +3534,10 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .create-share-workspace #createShareRoomMessages .create-share-room-message p{
  margin:5px 0 0;font-size:14px;line-height:1.55;
 }
+/* Own messages must override the shared left-aligned row rule and occupy the right edge. */
+.create-share-workspace #createShareRoomMessages .create-share-room-message.is-mine{
+ align-self:flex-end!important;margin-left:auto!important;align-items:flex-end!important;
+}
 .create-share-workspace #createShareRoomMessages .create-share-room-message.is-mine p{text-align:right}
 .create-share-workspace #createShareRoomMessages .create-share-room-message-avatar{
  flex:0 0 34px;width:34px;height:34px;
@@ -3586,7 +3590,7 @@ body.create-share-mode #messageForm.composer-dock textarea{
  background:transparent!important;box-shadow:none!important;text-align:left!important;
 }
 .create-share-workspace #createShareRoomMessages .create-share-room-message.is-mine{
- align-self:flex-end!important;align-items:flex-end!important;text-align:right!important;
+ align-self:flex-end!important;align-items:flex-end!important;margin-left:auto!important;text-align:right!important;
 }
 .create-share-workspace #createShareRoomMessages .create-share-room-message-meta{
  display:flex!important;align-items:center!important;gap:7px!important;min-height:0!important;
