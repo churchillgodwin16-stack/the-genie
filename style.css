@@ -3034,3 +3034,36 @@ body.live-camera-workspace-mode #liveCameraWorkspace #liveCameraHide{display:gri
  box-shadow:0 10px 30px rgba(19,48,75,.18);
  font-size:14px;line-height:1.5;font-weight:600;
 }
+
+/* Genie identity and dedicated Genie Space */
+.genie-brand-mark{width:34px;height:34px;position:relative;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 35%,#235a91,#071a36 72%);border:1px solid #7ddcff;box-shadow:0 0 14px #36aaff55}
+.mini-genie-face{width:19px;height:23px;border-radius:48% 48% 43% 43%;background:linear-gradient(135deg,#f4fbff,#789fc4);position:relative;display:block;box-shadow:inset 0 -3px 4px #173a60}
+.mini-genie-face i{position:absolute;top:9px;width:4px;height:4px;border-radius:50%;background:#008eff;box-shadow:0 0 5px #55eaff}.mini-genie-face i:first-child{left:4px}.mini-genie-face i:nth-child(2){right:4px}.mini-genie-face em{position:absolute;bottom:4px;left:7px;width:6px;height:2px;border-radius:50%;background:#23527a}
+.genie-brand-online{position:absolute;right:-1px;bottom:0;width:9px;height:9px;border:2px solid #06152d;border-radius:50%;background:#54e89a;box-shadow:0 0 8px #54e89a}
+.genie-space-view{position:fixed;inset:70px 0 0;z-index:30;overflow:auto;padding:0 16px calc(116px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 12%,#143c68 0,#091b38 48%,#061126 82%);color:#f3f7ff}
+.genie-space-top{max-width:760px;margin:0 auto;height:60px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.genie-space-title{display:flex;align-items:center;gap:7px;font:800 13px Manrope;letter-spacing:2px}.genie-space-title small{display:block;letter-spacing:0;font:400 10px 'DM Sans';color:#9db6d5}
+.genie-space-available{font-size:9px;letter-spacing:1px;color:#8ff3bd;border:1px solid #65dfa455;padding:6px 9px;border-radius:20px}
+.genie-stage-card{position:relative;max-width:640px;min-height:440px;margin:8px auto 0;border:1px solid #79bfff28;border-radius:28px;overflow:hidden;background:radial-gradient(ellipse at 50% 43%,#174f85 0,#0b2850 40%,#07152d 80%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:22px 14px 25px}
+.genie-stage-glow{position:absolute;top:30px;width:270px;height:270px;border-radius:50%;background:#269cff30;filter:blur(45px)}
+.genie-full-avatar{height:310px;width:min(100%,370px);position:relative;display:flex;justify-content:center;align-items:flex-start;filter:drop-shadow(0 12px 28px #0009)}
+.genie-robot-head{position:relative;z-index:2;margin-top:12px;width:205px;height:228px;border-radius:48% 48% 43% 43%;background:linear-gradient(110deg,#7898b7 0,#f4fbff 20%,#a7c1d9 48%,#edf7ff 72%,#6686a8 100%);border:3px solid #b9eaff;box-shadow:inset 0 0 22px #fff9,0 0 24px #54caff55}
+.genie-robot-crown{position:absolute;top:-23px;left:48px;width:110px;height:46px;border-radius:60% 60% 25% 25%;background:linear-gradient(#122c50,#8edcff 45%,#315b87);border:2px solid #9deaff}
+.genie-robot-side{position:absolute;top:69px;width:32px;height:85px;border-radius:15px;background:linear-gradient(90deg,#173c63,#a9dcff,#173b61);border:2px solid #91ddff}.genie-robot-side.left{left:-21px}.genie-robot-side.right{right:-21px}
+.genie-robot-face{position:absolute;inset:53px 17px 25px;border-radius:42%;background:linear-gradient(120deg,#d8e7f5,#f5fbff 45%,#9bb5d0);overflow:hidden}
+.genie-robot-brow{position:absolute;top:35px;width:48px;height:7px;border-top:4px solid #385878;border-radius:50%}.genie-robot-brow.left{left:20px;transform:rotate(-8deg)}.genie-robot-brow.right{right:20px;transform:rotate(8deg)}
+.genie-robot-eye{position:absolute;top:54px;width:40px;height:24px;border-radius:50%;background:radial-gradient(ellipse,#071b43 0 19%,#0d9df4 35%,#8beaff 58%,#1a4f83 72%);box-shadow:0 0 12px #00c8ff;overflow:hidden}.genie-robot-eye.left{left:17px}.genie-robot-eye.right{right:17px}.genie-robot-eye i{position:absolute;top:4px;left:15px;width:8px;height:8px;border-radius:50%;background:#e7ffff;box-shadow:0 0 6px white}
+.genie-robot-nose{position:absolute;top:79px;left:calc(50% - 5px);width:10px;height:22px;border-right:2px solid #829db7;border-bottom:2px solid #829db7;transform:skew(-12deg)}
+.genie-robot-mouth{position:absolute;left:calc(50% - 31px);top:119px;width:62px;height:17px;border:2px solid #5c829d;border-radius:8px 8px 22px 22px;background:linear-gradient(#193c58,#071a31);overflow:hidden}.genie-robot-mouth i{display:block;width:100%;height:5px;background:#f5fbff;border-radius:0 0 8px 8px}
+.genie-robot-jaw{position:absolute;bottom:10px;left:40px;width:125px;height:28px;border-radius:0 0 50% 50%;border-bottom:5px solid #527b9d}
+.genie-robot-neck{position:absolute;bottom:0;width:104px;height:100px;background:linear-gradient(90deg,#173c62,#d9edff 35%,#527da6 70%,#173b60);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+.genie-robot-shoulders{position:absolute;bottom:-3px;width:330px;height:85px;border-radius:55% 55% 15% 15%;background:linear-gradient(100deg,#12375f,#9fc9e9 25%,#2c5a83 50%,#c5e6ff 75%,#12375f);border:2px solid #76cfff;clip-path:polygon(25% 0,75% 0,100% 100%,0 100%)}
+.genie-full-avatar.is-speaking .genie-robot-mouth{animation:genieMouthTalk .18s ease-in-out infinite alternate}
+.genie-full-avatar.is-speaking .genie-robot-eye i{animation:genieEyeMove 2.4s ease-in-out infinite alternate}
+.genie-full-avatar.is-speaking .genie-robot-head{animation:genieHeadTalk 3s ease-in-out infinite}
+@keyframes genieMouthTalk{from{height:5px;top:124px}to{height:23px;top:115px}}@keyframes genieEyeMove{from{transform:translateX(-3px)}to{transform:translateX(4px)}}@keyframes genieHeadTalk{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.genie-stage-caption{position:relative;text-align:center;z-index:3}.genie-stage-caption h1{font:800 27px Manrope;margin:0 0 5px}.genie-stage-caption p{font-size:12px;color:#a9c5e2;margin:0 0 10px}.genie-stage-status{font-size:10px;color:#9ef1c1;display:inline-flex;align-items:center;gap:6px}.genie-stage-status i{width:7px;height:7px;border-radius:50%;background:#55e99a;box-shadow:0 0 9px #55e99a}
+.genie-space-intro{max-width:640px;margin:20px auto 12px;text-align:center;display:grid;gap:5px}.genie-space-intro strong{font:700 17px Manrope}.genie-space-intro span{font-size:12px;color:#a8bad2}
+#genieSpaceConversationSlot .conversation-section{display:block!important;max-width:640px;margin:0 auto;background:transparent;border:0;padding:0;box-shadow:none}#genieSpaceConversationSlot .conversation-top{display:none}#genieSpaceConversationSlot .conversation-messages{max-height:220px;min-height:75px;background:#06152dbb;border:1px solid #79bfff25;border-radius:16px;padding:12px}
+body.genie-space-open .composer-dock{z-index:10040}
+@media(max-width:600px){.genie-space-view{top:62px;padding-left:12px;padding-right:12px}.genie-stage-card{min-height:410px;border-radius:22px}.genie-full-avatar{height:290px;transform:scale(.9);transform-origin:center bottom}.genie-space-top{height:54px}.genie-stage-caption h1{font-size:24px}}
