@@ -1072,6 +1072,14 @@ function renderGenieAgentChoices(){
   button.addEventListener("click",()=>selectGenieIdentity(agent.id));host.append(button);
  });
 }
+function renderCreateShareActiveGenie(){
+ const host=$("createShareActiveGenie");if(!host)return;
+ const agent=getSelectedGenie();host.replaceChildren();
+ const avatar=document.createElement("span");avatar.className="genie-choice-avatar agent-"+agent.id;avatar.setAttribute("aria-hidden","true");
+ const name=document.createElement("strong");name.textContent=agent.name;
+ const role=document.createElement("small");role.textContent="Active Genie";
+ host.append(avatar,name,role);
+}
 function selectGenieIdentity(id){
  const agent=GENIE_IDENTITIES.find(item=>item.id===id);if(!agent)return;
  try{localStorage.setItem("cam-era-selected-genie",agent.id);localStorage.setItem("genie-realtime-voice",agent.voice);}catch(error){}
@@ -1080,7 +1088,7 @@ function selectGenieIdentity(id){
  const name=$("genieProfileName"),description=$("genieProfileDescription");
  if(name)name.textContent=agent.name;if(description)description.textContent=agent.description;
  const status=$("genieProfileStatus");if(status)status.textContent="Selected for this device";
- renderGenieAgentChoices();
+ renderGenieAgentChoices();renderCreateShareActiveGenie();
 }
 function openGenieProfile(){
  const screen=$("genieProfileScreen");if(!screen)return;
@@ -2078,6 +2086,10 @@ function appendGenieReply(reply){
  // but they are not part of the saved conversation transcript.
  if(chat&&!isTransientGenieSystemNotice(reply)){chat.messages.push({role:"assistant",text:reply});addAiMessageActions(p,chat.messages.length-1,"assistant");chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ if(chat&&activeCreateShareRoomId&&$("createShareWorkspace")&&!$("createShareWorkspace").hidden&&!isTransientGenieSystemNotice(reply)&&genieDb){
+  const roomReply="[[GENIE_REPLY:"+getSelectedGenie().name+"]]"+reply;
+  genieDb.auth.getUser().then(({data:{user}})=>user?genieDb.from("messages").insert({conversation_id:activeCreateShareRoomId,sender_id:user.id,body:roomReply}):null).then(result=>{if(result?.error)console.warn("Genie reply could not be shared with the room:",result.error);else if(result)loadCreateShareRoomMessages(activeCreateShareRoomId);}).catch(error=>console.warn("Genie room reply could not be saved:",error));
+ }
 }
 async function persistAiAttachment(conversationId,messageIndex,file){
  if(!genieDb)throw new Error("Account storage is unavailable.");
@@ -2276,9 +2288,11 @@ async function loadCreateShareRoomMessages(roomId){
  rows.forEach(message=>{
   const row=document.createElement("article");row.className="create-share-room-message"+(message.sender_id===genieUser?.id?" is-mine":"");
   const person=byId.get(message.sender_id);const meta=document.createElement("div");meta.className="create-share-room-message-meta";
-  const who=document.createElement("strong");who.textContent=message.sender_id===genieUser?.id?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member"));
+  const genieReplyMatch=String(message.body||"").match(/^\[\[GENIE_REPLY:([^\]]+)\]\]/);
+  if(genieReplyMatch)row.classList.add("is-genie");
+  const who=document.createElement("strong");who.textContent=genieReplyMatch?genieReplyMatch[1]:(message.sender_id===genieUser?.id?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member")));
   const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-  const body=document.createElement("p");body.textContent=message.body||"";
+  const body=document.createElement("p");body.textContent=genieReplyMatch?String(message.body).slice(genieReplyMatch[0].length):(message.body||"");
   meta.append(who,time);row.append(meta,body);host.append(row);
  });
  host.scrollTop=host.scrollHeight;
@@ -2415,6 +2429,7 @@ function openCreateShareView(){
   createShareConversationParent=conversation.parentNode;createShareConversationNextSibling=conversation.nextSibling;createShareConversationWasHidden=conversation.hidden;
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
   if(!activeChatId)startNewChat();
+  renderCreateShareActiveGenie();
   $("createShareGenieConversationSlot").append(conversation);conversation.hidden=false;
   $("messageForm").hidden=false;loadCreateShareRoom().catch(error=>setCreateShareRoomStatus(error.message||"Shared room could not load.",true));
  }
