@@ -3837,3 +3837,148 @@ body.create-share-mode #messageForm.composer-dock textarea{
  .create-share-workspace #createShareRoomChat{padding:5px 6px!important}
  .create-share-workspace #createShareRoomMessages>.create-share-room-message{max-width:93%!important}
 }
+
+
+/* Final compact Create & Share geometry: no decorative room sections. */
+.create-share-workspace{
+  top:65px!important;
+  bottom:0!important;
+  padding:2px 8px calc(env(safe-area-inset-bottom) + 6px)!important;
+  overflow:hidden!important;
+}
+.create-share-workspace .create-share-topline{
+  min-height:28px!important;
+  height:28px!important;
+  flex:0 0 28px!important;
+  gap:6px!important;
+  padding:0!important;
+  margin:0!important;
+}
+.create-share-workspace .create-share-back{display:none!important}
+.create-share-workspace .create-share-title,
+.create-share-workspace .create-share-live-state,
+.create-share-workspace .create-share-stage-heading,
+.create-share-workspace .create-share-stage-footer,
+.create-share-workspace #createShareGenieConversationSlot,
+.create-share-workspace .create-share-rail-heading,
+.create-share-workspace .room-empty-state{display:none!important}
+.create-share-workspace .create-share-top-actions{
+  display:flex!important;
+  align-items:center!important;
+  gap:5px!important;
+  margin:0 auto 0 0!important;
+}
+.create-share-workspace .create-share-top-actions .room-primary-action,
+.create-share-workspace .create-share-top-actions .room-secondary-action{
+  min-height:26px!important;
+  height:26px!important;
+  padding:3px 9px!important;
+  margin:0!important;
+  border-radius:7px!important;
+  font-size:10px!important;
+  line-height:1!important;
+  white-space:nowrap!important;
+}
+.create-share-workspace .create-share-layout{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr) minmax(105px,26vh)!important;
+  gap:5px!important;
+  flex:1 1 0!important;
+  min-height:0!important;
+  height:auto!important;
+  padding:0!important;
+  margin:0!important;
+  overflow:hidden!important;
+}
+.create-share-workspace .create-share-stage-column{
+  grid-column:1!important;
+  grid-row:1!important;
+  display:flex!important;
+  flex-direction:column!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:100%!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+.create-share-workspace .create-share-stage{
+  flex:1 1 0!important;
+  width:100%!important;
+  min-height:0!important;
+  height:100%!important;
+  margin:0!important;
+}
+.create-share-workspace #createShareRoomChat{
+  grid-column:1!important;
+  grid-row:2!important;
+  display:flex!important;
+  flex-direction:column!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:5px 7px!important;
+  overflow:hidden!important;
+}
+.create-share-workspace #createShareRoomChat[hidden]{display:none!important}
+.create-share-workspace #createShareRoomMessages{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  justify-content:flex-start!important;
+  align-items:stretch!important;
+  min-width:0!important;
+  min-height:0!important;
+  width:100%!important;
+  height:100%!important;
+  max-height:none!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  gap:7px!important;
+  padding:3px 2px 7px!important;
+}
+.create-share-workspace #createShareRoomMessages>.create-share-room-message{
+  align-self:flex-start!important;
+  width:fit-content!important;
+  max-width:92%!important;
+  margin:0!important;
+}
+.create-share-workspace #createShareRoomMessages>.create-share-room-message.is-mine{
+  align-self:flex-end!important;
+  margin:0!important;
+  align-items:flex-end!important;
+}
+.create-share-workspace .create-share-right{
+  display:none!important;
+  position:absolute!important;
+  z-index:30!important;
+  top:34px!important;
+  right:8px!important;
+  width:min(300px,calc(100vw - 16px))!important;
+  max-height:70vh!important;
+  overflow:auto!important;
+  padding:9px!important;
+  border:1px solid #8ac9ff55!important;
+  border-radius:10px!important;
+  background:#0b2038!important;
+  box-shadow:0 16px 45px #0009!important;
+}
+.create-share-workspace .create-share-right.is-open{display:block!important}
+@media(max-width:760px){
+  .create-share-workspace{padding:1px 6px calc(env(safe-area-inset-bottom) + 5px)!important}
+  .create-share-workspace .create-share-topline{min-height:27px!important;height:27px!important;flex-basis:27px!important}
+  .create-share-workspace .create-share-top-actions .room-primary-action,
+  .create-share-workspace .create-share-top-actions .room-secondary-action{
+    min-height:25px!important;height:25px!important;padding:3px 8px!important;font-size:10px!important;
+  }
+  .create-share-workspace .create-share-layout{
+    grid-template-rows:minmax(0,1fr) minmax(105px,26vh)!important;
+    gap:4px!important;
+  }
+}
