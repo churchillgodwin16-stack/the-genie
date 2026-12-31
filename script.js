@@ -2418,7 +2418,7 @@ async function startCreateShareCameraBroadcast(){
   if(otherHosts.length){toast("A room member is already sharing a camera. Stop their stream before starting yours.");return;}
   createShareCameraRole="host";
   await createShareCameraChannel.track({role:"host",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
-  const button=$("liveCameraShareStart");if(button){button.textContent="Stop sharing";button.classList.add("is-sharing");}
+  const button=$("liveCameraShareStart");if(button){button.textContent="Stop sharing";button.classList.add("is-sharing");}const deleteLive=$("createShareLiveDelete");if(deleteLive)deleteLive.hidden=false;
   $("liveCameraStatus").textContent="Your camera is live to the room";
   await sendCreateShareCameraSignal(null,"camera_started");
   await createShareCameraSyncPresence();
@@ -2432,7 +2432,7 @@ async function stopCreateShareCameraBroadcast(reason="Camera sharing stopped"){
   createShareCameraRole="member";
   if(createShareCameraChannel&&createShareCameraReady)await createShareCameraChannel.track({role:"member",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
  }
- const button=$("liveCameraShareStart");if(button){button.textContent="Share with room";button.classList.remove("is-sharing");}
+ const button=$("liveCameraShareStart");if(button){button.textContent="Share with room";button.classList.remove("is-sharing");}const deleteLive=$("createShareLiveDelete");if(deleteLive)deleteLive.hidden=true;
 }
 async function teardownCreateShareCameraRoom(){
  await stopCreateShareCameraBroadcast("Room camera connection ended");
@@ -2830,7 +2830,7 @@ function openCreateShareInlineCamera(){
  $("createShareCameraAddMedia").hidden=false;$("createShareCameraSnapshot").hidden=false;
  host.append(liveCameraPanel);createShareInlineCameraOpen=true;
  $("liveCameraStatus").textContent="Starting camera…";
- const shareButton=$("liveCameraShareStart");if(shareButton){shareButton.hidden=!activeCreateShareRoomId;shareButton.textContent=createShareCameraRole==="host"?"Stop sharing":"Share with room";shareButton.classList.toggle("is-sharing",createShareCameraRole==="host");}
+ const shareButton=$("liveCameraShareStart");if(shareButton){shareButton.hidden=!activeCreateShareRoomId;shareButton.textContent=createShareCameraRole==="host"?"Stop sharing":"Share with room";shareButton.classList.toggle("is-sharing",createShareCameraRole==="host");}const deleteLive=$("createShareLiveDelete");if(deleteLive){deleteLive.hidden=createShareCameraRole!=="host";deleteLive.onclick=async()=>{if(!window.confirm("Delete your live camera from the shared room?"))return;await stopCreateShareCameraBroadcast("Live camera deleted from the room");closeCreateShareInlineCamera();setCreateShareRoomStatus("Live camera removed from the shared room.");};}
  startLiveCameraPreview();
 }
 function closeCreateShareInlineCamera(){
