@@ -1787,7 +1787,10 @@ async function executeGenieAppAction(action){
   if(entry){
    const [categoryKey,item]=entry;rememberReturnScroll();activeCategoryKey=categoryKey;activeCategoryTopic=null;markActiveCategory(categoryKey);
    if(categoryKey==="localupdate"){openUpdatesView();return item.title;}
-   startNewChat();$("conversationSection").querySelector("h2").textContent=item.title;$("messageInput").value="";resizeDraft();updateComposerState();openConversation();return item.title;
+   const active=chatHistory.find(chat=>String(chat.id)===String(activeChatId));
+   if(active){active.category=categoryKey;active.topic=null;active.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+   else startNewChat();
+   $("conversationSection").querySelector("h2").textContent=item.title;$("messageInput").value="";resizeDraft();updateComposerState();openConversation();return item.title;
   }
   throw new Error("I could not match that name to a supported CAM ERA area.");
  };
