@@ -4065,3 +4065,30 @@ body.create-share-mode #messageForm.composer-dock textarea{
 @media(max-width:760px){.create-share-nav-back{min-height:28px;padding:4px 8px;font-size:10px}}
 
 .create-share-history-status.is-active:after{content:"";width:7px;height:7px;border-radius:50%;background:#27d76a;box-shadow:0 0 0 3px #27d76a24}
+
+
+/* Genie identity polish: a more dimensional, expressive robot portrait. */
+.genie-character-head{overflow:visible;transform-style:preserve-3d}
+.genie-face-visor{position:absolute;inset:13% 10% 19%;border:1px solid color-mix(in srgb,var(--agent-glow) 72%,white);border-radius:30% 30% 38% 38%;background:linear-gradient(145deg,#ffffff18,#02091488);box-shadow:inset 0 0 18px #0008,0 0 18px color-mix(in srgb,var(--agent-glow) 22%,transparent)}
+.genie-brow{position:absolute;top:34%;width:17%;height:3px;border-radius:8px;background:var(--agent-glow);box-shadow:0 0 7px var(--agent-glow)}
+.genie-brow.left{left:19%;transform:rotate(-8deg)}.genie-brow.right{right:19%;transform:rotate(8deg)}
+.genie-eye{z-index:2;top:43%;width:12%;height:10%;border-radius:45%;background:radial-gradient(ellipse at 35% 30%,#fff,var(--agent-glow) 45%,#1687ff 100%);box-shadow:0 0 8px var(--agent-glow),0 0 18px color-mix(in srgb,var(--agent-glow) 55%,transparent)}
+.genie-eye>i{position:absolute;inset:22% 28%;border-radius:50%;background:#06101e;box-shadow:0 0 2px #fff}
+.genie-nose-bridge{position:absolute;left:50%;top:48%;height:17%;width:2px;transform:translateX(-50%);background:linear-gradient(transparent,var(--agent-glow),transparent);opacity:.65}
+.genie-mouth{z-index:3;top:70%;width:19%;height:5px;border:1px solid var(--agent-glow);background:#020914;box-shadow:0 0 9px var(--agent-glow);overflow:hidden}
+.genie-mouth>i{display:block;width:65%;height:1px;margin:1px auto;background:var(--agent-glow);opacity:.8}
+.genie-jaw{position:absolute;left:27%;right:27%;bottom:4%;height:12%;border-bottom:2px solid color-mix(in srgb,var(--agent-glow) 75%,transparent);border-radius:0 0 50% 50%}
+.genie-ear{z-index:4;box-shadow:0 0 12px color-mix(in srgb,var(--agent-glow) 45%,transparent)}
+.genie-shoulder{position:absolute;top:4%;width:24%;height:31%;border:2px solid var(--agent-glow);border-radius:45% 45% 25% 25%;background:linear-gradient(145deg,var(--agent-mid),var(--agent-dark));box-shadow:0 0 12px color-mix(in srgb,var(--agent-glow) 22%,transparent)}
+.genie-shoulder.left{left:-8%;transform:rotate(13deg)}.genie-shoulder.right{right:-8%;transform:rotate(-13deg)}
+.genie-chest-panel{position:absolute;left:31%;right:31%;top:57%;height:21%;border:1px solid color-mix(in srgb,var(--agent-glow) 65%,transparent);border-radius:8px;background:linear-gradient(145deg,#ffffff18,#02091499)}
+.genie-arm{position:absolute;top:28%;width:12%;height:48%;border:2px solid var(--agent-glow);border-radius:18px;background:linear-gradient(90deg,var(--agent-dark),var(--agent-mid));transform-origin:top center}
+.genie-arm.left{left:-13%;transform:rotate(8deg)}.genie-arm.right{right:-13%;transform:rotate(-8deg)}
+.genie-thinking .genie-character{animation:genieThinking 1.6s ease-in-out infinite}
+.genie-thinking .genie-eye{filter:brightness(1.35)}
+.genie-listening .genie-character{animation:genieListening 2.8s ease-in-out infinite}
+.genie-speaking .genie-mouth{height:13px;width:19%;border-width:2px;border-radius:45%;background:#020914;animation:genieTalk .19s infinite alternate}
+.genie-speaking .genie-mouth>i{height:2px;width:72%;margin:3px auto}
+@keyframes genieThinking{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-5px) rotate(-1.5deg)}70%{transform:translateY(-2px) rotate(1deg)}}
+@keyframes genieListening{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(.8deg)}}
+@media(max-width:700px){.genie-character-body{width:94%}.genie-arm.left{left:-10%}.genie-arm.right{right:-10%}}
