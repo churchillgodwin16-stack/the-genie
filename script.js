@@ -662,7 +662,6 @@ function renderGenieNotifications(items){
   row.addEventListener("click",async()=>{if(panel)panel.hidden=true;
    if(item.kind==="invite"){document.querySelector('.category-card[data-category="sharecreate"]')?.click();const invitations=$("shareCreateInvitations");if(invitations)invitations.hidden=false;await loadShareCreateInvitations();invitations?.scrollIntoView({behavior:"smooth",block:"start"});}
    else if(item.kind==="room"&&item.room){document.querySelector('.category-card[data-category="sharecreate"]')?.click();await openShareCreateRoom(item.room);}
-   else if(item.kind==="friend"){ $("inboxButton")?.click();}
    refreshGenieNotifications().catch(()=>{});
   });list.append(row);
  });
@@ -695,10 +694,6 @@ async function refreshGenieNotifications(){
    const latestByRoom=new Map();unread.forEach(m=>{if(!latestByRoom.has(m.conversation_id))latestByRoom.set(m.conversation_id,m);});
    latestByRoom.forEach((m,id)=>{const room=(rooms||[]).find(x=>x.id===id);items.push({kind:"room",unread:true,title:"New room activity",detail:(room?.title||"Shared room")+" · new message",when:new Date(m.created_at).toLocaleString(),created:m.created_at,room:room?{...room,id}:null});});
   }
-  try{
-   const {data:friends,error:friendError}=await genieDb.from("friend_requests").select("id,sender_id,created_at").eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null).order("created_at",{ascending:false}).limit(10);
-   if(!friendError&&friends?.length){const ids=[...new Set(friends.map(x=>x.sender_id))],{data:people}=await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",ids);friends.forEach(f=>{const person=(people||[]).find(p=>p.user_id===f.sender_id);items.push({kind:"friend",unread:true,title:"New connection request",detail:"From @"+(person?.username||person?.genie_id||"CAM ERA member"),when:new Date(f.created_at).toLocaleString(),created:f.created_at});});}
-  }catch(e){console.warn("Friend request notifications unavailable:",e);}
   items.sort((a,b)=>new Date(b.created||0)-new Date(a.created||0));renderGenieNotifications(items);
  }catch(error){console.warn("Notifications could not refresh:",error);const list=$("genieNotificationList");if(list&&!list.children.length)list.append(shareCreateNode("p","genie-notification-empty","Notifications are temporarily unavailable."));}
  finally{genieNotificationBusy=false;}
