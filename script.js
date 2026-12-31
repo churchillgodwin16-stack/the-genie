@@ -1186,6 +1186,16 @@ function waitForGenieVoiceChannel(){
     channel.addEventListener("close",()=>{clearTimeout(timeout);reject(new Error("The Genie voice channel closed before connecting."));},{once:true});
   });
 }
+function customerFacingVoiceMessage(message,status=0){
+ const raw=String(message||"");
+ if(status===429||/insufficient_quota|billing_hard_limit|quota[_ ]exhaust|credit[s]? (?:have )?(?:run out|exhausted)|usage (?:limit|allowance) reached|api usage or billing limit/i.test(raw)){
+  return "Your credits have run out. You’ve used all the credits currently available on your account. Please upgrade your plan or purchase more credits to continue enjoying Genie without interruption.";
+ }
+ if(/openai|api key|provider|realtime|429|billing/i.test(raw)){
+  return "Genie couldn’t connect right now. Please try again in a moment. If the problem continues, contact support.";
+ }
+ return raw||"Live voice could not start. Please try again.";
+}
 function displayGenieVoiceNotice(message){
  const host=$("conversationMessages");
  const workspaceOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
@@ -1194,11 +1204,11 @@ function displayGenieVoiceNotice(message){
   const notice=document.createElement("p");
   notice.className="genie-message genie-system-notice";
   notice.setAttribute("role","status");
-  notice.textContent=String(message||"Live voice could not start.");
+  notice.textContent=customerFacingVoiceMessage(message);
   host.append(notice);
   host.scrollTop=host.scrollHeight;
  }else{
-  toast(message||"Live voice could not start.");
+  toast(customerFacingVoiceMessage(message));
  }
 }
 async function openDirectVoiceMode(options={}){
@@ -1296,12 +1306,12 @@ async function openDirectVoiceMode(options={}){
       }
       if(data.type==="response.audio.delta")showGenieVoiceStage("speaking","Genie is speaking…");
       if(data.type==="response.audio.done")showGenieVoiceStage("listening","I'm listening. You can speak again.");
-      if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";displayGenieVoiceNotice(message);}
+      if(data.type==="error"){const message=data.error?.message||data.error?.code||"The live voice service reported an error.";displayGenieVoiceNotice(message);}
     });
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
     const sdpResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"create_call",offer_sdp:offer.sdp,feature:options.withCamera?"realtime_camera":"realtime_voice"})});
     const callData=await sdpResponse.json().catch(()=>({}));
-    if(!sdpResponse.ok)throw new Error("Voice connection ("+sdpResponse.status+"): "+(callData.error||"Could not create the live call."));
+    if(!sdpResponse.ok){if(sdpResponse.status===429)throw new Error("Your credits have run out.");throw new Error(callData.error||"Could not create the live call.");}
     if(typeof callData.answer_sdp!=="string"||!callData.answer_sdp.startsWith("v=0"))throw new Error("The live service returned an invalid connection answer.");
     await pc.setRemoteDescription({type:"answer",sdp:callData.answer_sdp});
     genieVoiceConnection=pc;
@@ -1355,7 +1365,7 @@ async function openDirectVoiceMode(options={}){
         genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
       }
     }
-  }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false,Boolean(options.keepCameraOnFailure));displayGenieVoiceNotice(message);}
+  }catch(error){const message=customerFacingVoiceMessage(error.message||"Could not start live voice. Please try again.");stopGenieVoice(false,Boolean(options.keepCameraOnFailure));displayGenieVoiceNotice(message);}
 }
 $("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}const cameraOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&liveCameraStream);openDirectVoiceMode(cameraOpen?{withCamera:true,keepCameraOnFailure:true}:{});});
 const categoryCameraButton=$("conversationCameraButton");
