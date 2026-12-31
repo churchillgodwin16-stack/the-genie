@@ -2779,7 +2779,7 @@ async function loadCreateShareRoom(preferredRoomId=null){
  if(roomError){setCreateShareRoomStatus("Your shared room could not load: "+roomError.message,true);return;}
  const roomById=new Map((rooms||[]).map(room=>[room.id,room]));
  const selectedRoom=(preferredRoomId?roomById.get(preferredRoomId):null)||ids.map(id=>roomById.get(id)).find(Boolean);
- if(!selectedRoom){if(activeCreateShareRoomId)await teardownCreateShareCameraRoom();activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
+ if(!selectedRoom){if(activeCreateShareRoomId)await teardownCreateShareCameraRoom();activeCreateShareRoomId=null;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=true;$("createShareRoomChat").hidden=true;return;}
  if(activeCreateShareRoomId&&activeCreateShareRoomId!==selectedRoom.id)await teardownCreateShareCameraRoom();
  activeCreateShareRoomId=selectedRoom.id;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;setCreateShareAddressMode(false);
  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
@@ -2838,7 +2838,7 @@ async function sendCreateShareRoomInvite(event){
    const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:String(title?.value||"").trim()||null});
    if(error)throw error;roomId=data;
    if(!roomId)throw new Error("The room was not created. Please try again.");
-   activeCreateShareRoomId=roomId;
+   activeCreateShareRoomId=roomId;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;
   }
   const {data:existingMember,error:memberCheckError}=await genieDb.from("conversation_members").select("user_id").eq("conversation_id",roomId).eq("user_id",person.user_id).maybeSingle();
   if(memberCheckError)throw memberCheckError;
