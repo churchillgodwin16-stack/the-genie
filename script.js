@@ -576,6 +576,7 @@ function openShareCreateView(){
 }
 function closeShareCreateView(){
  if(!shareCreateView||shareCreateView.hidden)return;
+ shareCreateRoomOpenToken++;
  if(activeShareCreateRoomId){stopShareCreateRoomLive();activeShareCreateRoomId=null;const activePanel=$("shareCreateActiveRoom");if(activePanel)activePanel.hidden=true;}
  shareCreateView.hidden=true;
  document.body.classList.remove("app-view-open","share-create-mode");
