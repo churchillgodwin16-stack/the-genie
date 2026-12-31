@@ -92,6 +92,7 @@ function showPreviousView(){
 }
 let chatHistory=[];
 let activeChatId=null;
+let pendingGenieVoiceTranscriptMessages=[];
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
 function hasRealConversationContent(chat){
  return Array.isArray(chat?.messages)&&chat.messages.some(message=>
@@ -236,7 +237,7 @@ function getExploreIntroduction(){
 function startNewChat(){
  // Opening a category or a fresh composer is only a draft. Do not archive it
  // until the person actually sends text, a voice transcript, or an attachment.
- activeChatId=null;
+ activeChatId=null;pendingGenieVoiceTranscriptMessages=[];
  $("conversationMessages").replaceChildren();
  const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);
 }
@@ -945,7 +946,12 @@ function addVoiceTranscript(text,role){
   if(!text||!String(text).trim())return;
   // User speech transcribed into words is a real conversation message.
   // Assistant transcripts join that same conversation; they never create one alone.
-  const chat=role==="user"?ensureActiveChat():chatHistory.find(c=>c.id===activeChatId);
+  let chat=role==="user"?ensureActiveChat():chatHistory.find(c=>c.id===activeChatId);
+  if(role==="assistant"&&!chat)pendingGenieVoiceTranscriptMessages.push(String(text).trim());
+  if(role==="user"&&chat&&pendingGenieVoiceTranscriptMessages.length){
+   pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));
+   pendingGenieVoiceTranscriptMessages=[];
+  }
   const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";p.textContent=(role==="user"?"You: ":"✦ ")+String(text).trim();
   $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
