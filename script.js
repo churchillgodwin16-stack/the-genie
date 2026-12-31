@@ -1041,20 +1041,17 @@ function getGenieVoicePreference(){
 }
 
 const GENIE_IDENTITIES=[
- {id:"marin",name:"Marin",voice:"marin",description:"A warm, natural companion with a calm presence.",style:"Calm guide"},
- {id:"churchill",name:"Churchill",voice:"cedar",description:"A confident male companion with a warm, grounded voice.",style:"Confident guide"},
- {id:"echo",name:"Echo",voice:"echo",description:"A clear, thoughtful companion with a deeper tone.",style:"Thoughtful mind"},
- {id:"ash",name:"Ash",voice:"ash",description:"A focused, steady companion who keeps things clear.",style:"Focused partner"},
- {id:"shimmer",name:"Shimmer",voice:"shimmer",description:"A bright, expressive companion with a lively voice.",style:"Bright spirit"},
- {id:"jennifer",name:"Jennifer",voice:"coral",description:"A friendly female companion with a warm, expressive voice.",style:"Creative partner"},
- {id:"alloy",name:"Alloy",voice:"alloy",description:"A balanced, adaptable companion for everyday ideas.",style:"All-rounder"},
- {id:"sage",name:"Sage",voice:"sage",description:"A measured, thoughtful companion for learning and decisions.",style:"Wise thinker"},
- {id:"verse",name:"Verse",voice:"verse",description:"A creative companion for stories, ideas and expression.",style:"Storyteller"},
- {id:"ballad",name:"Ballad",voice:"ballad",description:"A gentle, expressive companion with a smooth voice.",style:"Gentle voice"}
+ {id:"churchill",name:"Churchill",voice:"cedar",description:"The male Genie identity selected for this device.",style:"Male Genie"},
+ {id:"jennifer",name:"Jennifer",voice:"coral",description:"The female Genie identity selected for this device.",style:"Female Genie"},
+ {id:"marin",name:"Agent 03",voice:"marin",description:"Genie identity 03.",style:"Genie 03"},
+ {id:"echo",name:"Agent 04",voice:"echo",description:"Genie identity 04.",style:"Genie 04"},
+ {id:"ash",name:"Agent 05",voice:"ash",description:"Genie identity 05.",style:"Genie 05"},
+ {id:"shimmer",name:"Agent 06",voice:"shimmer",description:"Genie identity 06.",style:"Genie 06"},
+ {id:"alloy",name:"Agent 07",voice:"alloy",description:"Genie identity 07.",style:"Genie 07"}
 ];
 function getSelectedGenie(){
- let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"marin";}}catch(error){id="marin";}
- return GENIE_IDENTITIES.find(agent=>agent.id===id)||GENIE_IDENTITIES[0];
+ let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"churchill";}}catch(error){id="churchill";}
+ return GENIE_IDENTITIES.find(agent=>agent.id===id)||GENIE_IDENTITIES.find(agent=>agent.id==="churchill")||GENIE_IDENTITIES[0];
 }
 function getSelectedGenieVoice(){return getSelectedGenie().voice;}
 function createGenieAvatar(){
