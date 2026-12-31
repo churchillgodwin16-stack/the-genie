@@ -4101,3 +4101,29 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .create-share-history-status.is-active:after{display:none}
 .create-share-history-status.is-active:before{width:8px;height:8px;background:#20e36d;box-shadow:0 0 0 3px #20e36d2b,0 0 10px #20e36d88}
 .create-share-nav-back,.create-share-back{cursor:pointer}
+
+
+/* Keep the newest room message fully readable without manual zooming or dragging. */
+.create-share-workspace #createShareRoomMessages{
+  scroll-padding-bottom:18px!important;
+  padding-bottom:18px!important;
+  scroll-behavior:auto!important;
+}
+.create-share-workspace #createShareRoomMessages>.create-share-room-message{
+  flex:0 0 auto!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+.create-share-workspace #createShareRoomMessages>.create-share-room-message p{
+  display:block!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;
+  font-size:12px!important;
+  line-height:1.55!important;
+}
