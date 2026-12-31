@@ -3164,3 +3164,7 @@ body.genie-space-open .composer-dock{z-index:10040}
 .share-create-room-message time{display:block;margin-top:2px;font-size:.65rem;color:#8ea7c0}
 .share-create-room-message p{margin:6px 0 0;color:#eef5fc;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
 @media(min-width:760px){.share-create-collaboration{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+
+/* Global mobile recovery: hidden full-screen layers must never cover the app. */
+body [hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
