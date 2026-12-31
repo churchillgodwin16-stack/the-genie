@@ -3654,3 +3654,34 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .create-share-address-mode[hidden]{display:none!important}
 .create-share-address-mode[aria-pressed="true"]{background:#075d50;border-color:#62d9b5;color:#edfff9}
 .create-share-room-message.is-genie-directed .create-share-room-message-meta strong{color:#75e0c1!important}
+
+/* Shared room structure: invitation actions stay in the top bar; the two main panels are stage and room conversation. */
+.create-share-topline{display:flex;align-items:center;gap:14px;flex:0 0 auto}
+.create-share-title{min-width:0}
+.create-share-top-actions{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.create-share-top-actions .room-primary-action,.create-share-top-actions .room-secondary-action{width:auto;min-height:36px;padding:8px 13px;margin:0;white-space:nowrap}
+.create-share-layout{grid-template-columns:minmax(0,1fr) minmax(190px,235px);grid-template-rows:minmax(0,1fr);align-items:stretch;min-height:0}
+.create-share-stage-column{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.create-share-stage{flex:1 1 0;min-height:220px}
+.create-share-genie-conversation-slot{position:relative;z-index:1;flex:0 1 auto;min-height:0;max-height:30vh;overflow:auto;margin:8px 0 0}
+#createShareRoomChat{position:relative;z-index:2;display:flex;flex:0 1 230px;flex-direction:column;width:100%;min-width:0;min-height:125px;max-height:30vh;margin:8px 0 0;padding:9px 11px;border:1px solid #8bcfff35;border-radius:14px;background:#0a1d32;overflow:hidden}
+#createShareRoomChat[hidden]{display:none!important}
+#createShareRoomMessages{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;justify-items:stretch;gap:7px;flex:1;min-height:0;width:100%;overflow:auto;padding:4px 2px}
+#createShareRoomMessages>.create-share-room-message{justify-self:start;align-self:start;width:fit-content;max-width:min(78%,720px);margin:0}
+#createShareRoomMessages>.create-share-room-message.is-mine{justify-self:end;align-self:start;margin:0;align-items:flex-end}
+.create-share-right{min-height:0;max-height:100%;overflow:auto}
+@media(max-width:760px){
+ .create-share-workspace{overflow:hidden}
+ .create-share-topline{gap:7px;min-height:48px}
+ .create-share-title h1{font-size:13px}
+ .create-share-top-actions{gap:5px}
+ .create-share-top-actions .room-primary-action,.create-share-top-actions .room-secondary-action{min-height:32px;padding:6px 8px;font-size:9px}
+ .create-share-top-actions .create-share-live-state{display:none}
+ .create-share-layout{display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) auto;gap:7px;overflow:hidden;padding-top:7px}
+ .create-share-stage-column{grid-row:1;min-height:0;overflow:hidden}
+ .create-share-stage{flex:1 1 0;min-height:145px}
+ .create-share-genie-conversation-slot{max-height:22vh;margin-top:5px}
+ #createShareRoomChat{flex:0 1 27vh;min-height:115px;max-height:27vh;margin-top:5px}
+ .create-share-right{grid-row:2;max-height:20vh;min-height:0;padding:6px 8px}
+ .create-share-right .create-share-rail-heading{margin:0}
+}
