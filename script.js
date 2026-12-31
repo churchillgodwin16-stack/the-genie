@@ -33,6 +33,17 @@ calculator:{title:"Smart Calculator",icon:"▦",description:"Calculate arithmeti
 localupdate:{title:"Local Update",icon:"◉",description:"A news-style feed for nearby community updates, local businesses and artisans, alongside relevant local, national and international news."},
 };
 
+const exploreCategoryGroups={
+ "see-discover":{title:"See & Discover",description:"Look closer at the world around you, identify things and find useful information.",items:["see","find","clear"]},
+ "read-understand":{title:"Read & Understand",description:"Make documents, written information and unfamiliar subjects easier to understand.",items:["read","understand"]},
+ "learn-grow":{title:"Learn & Grow",description:"Build knowledge, practise useful skills and develop technical abilities.",items:["learn","skills","technology"]},
+ "create-express":{title:"Create & Express",description:"Turn ideas into designs, writing, communication, videos and audio.",items:["design","write","communicate","create"]},
+ "plan-manage":{title:"Plan & Manage",description:"Bring structure to your work, calculations, projects, records and everyday plans.",items:["calculate","calculator","plan","business","remember","track"]},
+ "life-wellbeing":{title:"Life & Wellbeing",description:"Get practical guidance for everyday living, food, relationships and personal style.",items:["style","romance","marriage","firstaid","cooking","diet"]},
+ "culture-fun":{title:"Culture & Entertainment",description:"Explore humour, traditional wisdom, faith and uplifting entertainment.",items:["jokes","proverbs","bible","quran"]},
+ "community":{title:"Community & Updates",description:"Stay connected with local updates, useful services and community information.",items:["localupdate"]}
+};
+
 const $=id=>document.getElementById(id);
 // Reliable early navigation handling: keep primary navigation responsive even if a later
 // optional feature fails to initialise.
@@ -551,6 +562,30 @@ $("messageInput").addEventListener("focus",()=>{
  requestAnimationFrame(()=>{updateKeyboardInset();const messages=$("conversationMessages");messages.scrollTop=messages.scrollHeight});
 });
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("messageForm").requestSubmit()}});
+
+document.querySelectorAll("[data-category-group]").forEach(button=>button.addEventListener("click",()=>{
+ const group=exploreCategoryGroups[button.dataset.categoryGroup];if(!group)return;
+ rememberReturnScroll();activeCategoryKey=null;activeCategoryTopic=null;
+ home.hidden=true;categorySection.hidden=true;detail.hidden=false;previousView="detail";
+ $("detailIcon").textContent="✦";$("detailTitle").textContent=group.title;$("detailDescription").textContent=group.description;
+ const host=$("detailSubcategoryGrid");host.replaceChildren();
+ group.items.forEach((key,index)=>{
+  const item=categories[key];if(!item)return;
+  const card=document.createElement("button");card.type="button";card.className="detail-subcategory-card";
+  const art=document.createElement("span");art.className="detail-subcategory-art art-tone-"+((index%8)+1);art.textContent=item.icon||"✦";
+  const title=document.createElement("b");title.textContent=item.title;
+  const description=document.createElement("small");description.textContent=item.description;
+  const action=document.createElement("span");action.className="detail-subcategory-action";action.textContent="Open this area →";
+  card.append(art,title,description,action);
+  card.addEventListener("click",()=>{
+   if(key==="localupdate"){activeCategoryKey=key;activeCategoryTopic=null;openUpdatesView();return;}
+   openCategoryConversation(key,item.title);
+  });
+  host.append(card);
+ });
+ renderCategorySavedChats(group.items[0]);
+}));
+
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
  const key=button.dataset.category;
  rememberReturnScroll();
