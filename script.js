@@ -2673,6 +2673,8 @@ async function renderCreateShareParticipants(roomId){
  const ids=(members||[]).map(m=>m.user_id);
  const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
  const current=genieUser?.id;
+ const {data:roomRecord}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle();
+ const isRoomOwner=String(roomRecord?.created_by||"")===String(current||"");
  const label=document.createElement("span");label.className="room-participants-label";label.textContent="IN THIS ROOM";
  host.replaceChildren(label);
  (people||[]).forEach(person=>{
@@ -2681,7 +2683,22 @@ async function renderCreateShareParticipants(roomId){
   if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img);}
   else avatar.textContent=(person.username||person.genie_id||"G").charAt(0).toUpperCase();
   const name=document.createElement("span");name.className="room-participant-name";name.textContent=(person.user_id===current?"You · ":"@")+(person.username||person.genie_id||"Member");
-  row.append(avatar,name);host.append(row);
+  row.append(avatar,name);
+  if(isRoomOwner&&person.user_id!==current){
+   const remove=document.createElement("button");remove.type="button";remove.className="room-member-remove";remove.textContent="Remove";remove.setAttribute("aria-label","Remove "+(person.username||"member")+" from room");
+   remove.addEventListener("click",async()=>{
+    if(!window.confirm("Remove this person from the room? They will lose access to this room."))return;
+    remove.disabled=true;
+    try{
+     const {error:removeError}=await genieDb.from("conversation_members").delete().eq("conversation_id",roomId).eq("user_id",person.user_id);
+     if(removeError)throw removeError;
+     await renderCreateShareParticipants(roomId);
+     setCreateShareRoomStatus("Member removed from the room.");
+    }catch(error){remove.disabled=false;setCreateShareRoomStatus(error.message||"This member could not be removed. Check the room-owner permission policy.",true);}
+   });
+   row.append(remove);
+  }
+  host.append(row);
  });
  const count=$("createSharePeopleCount");if(count)count.textContent=ids.length===1?"Just you":ids.length+" people";
 }
@@ -2766,8 +2783,9 @@ async function loadCreateShareRoomHistory(){
  roomsWithActivity.forEach(room=>{
   const button=document.createElement("button");button.type="button";button.className="create-share-history-item";
   const name=document.createElement("strong");name.textContent=room.title||"Shared room";
+  const status=document.createElement("span");status.className="create-share-history-status"+(activeCreateShareRoomId===room.id?" is-active":"");status.textContent=activeCreateShareRoomId===room.id?"ACTIVE":"ROOM";
   const date=document.createElement("small");date.textContent=room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
-  button.append(name,date);button.addEventListener("click",async()=>{
+  button.append(name,status,date);button.addEventListener("click",async()=>{
    $("createShareHistoryMenu").hidden=true;$("createShareHistoryButton").setAttribute("aria-expanded","false");
    try{await loadCreateShareRoom(room.id);}catch(error){setCreateShareRoomStatus(error.message||"Room conversation could not open.",true);}
   });list.append(button);
@@ -2947,11 +2965,12 @@ function openCreateShareView(){
   $("messageForm").hidden=false;
   $("messageInput").setAttribute("aria-label","Message the room or address Genie");
   setCreateShareAddressMode(false);
-  loadCreateShareRoom().then(async()=>{
-   $("messageInput").placeholder=activeCreateShareRoomId?"Message Genie and everyone in the room…":"Message Genie…";
-   const pendingCount=await refreshCreateShareInviteCount(genieUser);
-   if(pendingCount>0)setCreateShareRoomMode("join");
-  }).catch(error=>setCreateShareRoomStatus(error.message||"Shared room could not load.",true));
+  activeCreateShareRoomId=null;
+  $("createShareRoomChat").hidden=true;
+  $("createShareEndRoomButton").hidden=true;
+  $("createShareStageFooter").hidden=false;
+  $("messageInput").placeholder="Message Genie…";
+  refreshCreateShareInviteCount(genieUser).then(pendingCount=>{if(pendingCount>0)setCreateShareRoomMode("join");}).catch(error=>console.warn("Room invitations:",error));
  }
  function closeCreateShareView(){
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
@@ -2965,9 +2984,15 @@ function openCreateShareView(){
   $("messageForm").hidden=false;$("messageInput").setAttribute("aria-label","Message Genie");$("messageInput").placeholder="Ask anything…";setCreateShareAddressMode(false);home.hidden=false;categorySection.hidden=false;previousView="home";
   activeCategoryKey=null;markActiveCategory(null);restoreReturnScroll();
  }
+ $("createShareChoiceBack")?.addEventListener("click",closeCreateShareView);
+ $("createShareMediaBack")?.addEventListener("click",()=>{
+  if(activeCreateShareRoomId)teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
+  activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareEndRoomButton").hidden=true;
+  $("createShareWorkspace")?.classList.remove("has-selected-mode");
+ });
  $("createShareMediaChoice")?.addEventListener("click",()=>{$("createShareWorkspace")?.classList.add("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");});
-$("createShareGamesChoice")?.addEventListener("click",()=>{$("createShareGamesNote")?.removeAttribute("hidden");});
-$("createShareGamesBack")?.addEventListener("click",()=>{$("createShareGamesNote")?.setAttribute("hidden","");});
+ $("createShareGamesChoice")?.addEventListener("click",()=>{$("createShareGamesNote")?.removeAttribute("hidden");});
+ $("createShareGamesBack")?.addEventListener("click",()=>{$("createShareGamesNote")?.setAttribute("hidden","");});
 $("createShareBack").addEventListener("click",closeCreateShareView);
  $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
  $("createShareStageCamera")?.addEventListener("click",openCreateShareInlineCamera);
