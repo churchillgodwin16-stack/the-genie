@@ -3551,6 +3551,7 @@ function closeGenieSpace(){
  $("genieSpaceView").hidden=true;
  document.body.classList.remove("genie-space-open");
  $("conversationSection").hidden=true;
+ $("genieSpaceView").parentNode.insertBefore($("conversationSection"),$("genieSpaceView").nextSibling);
  document.body.classList.remove("conversation-mode");
  $("messageInput").placeholder="Ask anything…";
  home.hidden=false;categorySection.hidden=false;detail.hidden=true;
