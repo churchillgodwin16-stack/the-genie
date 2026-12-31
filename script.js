@@ -2208,6 +2208,12 @@ function setCreateShareRoomStatus(message,isError=false){
  const status=$("createShareRoomStatus");if(!status)return;
  status.textContent=message||"";status.classList.toggle("is-error",Boolean(isError));
 }
+async function refreshCreateShareInviteCount(user){
+ const button=$("createShareJoinButton");if(!button||!genieDb||!user)return;
+ const {count,error}=await genieDb.from("conversation_invites").select("id",{count:"exact",head:true}).eq("invitee_id",user.id).eq("status","pending");
+ if(error){console.warn("Room invitation count could not load:",error);return;}
+ button.textContent=count?"Join a room · "+count:"Join a room";
+}
 function setCreateShareRoomMode(mode){
  const panel=$("createShareRoomPanel"),form=$("createShareInviteForm"),pending=$("createSharePendingInvites");
  if(!panel)return;panel.hidden=false;
@@ -2222,7 +2228,7 @@ async function ensureCreateShareInviteRealtime(user){
  createShareInviteChannel=genieDb.channel("create-share-invites-"+user.id)
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"invitee_id=eq."+user.id},payload=>{
    if(payload.new?.invitee_id!==user.id)return;
-   if(payload.new?.status==="pending"){toast("You have a new shared-room invitation.");}
+   if(payload.new?.status==="pending"){toast("You have a new shared-room invitation.");}refreshCreateShareInviteCount(user).catch(console.warn);
    if(!$("createShareRoomPanel")?.hidden&&$("createSharePendingInvites")&&!$("createSharePendingInvites").hidden)loadPendingCreateShareInvites().catch(console.warn);
   })
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Room invitation realtime status:",status);});
@@ -2278,7 +2284,7 @@ async function loadCreateShareRoom(){
  if(!genieDb){setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){activeCreateShareRoomId=null;setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
- genieUser=user;await ensureCreateShareInviteRealtime(user);
+ genieUser=user;await ensureCreateShareInviteRealtime(user);await refreshCreateShareInviteCount(user);
  const {data:members,error}=await genieDb.from("conversation_members").select("conversation_id,joined_at").eq("user_id",user.id).order("joined_at",{ascending:false});
  if(error){setCreateShareRoomStatus("Your rooms could not load: "+error.message,true);return;}
  const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
@@ -2304,7 +2310,7 @@ async function loadPendingCreateShareInvites(){
  genieUser=user;await ensureCreateShareInviteRealtime(user);
  const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  if(error){setCreateShareRoomStatus("Invitations could not load: "+error.message,true);return;}
- if(!invites?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="There are no pending room invitations for this account yet. New invitations will appear here automatically.";host.append(empty);return;}
+ await refreshCreateShareInviteCount(user);\n if(!invites?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="There are no pending room invitations for this account yet. New invitations will appear here automatically.";host.append(empty);return;}
  const roomIds=[...new Set(invites.map(item=>item.conversation_id))],inviterIds=[...new Set(invites.map(item=>item.inviter_id))];
  const [{data:rooms},{data:people}]=await Promise.all([
   genieDb.from("conversations").select("id,title").in("id",roomIds),
