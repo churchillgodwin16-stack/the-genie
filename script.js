@@ -3593,7 +3593,7 @@ async function openDirectChat(conversationId,person){
    compose.dataset.sending="false";
    if(send)send.disabled=false;
   }
- };;
+ };
  const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at,edited_at,deleted_at,pinned_at,reply_to_message_id,reply_to_body").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
  loadingNote.remove();
  if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Message history could not load: "+error.message+" You can still send a message.";panel.append(note);}
