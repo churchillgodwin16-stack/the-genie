@@ -4000,3 +4000,16 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .create-share-history-item strong{font-size:13px}
 .create-share-history-item small{font-size:10px;color:#a9c5dc}
 .create-share-history-item:active{background:rgba(44,104,151,.65)}
+
+/* Shared media controls: keep only reset, save, delete and close. */
+.create-share-image-viewer-bar{gap:12px}
+.create-share-image-viewer-bar div{display:flex;align-items:center;gap:8px}
+.create-share-image-viewer-bar button[data-zoom="reset"]{font-size:18px;font-weight:800}
+.create-share-image-viewer-bar [data-delete],.stage-shared-delete,.create-share-live-delete{border:1px solid #ef777766!important;background:#702c35!important;color:#fff!important;border-radius:9px!important;padding:8px 13px!important;font-size:12px!important;font-weight:800!important;width:auto!important;min-width:62px}
+.stage-shared-video-wrap{position:relative;width:100%;display:flex;justify-content:center}
+.stage-shared-video-wrap .stage-shared-media{width:100%}
+.stage-shared-video-wrap .stage-shared-delete{position:absolute;top:10px;right:10px;z-index:3}
+.create-share-history-wrap{margin-left:auto;flex:0 0 auto}
+.create-share-history-button{font-size:22px!important;font-weight:900!important;min-width:44px!important;min-height:40px!important;padding:6px 10px!important;text-shadow:0 0 1px currentColor,0 1px 2px #000;}
+.create-share-live-state{margin-left:0!important}
+@media(max-width:760px){.create-share-top-actions{flex:1 1 100%;width:100%;gap:7px}.create-share-history-wrap{margin-left:auto!important}.create-share-history-menu{right:0;left:auto}.create-share-image-viewer-bar div{gap:7px}.create-share-image-viewer-bar button{width:40px;height:40px}}
