@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./cam-era-icon.svg">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=cam-era-control-39">
+  <link rel="stylesheet" href="style.css?v=cam-era-control-40">
 </head>
 <body>
   <header class="topbar">
@@ -102,7 +102,7 @@
         <div class="live-camera-panel-bottom"><button type="button" id="liveCameraSwitch" class="live-camera-switch" aria-label="Switch front or back camera" title="Switch front or back camera" disabled>↻</button><button type="button" id="liveCameraStart" class="live-camera-primary">Start camera</button><button type="button" id="liveCameraStop" hidden>End camera</button></div>
       </div>
       <button type="button" id="liveCameraRestore" class="live-camera-restore" hidden>◉ Show camera</button>
-      <div id="liveCameraConversationSlot"></div>
+      <div id="liveCameraConversationSlot"><div class="live-camera-conversation-actions"><button type="button" id="liveCameraConversationExpand" aria-label="Expand conversation" title="Expand conversation">⤢</button><button type="button" id="liveCameraConversationRestore" aria-label="Return to camera and conversation split" title="Return to split view" hidden>⤡</button></div></div>
     </section>
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div><div class="conversation-actions"><button class="conversation-camera-button" id="conversationCameraButton" type="button" aria-label="Open live camera" title="Talk with Genie using live camera">◉</button><button class="new-chat-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat">＋</button><button class="history-button" id="historyButton" type="button" aria-label="Conversation history">☰</button></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
 
@@ -254,5 +254,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-42"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-43"></script>
 </body></html>
