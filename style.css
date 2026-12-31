@@ -3268,3 +3268,11 @@ body.genie-profile-mode main,body.genie-profile-mode #messageForm,body.genie-pro
 .create-share-active-genie small{font-size:8px;color:#8eb6d6}
 .create-share-room-message.is-genie{border-color:#6bd3ff66;background:#102f4d}
 #createShareGenieConversationSlot .conversation-section[hidden]{display:none!important}
+
+/* Shared room member messages stay in the right-hand scrolling rail, not as a second chat row. */
+.create-share-room-chat{display:flex;flex-direction:column;min-height:110px;max-height:36vh;overflow:hidden;border-top:1px solid var(--line,#dbe5ef);margin-top:12px;padding-top:10px}
+.create-share-room-chat[hidden]{display:none!important}
+.create-share-room-messages{overflow-y:auto;overscroll-behavior:contain;min-height:70px;max-height:32vh;padding:4px 2px;display:flex;flex-direction:column;gap:9px}
+.create-share-room-chat-heading{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-bottom:7px}
+.create-share-room-chat-heading span{opacity:.65}
+@media(max-width:760px){.create-share-room-chat{max-height:30vh}.create-share-room-messages{max-height:26vh}}
