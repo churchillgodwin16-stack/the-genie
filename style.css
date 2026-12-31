@@ -3191,3 +3191,44 @@ body.genie-profile-mode main,body.genie-profile-mode #messageForm,body.genie-pro
 .genie-character.agent-verse .genie-character-body{width:88%;border-radius:45% 45% 12% 12%}
 .genie-character.agent-ballad .genie-character-head{width:80%;height:40%;border-radius:32% 32% 42% 42%}
 .genie-character.agent-ballad .genie-character-body{width:82%;border-radius:36% 36% 10% 10%}
+
+
+/* Shared room invitations, participant list and persistent group conversation */
+.create-share-room-panel{margin-top:12px;padding:12px;border:1px solid #80cfff2b;border-radius:14px;background:#0b1e35}
+.create-share-invite-form{display:grid;gap:7px}
+.create-share-invite-form label{margin-top:3px;color:#a9c9e5;font-size:9px;font-weight:800;letter-spacing:.5px}
+.create-share-invite-form input,.create-share-room-message-form input{width:100%;min-width:0;min-height:39px;padding:9px 11px;border:1px solid #8bcfff38;border-radius:10px;outline:none;background:#07172a;color:#f0f8ff;font:500 11px Manrope,sans-serif}
+.create-share-invite-form input:focus,.create-share-room-message-form input:focus{border-color:#70d8ff;box-shadow:0 0 0 2px #70d8ff1c}
+.create-share-invite-form .room-primary-action{width:100%;margin-top:4px}
+.create-share-room-status{min-height:0;margin:8px 0 0;color:#8edfc8;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+.create-share-room-status:empty{display:none}.create-share-room-status.is-error{color:#ffb1b1}
+.create-share-pending-invites{display:grid;gap:9px}
+.create-share-invite-card{padding:10px;border:1px solid #8bcfff2b;border-radius:11px;background:#102b47}
+.create-share-invite-card>strong{display:block;color:#f0f8ff;font:700 11px Manrope}
+.create-share-invite-card>p{margin:5px 0 9px;color:#a9c2d8;font-size:10px}
+.create-share-invite-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.create-share-invite-actions button{min-height:34px;padding:7px 5px;border-radius:9px;font-size:9px;font-weight:800}
+.room-participants{display:grid;gap:8px}
+.room-participant-row{display:flex;align-items:center;gap:8px;min-width:0}
+.room-participant-avatar{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;overflow:hidden;border-radius:50%;background:#24567c;color:#eaf8ff;font-size:11px;font-weight:800}
+.room-participant-avatar img{width:100%;height:100%;object-fit:cover}
+.room-participant-name{min-width:0;color:#d8eaff;font-size:10px;overflow-wrap:anywhere}
+.create-share-room-chat{display:flex;flex-direction:column;min-height:150px;max-height:220px;margin-top:12px;padding:10px 12px;border:1px solid #8bcfff26;border-radius:14px;background:#0a1d32}
+.create-share-room-chat[hidden]{display:none!important}
+.create-share-room-chat-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #8bcfff20}
+.create-share-room-chat-heading strong{color:#eff8ff;font:700 11px Manrope}
+.create-share-room-chat-heading span{color:#8baac7;font-size:8px}
+.create-share-room-messages{display:flex;flex:1;flex-direction:column;gap:7px;min-height:70px;overflow:auto;padding:9px 2px}
+.create-share-room-message{max-width:88%;align-self:flex-start;padding:7px 9px;border:1px solid #8bcfff20;border-radius:10px 10px 10px 3px;background:#112d49}
+.create-share-room-message.is-mine{align-self:flex-end;border-color:#4e9dc75c;background:#123b58}
+.create-share-room-message-meta{display:flex;gap:10px;align-items:center}
+.create-share-room-message-meta strong{color:#a9dfff;font-size:9px}
+.create-share-room-message-meta time{color:#7895b2;font-size:8px}
+.create-share-room-message p{margin:4px 0 0;color:#eff8ff;font-size:10px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.create-share-room-message-form{display:flex;gap:7px;padding-top:8px;border-top:1px solid #8bcfff20}
+.create-share-room-message-form input{flex:1;min-height:36px}
+.create-share-room-message-form button{flex:0 0 auto;min-width:54px;border:1px solid #65caff;border-radius:10px;background:#17608b;color:white;font-size:10px;font-weight:800}
+@media(max-width:900px){
+ .create-share-room-chat{max-height:190px}
+ .create-share-room-panel{padding:9px}
+}
