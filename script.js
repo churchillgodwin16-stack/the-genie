@@ -637,18 +637,77 @@ async function loadShareCreateInvitations(){
  if(error)throw error;host.replaceChildren();
  if(!invites?.length){host.append(shareCreateNode("p","empty-note","You have no pending room invitations."));return;}
  const roomIds=[...new Set(invites.map(x=>x.conversation_id))],peopleIds=[...new Set(invites.map(x=>x.inviter_id))];
+ if(!roomIds.length){host.append(shareCreateNode("p","empty-note","You have no pending room invitations."));return;}
  const [{data:rooms,error:re},{data:people,error:pe}]=await Promise.all([
   genieDb.from("conversations").select("id,title").in("id",roomIds),
   genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",peopleIds)
  ]);
  if(re||pe)throw re||pe;
- invites.forEach(invite=>{const room=(rooms||[]).find(x=>x.id===invite.conversation_id),person=(people||[]).find(x=>x.user_id===invite.inviter_id);if(!room)return;
+ invites.forEach(invite=>{const room=(rooms||[]).find(x=>x.id===invite.conversation_id)||{id:invite.conversation_id,title:"Shared room"},person=(people||[]).find(x=>x.user_id===invite.inviter_id);
   const card=shareCreateNode("div","share-create-invite-row");const copy=shareCreateNode("div","");copy.append(shareCreateNode("b","",room.title||"Shared room"),shareCreateNode("small","","Invited by @"+(person?.username||person?.genie_id||"CAM ERA member")));const actions=shareCreateNode("div","share-create-invite-actions");
   const accept=shareCreateNode("button","share-create-small-primary","Accept");accept.type="button";accept.onclick=async()=>{accept.disabled=true;try{const {data:joinedRoomId,error:respondError}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"accepted"});if(respondError)throw respondError;if(joinedRoomId!==invite.conversation_id)throw new Error("The invitation response could not be verified.");toast("You joined "+(room.title||"the room")+".");await loadShareCreateRooms();await loadShareCreateInvitations();await openShareCreateRoom(room);}catch(e){accept.disabled=false;toast("Could not accept invitation: "+e.message);}};
   const decline=shareCreateNode("button","share-create-small-secondary","Decline");decline.type="button";decline.onclick=async()=>{decline.disabled=true;try{const {error:de}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"declined"});if(de)throw de;await loadShareCreateInvitations();}catch(e){decline.disabled=false;toast("Could not decline invitation: "+e.message);}};
   actions.append(accept,decline);card.append(copy,actions);host.append(card);
  });
 }
+
+let genieNotificationRefreshTimer=null,genieNotificationBusy=false;
+function renderGenieNotifications(items){
+ const list=$("genieNotificationList"),badge=$("genieNotificationBadge"),panel=$("genieNotificationPanel");if(!list||!badge)return;
+ list.replaceChildren();const unread=items.filter(item=>item.unread).length;badge.textContent=unread>99?"99+":String(unread);badge.hidden=unread===0;
+ if(!items.length){list.append(shareCreateNode("p","genie-notification-empty","You're all caught up."));return;}
+ items.slice(0,25).forEach(item=>{
+  const row=shareCreateNode("button","genie-notification-item"+(item.unread?" is-unread":""));row.type="button";
+  row.append(shareCreateNode("b","",item.title),shareCreateNode("span","",item.detail),shareCreateNode("small","",item.when||"Recent activity"));
+  row.addEventListener("click",async()=>{if(panel)panel.hidden=true;
+   if(item.kind==="invite"){document.querySelector('.category-card[data-category="sharecreate"]')?.click();const invitations=$("shareCreateInvitations");if(invitations)invitations.hidden=false;await loadShareCreateInvitations();invitations?.scrollIntoView({behavior:"smooth",block:"start"});}
+   else if(item.kind==="room"&&item.room){document.querySelector('.category-card[data-category="sharecreate"]')?.click();await openShareCreateRoom(item.room);}
+   else if(item.kind==="friend"){ $("inboxButton")?.click();}
+   refreshGenieNotifications().catch(()=>{});
+  });list.append(row);
+ });
+}
+async function refreshGenieNotifications(){
+ if(genieNotificationBusy||!genieDb)return;genieNotificationBusy=true;
+ try{
+  const user=await shareCreateCurrentUser(),items=[];
+  const [{data:invites,error:inviteError},{data:members,error:memberError}]=await Promise.all([
+   genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false}).limit(20),
+   genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id)
+  ]);
+  if(inviteError)throw inviteError;if(memberError)throw memberError;
+  const inviteIds=[...new Set((invites||[]).map(x=>x.inviter_id))],inviteRoomIds=[...new Set((invites||[]).map(x=>x.conversation_id))];
+  const [{data:inviteRooms,error:irError},{data:invitePeople,error:ipError}]=await Promise.all([
+   inviteRoomIds.length?genieDb.from("conversations").select("id,title").in("id",inviteRoomIds):Promise.resolve({data:[],error:null}),
+   inviteIds.length?genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",inviteIds):Promise.resolve({data:[],error:null})
+  ]);
+  if(irError||ipError)throw irError||ipError;
+  (invites||[]).forEach(invite=>{const room=(inviteRooms||[]).find(x=>x.id===invite.conversation_id),person=(invitePeople||[]).find(x=>x.user_id===invite.inviter_id);items.push({kind:"invite",unread:true,title:"Room invitation",detail:(room?.title||"A shared room")+" · invited by @"+(person?.username||person?.genie_id||"CAM ERA member"),when:new Date(invite.created_at).toLocaleString(),created:invite.created_at});});
+  const memberRows=members||[],roomIds=[...new Set(memberRows.map(x=>x.conversation_id))];
+  if(roomIds.length){
+   const {data:messages,error:messageError}=await genieDb.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",roomIds).neq("sender_id",user.id).order("created_at",{ascending:false}).limit(100);
+   if(messageError)throw messageError;
+   const lastRead=new Map(memberRows.map(x=>[x.conversation_id,x.last_read_at?new Date(x.last_read_at).getTime():0]));
+   const unread=(messages||[]).filter(m=>new Date(m.created_at).getTime()>(lastRead.get(m.conversation_id)||0));
+   const unreadRoomIds=[...new Set(unread.map(x=>x.conversation_id))];
+   const {data:rooms,error:roomError}=unreadRoomIds.length?await genieDb.from("conversations").select("id,title,created_by").in("id",unreadRoomIds):{data:[],error:null};
+   if(roomError)throw roomError;
+   const latestByRoom=new Map();unread.forEach(m=>{if(!latestByRoom.has(m.conversation_id))latestByRoom.set(m.conversation_id,m);});
+   latestByRoom.forEach((m,id)=>{const room=(rooms||[]).find(x=>x.id===id);items.push({kind:"room",unread:true,title:"New room activity",detail:(room?.title||"Shared room")+" · new message",when:new Date(m.created_at).toLocaleString(),created:m.created_at,room:room?{...room,id}:null});});
+  }
+  try{
+   const {data:friends,error:friendError}=await genieDb.from("friend_requests").select("id,sender_id,created_at").eq("recipient_id",user.id).eq("status","pending").is("viewed_at",null).order("created_at",{ascending:false}).limit(10);
+   if(!friendError&&friends?.length){const ids=[...new Set(friends.map(x=>x.sender_id))],{data:people}=await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",ids);friends.forEach(f=>{const person=(people||[]).find(p=>p.user_id===f.sender_id);items.push({kind:"friend",unread:true,title:"New connection request",detail:"From @"+(person?.username||person?.genie_id||"CAM ERA member"),when:new Date(f.created_at).toLocaleString(),created:f.created_at});});}
+  }catch(e){console.warn("Friend request notifications unavailable:",e);}
+  items.sort((a,b)=>new Date(b.created||0)-new Date(a.created||0));renderGenieNotifications(items);
+ }catch(error){console.warn("Notifications could not refresh:",error);const list=$("genieNotificationList");if(list&&!list.children.length)list.append(shareCreateNode("p","genie-notification-empty","Notifications are temporarily unavailable."));}
+ finally{genieNotificationBusy=false;}
+}
+$("genieNotificationBell")?.addEventListener("click",()=>{const panel=$("genieNotificationPanel");if(!panel)return;panel.hidden=!panel.hidden;if(!panel.hidden)refreshGenieNotifications();});
+document.addEventListener("click",event=>{const wrap=$("genieNotificationWrap");if(wrap&&!wrap.contains(event.target)){const panel=$("genieNotificationPanel");if(panel)panel.hidden=true;}});
+if(genieDb){genieDb.auth.onAuthStateChange((event,session)=>{if(session?.user){setTimeout(()=>refreshGenieNotifications(),0);}else{renderGenieNotifications([]);}});}
+if(!genieNotificationRefreshTimer)genieNotificationRefreshTimer=setInterval(()=>{if(!document.hidden&&genieUser)refreshGenieNotifications();},30000);
+
 async function createShareCreateRoom(){
  const user=await shareCreateCurrentUser(),title=$("shareCreateRoomName").value.trim();
  if(title.length<3)throw new Error("Give your room a name of at least 3 characters.");
@@ -661,7 +720,7 @@ async function createShareCreateRoom(){
 async function inviteShareCreateMember(){
  const user=await shareCreateCurrentUser();if(!activeShareCreateRoomId)throw new Error("Open one of your rooms before inviting people.");
  const username=$("shareCreateInviteUsername").value.trim().replace(/^@/,"").toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error("Enter a valid username.");
- const {data:person,error:pe}=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("username",username).maybeSingle();if(pe)throw pe;if(!person)throw new Error("No CAM ERA member has that username.");if(person.user_id===user.id)throw new Error("You cannot invite yourself.");
+ const {data:person,error:pe}=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("username",username).maybeSingle();if(pe)throw pe;if(!person)throw new Error("This user doesn't exist.");if(person.user_id===user.id)throw new Error("You cannot invite yourself.");
  const {data:existing,error:ee}=await genieDb.from("conversation_invites").select("id,status").eq("conversation_id",activeShareCreateRoomId).eq("invitee_id",person.user_id).order("created_at",{ascending:false}).limit(20);if(ee)throw ee;
  if(existing?.some(invite=>invite.status==="pending"))throw new Error("That person already has a pending invitation.");if(existing?.some(invite=>invite.status==="accepted"))throw new Error("That person has already joined this room.");
  const {error}=await genieDb.from("conversation_invites").insert({conversation_id:activeShareCreateRoomId,inviter_id:user.id,invitee_id:person.user_id});if(error)throw error;
@@ -713,9 +772,11 @@ async function loadShareCreateRoomMessages(roomId=activeShareCreateRoomId){
 }
 async function sendShareCreateRoomMessage(event){
  event.preventDefault();const input=$("shareCreateRoomMessageInput"),button=$("shareCreateRoomMessageSend");
- const roomId=activeShareCreateRoomId,body=(input?.value||"").trim();if(!body||!roomId)return;
+ const roomId=activeShareCreateRoomId,body=(input?.value||"").trim();
+ if(!roomId){toast("Open a shared room before sending a message.");return;}
+ if(!body){toast("Write a message first.");return;}
  if(body.length>4000){toast("Keep room messages under 4,000 characters.");return;}if(button)button.disabled=true;
- try{const user=await shareCreateCurrentUser();const {error}=await genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body});if(error)throw error;if(activeShareCreateRoomId===roomId){if(input.value.trim()===body)input.value="";await loadShareCreateRoomMessages(roomId);}}
+ try{const user=await shareCreateCurrentUser();const {data:sent,error}=await genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body}).select("id").single();if(error)throw error;if(!sent?.id)throw new Error("The message was not confirmed by the server.");if(activeShareCreateRoomId===roomId){if(input.value.trim()===body)input.value="";try{await loadShareCreateRoomMessages(roomId);}catch(refreshError){console.warn("Message saved but room refresh failed:",refreshError);}}toast("Message sent to the room.");}
  catch(error){toast("Message could not be sent: "+(error.message||"Please try again."));}finally{if(button)button.disabled=false;}
 }
 async function publishShareCreateStageUpdate(event){
@@ -744,7 +805,7 @@ async function openShareCreateRoom(room){
  $("shareCreateActiveRoomTitle").textContent=room.title||"Shared room";$("shareCreateRoomPeople").dataset.ownerId=room.created_by||"";
  panel.hidden=false;$("shareCreateInviteForm").hidden=room.created_by!==user.id;
  $("shareCreateRoomStage").textContent="The room is ready for conversation and shared ideas.";
- await loadShareCreateRoomPeople(room.id);if(openToken!==shareCreateRoomOpenToken||room.id!==activeShareCreateRoomId)return;startShareCreateRoomLive(room.id);await loadShareCreateRoomMessages(room.id);
+ await loadShareCreateRoomPeople(room.id);if(openToken!==shareCreateRoomOpenToken||room.id!==activeShareCreateRoomId)return;await genieDb.from("conversation_members").update({last_read_at:new Date().toISOString()}).eq("conversation_id",room.id).eq("user_id",user.id);startShareCreateRoomLive(room.id);await loadShareCreateRoomMessages(room.id);
  if(openToken===shareCreateRoomOpenToken&&room.id===activeShareCreateRoomId)panel.scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("shareCreateRoomClose")?.addEventListener("click",()=>{shareCreateRoomOpenToken++;const panel=$("shareCreateActiveRoom");if(panel)panel.hidden=true;stopShareCreateRoomLive();activeShareCreateRoomId=null;});
