@@ -901,7 +901,7 @@ let genieRealtimeMonitorSocket=null,genieRealtimeMonitorActive=false;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><div class="genie-camera-view-actions"><button type="button" class="genie-camera-expand" id="genieCameraExpand" aria-label="Expand camera view" title="Expand camera">⤢</button><button type="button" class="genie-camera-collapse" id="genieCameraCollapse" aria-label="Minimize camera view" title="Minimize camera" hidden>⤡</button><button type="button" class="genie-camera-hide" id="genieCameraHide" aria-label="Hide camera view" title="Hide camera view">×</button></div><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-robot-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-robot-host" id="genieVoiceRobotHost"></div></div><strong class="genie-voice-title" id="genieVoiceTitle">Your Genie</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><div class="genie-camera-view-actions"><button type="button" class="genie-camera-expand" id="genieCameraExpand" aria-label="Expand camera view" title="Expand camera">⤢</button><button type="button" class="genie-camera-collapse" id="genieCameraCollapse" aria-label="Minimize camera view" title="Minimize camera" hidden>⤡</button><button type="button" class="genie-camera-hide" id="genieCameraHide" aria-label="Hide camera view" title="Hide camera view">×</button></div><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
     $("conversationSection").append(stage);
     $("genieVoiceStart")?.addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
     $("genieVoiceEnd")?.addEventListener("click",()=>stopGenieVoice());
@@ -911,6 +911,17 @@ function showGenieVoiceStage(state,message){
     $("genieCameraHide")?.addEventListener("click",()=>hideGenieCameraPanel());
      $("genieCameraSwitch")?.addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip")?.addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
   }
+  const activeAgent=getSelectedGenie();
+  stage.dataset.agent=activeAgent.id;
+  const robotHost=$("genieVoiceRobotHost");
+  if(robotHost&&robotHost.dataset.agent!==activeAgent.id){
+   robotHost.innerHTML=genieRobotMarkup(activeAgent);
+   robotHost.dataset.agent=activeAgent.id;
+   const voiceRobot=robotHost.querySelector(".gallery-robot");
+   if(voiceRobot)voiceRobot.setAttribute("aria-label",getGenieDisplayName(activeAgent));
+  }
+  const voiceTitle=$("genieVoiceTitle");
+  if(voiceTitle)voiceTitle.textContent=getGenieDisplayName(activeAgent);
   stage.dataset.state=state;
   document.body.classList.toggle("genie-speaking",state==="speaking");
   document.body.classList.toggle("genie-thinking",state==="thinking");
@@ -1159,13 +1170,18 @@ function getSelectedGenieInstruction(){
   shimmer:"You are Shimmer, a female-presenting humanoid robot companion. Speak with bright, encouraging warmth and expressive clarity, while remaining capable and professional.",
   alloy:"You are Alloy, a female-presenting humanoid robot companion. Speak with focused, inventive confidence and a problem-solving mindset. Be precise, resourceful and collaborative."
  };
- return "ACTIVE GENIE IDENTITY: "+agent.name+". "+(profiles[agent.id]||"You are "+agent.name+", the user's selected Genie companion. Be natural, helpful and consistent.")+" This identity is the speaker in this conversation. Do not call yourself another Genie or CAM ERA. If asked who you are, introduce yourself as "+agent.name+". Keep this identity consistent in text and voice.";
+ const personalName=getGenieDisplayName(agent);
+ return "ORIGINAL GENIE IDENTITY: "+agent.name+". PERSONAL NAME GIVEN BY THIS USER: "+personalName+". "+(profiles[agent.id]||"You are "+agent.name+", the user's selected Genie companion. Be natural, helpful and consistent.")+" This original identity must remain unchanged internally, but address yourself to the user as "+personalName+". If asked who you are, introduce yourself as "+personalName+" and, when useful, explain that your original Genie identity is "+agent.name+". Do not call yourself another Genie or CAM ERA. Keep this identity and voice consistent in text and speech.";
 }
 function createGenieAvatar(){
  const avatar=document.createElement("span");avatar.className="genie-message-avatar agent-"+getSelectedGenie().id;avatar.setAttribute("aria-label",getSelectedGenie().name);avatar.setAttribute("role","img");return avatar;
 }
 function getGenieNameOverrides(){
- try{return JSON.parse(localStorage.getItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"))||"{}");}catch(error){return {};}
+ let localNames={},accountNames={};
+ try{localNames=JSON.parse(localStorage.getItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"))||"{}");}catch(error){}
+ const metadata=genieUser?.user_metadata;
+ if(metadata&&metadata.cam_era_genie_names&&typeof metadata.cam_era_genie_names==="object"&&!Array.isArray(metadata.cam_era_genie_names))accountNames=metadata.cam_era_genie_names;
+ return {...localNames,...accountNames};
 }
 function getGenieDisplayName(agent=getSelectedGenie()){
  const names=getGenieNameOverrides();return String(names[agent.id]||agent.name).trim()||agent.name;
@@ -1173,9 +1189,16 @@ function getGenieDisplayName(agent=getSelectedGenie()){
 function saveGenieDisplayName(agent,name){
  const names=getGenieNameOverrides();if(name===agent.name)delete names[agent.id];else names[agent.id]=name;
  try{localStorage.setItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"),JSON.stringify(names));}catch(error){}
+ if(genieDb&&genieUser){
+  const metadata={...(genieUser.user_metadata||{}),cam_era_genie_names:names};
+  genieDb.auth.updateUser({data:metadata}).then(({data,error})=>{
+   if(error){console.warn("Could not sync personal Genie name to this account:",error.message);return;}
+   if(data?.user)genieUser=data.user;
+  }).catch(error=>console.warn("Personal Genie name sync:",error));
+ }
 }
 function genieRobotMarkup(agent){
- return '<span class="gallery-robot agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="gallery-aura"></i><i class="gallery-antenna"></i><i class="gallery-head"><i class="gallery-visor"></i><i class="gallery-eye left"></i><i class="gallery-eye right"></i><i class="gallery-mouth"></i><i class="gallery-ear left"></i><i class="gallery-ear right"></i></i><i class="gallery-neck"></i><i class="gallery-body"><i class="gallery-core"></i><i class="gallery-panel"></i><i class="gallery-arm left"></i><i class="gallery-arm right"></i></i></span>';
+ return '<span class="gallery-robot agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="gallery-aura"></i><i class="gallery-antenna"></i><i class="gallery-head"><i class="gallery-crest"></i><i class="gallery-visor"></i><i class="gallery-brow left"></i><i class="gallery-brow right"></i><i class="gallery-eye left"></i><i class="gallery-eye right"></i><i class="gallery-mouth"></i><i class="gallery-ear left"></i><i class="gallery-ear right"></i><i class="gallery-jaw"></i></i><i class="gallery-neck"></i><i class="gallery-shoulder left"></i><i class="gallery-shoulder right"></i><i class="gallery-body"><i class="gallery-core"></i><i class="gallery-panel"></i><i class="gallery-arm left"><i class="gallery-hand"></i></i><i class="gallery-arm right"><i class="gallery-hand"></i></i></i><i class="gallery-waist"></i><i class="gallery-legs"><i class="gallery-leg left"><i class="gallery-knee"></i><i class="gallery-foot"></i></i><i class="gallery-leg right"><i class="gallery-knee"></i><i class="gallery-foot"></i></i></i></span>';
 }
 function renderGenieAgentChoices(){
  const host=$("genieRobotGallery");if(!host)return;host.replaceChildren();
