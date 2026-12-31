@@ -572,10 +572,8 @@ function openShareCreateView(){
  hideMainViews();
  shareCreateView.hidden=false;
  document.body.classList.add("app-view-open","share-create-mode");
- if(genieUser){
-  loadShareCreateRooms().catch(error=>console.warn("Share & Create rooms:",error));
-  loadShareCreateInvitations().catch(error=>console.warn("Share & Create invitations:",error));
- }
+ loadShareCreateRooms().catch(error=>{console.warn("Share & Create rooms:",error);if(!genieUser)toast("Sign in to view your shared rooms and invitations.");});
+ loadShareCreateInvitations().catch(error=>{console.warn("Share & Create invitations:",error);if(!genieUser)toast("Sign in to view your shared rooms and invitations.");});
 }
 function closeShareCreateView(){
  if(!shareCreateView||shareCreateView.hidden)return;
@@ -596,13 +594,12 @@ function closeShareCreateView(){
  restoreReturnScroll();
 }
 $("shareCreateBack")?.addEventListener("click",closeShareCreateView);
-$("shareCreateNewRoom")?.addEventListener("click",()=>{
- if(!genieUser){toast("Sign in to create a shared room.");openAccountView();return;}
+$("shareCreateNewRoom")?.addEventListener("click",async()=>{
+ try{await shareCreateCurrentUser();}catch(error){toast("Sign in to create a shared room.");openAccountView();return;}
  const panel=$("shareCreateRoomSetup");if(panel){panel.hidden=false;$("shareCreateRoomName")?.focus();panel.scrollIntoView({behavior:"smooth",block:"start"});}
 });
 $("shareCreateJoinRoom")?.addEventListener("click",()=>{
- if(!genieUser){toast("Sign in to join a shared room.");openAccountView();return;}
- const panel=$("shareCreateInvitations");if(panel){panel.hidden=false;loadShareCreateInvitations().catch(e=>toast("Invitations could not load: "+e.message));panel.scrollIntoView({behavior:"smooth",block:"start"});}
+ const panel=$("shareCreateInvitations");if(panel){panel.hidden=false;loadShareCreateInvitations().catch(e=>{toast("Invitations could not load: "+e.message);if(!genieUser)openAccountView();});panel.scrollIntoView({behavior:"smooth",block:"start"});}
 });
 const shareCreateRoomSetup=$("shareCreateRoomSetup");
 $("shareCreateRoomCancel")?.addEventListener("click",()=>{if(shareCreateRoomSetup)shareCreateRoomSetup.hidden=true;});
