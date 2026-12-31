@@ -457,6 +457,7 @@ async function toggleLiveCameraFlash(){
 }
 $("liveCameraFlash").addEventListener("click",toggleLiveCameraFlash);
 function stopLiveCameraPreview(){
+ stopCreateShareCameraBroadcast("Camera stopped").catch(()=>{});
  const stream=liveCameraStream;liveCameraStream=null;
  stream?.getTracks().forEach(track=>track.stop());
  if(genieVisionStream===stream)genieVisionStream=null;
@@ -477,7 +478,7 @@ async function switchLiveCameraFacing(){
   oldStream.getTracks().forEach(track=>track.stop());
   liveCameraPreview.pause();liveCameraPreview.srcObject=null;
   const nextStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextFacing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
-  liveCameraStream=nextStream;liveCameraFacingMode=nextFacing;button.disabled=false;
+  liveCameraStream=nextStream;liveCameraFacingMode=nextFacing;await replaceCreateShareCameraTrack(nextStream);button.disabled=false;
   const track=nextStream.getVideoTracks()[0];
   if(track)track.addEventListener("ended",()=>{if(liveCameraStream===nextStream)stopLiveCameraPreview();},{once:true});
   liveCameraPreview.style.transform="none";liveCameraPreview.style.objectFit="contain";liveCameraTorchOn=false;updateLiveCameraFlashControl();
@@ -489,7 +490,7 @@ async function switchLiveCameraFacing(){
  }catch(error){
   try{
    const restored=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:oldFacing},width:{ideal:1920},height:{ideal:1080}},audio:false});
-   liveCameraStream=restored;liveCameraFacingMode=oldFacing;button.disabled=false;
+   liveCameraStream=restored;liveCameraFacingMode=oldFacing;await replaceCreateShareCameraTrack(restored);button.disabled=false;
    liveCameraPreview.srcObject=restored;await liveCameraPreview.play();
    button.textContent="↻";
     liveCameraTorchOn=false;updateLiveCameraFlashControl();
@@ -2275,9 +2276,177 @@ function updateGenieHeaderAvatar(profile){
 }
 
 let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null;
+
+let createShareCameraChannel=null,createShareCameraRoomId=null,createShareCameraClientId=null,createShareCameraRole="member",createShareCameraReady=false,createShareCameraReadyPromise=null,createShareCameraReadyResolve=null,createShareCameraPeers=new Map(),createShareCameraPendingIce=new Map(),createShareCameraRequestedHosts=new Set(),createShareRemotePeer=null,createShareRemoteStream=null,createShareRemoteVideo=null;
+function createShareCameraPeerId(){return window.crypto?.randomUUID?.()||("cam-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
+function createShareCameraPresence(){return createShareCameraChannel?.presenceState?.()||{};}
+function createShareCameraMembers(role){
+ const state=createShareCameraPresence(),members=[];
+ Object.values(state).forEach(entries=>(entries||[]).forEach(entry=>{if(entry?.role===role&&entry.client_id!==createShareCameraClientId)members.push(entry);}));
+ return members;
+}
+async function sendCreateShareCameraSignal(to,kind,data={}){
+ if(!createShareCameraChannel||!createShareCameraReady)return;
+ try{await createShareCameraChannel.send({type:"broadcast",event:"camera_signal",payload:{from:createShareCameraClientId,to:to||null,kind,...data}});}
+ catch(error){console.warn("Room camera signal could not be sent:",error);}
+}
+function createShareCameraPeerConfig(){return {iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]};}
+function createShareCameraVideoElement(stream){
+ const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
+ if(!host)return;
+ host.replaceChildren();
+ const wrap=document.createElement("div");wrap.className="stage-live-camera";
+ const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;video.setAttribute("playsinline","");video.className="stage-live-camera-video";
+ const label=document.createElement("div");label.className="stage-live-camera-label";label.textContent="LIVE CAMERA · ROOM MEMBER";
+ wrap.append(video,label);host.append(wrap);host.hidden=false;if(welcome)welcome.hidden=true;
+ createShareRemoteVideo=video;createShareRemoteStream=stream;
+ video.play().catch(()=>{label.textContent="LIVE CAMERA · Tap to play";});
+ const footer=$("createShareStageFooter");if(footer){footer.querySelector("span").textContent="Live camera shared in this room";footer.querySelector("small").textContent="A room member is broadcasting live video.";}
+}
+async function clearCreateShareRemoteCamera(){
+ if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}createShareRemotePeer=null;}
+ createShareCameraPendingIce.delete("host");
+ if(createShareRemoteStream){createShareRemoteStream.getTracks().forEach(track=>track.stop());createShareRemoteStream=null;}
+ createShareRemoteVideo=null;
+ if(activeCreateShareRoomId)await renderCreateShareStage(activeCreateShareRoomId);
+}
+async function createShareCameraSyncPresence(){
+ if(!createShareCameraReady||!createShareCameraChannel)return;
+ const hosts=createShareCameraMembers("host"),viewers=createShareCameraMembers("viewer");
+ if(createShareCameraRole==="host"){
+  for(const viewer of viewers)await createShareCameraCreateHostPeer(viewer.client_id);
+ }else if(hosts.length){
+  const host=hosts[0];
+  if(!createShareCameraRequestedHosts.has(host.client_id)){
+   createShareCameraRequestedHosts.add(host.client_id);
+   createShareCameraRole="viewer";
+   await createShareCameraChannel.track({role:"viewer",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+   await sendCreateShareCameraSignal(host.client_id,"viewer_join");
+  }
+ }else if(createShareCameraRole==="viewer"){
+  createShareCameraRole="member";createShareCameraRequestedHosts.clear();
+  await createShareCameraChannel.track({role:"member",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+  await clearCreateShareRemoteCamera();
+ }
+}
+async function createShareCameraCreateHostPeer(viewerId){
+ if(!liveCameraStream||createShareCameraRole!=="host"||createShareCameraPeers.has(viewerId))return;
+ const pc=new RTCPeerConnection(createShareCameraPeerConfig());
+ createShareCameraPeers.set(viewerId,pc);createShareCameraPendingIce.set(viewerId,[]);
+ liveCameraStream.getVideoTracks().forEach(track=>pc.addTrack(track,liveCameraStream));
+ pc.onicecandidate=event=>{if(event.candidate)sendCreateShareCameraSignal(viewerId,"ice",{candidate:event.candidate.toJSON()});};
+ pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)){pc.close();createShareCameraPeers.delete(viewerId);createShareCameraPendingIce.delete(viewerId);}};
+ try{
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  await sendCreateShareCameraSignal(viewerId,"offer",{description:pc.localDescription});
+ }catch(error){console.warn("Could not start a camera connection for a room member:",error);pc.close();createShareCameraPeers.delete(viewerId);}
+}
+async function handleCreateShareCameraSignal(event){
+ const data=event?.payload||event;if(!data||data.from===createShareCameraClientId||data.to&&data.to!==createShareCameraClientId)return;
+ if(data.kind==="camera_started"){
+  if(createShareCameraRole!=="host"){createShareCameraRequestedHosts.add(data.from);createShareCameraRole="viewer";await createShareCameraChannel.track({role:"viewer",user_id:genieUser?.id||null,client_id:createShareCameraClientId});await sendCreateShareCameraSignal(data.from,"viewer_join");}
+  return;
+ }
+ if(data.kind==="camera_stopped"){
+  if(createShareCameraRole!=="host"){createShareCameraRole="member";createShareCameraRequestedHosts.clear();await clearCreateShareRemoteCamera();}
+  return;
+ }
+ if(data.kind==="viewer_join"&&createShareCameraRole==="host"){await createShareCameraCreateHostPeer(data.from);return;}
+ if(data.kind==="offer"&&createShareCameraRole!=="host"){
+  if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}}
+  createShareCameraRole="viewer";createShareCameraRequestedHosts.add(data.from);
+  const pc=new RTCPeerConnection(createShareCameraPeerConfig());createShareRemotePeer=pc;createShareCameraPendingIce.set("host",[]);
+  pc.onicecandidate=event=>{if(event.candidate)sendCreateShareCameraSignal(data.from,"ice",{candidate:event.candidate.toJSON()});};
+  pc.ontrack=event=>{const stream=event.streams?.[0]||new MediaStream([event.track]);createShareCameraVideoElement(stream);};
+  pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)&&createShareRemotePeer===pc){clearCreateShareRemoteCamera();}};
+  try{
+   await pc.setRemoteDescription(data.description);
+   const queued=createShareCameraPendingIce.get("host")||[];for(const candidate of queued){try{await pc.addIceCandidate(candidate);}catch(_){}}createShareCameraPendingIce.set("host",[]);
+   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+   await sendCreateShareCameraSignal(data.from,"answer",{description:pc.localDescription});
+  }catch(error){console.warn("Could not receive the room camera:",error);toast("The shared camera could not connect. Please try again.");}
+  return;
+ }
+ if(data.kind==="answer"&&createShareCameraRole==="host"){
+  const pc=createShareCameraPeers.get(data.from);if(!pc)return;
+  try{await pc.setRemoteDescription(data.description);const queued=createShareCameraPendingIce.get(data.from)||[];for(const candidate of queued){try{await pc.addIceCandidate(candidate);}catch(_){}}createShareCameraPendingIce.set(data.from,[]);}catch(error){console.warn("Camera answer could not be applied:",error);}
+  return;
+ }
+ if(data.kind==="ice"&&data.candidate){
+  const pc=createShareCameraRole==="host"?createShareCameraPeers.get(data.from):createShareRemotePeer;
+  if(!pc||!pc.remoteDescription){const key=createShareCameraRole==="host"?data.from:"host";const queue=createShareCameraPendingIce.get(key)||[];queue.push(data.candidate);createShareCameraPendingIce.set(key,queue);return;}
+  try{await pc.addIceCandidate(data.candidate);}catch(error){console.warn("Camera network candidate could not be applied:",error);}
+ }
+}
+async function ensureCreateShareCameraChannel(user,roomId){
+ if(!genieDb||!user||!roomId)return;
+ if(createShareCameraChannel&&createShareCameraRoomId===roomId&&createShareCameraReady)return;
+ if(createShareCameraChannel)await teardownCreateShareCameraRoom();
+ const {data:{session}}=await genieDb.auth.getSession();
+ if(!session?.access_token)throw new Error("Sign in again to enable room camera sharing.");
+ await genieDb.realtime.setAuth(session.access_token);
+ createShareCameraRoomId=roomId;createShareCameraClientId=createShareCameraPeerId();createShareCameraReady=false;createShareCameraRole="member";createShareCameraRequestedHosts.clear();
+ createShareCameraReadyPromise=new Promise(resolve=>{createShareCameraReadyResolve=resolve;});
+ createShareCameraChannel=genieDb.channel("room:"+roomId+":camera",{config:{private:true,presence:{key:createShareCameraClientId}}})
+  .on("broadcast",{event:"camera_signal"},handleCreateShareCameraSignal)
+  .on("presence",{event:"sync"},createShareCameraSyncPresence)
+  .subscribe(async status=>{
+   if(status==="SUBSCRIBED"){
+    createShareCameraReady=true;await createShareCameraChannel.track({role:"member",user_id:user.id,client_id:createShareCameraClientId});
+    createShareCameraReadyResolve?.();createShareCameraReadyResolve=null;
+    await createShareCameraSyncPresence();
+   }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+    createShareCameraReadyResolve?.();createShareCameraReadyResolve=null;
+    console.warn("Room camera signaling channel status:",status);
+   }
+  });
+ await Promise.race([createShareCameraReadyPromise,new Promise(resolve=>setTimeout(resolve,12000))]);
+ if(!createShareCameraReady)throw new Error("Room camera connection is unavailable. Check your internet connection and try again.");
+}
+async function startCreateShareCameraBroadcast(){
+ if(!activeCreateShareRoomId||!liveCameraStream){toast("Start your camera first, then share it with the room.");return;}
+ try{
+  if(!createShareCameraReady)await ensureCreateShareCameraChannel(genieUser,activeCreateShareRoomId);
+  const otherHosts=createShareCameraMembers("host");
+  if(otherHosts.length){toast("A room member is already sharing a camera. Stop their stream before starting yours.");return;}
+  createShareCameraRole="host";
+  await createShareCameraChannel.track({role:"host",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+  const button=$("liveCameraShareStart");if(button){button.textContent="Stop sharing";button.classList.add("is-sharing");}
+  $("liveCameraStatus").textContent="Your camera is live to the room";
+  await sendCreateShareCameraSignal(null,"camera_started");
+  await createShareCameraSyncPresence();
+ }catch(error){createShareCameraRole="member";setCreateShareRoomStatus(error.message||"Camera sharing could not start.",true);}
+}
+async function stopCreateShareCameraBroadcast(reason="Camera sharing stopped"){
+ if(createShareCameraRole==="host"){
+  await sendCreateShareCameraSignal(null,"camera_stopped",{reason});
+  for(const pc of createShareCameraPeers.values()){try{pc.close();}catch(_){}}
+  createShareCameraPeers.clear();createShareCameraPendingIce.clear();
+  createShareCameraRole="member";
+  if(createShareCameraChannel&&createShareCameraReady)await createShareCameraChannel.track({role:"member",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+ }
+ const button=$("liveCameraShareStart");if(button){button.textContent="Share with room";button.classList.remove("is-sharing");}
+}
+async function teardownCreateShareCameraRoom(){
+ await stopCreateShareCameraBroadcast("Room camera connection ended");
+ if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}createShareRemotePeer=null;}
+ createShareRemoteStream?.getTracks().forEach(track=>track.stop());createShareRemoteStream=null;createShareRemoteVideo=null;
+ if(createShareCameraChannel){const channel=createShareCameraChannel;createShareCameraChannel=null;createShareCameraReady=false;await genieDb.removeChannel(channel);}
+ createShareCameraRoomId=null;createShareCameraRole="member";createShareCameraRequestedHosts.clear();createShareCameraPeers.clear();createShareCameraPendingIce.clear();
+}
+async function replaceCreateShareCameraTrack(stream){
+ if(createShareCameraRole!=="host"||!stream)return;
+ const track=stream.getVideoTracks()[0];if(!track)return;
+ for(const pc of createShareCameraPeers.values()){
+  const sender=pc.getSenders().find(item=>item.track?.kind==="video");
+  if(sender){try{await sender.replaceTrack(track);}catch(error){console.warn("Could not update the shared camera track:",error);}}
+ }
+}
+
 async function renderCreateShareStage(roomId=activeCreateShareRoomId){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome"),footer=$("createShareStageFooter");
  if(!host||!welcome||!genieDb||!roomId)return;
+ if(createShareRemoteStream||createShareInlineCameraOpen)return;
  const {data:item,error}=await genieDb.from("genie_room_stage_items").select("id,created_by,media_type,storage_path,file_name,mime_type,created_at").eq("conversation_id",roomId).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(error){console.warn("Shared stage could not load:",error);return;}
  if(!item){
@@ -2352,6 +2521,7 @@ async function ensureCreateShareRoomRealtime(user,roomId){
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);});
+ await ensureCreateShareCameraChannel(user,roomId);
 }
 async function renderCreateShareParticipants(roomId){
  const host=$("createShareParticipants");if(!host||!genieDb)return;
@@ -2509,6 +2679,7 @@ function openCreateShareInlineCamera(){
  liveCameraPanel.style.cssText="position:relative;inset:auto;flex:1 1 auto;width:100%;height:100%;min-height:240px;max-height:none;margin:0;border-radius:12px;";
  host.append(liveCameraPanel);createShareInlineCameraOpen=true;
  $("liveCameraStatus").textContent="Starting camera…";
+ const shareButton=$("liveCameraShareStart");if(shareButton){shareButton.hidden=!activeCreateShareRoomId;shareButton.textContent=createShareCameraRole==="host"?"Stop sharing":"Share with room";shareButton.classList.toggle("is-sharing",createShareCameraRole==="host");}
  startLiveCameraPreview();
 }
 function closeCreateShareInlineCamera(){
@@ -2536,6 +2707,7 @@ function openCreateShareView(){
  }
  function closeCreateShareView(){
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
   $("createShareWorkspace").hidden=true;document.body.classList.remove("create-share-mode");
   if(createShareConversationParent){
    if(createShareConversationNextSibling?.parentNode===createShareConversationParent)createShareConversationParent.insertBefore(conversation,createShareConversationNextSibling);
@@ -2547,6 +2719,7 @@ function openCreateShareView(){
  }
  $("createShareBack").addEventListener("click",closeCreateShareView);
  $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
+$("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRole==="host")stopCreateShareCameraBroadcast();else startCreateShareCameraBroadcast();});
  $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
  $("createShareFileInput").addEventListener("change",async event=>{
   const input=event.currentTarget,file=input.files?.[0];if(!file)return;
