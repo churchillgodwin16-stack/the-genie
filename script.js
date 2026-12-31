@@ -1147,13 +1147,13 @@ function getGenieVoicePreference(){
 }
 
 const GENIE_IDENTITIES=[
- {id:"churchill",name:"Churchill",gender:"male",voice:"cedar",description:"A confident male Genie with a warm expression, a flowing teal sash and a calm, grounded presence.",style:"Male · Signature"},
- {id:"jennifer",name:"Jennifer",gender:"female",voice:"coral",description:"A warm female Genie with a flowing coral scarf, bright eyes and a welcoming smile.",style:"Female · Signature"},
- {id:"marin",name:"Marin",gender:"male",voice:"marin",description:"A blue-toned male Genie with a regal turban, expressive face and flowing silk details.",style:"Male · Azure"},
- {id:"echo",name:"Echo",gender:"female",voice:"echo",description:"A violet-toned female Genie with a graceful turban, soft features and shimmering magical accents.",style:"Female · Violet"},
- {id:"ash",name:"Ash",gender:"male",voice:"ash",description:"A charcoal-and-silver male Genie with a confident smile and a flowing smoke-like aura.",style:"Male · Graphite"},
- {id:"shimmer",name:"Shimmer",gender:"female",voice:"shimmer",description:"A golden female Genie with a luminous headwrap, elegant sash and radiant magical details.",style:"Female · Gold"},
- {id:"alloy",name:"Alloy",gender:"female",voice:"alloy",description:"An emerald female Genie with a graceful face, flowing fabrics and sparkling green magic.",style:"Female · Emerald"}
+ {id:"churchill",name:"Churchill",gender:"male",voice:"cedar",description:"You are Churchill, a magical male Genie companion, warm and confident. Speak naturally, be helpful, and never describe yourself as a robot.",style:"Male · Signature"},
+ {id:"jennifer",name:"Jennifer",gender:"female",voice:"coral",description:"You are Jennifer, a magical female Genie companion, warm and welcoming. Speak naturally and expressively.",style:"Female · Signature"},
+ {id:"marin",name:"Marin",gender:"male",voice:"marin",description:"You are Marin, a magical male Genie companion with a calm, thoughtful voice. Speak naturally and expressively.",style:"Male · Azure"},
+ {id:"echo",name:"Echo",gender:"female",voice:"echo",description:"You are Echo, a magical female Genie companion with a gentle, thoughtful voice. Speak naturally and expressively.",style:"Female · Violet"},
+ {id:"ash",name:"Ash",gender:"male",voice:"ash",description:"You are Ash, a magical male Genie companion with a steady, reassuring voice. Speak naturally and expressively.",style:"Male · Graphite"},
+ {id:"shimmer",name:"Shimmer",gender:"female",voice:"shimmer",description:"You are Shimmer, a magical female Genie companion with a bright, encouraging voice. Speak naturally and expressively.",style:"Female · Gold"},
+ {id:"alloy",name:"Alloy",gender:"female",voice:"alloy",description:"You are Alloy, a magical female Genie companion with a confident, friendly voice. Speak naturally and expressively.",style:"Female · Emerald"}
 ];
 function getSelectedGenie(){
  let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"churchill";}}catch(error){id="churchill";}
@@ -1210,6 +1210,14 @@ function genieRobotHeadMarkup(agent){
 }
 function renderGenieHeaderAvatar(){
  const host=$("genieRobotShortcut");if(!host)return;
+ let hasSavedChoice=false;
+ try{hasSavedChoice=Boolean(localStorage.getItem("cam-era-selected-genie"));}catch(error){}
+ if(!hasSavedChoice){
+  host.innerHTML='<span class="robot-antenna"></span><span class="robot-face"><i></i><i></i><b></b></span>';
+  host.setAttribute("aria-label","Open your Genie profile");
+  host.title="Meet your Genie";
+  return;
+ }
  const agent=getSelectedGenie();host.innerHTML=genieRobotHeadMarkup(agent);
  host.setAttribute("aria-label","Open your Genie profile — "+getGenieDisplayName(agent));
  host.title="Your Genie: "+getGenieDisplayName(agent);
