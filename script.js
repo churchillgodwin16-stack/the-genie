@@ -2818,6 +2818,7 @@ function openCreateShareInlineCamera(){
  host.replaceChildren();host.hidden=false;welcome.hidden=true;
  liveCameraPanel.hidden=false;liveCameraPanel.classList.remove("is-expanded");
  liveCameraPanel.style.cssText="position:relative;inset:auto;flex:1 1 auto;width:100%;height:100%;min-height:240px;max-height:none;margin:0;border-radius:12px;";
+ $("createShareCameraAddMedia").hidden=false;$("createShareCameraSnapshot").hidden=false;
  host.append(liveCameraPanel);createShareInlineCameraOpen=true;
  $("liveCameraStatus").textContent="Starting camera…";
  const shareButton=$("liveCameraShareStart");if(shareButton){shareButton.hidden=!activeCreateShareRoomId;shareButton.textContent=createShareCameraRole==="host"?"Stop sharing":"Share with room";shareButton.classList.toggle("is-sharing",createShareCameraRole==="host");}
@@ -2831,6 +2832,7 @@ function closeCreateShareInlineCamera(){
  if(host)host.hidden=true;
  $("createShareStageWelcome").hidden=false;
  const cameraHome=$("liveCameraWorkspace");if(cameraHome)cameraHome.append(liveCameraPanel);
+ $("createShareCameraAddMedia").hidden=true;$("createShareCameraSnapshot").hidden=true;
  liveCameraPanel.style.cssText="";
 }
 function openCreateShareView(){
@@ -2867,6 +2869,28 @@ function openCreateShareView(){
  $("createShareStageCamera")?.addEventListener("click",openCreateShareInlineCamera);
  
 $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRole==="host")stopCreateShareCameraBroadcast();else startCreateShareCameraBroadcast();});
+ $("createShareCameraAddMedia")?.addEventListener("click",()=> $("createShareFileInput")?.click());
+ $("createShareCameraSnapshot")?.addEventListener("click",async()=>{
+  const video=$("liveCameraPreview"),button=$("createShareCameraSnapshot");
+  if(!video||!liveCameraStream||video.readyState<2||!video.videoWidth||!video.videoHeight){setCreateShareRoomStatus("Start the camera and wait for the picture before adding a snapshot.",true);return;}
+  if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Join or create a room before adding a snapshot.",true);return;}
+  button.disabled=true;button.textContent="Adding…";
+  try{
+   const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+   const context=canvas.getContext("2d");if(!context)throw new Error("The camera snapshot could not be prepared.");
+   context.drawImage(video,0,0,canvas.width,canvas.height);
+   const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("The camera snapshot could not be created.")),"image/jpeg",0.9));
+   const file=new File([blob],"camera-snapshot-"+Date.now()+".jpg",{type:"image/jpeg"});
+   const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Sign in again before sharing a snapshot.");
+   const path=activeCreateShareRoomId+"/"+user.id+"/"+Date.now()+"-"+file.name;
+   const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:"image/jpeg"});if(uploadError)throw uploadError;
+   const {error:rowError}=await genieDb.from("genie_room_stage_items").insert({conversation_id:activeCreateShareRoomId,created_by:user.id,media_type:"image",storage_path:path,file_name:file.name,mime_type:"image/jpeg",file_size:file.size});
+   if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
+   await renderCreateShareStage(activeCreateShareRoomId);
+   setCreateShareRoomStatus("Snapshot added to the shared screen. Your camera is still live.");
+  }catch(error){setCreateShareRoomStatus(error.message||"The snapshot could not be shared.",true);}
+  finally{button.disabled=false;button.textContent="Add";}
+ });
  $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
  $("createShareFileInput").addEventListener("change",async event=>{
   const input=event.currentTarget,file=input.files?.[0];if(!file)return;
