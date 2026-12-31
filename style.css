@@ -3121,3 +3121,63 @@ body.live-camera-workspace-mode #liveCameraWorkspace #liveCameraHide{display:gri
 
 /* Global mobile recovery: hidden full-screen layers must never cover the app. */
 body [hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
+
+
+/* Share & Create — refined, quieter studio finish */
+.share-create-view{
+ background:
+  radial-gradient(ellipse at 82% 0%,rgba(37,91,126,.22),transparent 42%),
+  linear-gradient(160deg,#0d1725 0%,#0a1421 55%,#08111c 100%);
+}
+.share-create-hero{margin-top:34px;margin-bottom:30px}
+.share-create-hero h1{font-weight:760;letter-spacing:-2px;line-height:1.06}
+.share-create-hero h1 em{color:#a7d7e8}
+.share-create-hero p{max-width:560px;color:#b5c2d0}
+.share-create-primary,.share-create-secondary{
+ border-color:rgba(151,190,214,.2);
+ box-shadow:0 12px 30px rgba(0,0,0,.16);
+ transition:transform .18s ease,border-color .18s ease,background .18s ease;
+}
+.share-create-primary{background:linear-gradient(130deg,#17475c,#16344a)}
+.share-create-secondary{background:linear-gradient(130deg,#182a3b,#142334)}
+.share-create-primary:hover,.share-create-secondary:hover{
+ transform:translateY(-2px);border-color:rgba(151,211,232,.48);
+}
+.share-create-activity{
+ background:linear-gradient(145deg,rgba(23,37,53,.94),rgba(15,27,41,.94));
+ border-color:rgba(156,181,203,.14);
+}
+.share-create-connected,.share-create-panel{
+ background:rgba(14,25,38,.9);
+ border-color:rgba(156,181,203,.18);
+ box-shadow:0 14px 34px rgba(0,0,0,.12);
+}
+.share-create-stage-workspace,.share-create-room-chat{
+ background:rgba(12,23,36,.86);
+ border-color:rgba(156,181,203,.16);
+}
+.share-create-room-stage{background:rgba(51,103,131,.12);border-color:rgba(130,188,210,.18)}
+.share-create-small-primary{background:#397fa4}
+.share-create-small-primary:hover{background:#438eae}
+.share-create-small-secondary{background:rgba(255,255,255,.08);border:1px solid rgba(180,200,218,.14)}
+.share-create-text-action{color:#a9d8e7}
+.share-create-room-row{background:rgba(255,255,255,.035);border-color:rgba(156,181,203,.16)}
+.share-create-room-row:hover{border-color:rgba(151,211,232,.4);background:rgba(70,124,151,.12)}
+.share-create-stage-form textarea,.share-create-room-composer textarea{
+ background:rgba(5,13,22,.78);border-color:rgba(156,181,203,.2)
+}
+.share-create-stage-form textarea:focus,.share-create-room-composer textarea:focus{
+ border-color:#8dc5d8;box-shadow:0 0 0 3px rgba(141,197,216,.1)
+}
+.share-create-view button:focus-visible,.share-create-view input:focus-visible,.share-create-view textarea:focus-visible{
+ outline:2px solid #a7d7e8;outline-offset:3px
+}
+@media(max-width:600px){
+ .share-create-view{padding-left:13px;padding-right:13px}
+ .share-create-hero{margin-top:22px}
+ .share-create-hero h1{font-size:clamp(31px,9vw,42px)}
+ .share-create-actions,.share-create-activity-grid{grid-template-columns:minmax(0,1fr)}
+ .share-create-actions{gap:9px;margin-bottom:26px}
+ .share-create-activity{min-height:0}
+ .share-create-primary,.share-create-secondary{min-height:72px}
+}
