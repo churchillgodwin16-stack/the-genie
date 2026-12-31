@@ -2202,6 +2202,181 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
+
+let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null;
+function setCreateShareRoomStatus(message,isError=false){
+ const status=$("createShareRoomStatus");if(!status)return;
+ status.textContent=message||"";status.classList.toggle("is-error",Boolean(isError));
+}
+function setCreateShareRoomMode(mode){
+ const panel=$("createShareRoomPanel"),form=$("createShareInviteForm"),pending=$("createSharePendingInvites");
+ if(!panel)return;panel.hidden=false;
+ if(form)form.hidden=mode!=="invite";
+ if(pending)pending.hidden=mode!=="join";
+ setCreateShareRoomStatus("");
+ if(mode==="invite")$("createShareInviteTarget")?.focus();
+ if(mode==="join")loadPendingCreateShareInvites().catch(error=>setCreateShareRoomStatus(error.message||"Invitations could not load.",true));
+}
+async function ensureCreateShareInviteRealtime(user){
+ if(!genieDb||!user||createShareInviteChannel)return;
+ createShareInviteChannel=genieDb.channel("create-share-invites-"+user.id)
+  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"invitee_id=eq."+user.id},payload=>{
+   if(payload.new?.invitee_id!==user.id)return;
+   if(payload.new?.status==="pending"){toast("You have a new shared-room invitation.");}
+   if(!$("createShareRoomPanel")?.hidden&&$("createSharePendingInvites")&&!$("createSharePendingInvites").hidden)loadPendingCreateShareInvites().catch(console.warn);
+  })
+  .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Room invitation realtime status:",status);});
+}
+async function ensureCreateShareRoomRealtime(user,roomId){
+ if(!genieDb||!user||!roomId)return;
+ if(createShareRoomChannel)await genieDb.removeChannel(createShareRoomChannel);
+ createShareRoomChannel=genieDb.channel("create-share-room-"+roomId)
+  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},()=>loadCreateShareRoomMessages(roomId))
+  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
+  .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);});
+}
+async function renderCreateShareParticipants(roomId){
+ const host=$("createShareParticipants");if(!host||!genieDb)return;
+ const {data:members,error}=await genieDb.from("conversation_members").select("user_id").eq("conversation_id",roomId);
+ if(error){host.replaceChildren();const note=document.createElement("p");note.textContent="Participants could not load.";host.append(note);return;}
+ const ids=(members||[]).map(m=>m.user_id);
+ const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
+ const current=genieUser?.id;
+ const label=document.createElement("span");label.className="room-participants-label";label.textContent="IN THIS ROOM";
+ host.replaceChildren(label);
+ (people||[]).forEach(person=>{
+  const row=document.createElement("div");row.className="room-participant-row";
+  const avatar=document.createElement("span");avatar.className="room-participant-avatar";
+  if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img);}
+  else avatar.textContent=(person.username||person.genie_id||"G").charAt(0).toUpperCase();
+  const name=document.createElement("span");name.className="room-participant-name";name.textContent=(person.user_id===current?"You · ":"@")+(person.username||person.genie_id||"Member");
+  row.append(avatar,name);host.append(row);
+ });
+ const count=$("createSharePeopleCount");if(count)count.textContent=ids.length===1?"Just you":ids.length+" people";
+}
+async function loadCreateShareRoomMessages(roomId){
+ const host=$("createShareRoomMessages");if(!host||!genieDb||!roomId)return;
+ const {data:rows,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",roomId).order("created_at",{ascending:true}).limit(100);
+ if(error){host.textContent="Room messages could not load: "+error.message;return;}
+ const ids=[...new Set((rows||[]).map(row=>row.sender_id))];
+ const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",ids):{data:[]};
+ const byId=new Map((people||[]).map(person=>[person.user_id,person]));
+ host.replaceChildren();
+ if(!rows?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="Start the conversation. Everyone in this room will see your messages.";host.append(empty);return;}
+ rows.forEach(message=>{
+  const row=document.createElement("article");row.className="create-share-room-message"+(message.sender_id===genieUser?.id?" is-mine":"");
+  const person=byId.get(message.sender_id);const meta=document.createElement("div");meta.className="create-share-room-message-meta";
+  const who=document.createElement("strong");who.textContent=message.sender_id===genieUser?.id?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member"));
+  const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  const body=document.createElement("p");body.textContent=message.body||"";
+  meta.append(who,time);row.append(meta,body);host.append(row);
+ });
+ host.scrollTop=host.scrollHeight;
+}
+async function loadCreateShareRoom(){
+ if(!genieDb){setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){activeCreateShareRoomId=null;setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
+ genieUser=user;await ensureCreateShareInviteRealtime(user);
+ const {data:members,error}=await genieDb.from("conversation_members").select("conversation_id,joined_at").eq("user_id",user.id).order("joined_at",{ascending:false});
+ if(error){setCreateShareRoomStatus("Your rooms could not load: "+error.message,true);return;}
+ const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
+ if(!ids.length){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareStageFooter").hidden=false;const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=false;const count=$("createSharePeopleCount");if(count)count.textContent="Just you";return;}
+ const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,created_by,updated_at").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false}).limit(1);
+ if(roomError){setCreateShareRoomStatus("Your shared room could not load: "+roomError.message,true);return;}
+ if(!rooms?.length){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
+ activeCreateShareRoomId=rooms[0].id;
+ const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
+ const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
+ const title=$("createShareRoomTitle");if(title&&rooms[0].title)title.value=rooms[0].title;
+ const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=rooms[0].title||"Shared room stage";
+ await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId)]);
+ await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
+}
+async function loadPendingCreateShareInvites(){
+ const host=$("createSharePendingInvites");if(!host||!genieDb)return;
+ host.replaceChildren();
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){setCreateShareRoomStatus("Sign in to see invitations sent to this account.",true);return;}
+ genieUser=user;await ensureCreateShareInviteRealtime(user);
+ const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
+ if(error){setCreateShareRoomStatus("Invitations could not load: "+error.message,true);return;}
+ if(!invites?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="There are no pending room invitations for this account yet. New invitations will appear here automatically.";host.append(empty);return;}
+ const roomIds=[...new Set(invites.map(item=>item.conversation_id))],inviterIds=[...new Set(invites.map(item=>item.inviter_id))];
+ const [{data:rooms},{data:people}]=await Promise.all([
+  genieDb.from("conversations").select("id,title").in("id",roomIds),
+  genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",inviterIds)
+ ]);
+ invites.forEach(invite=>{
+  const room=(rooms||[]).find(item=>item.id===invite.conversation_id),person=(people||[]).find(item=>item.user_id===invite.inviter_id);
+  const card=document.createElement("article");card.className="create-share-invite-card";
+  const title=document.createElement("strong");title.textContent=room?.title||"Shared Genie room";
+  const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"));
+  const actions=document.createElement("div");actions.className="create-share-invite-actions";
+  const accept=document.createElement("button");accept.type="button";accept.textContent="Accept & join";accept.className="room-primary-action";
+  const decline=document.createElement("button");decline.type="button";decline.textContent="Decline";decline.className="room-secondary-action";
+  accept.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {data,error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"accepted"});if(error)throw error;activeCreateShareRoomId=data||invite.conversation_id;setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadCreateShareRoom();await loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not accept this invitation.",true);}};
+  decline.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"declined"});if(error)throw error;card.remove();setCreateShareRoomStatus("Invitation declined.");if(!host.children.length)loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not decline this invitation.",true);}};
+  actions.append(accept,decline);card.append(title,from,actions);host.append(card);
+ });
+}
+async function sendCreateShareRoomInvite(event){
+ event.preventDefault();const form=$("createShareInviteForm"),send=$("createShareSendInvite"),target=$("createShareInviteTarget"),title=$("createShareRoomTitle");
+ const identifier=String(target?.value||"").trim().replace(/^@/,"");
+ if(!identifier)return;
+ if(!genieDb){setCreateShareRoomStatus("Please sign in first.",true);return;}
+ send.disabled=true;setCreateShareRoomStatus("Finding that CAM ERA account…");
+ try{
+  const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in before inviting someone.");
+  genieUser=user;
+  let query=genieDb.from("profiles").select("user_id,username,genie_id").limit(2);
+  query=/^GENIE-[0-9]+$/i.test(identifier)?query.ilike("genie_id",identifier):query.ilike("username",identifier);
+  const {data:matches,error:lookupError}=await query;if(lookupError)throw lookupError;
+  const person=matches?.length===1?matches[0]:null;
+  if(!person)throw new Error(matches?.length>1?"More than one account matched. Please use the unique Genie ID.":"No CAM ERA account found. Check the username or Genie ID.");
+  if(person.user_id===user.id)throw new Error("You cannot invite the same account that created the room. Sign in to the other account and accept the invitation there.");
+  let roomId=activeCreateShareRoomId;
+  if(!roomId){
+   setCreateShareRoomStatus("Creating your shared room…");
+   const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:String(title?.value||"").trim()||null});
+   if(error)throw error;roomId=data;
+   if(!roomId)throw new Error("The room was not created. Please try again.");
+   activeCreateShareRoomId=roomId;
+  }
+  const {data:existingMember,error:memberCheckError}=await genieDb.from("conversation_members").select("user_id").eq("conversation_id",roomId).eq("user_id",person.user_id).maybeSingle();
+  if(memberCheckError)throw memberCheckError;
+  if(existingMember)throw new Error("That person is already in this room.");
+  setCreateShareRoomStatus("Sending invitation to @"+(person.username||person.genie_id)+"…");
+  const {error:inviteError}=await genieDb.from("conversation_invites").insert({conversation_id:roomId,inviter_id:user.id,invitee_id:person.user_id});
+  if(inviteError){if(inviteError.code==="23505")throw new Error("That account already has an invitation to this room.");throw inviteError;}
+  if(target)target.value="";
+  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
+  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
+  await Promise.all([renderCreateShareParticipants(roomId),loadCreateShareRoomMessages(roomId)]);
+  await ensureCreateShareRoomRealtime(user,roomId);
+  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+". It will appear in their Join a room list after they refresh or when they reconnect.");
+  toast("Room invitation sent.");
+ }catch(error){setCreateShareRoomStatus(error.message||"Could not send invitation.",true);}
+ finally{send.disabled=false;}
+}
+async function sendCreateShareRoomMessage(event){
+ event.preventDefault();const input=$("createShareRoomMessageInput"),button=$("createShareRoomMessageForm")?.querySelector('button[type="submit"]'),body=String(input?.value||"").trim();
+ if(!body)return;if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Create or join a room before sending a message.",true);return;}
+ button.disabled=true;
+ try{
+  const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in again.");
+  const {error}=await genieDb.from("messages").insert({conversation_id:activeCreateShareRoomId,sender_id:user.id,body});
+  if(error)throw error;
+  input.value="";await loadCreateShareRoomMessages(activeCreateShareRoomId);
+ }catch(error){setCreateShareRoomStatus(error.message||"Message could not be sent.",true);}
+ finally{button.disabled=false;}
+}
+$("createShareInviteForm")?.addEventListener("submit",sendCreateShareRoomInvite);
+$("createShareRoomMessageForm")?.addEventListener("submit",sendCreateShareRoomMessage);
+$("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
+$("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
+
 function openCreateShareView(){
   previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
