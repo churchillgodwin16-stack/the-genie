@@ -1390,7 +1390,7 @@ async function openDirectVoiceMode(options={}){
         showGenieVoiceStage("listening","I'm listening. Camera access may need permission.");
         toast("Voice is connected, but the camera could not start. Check camera permission.");
       }
-    }else{
+    }else if(!startedFromExplore){
       toast("You're connected. Speak naturally to your Genie.");
       if(genieVoiceChannel?.readyState==="open"){
         const voiceWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace("✦ ","");
@@ -1398,7 +1398,7 @@ async function openDirectVoiceMode(options={}){
         genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
       }
     }
-  }catch(error){const message=customerFacingVoiceMessage(error.message||"Could not start live voice. Please try again.");stopGenieVoice(false,Boolean(options.keepCameraOnFailure));displayGenieVoiceNotice(message);}
+  }catch(error){genieVoiceExploreIntroPending=false;const message=customerFacingVoiceMessage(error.message||"Could not start live voice. Please try again.");stopGenieVoice(false,Boolean(options.keepCameraOnFailure));displayGenieVoiceNotice(message);}
 }
 $("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}const cameraOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&liveCameraStream);openDirectVoiceMode(cameraOpen?{withCamera:true,keepCameraOnFailure:true}:{});});
 const categoryCameraButton=$("conversationCameraButton");
