@@ -2328,7 +2328,17 @@ if(genieDb){
 let genieUser=null,genieProfile=null,setupUsernameWasEdited=false,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
 function usernameBase(value){return String(value||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9_]+/g,"").replace(/^_+|_+$/g,"").slice(0,20);}
 async function suggestAvailableUsername(value,excludeUserId=null){const base=usernameBase(value)||"member";for(let n=0;n<30;n++){const candidate=(base+(n?String(n+1):"")).slice(0,24);if(candidate.length<3)continue;let q=genieDb.from("profiles").select("user_id").ilike("username",candidate).limit(1);if(excludeUserId)q=q.neq("user_id",excludeUserId);const {data,error}=await q;if(error)throw error;if(!data?.length)return candidate;}return base.slice(0,18)+String(Date.now()).slice(-5);}
-async function refreshUsernameSuggestion(){const field=$("setupUsername"),hint=$("setupUsernameHint");if(!field||setupUsernameWasEdited)return;const source=$("setupBusinessName").value.trim()||$("setupDisplayName").value.trim();if(!source)return;try{field.value=await suggestAvailableUsername(source);if(hint)hint.textContent="Suggested from your name. People can use this username to find you. You can edit it.";}catch(error){if(hint)hint.textContent="Enter a username people can use to find you.";}}
+async function refreshUsernameSuggestion(){
+ const field=$("setupUsername"),hint=$("setupUsernameHint");
+ if(!field||setupUsernameWasEdited)return;
+ const email=genieUser?.email||"";
+ const source=email.split("@")[0]||"";
+ if(!source)return;
+ try{
+  field.value=await suggestAvailableUsername(source);
+  if(hint)hint.textContent="Suggested from your email. You can edit it.";
+ }catch(error){if(hint)hint.textContent="Choose any available username using 3–24 letters, numbers or underscores.";}
+}
 function validUsername(value){return /^[a-zA-Z0-9_]{3,24}$/.test(String(value||"").trim());}
 function updateGenieHeaderAvatar(profile){
  const button=$("profileButton");if(!button)return;
@@ -3918,7 +3928,7 @@ async function refreshGenieAccount(){
  }
  $("profileSetup").hidden=true;
  $("profileCard").hidden=false;
- $("profileUsername").textContent=directory?.business_name||directory?.display_name||profile.username||"CAM ERA member";
+ $("profileUsername").textContent=profile.username||directory?.display_name||"CAM ERA member";
  $("profileUsernameHandle").textContent=profile.username?"@"+profile.username:"Choose your username in profile settings.";
  $("profileUsernameInput").value=profile.username||"";
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
@@ -3960,29 +3970,22 @@ $("setupUsername").addEventListener("input",()=>{setupUsernameWasEdited=true;con
 $("setupUsername").addEventListener("blur",async()=>{const field=$("setupUsername"),hint=$("setupUsernameHint"),v=field.value.trim();if(!validUsername(v)){hint.textContent="Use 3–24 letters, numbers or underscores.";return;}try{const {data:{user}}=await genieDb.auth.getUser();let q=genieDb.from("profiles").select("user_id").ilike("username",v).limit(1);if(user)q=q.neq("user_id",user.id);const {data,error}=await q;if(error)throw error;hint.textContent=data?.length?"That username is already taken. Try another.":"✓ This username is available. People can use it to find you.";hint.style.color=data?.length?"#e39a4d":"#39b980";}catch(e){hint.textContent="Could not check username availability. Try again.";}});
 $("saveUsername").addEventListener("click",async()=>{
  const status=$("usernameStatus"),button=$("saveUsername");
- const displayName=$("setupDisplayName").value.trim(),businessName=$("setupBusinessName").value.trim();let username=$("setupUsername").value.trim();
- const selectedCategory=$("setupServiceCategory").value,serviceCategory=selectedCategory==="Other"?$("setupServiceOther").value.trim():selectedCategory;
- const country=$("setupCountry").value.trim(),stateRegion=$("setupStateOther").hidden?$("setupStateRegion").value.trim():$("setupStateOther").value.trim();
- const localGovernment=$("setupLocalGovernmentOther").hidden?$("setupLocalGovernment").value.trim():$("setupLocalGovernmentOther").value.trim();
- const town=$("setupTownOther").hidden?$("setupTownName").value.trim():$("setupTownOther").value.trim();
- const area=$("setupAreaName").value.trim(),phone=$("setupPhone").value.trim(),phonePublic=$("setupPhonePublic").checked;
- if(!displayName){status.textContent="Please enter your name or public name.";return;}
- if(!username){try{username=await suggestAvailableUsername(businessName||displayName);$("setupUsername").value=username;}catch(error){status.textContent="Could not suggest a username. Please enter one manually.";return;}}
- if(!validUsername(username)){status.textContent="Please choose a username with 3–24 letters, numbers or underscores.";return;}
- if(!serviceCategory){status.textContent="Choose what work or business you do. Select Other if it is not listed.";return;}
- if(!country||!stateRegion||!localGovernment||!town||!area){status.textContent="Please complete Country, State / Region, Local Government / County / District, Town / City and Area / Neighbourhood.";return;}
- const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Please sign in again to complete setup.";return;}
+ const username=$("setupUsername").value.trim();
+ if(!validUsername(username)){status.textContent="Choose a username with 3–24 letters, numbers or underscores.";return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){status.textContent="Please sign in again to continue.";return;}
  button.disabled=true;status.textContent="Checking your username…";
  const usernameCheck=await genieDb.from("profiles").select("user_id").ilike("username",username).neq("user_id",user.id).limit(1);
  if(usernameCheck.error||usernameCheck.data?.length){button.disabled=false;status.textContent=usernameCheck.error?"Could not check username availability: "+usernameCheck.error.message:"That username is already taken. Please choose another.";return;}
- const profileUpdate=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",user.id);
+ const now=new Date().toISOString();
+ const profileUpdate=await genieDb.from("profiles").update({username,updated_at:now}).eq("user_id",user.id);
  if(profileUpdate.error){button.disabled=false;status.textContent="Your username could not be saved: "+profileUpdate.error.message;return;}
- status.textContent="Saving your profile and location…";
- const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,display_name:displayName,business_name:businessName||null,service_category:serviceCategory,service_description:serviceCategory, country_name:country,state_region_name:stateRegion,local_government_name:localGovernment,town_name:town,area_name:area,updated_at:new Date().toISOString()},{onConflict:"user_id"});
- if(directory.error){button.disabled=false;status.textContent="Your profile details could not be saved: "+directory.error.message;return;}
- const contact=await genieDb.from("profile_contact").upsert({user_id:user.id,phone_number:phone||null,phone_is_public:!!phone&&phonePublic,updated_at:new Date().toISOString()},{onConflict:"user_id"});
- if(contact.error){button.disabled=false;status.textContent="Your profile was saved, but phone settings could not be saved: "+contact.error.message;return;}
- button.disabled=false;status.textContent="Your profile is ready.";toast("Your CAM ERA profile is ready.");await refreshGenieAccount();
+ status.textContent="Finishing your account…";
+ const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,display_name:username,updated_at:now},{onConflict:"user_id"});
+ if(directory.error){button.disabled=false;status.textContent="Your username was saved, but account setup could not finish: "+directory.error.message;return;}
+ button.disabled=false;status.textContent="Your account is ready.";
+ toast("Welcome to CAM ERA, @"+username+".");
+ await refreshGenieAccount();
 });
 $("copyUsernameButton").addEventListener("click",async()=>{const username=genieProfile?.username;if(!username){toast("Choose your username in your profile settings first.");return;}try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText("@"+username);else{const field=document.createElement("textarea");field.value="@"+username;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();document.execCommand("copy");field.remove();}toast("Copied! Your @"+username+" username is ready to share.");}catch(error){toast("Your username is @"+username);}});
 $("saveProfileUsername").addEventListener("click",async()=>{const field=$("profileUsernameInput"),status=$("profileUsernameStatus"),button=$("saveProfileUsername"),username=field.value.trim();if(!validUsername(username)){status.textContent="Use 3–24 letters, numbers or underscores.";return;}const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Sign in again to update your username.";return;}button.disabled=true;status.textContent="Checking username…";const check=await genieDb.from("profiles").select("user_id").ilike("username",username).neq("user_id",user.id).limit(1);if(check.error||check.data?.length){button.disabled=false;status.textContent=check.error?"Could not check username: "+check.error.message:"That username is already taken.";return;}const update=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",user.id);button.disabled=false;if(update.error){status.textContent="Could not save username: "+update.error.message;return;}if(genieProfile)genieProfile.username=username;$("profileUsernameHandle").textContent="@"+username;status.textContent="Username saved. People can now find you using @"+username+".";toast("Your username has been updated.");});
