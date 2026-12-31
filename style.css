@@ -4710,3 +4710,46 @@ body.genie-speaking .genie-spirit .spirit-arm.left{animation:genieSpeechGestureL
  .genie-robot-detail{inset:0!important}
  .genie-character.genie-spirit{min-height:200px!important}
 }
+
+
+/* Restore the agreed Genie selection flow: visible seven-head strip above one preview. */
+.genie-profile-screen{overflow-y:auto!important;overflow-x:hidden!important}
+.genie-profile-layout.genie-gallery-layout{display:flex!important;flex-direction:column!important;gap:12px!important;flex:1 0 auto!important;min-height:0!important;padding-top:12px!important}
+.genie-gallery-intro{display:block!important;flex:0 0 auto!important;text-align:center!important}
+.genie-robot-gallery{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:6px!important;flex:0 0 auto!important;min-height:0!important;width:100%!important;overflow:visible!important}
+.genie-gallery-card{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;min-width:0!important;min-height:78px!important;height:82px!important;padding:5px 2px!important;overflow:visible!important}
+.genie-gallery-art{display:flex!important;flex:0 0 46px!important;width:100%!important;height:46px!important;min-height:46px!important;overflow:visible!important}
+.genie-head-icon.genie-spirit-head{width:42px!important;height:40px!important;flex:0 0 42px!important}
+.genie-gallery-card strong{display:block!important;max-width:100%!important;font-size:clamp(8px,1.8vw,11px)!important;line-height:1.1!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.genie-gallery-check{font-size:7px!important;line-height:1!important;margin:0!important}
+.genie-robot-detail{position:relative!important;inset:auto!important;z-index:2!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:center!important;gap:10px!important;flex:1 0 auto!important;min-height:330px!important;width:100%!important;margin:0!important;padding:16px!important;overflow:visible!important;border-radius:18px!important}
+.genie-robot-detail[hidden]{display:none!important}
+.genie-detail-robot-wrap{height:310px!important;min-height:250px!important;width:100%!important;overflow:visible!important}
+.genie-detail-robot-wrap .genie-character{height:290px!important;min-height:250px!important;max-height:none!important;width:min(100%,300px)!important}
+.genie-detail-copy{min-width:0!important;width:100%!important;max-width:none!important;z-index:3!important}
+.genie-detail-copy .genie-identity-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:7px!important}
+.genie-detail-copy .genie-identity-actions button{min-height:46px!important;padding:9px 7px!important;white-space:normal!important}
+.genie-detail-close{z-index:60!important}
+@media(max-width:700px){
+ .genie-profile-screen{padding:calc(env(safe-area-inset-top) + 8px) 9px calc(env(safe-area-inset-bottom) + 12px)!important}
+ .genie-profile-top{min-height:46px!important}
+ .genie-profile-layout.genie-gallery-layout{display:flex!important;flex-direction:column!important;gap:9px!important;padding-top:8px!important}
+ .genie-gallery-intro h2{font-size:16px!important}
+ .genie-gallery-intro p{font-size:10px!important;line-height:1.35!important}
+ .genie-robot-gallery{grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:3px!important}
+ .genie-gallery-card{height:70px!important;min-height:70px!important;padding:3px 1px!important;gap:3px!important;border-radius:9px!important}
+ .genie-gallery-art{height:42px!important;min-height:42px!important;flex-basis:42px!important}
+ .genie-head-icon.genie-spirit-head{width:38px!important;height:36px!important;flex-basis:38px!important}
+ .genie-gallery-card strong{font-size:8px!important}
+ .genie-gallery-check{font-size:6px!important}
+ .genie-robot-detail{position:relative!important;inset:auto!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:235px auto!important;gap:5px!important;min-height:0!important;flex:0 0 auto!important;padding:9px!important;overflow:visible!important}
+ .genie-detail-robot-wrap{height:230px!important;min-height:220px!important}
+ .genie-detail-robot-wrap .genie-character{height:225px!important;min-height:215px!important;width:min(100%,225px)!important}
+ .genie-detail-copy{padding:0 5px 8px!important;text-align:center!important}
+ .genie-detail-copy h2{font-size:24px!important}
+ .genie-detail-copy p{font-size:10px!important;margin:4px 0 8px!important}
+ .genie-detail-copy label{margin:9px 0 5px!important}
+ .genie-detail-copy .genie-identity-actions{grid-template-columns:1fr 1fr!important}
+ .genie-detail-copy .genie-profile-actions{margin-top:9px!important}
+ .genie-detail-close{top:5px!important;right:5px!important}
+}
