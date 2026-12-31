@@ -3648,3 +3648,9 @@ body.create-share-mode #messageForm.composer-dock textarea{
 @media(max-width:700px){
  .create-share-workspace #createShareRoomMessages > .create-share-room-message{max-width:88%!important}
 }
+
+/* Explicit room-versus-Genie addressing control */
+.create-share-address-mode{flex:0 0 auto;align-self:center;min-height:34px;padding:6px 10px;border:1px solid #70bce766;border-radius:999px;background:#163d5b;color:#dff4ff;font-size:11px;font-weight:800;white-space:nowrap}
+.create-share-address-mode[hidden]{display:none!important}
+.create-share-address-mode[aria-pressed="true"]{background:#075d50;border-color:#62d9b5;color:#edfff9}
+.create-share-room-message.is-genie-directed .create-share-room-message-meta strong{color:#75e0c1!important}
