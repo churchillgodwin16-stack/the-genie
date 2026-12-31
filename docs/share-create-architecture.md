@@ -4,6 +4,21 @@ Status: product architecture / planning document
 Target branch: `genie-live-camera-workspace`  
 This document defines the intended direction. It does not claim that the future generation, agent-competition, or spectator features are already implemented.
 
+## Implementation checkpoint — 31 December 2026
+
+The current working branch contains the first shared-room interface and client-side room flows:
+
+- Room creation, room listing, username invitations, pending invitations, accept/decline controls, and participant listing.
+- Shared text messages stored in the existing `messages` table.
+- Supabase Realtime subscriptions for new room messages and membership changes, with a periodic refresh fallback.
+- A first text-based shared-stage update, stored in the room message stream and rendered separately from conversation messages.
+
+The shared stage is currently a lightweight text-update surface, not yet the full collaborative artifact canvas described below. The room has not yet been verified in a live browser session using two separate accounts.
+
+The client now expects an atomic `respond_to_conversation_invite` database function. The accompanying `shared-room-invite-security.sql` file contains the required database patch, including tighter membership and invitation permissions. That patch has **not** been applied to the Supabase project yet, so the updated invitation response flow must not be deployed until the SQL patch is reviewed and applied.
+
+No main or backup branch has been changed, and no deployment has been made.
+
 ## Product definition
 
 Share & Create is a collaborative room where people and their AI agents can discuss, create, work, compete, and watch shared activities together. It is not just a group chat, video call, or file-sharing page.
