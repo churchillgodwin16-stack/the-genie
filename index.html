@@ -135,12 +135,11 @@
             <div id="createSharePendingInvites" class="create-share-pending-invites" hidden></div>
             <p id="createShareRoomStatus" class="create-share-room-status" role="status" aria-live="polite"></p>
           </div>
-          <div class="room-participants" id="createShareParticipants"><span class="room-participants-label">IN THIS ROOM</span><p>No one else has joined yet.</p></div>
-          <section id="createShareRoomChat" class="create-share-room-chat" hidden aria-label="Messages from people in this room">
-            <div class="create-share-room-chat-heading"><strong>People's messages</strong><span>Room members</span></div>
-            <div id="createShareRoomMessages" class="create-share-room-messages" aria-live="polite"><p class="empty-note">Messages from people in this room will appear here.</p></div>
-          </section>
+          <div class="room-participants" id="createShareParticipants" hidden aria-hidden="true"></div>
         </aside>
+        <section id="createShareRoomChat" class="create-share-room-chat" hidden aria-label="Shared room conversation">
+          <div id="createShareRoomMessages" class="create-share-room-messages" aria-live="polite"><p class="empty-note">Messages from people in this room will appear here.</p></div>
+        </section>
       </div>
     </section>
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
