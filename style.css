@@ -3457,3 +3457,45 @@ body.create-share-mode #messageForm.composer-dock textarea{
  .create-share-room-message{max-width:100%}
  .create-share-room-message p{font-size:13px}
 }
+
+/* Shared room conversation: readable sender identity and useful scrolling space */
+.create-share-workspace .create-share-room-chat{
+  min-height:clamp(190px,32vh,340px)!important;
+  max-height:min(42vh,420px)!important;
+  width:100%;
+  padding:12px!important;
+  gap:8px;
+}
+.create-share-workspace .create-share-room-chat-heading strong{font-size:14px!important}
+.create-share-workspace .create-share-room-chat-heading span{font-size:11px!important}
+.create-share-workspace .create-share-room-messages{
+  min-height:130px!important;
+  max-height:none!important;
+  flex:1 1 auto;
+  gap:10px!important;
+  padding:12px 4px!important;
+  overscroll-behavior:contain;
+}
+.create-share-workspace .create-share-room-message{
+  max-width:min(92%,560px)!important;
+  padding:10px 12px!important;
+  border-radius:13px!important;
+}
+.create-share-room-message-meta{display:flex;align-items:center;gap:8px!important}
+.create-share-room-message-meta strong{font-size:12px!important;color:#bce7ff!important}
+.create-share-room-message-meta time{font-size:10px!important}
+.create-share-room-message p{font-size:14px!important;line-height:1.55!important}
+.create-share-room-message-avatar{
+  display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;
+  overflow:hidden;border-radius:50%;background:#24567c;color:#eff9ff;
+  font-size:12px;font-weight:800;
+}
+.create-share-room-message-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+@media(max-width:760px){
+ .create-share-workspace .create-share-room-chat{
+  min-height:190px!important;max-height:38vh!important;padding:10px!important
+ }
+ .create-share-workspace .create-share-room-messages{min-height:120px!important}
+ .create-share-workspace .create-share-room-message{max-width:96%!important}
+ .create-share-room-message p{font-size:13px!important}
+}
