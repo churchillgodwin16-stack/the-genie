@@ -2389,7 +2389,7 @@ $("createShareRoomMessageForm")?.addEventListener("submit",sendCreateShareRoomMe
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
 $("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
 
-let createShareInlineCameraOpen=false;
+let createShareInlineCameraOpen=false,createShareConversationParent=null,createShareConversationNextSibling=null,createShareConversationWasHidden=true;
 function openCreateShareInlineCamera(){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
  if(!host||!liveCameraPanel)return;
@@ -2412,11 +2412,20 @@ function closeCreateShareInlineCamera(){
 }
 function openCreateShareView(){
   previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");
+  createShareConversationParent=conversation.parentNode;createShareConversationNextSibling=conversation.nextSibling;createShareConversationWasHidden=conversation.hidden;
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
+  if(!activeChatId)startNewChat();
+  $("createShareGenieConversationSlot").append(conversation);conversation.hidden=false;
   $("messageForm").hidden=false;loadCreateShareRoom().catch(error=>setCreateShareRoomStatus(error.message||"Shared room could not load.",true));
  }
  function closeCreateShareView(){
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
   $("createShareWorkspace").hidden=true;document.body.classList.remove("create-share-mode");
+  if(createShareConversationParent){
+   if(createShareConversationNextSibling?.parentNode===createShareConversationParent)createShareConversationParent.insertBefore(conversation,createShareConversationNextSibling);
+   else createShareConversationParent.append(conversation);
+  }
+  conversation.hidden=createShareConversationWasHidden;createShareConversationParent=null;createShareConversationNextSibling=null;
   $("messageForm").hidden=false;home.hidden=false;categorySection.hidden=false;previousView="home";
   activeCategoryKey=null;markActiveCategory(null);restoreReturnScroll();
  }
