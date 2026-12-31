@@ -251,6 +251,7 @@ function ensureActiveChat(){
  return chat;
 }
 function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
+$("genieRobotShortcut").addEventListener("click",()=>{beginFreshChat();requestAnimationFrame(()=>$("messageInput").focus());});
 async function loadChat(id){
  closeHistoryDrawer();
  const chat=chatHistory.find(item=>String(item.id)===String(id));if(!chat)return;
