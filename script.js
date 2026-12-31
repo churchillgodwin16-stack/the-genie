@@ -2985,8 +2985,10 @@ function openCreateShareView(){
   activeCategoryKey=null;markActiveCategory(null);restoreReturnScroll();
  }
  $("createShareChoiceBack")?.addEventListener("click",closeCreateShareView);
- $("createShareMediaBack")?.addEventListener("click",()=>{
-  if(activeCreateShareRoomId)teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
+ $("createShareMediaBack")?.addEventListener("click",async()=>{
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  if(activeCreateShareRoomId)await teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
+  if(createShareRoomChannel){const channel=createShareRoomChannel;createShareRoomChannel=null;await genieDb.removeChannel(channel);}
   activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareEndRoomButton").hidden=true;
   $("createShareWorkspace")?.classList.remove("has-selected-mode");
  });
