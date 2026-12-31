@@ -1641,10 +1641,11 @@ async function extractVideoFrames(file,maxFrames=8){
   return frames;
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
+let createShareRoomMessageProfiles=new Map();
 let createShareAddressingGenie=false;
 function setCreateShareAddressMode(direct){createShareAddressingGenie=Boolean(direct);const button=$("createShareAddressMode");if(button){button.hidden=!(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId);button.textContent="Direct to Genie";button.setAttribute("aria-pressed",String(createShareAddressingGenie));button.title=createShareAddressingGenie?"Your next message is addressed to the room Genie.":"Your next message goes to everyone in the room.";}const input=$("messageInput");if(input&&document.body.classList.contains("create-share-mode"))input.placeholder=createShareAddressingGenie?"Message the room Genie directly…":"Message everyone in the room…";}
 $("createShareAddressMode")?.addEventListener("click",()=>setCreateShareAddressMode(!createShareAddressingGenie));
-$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();const directToGenie=Boolean(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId&&createShareAddressingGenie);if(!value&&!selectedMediaFile)return;if(!selectedMediaFile){const command=value.replace(/^genie[,\s:]*/i,"").trim();const areaMatch=command.match(/^(?:(?:please\s+)?(?:switch|change)\s+(?:the\s+)?(?:current\s+)?(?:area|town|location)\s+(?:to|into)\s+|(?:please\s+)?(?:switch|change|move)\s+to\s+|(?:show|find)\s+(?:me\s+)?(?:local\s+)?(?:posts|updates)\s+(?:in|from)\s+|(?:browse|take me to)\s+)(.+?)(?:\s+and\s+show\s+(?:me\s+)?(?:the\s+)?(?:posts|updates))?[.!?]*$/i);if(areaMatch){$("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView(areaMatch[1].trim());return;}}if(!selectedMediaFile&&/^(?:please\s+)?(?:open|start|show|turn on)?\s*(?:the\s+)?live\s+(?:ai\s+)?camera[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openLiveCameraWorkspace();return;}if(!selectedMediaFile&&/^(show me )?(local updates?|town updates?|posts in my town|posts in local update|updates in local update)[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView();return;}let file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!file&&liveCameraStream&&liveCameraPreview.videoWidth){try{const frame=document.createElement("canvas");frame.width=liveCameraPreview.videoWidth;frame.height=liveCameraPreview.videoHeight;frame.getContext("2d").drawImage(liveCameraPreview,0,0);const blob=await new Promise(resolve=>frame.toBlob(resolve,"image/jpeg",.82));if(blob)file=new File([blob],"genie-live-camera-frame.jpg",{type:"image/jpeg"});}catch(error){console.warn("Could not capture the current live camera frame:",error);}}if($("createShareWorkspace")&&!$("createShareWorkspace").hidden&&activeCreateShareRoomId&&genieDb){try{const {data:{user}}=await genieDb.auth.getUser();if(user){const {error:roomMessageError}=await genieDb.from("messages").insert({conversation_id:activeCreateShareRoomId,sender_id:user.id,body:(directToGenie?"[[GENIE_DIRECT]]":"")+(value||"Shared an attachment")});if(roomMessageError)throw roomMessageError;await loadCreateShareRoomMessages(activeCreateShareRoomId);}}catch(roomMessageError){setCreateShareRoomStatus(roomMessageError.message||"Your message could not be shared with the room.",true);}}if(document.body.classList.contains("create-share-mode")&&!directToGenie){/* Room-only messages stay in the shared room, not in a member’s private Genie transcript. */}else if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";if(previousView==="home"){activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();$("conversationSection").querySelector("h2").textContent="Talk to Genie";}openConversation();addUserMessage(value,file,mediaUrl)}const savedChat=chatHistory.find(c=>c.id===activeChatId);const savedMessageIndex=(savedChat?.messages?.length||1)-1;if(file&&savedChat){try{await persistAiAttachment(savedChat.id,savedMessageIndex,file);}catch(error){console.warn("AI library attachment save:",error);toast("Message will continue, but this file could not be kept in your Library: "+(error.message||"Upload failed."));}}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder=document.body.classList.contains("create-share-mode")?(activeCreateShareRoomId?"Message Genie and everyone in the room…":"Message Genie…"):"Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();if(directToGenie){setCreateShareAddressMode(false);await requestGenieReply(value,file);}else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
+$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();const directToGenie=Boolean(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId&&createShareAddressingGenie);if(!value&&!selectedMediaFile)return;if(!selectedMediaFile){const command=value.replace(/^genie[,\s:]*/i,"").trim();const areaMatch=command.match(/^(?:(?:please\s+)?(?:switch|change)\s+(?:the\s+)?(?:current\s+)?(?:area|town|location)\s+(?:to|into)\s+|(?:please\s+)?(?:switch|change|move)\s+to\s+|(?:show|find)\s+(?:me\s+)?(?:local\s+)?(?:posts|updates)\s+(?:in|from)\s+|(?:browse|take me to)\s+)(.+?)(?:\s+and\s+show\s+(?:me\s+)?(?:the\s+)?(?:posts|updates))?[.!?]*$/i);if(areaMatch){$("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView(areaMatch[1].trim());return;}}if(!selectedMediaFile&&/^(?:please\s+)?(?:open|start|show|turn on)?\s*(?:the\s+)?live\s+(?:ai\s+)?camera[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openLiveCameraWorkspace();return;}if(!selectedMediaFile&&/^(show me )?(local updates?|town updates?|posts in my town|posts in local update|updates in local update)[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView();return;}let file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!file&&liveCameraStream&&liveCameraPreview.videoWidth){try{const frame=document.createElement("canvas");frame.width=liveCameraPreview.videoWidth;frame.height=liveCameraPreview.videoHeight;frame.getContext("2d").drawImage(liveCameraPreview,0,0);const blob=await new Promise(resolve=>frame.toBlob(resolve,"image/jpeg",.82));if(blob)file=new File([blob],"genie-live-camera-frame.jpg",{type:"image/jpeg"});}catch(error){console.warn("Could not capture the current live camera frame:",error);}}if($("createShareWorkspace")&&!$("createShareWorkspace").hidden&&activeCreateShareRoomId&&genieDb){try{const {data:{user}}=await genieDb.auth.getUser();if(user){const roomId=activeCreateShareRoomId;const {data:roomMessage,error:roomMessageError}=await genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body:(directToGenie?"[[GENIE_DIRECT]]":"")+(value||"Shared an attachment")}).select("id,sender_id,body,created_at").single();if(roomMessageError)throw roomMessageError;await appendCreateShareRoomMessage(roomMessage,roomId);}}catch(roomMessageError){setCreateShareRoomStatus(roomMessageError.message||"Your message could not be shared with the room.",true);}}if(document.body.classList.contains("create-share-mode")&&!directToGenie){/* Room-only messages stay in the shared room, not in a member’s private Genie transcript. */}else if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";if(previousView==="home"){activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();$("conversationSection").querySelector("h2").textContent="Talk to Genie";}openConversation();addUserMessage(value,file,mediaUrl)}const savedChat=chatHistory.find(c=>c.id===activeChatId);const savedMessageIndex=(savedChat?.messages?.length||1)-1;if(file&&savedChat){try{await persistAiAttachment(savedChat.id,savedMessageIndex,file);}catch(error){console.warn("AI library attachment save:",error);toast("Message will continue, but this file could not be kept in your Library: "+(error.message||"Upload failed."));}}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder=document.body.classList.contains("create-share-mode")?(activeCreateShareRoomId?"Message Genie and everyone in the room…":"Message Genie…"):"Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();if(directToGenie){setCreateShareAddressMode(false);await requestGenieReply(value,file);}else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
 let pendingGenieSpaceAction=null;
 async function renderPendingSpaceAction(action){
  const kinds=["people","family","children","documents","stories","memories","personal","other"];
@@ -2154,7 +2155,7 @@ function appendGenieReply(reply){
  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
  if(chat&&activeCreateShareRoomId&&$("createShareWorkspace")&&!$("createShareWorkspace").hidden&&!isTransientGenieSystemNotice(reply)&&genieDb){
   const roomReply="[[GENIE_REPLY:"+getSelectedGenie().name+"]]"+reply;
-  genieDb.auth.getUser().then(({data:{user}})=>user?genieDb.from("messages").insert({conversation_id:activeCreateShareRoomId,sender_id:user.id,body:roomReply}):null).then(result=>{if(result?.error)console.warn("Genie reply could not be shared with the room:",result.error);else if(result)loadCreateShareRoomMessages(activeCreateShareRoomId);}).catch(error=>console.warn("Genie room reply could not be saved:",error));
+  const roomId=activeCreateShareRoomId;genieDb.auth.getUser().then(({data:{user}})=>user?genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body:roomReply}).select("id,sender_id,body,created_at").single():null).then(result=>{if(result?.error)console.warn("Genie reply could not be shared with the room:",result.error);else if(result?.data)appendCreateShareRoomMessage(result.data,roomId).catch(console.warn);}).catch(error=>console.warn("Genie room reply could not be saved:",error));
  }
 }
 async function persistAiAttachment(conversationId,messageIndex,file){
@@ -2631,7 +2632,7 @@ async function ensureCreateShareRoomRealtime(user,roomId){
  if(createShareRoomChannel)await genieDb.removeChannel(createShareRoomChannel);
  createShareRoomChannel=genieDb.channel("create-share-room-"+roomId)
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
-  .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},()=>loadCreateShareRoomMessages(roomId))
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},payload=>appendCreateShareRoomMessage(payload.new,roomId).catch(error=>console.warn("Room message display:",error)))
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_state",filter:"conversation_id=eq."+roomId},payload=>{
@@ -2671,7 +2672,7 @@ async function loadCreateShareRoomMessages(roomId){
  const currentUserId=String(currentUser?.id||genieUser?.id||"");
  const ids=[...new Set((rows||[]).map(row=>row.sender_id))];
  const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
- const byId=new Map((people||[]).map(person=>[String(person.user_id),person]));
+ const byId=new Map((people||[]).map(person=>[String(person.user_id),person]));createShareRoomMessageProfiles=new Map([...createShareRoomMessageProfiles,...byId]);
  host.replaceChildren();
  if(!rows?.length){const empty=document.createElement("p");empty.className="empty-note create-share-room-empty";empty.textContent="No messages yet. Use the message bar below to talk to Genie and everyone in this room.";host.append(empty);return;}
  rows.forEach(message=>{
@@ -2691,6 +2692,35 @@ async function loadCreateShareRoomMessages(roomId){
  });
  host.scrollTop=host.scrollHeight;
 }
+
+async function appendCreateShareRoomMessage(message,roomId){
+ if(!message||activeCreateShareRoomId!==roomId)return;
+ const host=$("createShareRoomMessages");if(!host)return;
+ if(host.querySelector('[data-room-message-id="'+CSS.escape(String(message.id))+'"]'))return;
+ if(!createShareRoomMessageProfiles.has(String(message.sender_id))){
+  const {data:person}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("user_id",message.sender_id).maybeSingle();
+  if(person)createShareRoomMessageProfiles.set(String(person.user_id),person);
+ }
+ if(activeCreateShareRoomId!==roomId)return;
+ host.querySelector(".create-share-room-empty")?.remove();
+ const currentUserId=String(genieUser?.id||"");
+ const isMine=Boolean(currentUserId)&&String(message.sender_id)===currentUserId;
+ const row=document.createElement("article");row.dataset.roomMessageId=String(message.id);
+ row.className="create-share-room-message"+(isMine?" is-mine":"");
+ const person=createShareRoomMessageProfiles.get(String(message.sender_id));
+ const meta=document.createElement("div");meta.className="create-share-room-message-meta";
+ const rawBody=String(message.body||"");
+ const directGenieMatch=rawBody.startsWith("[[GENIE_DIRECT]]");
+ const genieReplyMatch=rawBody.match(/^\[\[GENIE_REPLY:([^\]]+)\]\]/);
+ if(genieReplyMatch)row.classList.add("is-genie");if(directGenieMatch)row.classList.add("is-genie-directed");
+ const avatar=document.createElement("span");avatar.className="create-share-room-message-avatar";
+ if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
+ const who=document.createElement("strong");who.textContent=genieReplyMatch?genieReplyMatch[1]:(directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member"))));
+ const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+ const body=document.createElement("p");body.textContent=genieReplyMatch?rawBody.slice(genieReplyMatch[0].length):(directGenieMatch?rawBody.slice("[[GENIE_DIRECT]]".length):rawBody);
+ meta.append(avatar,who,time);row.append(meta,body);host.append(row);host.scrollTop=host.scrollHeight;
+}
+
 async function loadCreateShareRoomHistory(){
  const list=$("createShareHistoryList");if(!list||!genieDb)return;
  list.replaceChildren();
@@ -2809,9 +2839,9 @@ async function sendCreateShareRoomMessage(event){
  button.disabled=true;
  try{
   const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in again.");
-  const {error}=await genieDb.from("messages").insert({conversation_id:activeCreateShareRoomId,sender_id:user.id,body});
+  const roomId=activeCreateShareRoomId;const {data:message,error}=await genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body}).select("id,sender_id,body,created_at").single();
   if(error)throw error;
-  input.value="";await loadCreateShareRoomMessages(activeCreateShareRoomId);
+  input.value="";await appendCreateShareRoomMessage(message,roomId);
  }catch(error){setCreateShareRoomStatus(error.message||"Message could not be sent.",true);}
  finally{button.disabled=false;}
 }
