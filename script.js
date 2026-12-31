@@ -1182,6 +1182,21 @@ function waitForGenieVoiceChannel(){
     channel.addEventListener("close",()=>{clearTimeout(timeout);reject(new Error("The Genie voice channel closed before connecting."));},{once:true});
   });
 }
+function displayGenieVoiceNotice(message){
+ const host=$("conversationMessages");
+ const workspaceOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+ const conversationVisible=Boolean(!conversation.hidden||workspaceOpen);
+ if(conversationVisible&&host){
+  const notice=document.createElement("p");
+  notice.className="genie-message genie-system-notice";
+  notice.setAttribute("role","status");
+  notice.textContent=String(message||"Live voice could not start.");
+  host.append(notice);
+  host.scrollTop=host.scrollHeight;
+ }else{
+  toast(message||"Live voice could not start.");
+ }
+}
 async function openDirectVoiceMode(options={}){
   if(conversation.hidden&&!$("spaceView").hidden)spaceDetailScrollY=window.scrollY||window.pageYOffset||0;
   if(genieVoiceConnection){
@@ -1336,7 +1351,7 @@ async function openDirectVoiceMode(options={}){
         genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
       }
     }
-  }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);showGenieVoiceStage("error",message);toast(message);}
+  }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);displayGenieVoiceNotice(message);}
 }
 $("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}openDirectVoiceMode();});
 const categoryCameraButton=$("conversationCameraButton");
