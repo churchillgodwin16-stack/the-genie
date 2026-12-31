@@ -108,12 +108,6 @@
     <section id="createShareWorkspace" class="create-share-workspace" hidden aria-label="Create and Share shared space">
       <div class="create-share-topline"><button type="button" id="createShareBack" class="create-share-back">← Explore</button><div><span class="eyebrow">CAM ERA COLLABORATION</span><h1>Create, Share, and Play Together</h1></div><span class="create-share-live-state"><i></i> YOUR SPACE</span></div>
       <div class="create-share-layout">
-        <aside class="create-share-rail create-share-left">
-          <div class="create-share-rail-heading"><span>YOUR GENIE TEAM</span><small>Ready to help</small></div>
-          <article class="agent-card agent-churchill"><span class="agent-avatar agent-robot-avatar"><i></i><b></b></span><div><strong>Churchill</strong><small>Creative partner</small></div><span class="agent-presence"></span></article>
-          <article class="agent-card agent-jennifer"><span class="agent-avatar agent-jennifer-avatar">J</span><div><strong>Jennifer</strong><small>Creative partner</small></div><span class="agent-presence"></span></article>
-          <div class="create-share-rail-note">Your named Genies will work alongside the people you invite.</div>
-        </aside>
         <div class="create-share-stage-column">
           <div class="create-share-stage-heading"><div><span class="eyebrow">SHARED STAGE</span><strong>Everything together, in one view</strong></div><span class="stage-private-label">PRIVATE UNTIL YOU SHARE</span></div>
           <div class="create-share-stage" id="createShareStage">
@@ -124,10 +118,6 @@
           <section id="createShareRoomChat" class="create-share-room-chat" hidden aria-label="Shared room conversation">
             <div class="create-share-room-chat-heading"><strong>Room conversation</strong><span>Visible to everyone in this room</span></div>
             <div id="createShareRoomMessages" class="create-share-room-messages" aria-live="polite"><p class="empty-note">Room messages will appear here.</p></div>
-            <form id="createShareRoomMessageForm" class="create-share-room-message-form">
-              <input id="createShareRoomMessageInput" maxlength="4000" autocomplete="off" placeholder="Write a message to everyone…" required>
-              <button type="submit">Send</button>
-            </form>
           </section>
         </div>
         <aside class="create-share-rail create-share-right">
@@ -136,6 +126,7 @@
           <button type="button" id="createShareInviteButton" class="room-primary-action">＋ Invite people</button>
           <button type="button" id="createShareJoinButton" class="room-secondary-action">Join a room</button>
           <div id="createShareRoomPanel" class="create-share-room-panel" hidden>
+            <button type="button" id="createSharePanelCancel" class="room-secondary-action">Cancel</button>
             <form id="createShareInviteForm" class="create-share-invite-form">
               <label for="createShareRoomTitle">Room name</label>
               <input id="createShareRoomTitle" maxlength="80" placeholder="e.g. Family creative room">
