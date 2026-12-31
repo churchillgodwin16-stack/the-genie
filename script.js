@@ -2682,7 +2682,7 @@ async function loadCreateShareRoom(preferredRoomId=null){
  const selectedRoom=(preferredRoomId?roomById.get(preferredRoomId):null)||ids.map(id=>roomById.get(id)).find(Boolean);
  if(!selectedRoom){if(activeCreateShareRoomId)await teardownCreateShareCameraRoom();activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
  if(activeCreateShareRoomId&&activeCreateShareRoomId!==selectedRoom.id)await teardownCreateShareCameraRoom();
- activeCreateShareRoomId=selectedRoom.id;
+ activeCreateShareRoomId=selectedRoom.id;setCreateShareAddressMode(false);
  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
  const title=$("createShareRoomTitle");if(title&&selectedRoom.title)title.value=selectedRoom.title;
