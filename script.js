@@ -576,6 +576,7 @@ function openShareCreateView(){
 }
 function closeShareCreateView(){
  if(!shareCreateView||shareCreateView.hidden)return;
+ if(activeShareCreateRoomId){stopShareCreateRoomLive();activeShareCreateRoomId=null;const activePanel=$("shareCreateActiveRoom");if(activePanel)activePanel.hidden=true;}
  shareCreateView.hidden=true;
  document.body.classList.remove("app-view-open","share-create-mode");
  const state=shareCreateReturnState||{previousView:"home"};
@@ -3556,6 +3557,7 @@ function showDirectMessageActions(bubble,m){
  document.querySelectorAll(".message-action-menu.is-open").forEach(openMenu=>{if(openMenu!==menu)openMenu.classList.remove("is-open");});menu.classList.add("is-open");
 }
 function appendDirectMessage(m,attachments=[]){
+ if(isShareCreateStageMessage(m?.body))return;
  const host=$("directMessages");if(!host)return;let bubble=host.querySelector('[data-message-id="'+m.id+'"]');
  if(!bubble){bubble=document.createElement("div");bubble.className="chat-bubble"+(m.sender_id===genieUser.id?" mine":"");bubble.dataset.messageId=m.id;
   if(m.pinned_at||m.is_pinned)bubble.classList.add("message-pinned");
