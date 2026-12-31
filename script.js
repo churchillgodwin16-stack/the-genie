@@ -833,7 +833,7 @@ function showGenieVoiceStage(state,message){
     $("genieCameraHide")?.addEventListener("click",()=>hideGenieCameraPanel());
      $("genieCameraSwitch")?.addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip")?.addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
   }
-  stage.dataset.state=state;
+  stage.dataset.state=state;document.body.classList.toggle("genie-speaking",state==="speaking");
   stage.classList.toggle("genie-camera-active",Boolean(genieVisionStream));
   stage.classList.toggle("genie-camera-split",Boolean(genieVisionStream));
   stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection)&&!genieVisionStream);
