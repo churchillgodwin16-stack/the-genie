@@ -551,7 +551,8 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  const key=button.dataset.category;
  rememberReturnScroll();
  if(key==="space"){openSpaceView();return;}
- if(key==="livecamera"){openLiveCameraWorkspace();return;}\n  if(key==="createshare"){openCreateShareView();return;}
+ if(key==="livecamera"){openLiveCameraWorkspace();return;}
+  if(key==="createshare"){openCreateShareView();return;}
  if(!categories[key])return;
  activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
  if(key==="localupdate"){openUpdatesView();return;}
