@@ -3120,3 +3120,26 @@ body.genie-space-open .composer-dock{z-index:10040}
 .stage-preview-center b{font:700 13px Manrope}.stage-preview-center p{max-width:380px;color:#9fb7d0;font-size:11px;line-height:1.5;margin:6px 0 0}
 .share-create-footnote{max-width:900px;margin:14px auto;text-align:center;color:#91a9c4;font-size:10px}
 @media(max-width:560px){.share-create-view{padding-left:13px;padding-right:13px}.share-create-hero{margin-top:22px}.share-create-actions{grid-template-columns:1fr;gap:9px}.share-create-activity-grid{grid-template-columns:1fr;gap:9px}.share-create-activity{min-height:0;padding:13px}.share-create-section-heading h2{font-size:20px}.share-create-global{font-size:8px}}
+
+/* Share & Create room foundation */
+.share-create-connected,.share-create-panel{margin:24px 0;padding:20px;border:1px solid rgba(120,170,220,.22);border-radius:20px;background:rgba(9,25,48,.72)}
+.share-create-connected-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.share-create-connected-heading h2,.share-create-panel h2{margin:5px 0;font-size:1.15rem}
+.share-create-text-action{border:0;background:transparent;color:#9bcaff;font-weight:700;padding:8px}
+.share-create-room-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:14px;margin:8px 0;border:1px solid rgba(145,190,235,.2);border-radius:14px;background:rgba(255,255,255,.045);color:inherit}
+.share-create-room-row small,.share-create-invite-row small{display:block;color:#a8bad0;margin-top:4px}
+.share-create-panel p{color:#aebfd3}
+.share-create-panel input{width:100%;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid rgba(160,195,230,.28);background:#0b1b30;color:#fff}
+.share-create-panel-actions,.share-create-invite-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.share-create-small-primary,.share-create-small-secondary{border:0;border-radius:10px;padding:10px 14px;font-weight:700}
+.share-create-small-primary{background:#2f8ee8;color:#fff}
+.share-create-small-secondary{background:rgba(255,255,255,.1);color:#d7e6f7}
+.share-create-invite-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(160,195,230,.14)}
+.share-create-person{padding:8px 0;color:#e3efff}
+.share-create-invite-form{margin-top:16px}
+.share-create-invite-form label{display:block;margin-bottom:7px;color:#c7d8eb}
+.share-create-invite-form>div{display:flex;gap:8px}
+.share-create-invite-form input{flex:1}
+.share-create-room-stage{margin-top:20px;padding:20px;border-radius:16px;background:rgba(36,104,168,.12);border:1px solid rgba(91,165,230,.2)}
+.share-create-room-stage>span{font-size:.7rem;letter-spacing:.12em;color:#8fc7ff;font-weight:800}
+@media(max-width:520px){.share-create-connected,.share-create-panel{padding:15px}.share-create-invite-row{align-items:flex-start;flex-direction:column}.share-create-invite-actions{justify-content:flex-start;margin-top:0}}
