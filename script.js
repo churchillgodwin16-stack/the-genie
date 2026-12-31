@@ -967,7 +967,7 @@ function addVoiceTranscript(text,role){
    pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));
    pendingGenieVoiceTranscriptMessages=[];
   }
-  const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";if(role==="assistant")p.append(createGenieAvatar());const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":String(text).trim());if(role==="user")transcriptText.textContent=String(text).trim();p.append(transcriptText);
+  const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";if(role==="assistant")p.append(createGenieAvatar());const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":"")+String(text).trim();p.append(transcriptText);
   $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
@@ -1051,7 +1051,7 @@ const GENIE_IDENTITIES=[
  {id:"ballad",name:"Ballad",voice:"ballad",description:"A gentle, expressive companion with a smooth voice.",style:"Gentle voice"}
 ];
 function getSelectedGenie(){
- let id="marin";try{id=localStorage.getItem("cam-era-selected-genie")||"marin";}catch(error){}
+ let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"marin";}}catch(error){id="marin";}
  return GENIE_IDENTITIES.find(agent=>agent.id===id)||GENIE_IDENTITIES[0];
 }
 function getSelectedGenieVoice(){return getSelectedGenie().voice;}
