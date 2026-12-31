@@ -1949,9 +1949,15 @@ function showAiMessageActions(node,index,role){
  node.append(menu);}
  document.querySelectorAll(".ai-message-action-menu.is-open").forEach(m=>{if(m!==menu)m.classList.remove("is-open");});menu.classList.add("is-open");
 }
+function isTransientGenieSystemNotice(message){
+ return /credits? (?:have )?run out|usage or billing limit|billing limit reached|\\b429\\b|connection (?:failed|error|lost)|could not connect|couldn't connect|unable to connect|network error|load failed|service temporarily unavailable/i.test(String(message||""));
+}
 function appendGenieReply(reply){
  const p=document.createElement("p");p.className="genie-message message-entry";p.textContent="✦ "+reply;
- const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.messages.push({role:"assistant",text:reply});addAiMessageActions(p,chat.messages.length-1,"assistant");chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+ const chat=chatHistory.find(c=>c.id===activeChatId);
+ // Technical connection/quota notices may be shown in the current screen,
+ // but they are not part of the saved conversation transcript.
+ if(chat&&!isTransientGenieSystemNotice(reply)){chat.messages.push({role:"assistant",text:reply});addAiMessageActions(p,chat.messages.length-1,"assistant");chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
 }
 async function persistAiAttachment(conversationId,messageIndex,file){
