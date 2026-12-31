@@ -1381,8 +1381,8 @@ function openMediaViewer(media){
  };
 }
 $("closeMediaViewer")?.addEventListener("click",()=>{$("mediaViewer").hidden=true;});
-$("historyButton").addEventListener("click",openHistoryPage);
-$("newChatButton").addEventListener("click",beginFreshChat);
+$("historyButton")?.addEventListener("click",openHistoryPage);
+$("newChatButton")?.addEventListener("click",beginFreshChat);
 $("openHistoryButton").addEventListener("click",openHistoryPage);
 $("closeHistoryPage").addEventListener("click",closeHistoryDrawer);
 $("historyScrim").addEventListener("click",closeHistoryDrawer);
