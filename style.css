@@ -3232,3 +3232,9 @@ body.genie-profile-mode main,body.genie-profile-mode #messageForm,body.genie-pro
  .create-share-room-chat{max-height:190px}
  .create-share-room-panel{padding:9px}
 }
+
+@media(max-width:700px){
+ .create-share-right .create-share-room-panel{grid-column:1/-1;width:100%;margin-top:3px}
+ .create-share-right .create-share-invite-form{grid-template-columns:minmax(0,1fr)}
+ .create-share-right .create-share-invite-actions{grid-template-columns:1fr 1fr}
+}
