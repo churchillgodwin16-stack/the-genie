@@ -1131,7 +1131,8 @@ async function captureGenieVisionPhoto(title,description){
 
 const GENIE_REALTIME_VOICES=["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
 function getGenieVoicePreference(){
- try{const saved=localStorage.getItem("genie-realtime-voice");return GENIE_REALTIME_VOICES.includes(saved)?saved:"marin";}catch(error){return "marin";}
+ // The selected robot owns the live voice; the legacy global preference must not override it.
+ return getSelectedGenieVoice();
 }
 
 const GENIE_IDENTITIES=[
