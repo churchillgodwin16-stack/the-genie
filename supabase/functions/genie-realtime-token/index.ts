@@ -528,7 +528,7 @@ Deno.serve(async (req: Request) => {
       console.error("Realtime call creation failed:", callResponse.status, answerSdp.slice(0, 200));
       await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected call creation.", realtimeWalletReservationId);
       if (callResponse.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
-      if (callResponse.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
+      if (callResponse.status === 429) return json({ error: "Your credits have run out. Please upgrade your plan or purchase more credits to continue using Genie." }, 429);
       return json({ error: "The live voice service could not create a call." }, 502);
     }
     const locationHeader = callResponse.headers.get("location") || callResponse.headers.get("Location") || "";
@@ -628,7 +628,7 @@ Deno.serve(async (req: Request) => {
     await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected client-secret creation.", realtimeWalletReservationId);
     console.error("Realtime client secret failed:", response.status, result?.error?.code || "unknown");
     if (response.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
-    if (response.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
+    if (response.status === 429) return json({ error: "Your credits have run out. Please upgrade your plan or purchase more credits to continue using Genie." }, 429);
     return json({ error: result?.error?.message || "Could not start the live voice service." }, 502);
   }
   if (!result.value) {
