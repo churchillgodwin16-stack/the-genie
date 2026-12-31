@@ -2994,3 +2994,12 @@ body.live-camera-workspace-mode #liveCameraWorkspace #liveCameraHide{display:gri
  max-height:50%!important;
  overflow:hidden!important;
 }
+
+
+/* Voice control is an in-place audio toggle; its idle state is neutral and active state is blue. */
+.composer-icon.voice-chat-composer{color:#a9a9a9!important;background:transparent!important}
+.composer-icon.voice-chat-composer.voice-live-active{color:#1687ff!important;background:rgba(22,135,255,.16)!important;box-shadow:0 0 0 2px rgba(22,135,255,.22)!important}
+.composer-dock .send-button{background:#666!important;color:#fff!important}
+.composer-dock.has-text .send-button{background:#1687ff!important;color:#fff!important}
+.live-camera-shortcut{font-size:20px;display:grid;place-items:center}
+.live-camera-shortcut:active{background:#1687ff;color:#fff}
