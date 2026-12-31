@@ -3023,3 +3023,14 @@ body.live-camera-workspace-mode #liveCameraWorkspace #liveCameraHide{display:gri
 }
 #liveCameraWorkspace .live-camera-panel.is-expanded #liveCameraSwitch:disabled{opacity:.45!important}
 .genie-system-notice{border-color:rgba(255,190,100,.35)!important;background:rgba(70,45,20,.72)!important;color:#ffe7c2!important}
+
+
+/* Explore-only voice credit notice; conversation-area notices retain their existing styling. */
+.genie-explore-credit-notice{
+ position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));
+ z-index:10020;margin:0 auto;max-width:560px;padding:14px 16px;
+ border:1px solid rgba(35,83,126,.16);border-radius:14px;
+ background:rgba(255,255,255,.97);color:#18334b;
+ box-shadow:0 10px 30px rgba(19,48,75,.18);
+ font-size:14px;line-height:1.5;font-weight:600;
+}
