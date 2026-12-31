@@ -2963,3 +2963,34 @@ body.live-camera-workspace-mode #liveCameraWorkspace #liveCameraHide{display:gri
 #liveCameraWorkspace.conversation-expanded #liveCameraConversationSlot{display:flex!important;flex:1 1 100%!important;width:100%!important;height:100%!important;max-height:100%!important;position:relative!important}
 #liveCameraWorkspace.conversation-expanded #liveCameraConversationSlot .conversation-section{height:100%!important;max-height:100%!important}
 #liveCameraWorkspace.conversation-expanded .live-camera-conversation-actions{top:10px;right:12px}
+
+
+/* Absolute framing rule for every dedicated Live Camera start/restart:
+   show the entire sensor frame, centered, without horizontal or vertical crop. */
+#liveCameraWorkspace .live-camera-panel video,
+#liveCameraWorkspace .live-camera-panel video:active{
+ display:block!important;
+ position:absolute!important;
+ inset:0!important;
+ width:100%!important;
+ height:100%!important;
+ min-width:0!important;
+ min-height:0!important;
+ max-width:100%!important;
+ max-height:100%!important;
+ object-fit:contain!important;
+ object-position:50% 50%!important;
+ transform:none!important;
+}
+/* Keep the preview panel's half-screen bounds stable across camera restarts. */
+#liveCameraWorkspace:not(.conversation-expanded) .live-camera-panel:not(.is-expanded){
+ flex:0 0 50%!important;
+ flex-basis:50%!important;
+ width:100%!important;
+ height:50%!important;
+ min-width:0!important;
+ min-height:0!important;
+ max-width:100%!important;
+ max-height:50%!important;
+ overflow:hidden!important;
+}
