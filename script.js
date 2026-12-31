@@ -550,7 +550,7 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  const key=button.dataset.category;
  rememberReturnScroll();
  if(key==="space"){openSpaceView();return;}
- if(key==="livecamera"){openLiveCameraWorkspace();return;}
+ if(key==="livecamera"){openLiveCameraWorkspace();return;}\n  if(key==="createshare"){openCreateShareView();return;}
  if(!categories[key])return;
  activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
  if(key==="localupdate"){openUpdatesView();return;}
@@ -2141,7 +2141,32 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
-function hideMainViews(){stopLocalUpdateRotation();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
+function openCreateShareView(){
+  previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");
+  hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
+  $("messageForm").hidden=true;
+ }
+ function closeCreateShareView(){
+  $("createShareWorkspace").hidden=true;document.body.classList.remove("create-share-mode");
+  $("messageForm").hidden=false;home.hidden=false;categorySection.hidden=false;previousView="home";
+  activeCategoryKey=null;markActiveCategory(null);restoreReturnScroll();
+ }
+ $("createShareBack").addEventListener("click",closeCreateShareView);
+ $("createShareCameraButton").addEventListener("click",()=>openLiveCameraWorkspace());
+ $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
+ $("createShareFileInput").addEventListener("change",event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");host.replaceChildren();
+  const url=URL.createObjectURL(file);
+  if(file.type.startsWith("image/")){const media=document.createElement("img");media.src=url;media.alt=file.name;host.append(media);}
+  else if(file.type.startsWith("video/")){const media=document.createElement("video");media.src=url;media.controls=true;media.playsInline=true;host.append(media);}
+  else{const card=document.createElement("div");card.className="stage-document-preview";card.textContent=file.name;host.append(card);}
+  const label=document.createElement("p");label.className="stage-file-name";label.textContent=file.name;host.append(label);
+  welcome.hidden=true;host.hidden=false;
+ });
+ $("createShareInviteButton").addEventListener("click",()=>toast("Room invitations are the next build step."));
+ $("createShareJoinButton").addEventListener("click",()=>toast("Room joining is the next build step."));
+ function hideMainViews(){stopLocalUpdateRotation();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;const createShare=$("createShareWorkspace");if(createShare)createShare.hidden=true;document.body.classList.remove("conversation-mode","create-share-mode");$("messageForm").hidden=false;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
 function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function closeAppSubview(){
  $("directChatView").hidden=true;
