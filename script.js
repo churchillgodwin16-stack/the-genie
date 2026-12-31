@@ -2446,6 +2446,16 @@ async function replaceCreateShareCameraTrack(stream){
  }
 }
 
+function openCreateShareImageViewer(url,altText="Shared image"){
+ let viewer=document.getElementById("createShareImageViewer");
+ if(!viewer){viewer=document.createElement("div");viewer.id="createShareImageViewer";viewer.className="create-share-image-viewer";viewer.hidden=true;
+ viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button data-zoom=\"out\">−</button><button data-zoom=\"reset\">↺</button><button data-zoom=\"in\">＋</button><button data-close>✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
+ document.body.append(viewer);const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");let scale=1;
+ viewer.querySelector("[data-close]").addEventListener("click",()=>viewer.hidden=true);
+ viewer.querySelectorAll("[data-zoom]").forEach(button=>button.addEventListener("click",()=>{const action=button.dataset.zoom;scale=action==="reset"?1:Math.max(1,Math.min(4,scale+(action==="in"?0.5:-0.5)));image.style.width=(scale*100)+"%";image.style.maxWidth="none";if(scale===1){image.style.width="auto";image.style.maxWidth="100%";viewport.scrollTo(0,0);}}));
+ viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});}
+ const image=viewer.querySelector("img");viewer.querySelector("strong").textContent=altText;image.src=url;image.alt=altText;image.style.width="auto";image.style.maxWidth="100%";image.style.maxHeight="100%";viewer.hidden=false;
+}
 async function renderCreateShareStage(roomId=activeCreateShareRoomId){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome"),footer=$("createShareStageFooter");
  if(!host||!welcome||!genieDb||!roomId)return;
@@ -2462,7 +2472,9 @@ async function renderCreateShareStage(roomId=activeCreateShareRoomId){
  const {data:owner}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",item.created_by).maybeSingle();
  host.replaceChildren();
  if(item.media_type==="image"){
-  const media=document.createElement("img");media.src=signed.signedUrl;media.alt=item.file_name;media.className="stage-shared-media";host.append(media);
+  const media=document.createElement("img");media.src=signed.signedUrl;media.alt=item.file_name;media.className="stage-shared-media";media.tabIndex=0;media.setAttribute("role","button");
+  const openViewer=()=>openCreateShareImageViewer(signed.signedUrl,item.file_name);media.addEventListener("click",openViewer);
+  host.append(media);
  }else if(item.media_type==="video"){
   const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";host.append(media);
  }else{
@@ -2759,6 +2771,8 @@ function openCreateShareView(){
  }
  $("createShareBack").addEventListener("click",closeCreateShareView);
  $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
+ $("createShareStageCamera")?.addEventListener("click",openCreateShareInlineCamera);
+ $("createShareStageUpload")?.addEventListener("click",()=>$("createShareFileInput").click());
 $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRole==="host")stopCreateShareCameraBroadcast();else startCreateShareCameraBroadcast();});
  $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
  $("createShareFileInput").addEventListener("change",async event=>{
