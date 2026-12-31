@@ -4753,3 +4753,8 @@ body.genie-speaking .genie-spirit .spirit-arm.left{animation:genieSpeechGestureL
  .genie-detail-copy .genie-profile-actions{margin-top:9px!important}
  .genie-detail-close{top:5px!important;right:5px!important}
 }
+
+
+/* The original entry mark stays still until Genie is actually speaking. */
+.robot-face i{animation:none!important}
+body.genie-speaking .robot-face i{animation:genieRobotBlink 2.8s ease-in-out infinite!important}
