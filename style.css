@@ -4046,3 +4046,20 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .create-share-choice-card strong,.create-share-choice-card small{display:block}.create-share-choice-card strong{font-size:15px}.create-share-choice-card small{margin-top:5px;color:#b0c4d8;font-size:12px;line-height:1.45}.create-share-choice-arrow{margin-left:auto;color:#bdeaff;font-size:28px}
 .create-share-games-note{padding:18px;border:1px solid #7e8fc744;border-radius:14px;background:#101d30;color:#d9e8f7;text-align:center}.create-share-games-note p{margin:0 0 12px;font-size:13px}
 .create-share-workspace.has-selected-mode .create-share-choice-screen{display:none}.create-share-room-message-avatar.genie-choice-avatar{width:32px;height:32px;border-radius:11px}
+
+/* Clear navigation and active-room marker in collaboration screens. */
+.create-share-nav-back{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:5px 10px;border:1px solid #8bcfff55;border-radius:8px;background:#102d49;color:#e8f6ff;font-size:11px;font-weight:700;white-space:nowrap}
+.create-share-choice-screen{position:relative}
+.create-share-choice-screen>.create-share-nav-back{justify-self:start;margin-bottom:2px}
+.create-share-workspace:not(.has-selected-mode) .create-share-top-actions{display:none!important}
+.create-share-workspace.has-selected-mode .create-share-top-actions{display:flex!important}
+.create-share-history-item{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:9px}
+.create-share-history-item strong{grid-column:1;grid-row:1}
+.create-share-history-item small{grid-column:1;grid-row:2}
+.create-share-history-status{grid-column:2;grid-row:1 / span 2;display:inline-flex;align-items:center;gap:6px;color:#a9c5dc;font-size:9px;font-weight:800;letter-spacing:.04em}
+.create-share-history-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#7b8794}
+.create-share-history-status.is-active{color:#8ff0b2}
+.create-share-history-status.is-active:before{background:#27d76a;box-shadow:0 0 0 3px #27d76a24}
+.room-participant-row{display:flex;align-items:center;gap:8px}
+.room-member-remove{margin-left:auto;border:1px solid #ef8c8c66;border-radius:7px;padding:5px 8px;background:#522630;color:#ffdede;font-size:10px;font-weight:700}
+@media(max-width:760px){.create-share-nav-back{min-height:28px;padding:4px 8px;font-size:10px}}
