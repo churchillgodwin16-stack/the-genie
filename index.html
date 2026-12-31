@@ -12,11 +12,11 @@
   <link rel="apple-touch-icon" href="./cam-era-icon.svg">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=cam-era-control-44-create-share">
+  <link rel="stylesheet" href="style.css?v=cam-era-genie-profile-51">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><button class="brand-mark genie-robot-mark" id="genieRobotShortcut" type="button" aria-label="Open Genie to talk or type" title="Talk or type with Genie"><span class="robot-antenna"></span><span class="robot-face"><i></i><i></i><b></b></span></button><a class="brand" href="#" aria-label="CAM ERA home"><b><span class="brand-cam">CAM</span><span class="brand-divider">·</span><span class="brand-era">ERA</span></b><small class="brand-caption">An era of seeing more.</small></a></div>
+    <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><button class="brand-mark genie-robot-mark" id="genieRobotShortcut" type="button" aria-label="Open your Genie profile" title="Meet your Genie"><span class="robot-antenna"></span><span class="robot-face"><i></i><i></i><b></b></span></button><a class="brand" href="#" aria-label="CAM ERA home"><b><span class="brand-cam">CAM</span><span class="brand-divider">·</span><span class="brand-era">ERA</span></b><small class="brand-caption">An era of seeing more.</small></a></div>
     <div class="top-actions"><button class="live-camera-shortcut" id="liveCameraShortcut" type="button" aria-label="Open Live Camera" title="Open Live Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.25" r="3.5"/></svg><span>LIVE</span></button><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
@@ -106,7 +106,7 @@
       <div id="liveCameraConversationSlot"><div class="live-camera-conversation-actions"><button type="button" id="liveCameraConversationExpand" aria-label="Expand conversation" title="Expand conversation">⤢</button><button type="button" id="liveCameraConversationRestore" aria-label="Return to camera and conversation split" title="Return to split view" hidden>⤡</button></div></div>
     </section>
     <section id="createShareWorkspace" class="create-share-workspace" hidden aria-label="Create and Share shared space">
-      <div class="create-share-topline"><button type="button" id="createShareBack" class="create-share-back">← Explore</button><div><span class="eyebrow">CAM ERA COLLABORATION</span><h1>Create and Share</h1></div><span class="create-share-live-state"><i></i> YOUR SPACE</span></div>
+      <div class="create-share-topline"><button type="button" id="createShareBack" class="create-share-back">← Explore</button><div><span class="eyebrow">CAM ERA COLLABORATION</span><h1>Create, Share, and Play Together</h1></div><span class="create-share-live-state"><i></i> YOUR SPACE</span></div>
       <div class="create-share-layout">
         <aside class="create-share-rail create-share-left">
           <div class="create-share-rail-heading"><span>YOUR GENIE TEAM</span><small>Ready to help</small></div>
@@ -281,5 +281,15 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-50-create-share"></script>
+  <section class="genie-profile-screen" id="genieProfileScreen" hidden aria-label="Your Genie">
+    <header class="genie-profile-top"><button type="button" id="genieProfileBack" aria-label="Close Genie profile">←</button><div><span class="eyebrow">YOUR PERSONAL COMPANION</span><h1>Meet your Genie</h1></div><span class="genie-profile-status">● READY</span></header>
+    <div class="genie-profile-layout">
+      <aside class="genie-profile-selector"><div class="genie-selector-heading"><strong>Choose your Genie</strong><small>Ten voices. Ten personalities.</small></div><div id="genieAgentChoices" class="genie-agent-choices"></div></aside>
+      <section class="genie-profile-main">
+        <div class="genie-profile-robot-wrap"><div id="genieProfileRobot" class="genie-character agent-marin" role="img" aria-label="Your selected Genie robot"><div class="genie-character-aura"></div><div class="genie-character-antenna"></div><div class="genie-character-head"><i class="genie-eye left"></i><i class="genie-eye right"></i><b class="genie-mouth"></b><span class="genie-ear left"></span><span class="genie-ear right"></span></div><div class="genie-character-neck"></div><div class="genie-character-body"><span class="genie-chest-core"></span><span class="genie-body-line"></span></div></div></div>
+        <div class="genie-profile-copy"><span class="eyebrow">YOUR SELECTED GENIE</span><h2 id="genieProfileName">Marin</h2><p id="genieProfileDescription">A warm, natural companion, ready to help you.</p><div class="genie-profile-actions"><button type="button" id="genieProfileChat" class="genie-profile-primary">Talk or type with me</button><button type="button" id="genieProfileVoice" class="genie-profile-secondary">Start voice chat</button></div><small class="genie-profile-note">Your choice is saved on this device. Account-wide syncing can be added with profile preferences.</small></div>
+      </section>
+    </div>
+  </section>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-genie-profile-51"></script>
 </body></html>
