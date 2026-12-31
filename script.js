@@ -813,6 +813,7 @@ let genieVoiceStream=null;
 let genieVoicePeer=null;
 let genieVoiceChannel=null;
 let genieVoiceAudio=null;
+let genieAvatarSpeechTimer=null;
 let genieVoiceStarting=false;
 let genieVisionStream=null,genieVisionTimer=null,genieVisionCanvas=null,genieVisionCaptureFrame=null,genieVisionLastFrameAt=0,genieVisionFrameItemIds=[],genieVisionFrameCount=0,genieVisionZoom=1,genieVisionFacingMode="environment";
 let genieVoiceStartedAt=0,genieVoiceMaxTimer=null;
@@ -929,6 +930,8 @@ async function recordGenieRealtimeUsage(usage,feature,providerEventId=null){
 }
 function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
   if(genieVoiceMaxTimer)clearTimeout(genieVoiceMaxTimer);genieVoiceMaxTimer=null;
+  if(genieAvatarSpeechTimer)clearTimeout(genieAvatarSpeechTimer);genieAvatarSpeechTimer=null;
+  $("genieFullAvatar")?.classList.remove("is-speaking");
   if(genieVoiceStartedAt){
    const seconds=Math.max(0,Math.floor((Date.now()-genieVoiceStartedAt)/1000));genieVoiceStartedAt=0;
    if(!genieRealtimeMonitorActive)recordGenieRealtimeUsage({event:"session_duration",audio_seconds:seconds},"realtime_voice");
@@ -1311,6 +1314,14 @@ async function openDirectVoiceMode(options={}){
       let data;try{data=JSON.parse(event.data)}catch(e){return;}
       if(data.type==="input_audio_transcription.completed"||data.type==="conversation.item.input_audio_transcription.completed"){addVoiceTranscript(data.transcript,"user");if(data.usage)recordGenieRealtimeUsage(data.usage,"realtime_transcription",data.event_id||data.item_id||null);}
       if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
+      if(data.type==="response.output_audio.delta"||data.type==="response.audio.delta"){
+        const avatar=$("genieFullAvatar");if(avatar)avatar.classList.add("is-speaking");
+        if(genieAvatarSpeechTimer)clearTimeout(genieAvatarSpeechTimer);
+      }
+      if(data.type==="response.output_audio.done"||data.type==="response.audio.done"||data.type==="response.done"){
+        if(genieAvatarSpeechTimer)clearTimeout(genieAvatarSpeechTimer);
+        genieAvatarSpeechTimer=setTimeout(()=>{$("genieFullAvatar")?.classList.remove("is-speaking");},220);
+      }
       if(data.type==="input_audio_buffer.speech_started"){
         showGenieVoiceStage("speaking","I hear you…");
         if(genieVisionStream&&genieVisionCaptureFrame)startGenieVisionSampling();
@@ -2011,7 +2022,10 @@ function isTransientGenieSystemNotice(message){
  return /credits? (?:have )?run out|usage or billing limit|billing limit reached|\\b429\\b|connection (?:failed|error|lost)|could not connect|couldn't connect|unable to connect|network error|load failed|service temporarily unavailable/i.test(String(message||""));
 }
 function appendGenieReply(reply){
- const p=document.createElement("p");p.className="genie-message message-entry";p.textContent="✦ "+reply;
+ const p=document.createElement("p");p.className="genie-message message-entry";
+ const avatar=document.createElement("span");avatar.className="genie-message-avatar";avatar.setAttribute("aria-hidden","true");avatar.textContent="G";
+ const text=document.createElement("span");text.className="message-text";text.textContent=reply;
+ p.append(avatar,text);
  const chat=chatHistory.find(c=>c.id===activeChatId);
  // Technical connection/quota notices may be shown in the current screen,
  // but they are not part of the saved conversation transcript.
@@ -3526,15 +3540,18 @@ function updateGeniePersonaVisual(){
  const avatar=$("genieFullAvatar");
  if(avatar)avatar.dataset.voice=voice;
 }
-function openGenieSpace(){
+function openGenieSpace(options={}){
  const view=$("genieSpaceView");if(!view)return;
  if(!genieSpaceOpen){
   rememberReturnScroll();
+  const currentConversationIsOpen=!conversation.hidden&&Boolean(activeChatId)&&chatHistory.some(chat=>String(chat.id)===String(activeChatId));
   previousView="home";activeCategoryKey="ask";activeCategoryTopic="Meet Genie";
-  startNewChat();
+  // Entering from an active conversation keeps that exact history and its draft.
+  // Entering from Explore starts a fresh Genie conversation.
+  if(!currentConversationIsOpen&&!options.preserveConversation)startNewChat();
   $("conversationSection").querySelector("h2").textContent="Talk to Genie";
   $("messageInput").placeholder="Talk to Genie…";
-  $("messageInput").value="";resizeDraft();updateComposerState();
+  if(!currentConversationIsOpen&&!options.preserveConversation){$("messageInput").value="";resizeDraft();updateComposerState();}
  }
  genieSpaceOpen=true;
  hideMainViews();
@@ -3564,8 +3581,7 @@ $("voiceChatButton")?.addEventListener("click",()=>{
  if(!genieSpaceOpen)return;
  const status=$("genieStageStatusText");
  if(status)status.textContent=(genieVoiceConnection||genieVoiceStarting)?"Live conversation active":"Connecting your voice…";
- $("genieFullAvatar")?.classList.toggle("is-speaking",Boolean(genieVoiceConnection||genieVoiceStarting));
 });
 $("genieVoiceChoice")?.addEventListener("change",updateGeniePersonaVisual);
-const genieSpaceVoiceObserver=new MutationObserver(()=>{if(!genieSpaceOpen)return;const active=Boolean(genieVoiceConnection||genieVoiceStarting);$("genieFullAvatar")?.classList.toggle("is-speaking",active);const status=$("genieStageStatusText");if(status)status.textContent=active?"Live conversation active":"Ready to talk";});
+const genieSpaceVoiceObserver=new MutationObserver(()=>{if(!genieSpaceOpen)return;const active=Boolean(genieVoiceConnection||genieVoiceStarting);const status=$("genieStageStatusText");if(status)status.textContent=active?"Live conversation active":"Ready to talk";});
 genieSpaceVoiceObserver.observe(document.body,{attributes:true,subtree:true,attributeFilter:["class"]});
