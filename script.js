@@ -1094,7 +1094,8 @@ function closeGenieProfile(){
 $("genieProfileBack")?.addEventListener("click",closeGenieProfile);
 $("genieProfileChat")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();requestAnimationFrame(()=>$("messageInput")?.focus());});
 $("genieProfileVoice")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();openDirectVoiceMode({startNow:true});});
-\nconst genieVoiceChoice=$("genieVoiceChoice");
+
+const genieVoiceChoice=$("genieVoiceChoice");
 if(genieVoiceChoice){
  genieVoiceChoice.value=getGenieVoicePreference();
  genieVoiceChoice.addEventListener("change",()=>{
