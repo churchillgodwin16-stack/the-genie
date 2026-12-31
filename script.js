@@ -2782,6 +2782,7 @@ function openCreateShareInlineCamera(){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
  if(!host||!liveCameraPanel)return;
  if(createShareInlineCameraOpen){liveCameraPanel.hidden=false;return;}
+ // Camera and uploaded media are mutually exclusive stage modes.
  host.replaceChildren();host.hidden=false;welcome.hidden=true;
  liveCameraPanel.hidden=false;liveCameraPanel.classList.remove("is-expanded");
  liveCameraPanel.style.cssText="position:relative;inset:auto;flex:1 1 auto;width:100%;height:100%;min-height:240px;max-height:none;margin:0;border-radius:12px;";
@@ -2832,7 +2833,7 @@ function openCreateShareView(){
  $("createShareBack").addEventListener("click",closeCreateShareView);
  $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
  $("createShareStageCamera")?.addEventListener("click",openCreateShareInlineCamera);
- $("createShareStageUpload")?.addEventListener("click",()=>$("createShareFileInput").click());
+ 
 $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRole==="host")stopCreateShareCameraBroadcast();else startCreateShareCameraBroadcast();});
  $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
  $("createShareFileInput").addEventListener("change",async event=>{
