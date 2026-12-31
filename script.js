@@ -662,8 +662,8 @@ async function inviteShareCreateMember(){
  const user=await shareCreateCurrentUser();if(!activeShareCreateRoomId)throw new Error("Open one of your rooms before inviting people.");
  const username=$("shareCreateInviteUsername").value.trim().replace(/^@/,"").toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error("Enter a valid username.");
  const {data:person,error:pe}=await genieDb.from("profiles").select("user_id,username,genie_id").ilike("username",username).maybeSingle();if(pe)throw pe;if(!person)throw new Error("No CAM ERA member has that username.");if(person.user_id===user.id)throw new Error("You cannot invite yourself.");
- const {data:existing,error:ee}=await genieDb.from("conversation_invites").select("id,status").eq("conversation_id",activeShareCreateRoomId).eq("invitee_id",person.user_id).maybeSingle();if(ee)throw ee;
- if(existing?.status==="pending")throw new Error("That person already has a pending invitation.");if(existing?.status==="accepted")throw new Error("That person has already joined this room.");
+ const {data:existing,error:ee}=await genieDb.from("conversation_invites").select("id,status").eq("conversation_id",activeShareCreateRoomId).eq("invitee_id",person.user_id).order("created_at",{ascending:false}).limit(20);if(ee)throw ee;
+ if(existing?.some(invite=>invite.status==="pending"))throw new Error("That person already has a pending invitation.");if(existing?.some(invite=>invite.status==="accepted"))throw new Error("That person has already joined this room.");
  const {error}=await genieDb.from("conversation_invites").insert({conversation_id:activeShareCreateRoomId,inviter_id:user.id,invitee_id:person.user_id});if(error)throw error;
  $("shareCreateInviteUsername").value="";toast("Invitation sent to @"+(person.username||username)+".");await loadShareCreateRoomPeople(activeShareCreateRoomId);
 }
