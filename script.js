@@ -1357,7 +1357,7 @@ async function openDirectVoiceMode(options={}){
     }
   }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false,Boolean(options.keepCameraOnFailure));displayGenieVoiceNotice(message);}
 }
-$("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}openDirectVoiceMode();});
+$("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}const cameraOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&liveCameraStream);openDirectVoiceMode(cameraOpen?{withCamera:true,keepCameraOnFailure:true}:{});});
 const categoryCameraButton=$("conversationCameraButton");
 if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openLiveCameraWorkspace());
 const liveCameraShortcut=$("liveCameraShortcut");
