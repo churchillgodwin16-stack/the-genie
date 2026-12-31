@@ -2334,7 +2334,11 @@ async function ensureCreateShareInviteRealtime(user){
  createShareInviteChannel=genieDb.channel("create-share-invites-"+user.id)
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"invitee_id=eq."+user.id},payload=>{
    if(payload.new?.invitee_id!==user.id)return;
-   if(payload.new?.status==="pending"){toast("You have a new shared-room invitation.");}refreshCreateShareInviteCount(user).catch(console.warn);
+   if(payload.new?.status==="pending"){
+    toast("You have a new shared-room invitation.");
+    if(!$("createShareWorkspace")?.hidden&&$("createShareRoomPanel")?.hidden)setCreateShareRoomMode("join");
+   }
+   refreshCreateShareInviteCount(user).catch(console.warn);
    if(!$("createShareRoomPanel")?.hidden&&$("createSharePendingInvites")&&!$("createSharePendingInvites").hidden)loadPendingCreateShareInvites().catch(console.warn);
   })
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Room invitation realtime status:",status);});
@@ -2549,8 +2553,9 @@ function openCreateShareView(){
   input.value="";
   if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Join or create a room before sharing a file.",true);return;}
   if(file.size>20*1024*1024){setCreateShareRoomStatus("Choose a file smaller than 20 MB.",true);return;}
-  const mediaType=file.type.startsWith("image/")?"image":file.type.startsWith("video/")?"video":(file.type==="application/pdf"||file.type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document")?"document":null;
+  const mediaType=(["image/jpeg","image/png","image/webp"].includes(file.type))?"image":(["video/mp4","video/quicktime"].includes(file.type))?"video":(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type))?"document":null;
   if(!mediaType){setCreateShareRoomStatus("Supported files are images, videos, PDF and DOCX documents.",true);return;}
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
   const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
   host.replaceChildren();host.hidden=false;welcome.hidden=true;
   const loading=document.createElement("p");loading.className="stage-file-name";loading.textContent="Uploading "+file.name+" for everyone in this room…";host.append(loading);
