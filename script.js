@@ -251,7 +251,8 @@ function ensureActiveChat(){
  return chat;
 }
 function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
-$("genieRobotShortcut").addEventListener("click",()=>{beginFreshChat();requestAnimationFrame(()=>$("messageInput").focus());});
+$("genieRobotShortcut").addEventListener("click",openGenieProfile);
+
 async function loadChat(id){
  closeHistoryDrawer();
  const chat=chatHistory.find(item=>String(item.id)===String(id));if(!chat)return;
@@ -262,7 +263,7 @@ async function loadChat(id){
  const messageNodes=[];
  (Array.isArray(chat.messages)?chat.messages:[]).forEach((item,index)=>{
   const p=document.createElement("p");p.className=(item.role==="user"?"user-message":"genie-message")+" message-entry";
-  if(item.text){const text=document.createElement("span");text.className="message-text";text.textContent=item.text;p.append(text);}
+  if(item.role==="assistant")p.append(createGenieAvatar());if(item.text){const text=document.createElement("span");text.className="message-text";text.textContent=item.text;p.append(text);}
   if(item.action?.type==="send_message"&&item.action.status==="pending"){
    const actions=document.createElement("div");actions.className="genie-action-controls";
    const confirm=document.createElement("button");confirm.type="button";confirm.className="primary-button";confirm.textContent="Confirm & send";
@@ -966,7 +967,7 @@ function addVoiceTranscript(text,role){
    pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));
    pendingGenieVoiceTranscriptMessages=[];
   }
-  const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";p.textContent=(role==="user"?"You: ":"✦ ")+String(text).trim();
+  const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";if(role==="assistant")p.append(createGenieAvatar());const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":String(text).trim());if(role==="user")transcriptText.textContent=String(text).trim();p.append(transcriptText);
   $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
@@ -1036,7 +1037,64 @@ const GENIE_REALTIME_VOICES=["alloy","ash","ballad","coral","echo","sage","shimm
 function getGenieVoicePreference(){
  try{const saved=localStorage.getItem("genie-realtime-voice");return GENIE_REALTIME_VOICES.includes(saved)?saved:"marin";}catch(error){return "marin";}
 }
-const genieVoiceChoice=$("genieVoiceChoice");
+
+const GENIE_IDENTITIES=[
+ {id:"marin",name:"Marin",voice:"marin",description:"A warm, natural companion with a calm presence.",style:"Calm guide"},
+ {id:"churchill",name:"Churchill",voice:"cedar",description:"A confident male companion with a warm, grounded voice.",style:"Confident guide"},
+ {id:"echo",name:"Echo",voice:"echo",description:"A clear, thoughtful companion with a deeper tone.",style:"Thoughtful mind"},
+ {id:"ash",name:"Ash",voice:"ash",description:"A focused, steady companion who keeps things clear.",style:"Focused partner"},
+ {id:"shimmer",name:"Shimmer",voice:"shimmer",description:"A bright, expressive companion with a lively voice.",style:"Bright spirit"},
+ {id:"jennifer",name:"Jennifer",voice:"coral",description:"A friendly female companion with a warm, expressive voice.",style:"Creative partner"},
+ {id:"alloy",name:"Alloy",voice:"alloy",description:"A balanced, adaptable companion for everyday ideas.",style:"All-rounder"},
+ {id:"sage",name:"Sage",voice:"sage",description:"A measured, thoughtful companion for learning and decisions.",style:"Wise thinker"},
+ {id:"verse",name:"Verse",voice:"verse",description:"A creative companion for stories, ideas and expression.",style:"Storyteller"},
+ {id:"ballad",name:"Ballad",voice:"ballad",description:"A gentle, expressive companion with a smooth voice.",style:"Gentle voice"}
+];
+function getSelectedGenie(){
+ let id="marin";try{id=localStorage.getItem("cam-era-selected-genie")||"marin";}catch(error){}
+ return GENIE_IDENTITIES.find(agent=>agent.id===id)||GENIE_IDENTITIES[0];
+}
+function getSelectedGenieVoice(){return getSelectedGenie().voice;}
+function createGenieAvatar(){
+ const avatar=document.createElement("span");avatar.className="genie-message-avatar agent-"+getSelectedGenie().id;avatar.setAttribute("aria-label",getSelectedGenie().name);avatar.setAttribute("role","img");return avatar;
+}
+function renderGenieAgentChoices(){
+ const host=$("genieAgentChoices");if(!host)return;host.replaceChildren();
+ const selected=getSelectedGenie();
+ GENIE_IDENTITIES.forEach(agent=>{
+  const button=document.createElement("button");button.type="button";button.className="genie-agent-choice"+(agent.id===selected.id?" is-selected":"");button.dataset.agent=agent.id;
+  const avatar=document.createElement("span");avatar.className="genie-choice-avatar agent-"+agent.id;
+  const copy=document.createElement("span");copy.className="genie-choice-copy";
+  const name=document.createElement("strong");name.textContent=agent.name;
+  const style=document.createElement("small");style.textContent=agent.style;
+  copy.append(name,style);button.append(avatar,copy);
+  if(agent.id===selected.id){const check=document.createElement("span");check.className="genie-choice-check";check.textContent="✓";button.append(check);}
+  button.addEventListener("click",()=>selectGenieIdentity(agent.id));host.append(button);
+ });
+}
+function selectGenieIdentity(id){
+ const agent=GENIE_IDENTITIES.find(item=>item.id===id);if(!agent)return;
+ try{localStorage.setItem("cam-era-selected-genie",agent.id);localStorage.setItem("genie-realtime-voice",agent.voice);}catch(error){}
+ const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
+ const robot=$("genieProfileRobot");if(robot)robot.className="genie-character agent-"+agent.id;
+ const name=$("genieProfileName"),description=$("genieProfileDescription");
+ if(name)name.textContent=agent.name;if(description)description.textContent=agent.description;
+ const status=$("genieProfileStatus");if(status)status.textContent="Selected for this device";
+ renderGenieAgentChoices();
+}
+function openGenieProfile(){
+ const screen=$("genieProfileScreen");if(!screen)return;
+ renderGenieAgentChoices();selectGenieIdentity(getSelectedGenie().id);
+ screen.hidden=false;document.body.classList.add("genie-profile-mode");
+}
+function closeGenieProfile(){
+ const screen=$("genieProfileScreen");if(screen)screen.hidden=true;
+ document.body.classList.remove("genie-profile-mode");
+}
+$("genieProfileBack")?.addEventListener("click",closeGenieProfile);
+$("genieProfileChat")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();requestAnimationFrame(()=>$("messageInput")?.focus());});
+$("genieProfileVoice")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();openDirectVoiceMode({startNow:true});});
+\nconst genieVoiceChoice=$("genieVoiceChoice");
 if(genieVoiceChoice){
  genieVoiceChoice.value=getGenieVoicePreference();
  genieVoiceChoice.addEventListener("change",()=>{
@@ -2013,7 +2071,7 @@ function isTransientGenieSystemNotice(message){
  return /credits? (?:have )?run out|usage or billing limit|billing limit reached|\\b429\\b|connection (?:failed|error|lost)|could not connect|couldn't connect|unable to connect|network error|load failed|service temporarily unavailable/i.test(String(message||""));
 }
 function appendGenieReply(reply){
- const p=document.createElement("p");p.className="genie-message message-entry";p.textContent="✦ "+reply;
+ const p=document.createElement("p");p.className="genie-message message-entry";p.append(createGenieAvatar());const messageText=document.createElement("span");messageText.className="message-text";messageText.textContent=reply;p.append(messageText);
  const chat=chatHistory.find(c=>c.id===activeChatId);
  // Technical connection/quota notices may be shown in the current screen,
  // but they are not part of the saved conversation transcript.
