@@ -4127,3 +4127,12 @@ body.create-share-mode #messageForm.composer-dock textarea{
   font-size:12px!important;
   line-height:1.55!important;
 }
+
+
+/* Minimal first-time account setup: username is the only profile field. */
+.profile-setup{width:min(420px,100%);margin:clamp(28px,8vh,72px) auto;text-align:left;padding:0 4px}
+.profile-setup h3{text-align:center;margin-bottom:10px}
+.profile-setup>p{text-align:center}
+.profile-setup label{display:block;margin:22px 0 8px;font-size:13px;font-weight:700}
+.profile-setup #setupUsername{width:100%;min-height:50px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit}
+.profile-setup #saveUsername{width:100%;min-height:46px;margin-top:18px}
