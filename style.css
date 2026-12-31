@@ -3001,5 +3001,25 @@ body.live-camera-workspace-mode #liveCameraWorkspace #liveCameraHide{display:gri
 .composer-icon.voice-chat-composer.voice-live-active{color:#1687ff!important;background:rgba(22,135,255,.16)!important;box-shadow:0 0 0 2px rgba(22,135,255,.22)!important}
 .composer-dock .send-button{background:#666!important;color:#fff!important}
 .composer-dock.has-text .send-button{background:#1687ff!important;color:#fff!important}
-.live-camera-shortcut{font-size:20px;display:grid;place-items:center}
-.live-camera-shortcut:active{background:#1687ff;color:#fff}
+.live-camera-shortcut{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ min-width:68px;height:36px;padding:0 9px;border:1px solid rgba(104,190,255,.48);
+ border-radius:20px;background:linear-gradient(145deg,rgba(35,112,177,.38),rgba(9,34,62,.92));
+ color:#dff4ff;font:800 9px/1 'DM Sans',sans-serif;letter-spacing:1.1px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 10px rgba(0,0,0,.22);
+ cursor:pointer;white-space:nowrap;touch-action:manipulation
+}
+.live-camera-shortcut svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.live-camera-shortcut:active{background:#1687ff;color:#fff;transform:scale(.97)}
+#liveCameraWorkspace .live-camera-panel.is-expanded #liveCameraSwitch{
+ display:grid!important;position:fixed!important;
+ top:max(76px,calc(env(safe-area-inset-top) + 18px))!important;
+ right:108px!important;left:auto!important;bottom:auto!important;
+ width:36px!important;min-width:36px!important;height:36px!important;
+ margin:0!important;padding:0!important;place-items:center!important;
+ border:1px solid #ffffffaa!important;border-radius:50%!important;
+ background:#071326ed!important;color:#fff!important;font-size:23px!important;
+ line-height:1!important;z-index:2147483646!important;box-shadow:0 2px 8px #0006!important
+}
+#liveCameraWorkspace .live-camera-panel.is-expanded #liveCameraSwitch:disabled{opacity:.45!important}
+.genie-system-notice{border-color:rgba(255,190,100,.35)!important;background:rgba(70,45,20,.72)!important;color:#ffe7c2!important}
