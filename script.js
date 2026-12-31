@@ -3402,6 +3402,7 @@ async function loadGenieInbox(){
   genieInboxChannel=genieDb.channel("genie-inbox")
    .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.recipient_id===genieUser?.id&&payload.new?.status==="pending")handleIncomingGenieFriendRequest(payload.new);}})
    .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadGenieInbox())
+   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites"},payload=>{if(payload.new?.invitee_id===genieUser?.id)queueNotificationRefresh();})
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.conversation_id!==activeDirectConversationId){toast("You have a new message.");handleIncomingGenieMessage(payload.new);}}})
    .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("CAM ERA inbox realtime status:",status);});
  }
