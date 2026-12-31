@@ -583,7 +583,17 @@ document.querySelectorAll("[data-category-group]").forEach(button=>button.addEve
   });
   host.append(card);
  });
- renderCategorySavedChats(group.items[0]);
+ const savedHost=$("categorySavedChats");if(savedHost){
+  savedHost.replaceChildren();
+  const saved=chatHistory.filter(chat=>hasRealConversationContent(chat)&&group.items.includes(chat.category));
+  if(!saved.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="Your conversations in this area will appear here.";savedHost.append(empty);}
+  saved.slice(0,12).forEach(chat=>{
+   const b=document.createElement("button");b.type="button";b.className="category-saved-chat";
+   const t=document.createElement("b");t.textContent=chat.topic||chat.title||"Conversation";
+   const d=document.createElement("small");d.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();
+   b.append(t,d);b.addEventListener("click",()=>openCategoryConversation(chat.category,chat.topic||"Conversation","",chat.id));savedHost.append(b);
+  });
+ }
 }));
 
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
