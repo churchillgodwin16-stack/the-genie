@@ -2744,6 +2744,7 @@ async function loadCreateShareRoomMessages(roomId){
   meta.append(avatar,who,time);row.append(meta,body);host.append(row);
  });
  host.scrollTop=host.scrollHeight;
+ requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;});
 }
 
 async function appendCreateShareRoomMessage(message,roomId){
@@ -2772,7 +2773,7 @@ async function appendCreateShareRoomMessage(message,roomId){
  const who=document.createElement("strong");who.textContent=genieReplyMatch?genieReplyMatch[1]:(directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member"))));
  const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
  const body=document.createElement("p");body.textContent=genieReplyMatch?rawBody.slice(genieReplyMatch[0].length):(directGenieMatch?rawBody.slice("[[GENIE_DIRECT]]".length):rawBody);
- meta.append(avatar,who,time);row.append(meta,body);host.append(row);host.scrollTop=host.scrollHeight;requestAnimationFrame(()=>{row.scrollIntoView({block:"end",behavior:"smooth"});host.scrollTop=host.scrollHeight;});
+ meta.append(avatar,who,time);row.append(meta,body);host.append(row);requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;});});
 }
 
 async function loadCreateShareRoomHistory(){
