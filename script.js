@@ -806,7 +806,7 @@ function showGenieVoiceStage(state,message){
   stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection)&&!genieVisionStream);
   if(genieVisionStream){document.body.classList.add("genie-camera-split-open");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;}
   $("genieVoiceStatus").textContent=message;
-  stage.hidden=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+  stage.hidden=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden)||!genieVisionStream;
 }
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
 function setGenieCameraExpanded(expanded){
@@ -1211,7 +1211,6 @@ async function openDirectVoiceMode(options={}){
   }
   if(genieVoiceStarting)return;
   if(activeRecognition){try{activeRecognition.stop()}catch(e){}activeRecognition=null;}
-  if(!activeCategoryKey)previousView="home";openConversation();
   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("Live voice needs a supported browser and microphone permission.");return;}
   genieVoiceStarting=true;const button=$("voiceChatButton");button.classList.add("voice-live-active");button.textContent="■";button.title="Cancel voice connection";showGenieVoiceStage("connecting","Connecting securely to your Genie…");const startButton=$("genieVoiceStart");if(startButton)startButton.hidden=true;toast("Connecting to your Genie. Allow microphone access.");
   try{
@@ -1347,7 +1346,7 @@ async function openDirectVoiceMode(options={}){
     }
   }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);showGenieVoiceStage("error",message);toast(message);}
 }
-$("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection&&genieVisionStream){showGenieVoiceStage("listening","Live camera and voice conversation are still active. Speak naturally or type below.");return;}openDirectVoiceMode({lobby:true});});
+$("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}openDirectVoiceMode();});
 const categoryCameraButton=$("conversationCameraButton");
 if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openLiveCameraWorkspace());
 function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
