@@ -2505,16 +2505,17 @@ function openCreateShareImageViewer(url,altText="Shared image",stageItem=null){
   viewer=document.createElement("div");viewer.id="createShareImageViewer";viewer.className="create-share-image-viewer";viewer.hidden=true;
   viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-rotate aria-label=\"Rotate image\">↻</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button><button type=\"button\" data-delete aria-label=\"Delete shared item\">Delete</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
   document.body.append(viewer);
-  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");let rotation=0;
-  const paint=()=>{if(!image.naturalWidth||!image.naturalHeight)return;const quarterTurn=Math.abs(rotation%180)===90;const width=quarterTurn?image.naturalHeight:image.naturalWidth,height=quarterTurn?image.naturalWidth:image.naturalHeight;const fit=Math.min((viewport.clientWidth-24)/width,(viewport.clientHeight-24)/height,1);image.style.width=Math.max(1,image.naturalWidth*fit)+"px";image.style.height="auto";image.style.transform="rotate("+rotation+"deg)";};
+  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");viewer._rotation=0;
+  const paint=()=>{if(!image.naturalWidth||!image.naturalHeight)return;const rotation=viewer._rotation||0;const quarterTurn=Math.abs(rotation%180)===90;const width=quarterTurn?image.naturalHeight:image.naturalWidth,height=quarterTurn?image.naturalWidth:image.naturalHeight;const fit=Math.min((viewport.clientWidth-24)/width,(viewport.clientHeight-24)/height,1);image.style.width=Math.max(1,image.naturalWidth*fit)+"px";image.style.height="auto";image.style.setProperty("transform","rotate("+rotation+"deg)","important");};
+  viewer._paintImage=paint;
   viewer.querySelector("[data-close]").addEventListener("click",()=>{viewer.hidden=true;});
-  viewer.querySelector("[data-rotate]").addEventListener("click",()=>{rotation=(rotation+90)%360;paint();});
+  viewer.querySelector("[data-rotate]").addEventListener("click",()=>{viewer._rotation=((viewer._rotation||0)+90)%360;viewer._paintImage?.();});
   viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});
-  image.addEventListener("load",()=>{rotation=0;paint();});
+  image.addEventListener("load",()=>{viewer._rotation=0;paint();});
   window.addEventListener("resize",()=>{if(!viewer.hidden)paint();});
  }
  const image=viewer.querySelector("img"),deleteButton=viewer.querySelector("[data-delete]"),saveButton=viewer.querySelector("[data-save]");
- viewer.querySelector("strong").textContent=altText;image.alt=altText;image.src=url;viewer.hidden=false;viewer._currentUrl=url;viewer._stageItem=stageItem;
+ viewer.querySelector("strong").textContent=altText;image.alt=altText;viewer._rotation=0;image.src=url;viewer.hidden=false;viewer._currentUrl=url;viewer._stageItem=stageItem;
  deleteButton.hidden=!stageItem||String(stageItem.created_by)!==String(genieUser?.id);deleteButton.disabled=false;deleteButton.textContent="Delete";
  if(!deleteButton.dataset.bound){deleteButton.dataset.bound="true";deleteButton.addEventListener("click",()=>deleteCreateShareStageItem(viewer._stageItem,deleteButton));}
  if(!saveButton.dataset.boundCurrentUrl){saveButton.dataset.boundCurrentUrl="true";saveButton.addEventListener("click",async()=>{
@@ -2535,9 +2536,15 @@ async function deleteCreateShareStageItem(item,button=null){
 async function renderCreateShareStage(roomId=activeCreateShareRoomId){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome"),footer=$("createShareStageFooter");
  if(!host||!welcome||!genieDb||!roomId)return;
- if(createShareRemoteStream||createShareInlineCameraOpen)return;
  const {data:item,error}=await genieDb.from("genie_room_stage_items").select("id,created_by,media_type,storage_path,file_name,mime_type,created_at").eq("conversation_id",roomId).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(error){console.warn("Shared stage could not load:",error);return;}
+ if(item){
+  if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by shared media");
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}createShareRemotePeer=null;}
+  if(createShareRemoteStream){createShareRemoteStream.getTracks().forEach(track=>track.stop());createShareRemoteStream=null;}
+  createShareRemoteVideo=null;
+ }
  if(!item){
   if(!createShareInlineCameraOpen){host.replaceChildren();host.hidden=true;welcome.hidden=false;}
   if(footer){footer.querySelector("span").textContent="Shared stage is ready";footer.querySelector("small").textContent="Add a file to share it with everyone in this room.";}
@@ -2941,7 +2948,7 @@ $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRol
   const video=$("liveCameraPreview"),button=$("createShareCameraSnapshot");
   if(!video||!liveCameraStream||video.readyState<2||!video.videoWidth||!video.videoHeight){setCreateShareRoomStatus("Start the camera and wait for the picture before adding a snapshot.",true);return;}
   if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Join or create a room before adding a snapshot.",true);return;}
-  button.disabled=true;button.textContent="Adding…";
+  button.disabled=true;button.textContent="Snapping…";
   try{
    const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
    const context=canvas.getContext("2d");if(!context)throw new Error("The camera snapshot could not be prepared.");
@@ -2953,10 +2960,12 @@ $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRol
    const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:"image/jpeg"});if(uploadError)throw uploadError;
    const {error:rowError}=await genieDb.from("genie_room_stage_items").insert({conversation_id:activeCreateShareRoomId,created_by:user.id,media_type:"image",storage_path:path,file_name:file.name,mime_type:"image/jpeg",file_size:file.size});
    if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
+   if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by your snapshot");
+   closeCreateShareInlineCamera();
    await renderCreateShareStage(activeCreateShareRoomId);
-   setCreateShareRoomStatus("Snapshot added to the shared screen. Your camera is still live.");
+   setCreateShareRoomStatus("Snapshot captured and displayed for everyone in the room.");
   }catch(error){setCreateShareRoomStatus(error.message||"The snapshot could not be shared.",true);}
-  finally{button.disabled=false;button.textContent="Add";}
+  finally{button.disabled=false;button.textContent="Snap";}
  });
  $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
  $("createShareFileInput").addEventListener("change",async event=>{
@@ -2966,6 +2975,7 @@ $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRol
   if(file.size>20*1024*1024){setCreateShareRoomStatus("Choose a file smaller than 20 MB.",true);return;}
   const mediaType=(["image/jpeg","image/png","image/webp"].includes(file.type))?"image":(["video/mp4","video/quicktime"].includes(file.type))?"video":(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type))?"document":null;
   if(!mediaType){setCreateShareRoomStatus("Supported files are images, videos, PDF and DOCX documents.",true);return;}
+  if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by shared media");
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
   const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
   host.replaceChildren();host.hidden=false;welcome.hidden=true;
