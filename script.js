@@ -327,6 +327,8 @@ let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false,l
 let liveCameraTorchOn=false,liveCameraConversationExpanded=false;
 const liveCameraWorkspace=$("liveCameraWorkspace"),liveCameraPanel=$("liveCameraPanel"),liveCameraPreview=$("liveCameraPreview");
 function openLiveCameraWorkspace(){
+ // In Create & Share, always place the camera inside the shared stage.
+ if(!$("createShareWorkspace")?.hidden){openCreateShareInlineCamera();return;}
  if(!liveCameraWorkspace||!liveCameraWorkspace.hidden)return;
  rememberReturnScroll();
  const conversationSection=$("conversationSection");
@@ -2229,7 +2231,13 @@ async function refreshCreateShareInviteCount(user){
 function setCreateShareRoomMode(mode){
  const panel=$("createShareRoomPanel"),form=$("createShareInviteForm"),pending=$("createSharePendingInvites");
  if(!panel)return;
- if(mode==="closed"){panel.hidden=true;setCreateShareRoomStatus("");return;}
+ if(mode==="closed"){
+  panel.hidden=true;
+  if(form)form.hidden=false;
+  if(pending)pending.hidden=true;
+  setCreateShareRoomStatus("");
+  return;
+ }
  panel.hidden=false;
  if(form)form.hidden=mode!=="invite";
  if(pending)pending.hidden=mode!=="join";
@@ -2407,6 +2415,7 @@ let createShareInlineCameraOpen=false,createShareConversationParent=null,createS
 function openCreateShareInlineCamera(){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
  if(!host||!liveCameraPanel)return;
+ if(createShareInlineCameraOpen){liveCameraPanel.hidden=false;return;}
  host.replaceChildren();host.hidden=false;welcome.hidden=true;
  liveCameraPanel.hidden=false;liveCameraPanel.classList.remove("is-expanded");
  liveCameraPanel.style.cssText="position:relative;inset:auto;flex:1 1 auto;width:100%;height:100%;min-height:240px;max-height:none;margin:0;border-radius:12px;";
