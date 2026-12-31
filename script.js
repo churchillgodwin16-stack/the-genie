@@ -3458,6 +3458,24 @@ async function loadNotifications(){
  const host=$("notificationFeed");const activePrompts=Array.from(host.querySelectorAll(".genie-notification-prompt"));host.replaceChildren(...activePrompts);
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  if(!user){host.textContent="Sign in to receive notifications.";return;}
+ const {data:roomInvites}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
+ const roomInviteIds=[...new Set((roomInvites||[]).map(invite=>invite.conversation_id))];
+ const roomInviterIds=[...new Set((roomInvites||[]).map(invite=>invite.inviter_id))];
+ const [{data:invitedRooms},{data:roomInviters}]=await Promise.all([
+  roomInviteIds.length?genieDb.from("conversations").select("id,title").in("id",roomInviteIds):Promise.resolve({data:[]}),
+  roomInviterIds.length?genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",roomInviterIds):Promise.resolve({data:[]})
+ ]);
+ (roomInvites||[]).forEach(invite=>{
+  const room=(invitedRooms||[]).find(item=>item.id===invite.conversation_id),person=(roomInviters||[]).find(item=>item.user_id===invite.inviter_id);
+  const row=document.createElement("button");row.type="button";row.className="notification-row";
+  const avatar=document.createElement("span");avatar.className="search-person-avatar";avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
+  const copy=document.createElement("span");copy.className="search-person";
+  const title=document.createElement("b");title.textContent="Invitation to "+(room?.title||"a shared Genie room");
+  const sub=document.createElement("small");sub.textContent="From "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · Tap to join";
+  copy.append(title,sub);row.append(avatar,copy);
+  row.onclick=()=>{openCreateShareView();setCreateShareRoomMode("join");};
+  host.append(row);
+ });
  const {data:reqs}=await genieDb.from("friend_requests").select("id,sender_id,created_at,viewed_at").eq("recipient_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  const ids=[...(reqs||[]).map(r=>r.sender_id)];
  const {data:profiles}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
@@ -3472,7 +3490,7 @@ async function loadNotifications(){
  const {data:messages}=convIds.length?await genieDb.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",convIds).neq("sender_id",user.id).order("created_at",{ascending:false}).limit(100):{data:[]};
  let unreadMessages=0;
  (messages||[]).forEach(m=>{const member=(members||[]).find(x=>x.conversation_id===m.conversation_id);if(!member||m.created_at>(member.last_read_at||"1970-01-01")){unreadMessages++;const p=(friends||[]).find(x=>x.user_id===(others||[]).find(o=>o.conversation_id===m.conversation_id)?.user_id);if(!p)return;const row=document.createElement("button");row.type="button";row.className="notification-row";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt="";avatar.append(img)}else avatar.textContent=(p.username||"G")[0].toUpperCase();const copy=document.createElement("span");copy.className="search-person";const title=document.createElement("b");title.textContent="New message from @"+(p.username||p.genie_id);const sub=document.createElement("small");sub.textContent=m.body||"Open conversation";copy.append(title,sub);row.append(avatar,copy);row.onclick=async()=>{openAccountView();await loadGenieInbox();const conv=(members||[]).find(x=>x.conversation_id===m.conversation_id);const friend=(friends||[]).find(x=>x.user_id===p.user_id);if(conv&&friend)openDirectChat(conv.conversation_id,friend);};host.append(row);}});
- const total=(reqs||[]).filter(x=>!x.viewed_at).length+unreadMessages;
+ const total=(reqs||[]).filter(x=>!x.viewed_at).length+unreadMessages+(roomInvites||[]).length;
  $("notificationCount").textContent=total>99?"99+":total;$("notificationCount").hidden=total===0;$("inboxUnread").textContent=total?total+" unread":"";
  if(!host.children.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="You're all caught up. New friend requests and messages will appear here.";host.append(empty);}
 }
