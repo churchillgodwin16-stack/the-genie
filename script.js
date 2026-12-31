@@ -1,4 +1,5 @@
 const categories={
+sharecreate:{title:"Share & Create",icon:"⇄",description:"Connect with people anywhere in the world. Share pictures, videos and live views. Talk, type, exchange ideas and work on the same things together, while Genie participates and helps bring ideas to life."},
 space:{title:"My Space",icon:"⌂",description:"Your private space for people, family, documents and memories."},
 see:{title:"Help You See",icon:"◉",description:"Identify and understand the things, places and activities you show me."},
 read:{title:"Help You Read",icon:"▤",description:"Read and explain documents, signs, labels, handwriting and pages."},
@@ -227,7 +228,7 @@ function getCurrentGeniePageContext(){
  const view=workspaceOpen?"Live Camera workspace":!conversation.hidden?"conversation":!$("spaceView").hidden?"My Space":!$("updatesView").hidden?"Local Updates":!detail.hidden?"category detail":!home.hidden?"Explore":"another CAM ERA page";
  const category=categories[activeCategoryKey]?.title||null;
  const topic=activeCategoryTopic||null;
- const visibleCategories=["Live Camera","My Space","Help You See","Help You Read","Help You Find"];
+ const visibleCategories=["Live Camera","Share & Create","My Space","Help You See","Help You Read","Help You Find"];
  return "CURRENT CAM ERA SCREEN: "+view+". ACTIVE CATEGORY: "+(category||"none; the user is on the app-wide Explore experience")+". ACTIVE SUBCATEGORY: "+(topic||"none")+". LIVE CAMERA STATUS: "+(cameraOn?"on":"off")+". The main Explore categories include "+visibleCategories.join(", ")+". If this is the first response to a new general Explore conversation, greet with the exact words 'What would you like to do with your CAM ERA today?', briefly explain these five areas and ask which one the user wants. If the user has already stated a specific goal, skip the introduction and help with that goal immediately. Understand this screen context, continue the same task when the user moves between screens, and use supported CAM ERA navigation/actions when asked. Never claim a camera is active unless the app reports it is on.";
 }
 let genieVoiceExploreIntroPending=false;
