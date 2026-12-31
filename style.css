@@ -4063,3 +4063,5 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .room-participant-row{display:flex;align-items:center;gap:8px}
 .room-member-remove{margin-left:auto;border:1px solid #ef8c8c66;border-radius:7px;padding:5px 8px;background:#522630;color:#ffdede;font-size:10px;font-weight:700}
 @media(max-width:760px){.create-share-nav-back{min-height:28px;padding:4px 8px;font-size:10px}}
+
+.create-share-history-status.is-active:after{content:"";width:7px;height:7px;border-radius:50%;background:#27d76a;box-shadow:0 0 0 3px #27d76a24}
