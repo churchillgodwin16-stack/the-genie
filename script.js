@@ -651,7 +651,27 @@ async function loadShareCreateInvitations(){
  });
 }
 
-let genieNotificationRefreshTimer=null,genieNotificationBusy=false;
+let genieNotificationRefreshTimer=null,genieNotificationBusy=false,genieNotificationChannel=null,genieNotificationDebounceTimer=null;
+function scheduleGenieNotificationRefresh(){
+ if(genieNotificationDebounceTimer)clearTimeout(genieNotificationDebounceTimer);
+ genieNotificationDebounceTimer=setTimeout(()=>{
+  genieNotificationDebounceTimer=null;
+  if(genieNotificationBusy){scheduleGenieNotificationRefresh();return;}
+  refreshGenieNotifications().catch(error=>console.warn("Notification refresh:",error));
+ },350);
+}
+function stopGenieNotificationLive(){
+ if(genieNotificationChannel){genieDb.removeChannel(genieNotificationChannel);genieNotificationChannel=null;}
+ if(genieNotificationDebounceTimer){clearTimeout(genieNotificationDebounceTimer);genieNotificationDebounceTimer=null;}
+}
+function startGenieNotificationLive(userId){
+ stopGenieNotificationLive();
+ if(!genieDb||!userId)return;
+ genieNotificationChannel=genieDb.channel("genie-notifications:"+userId)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"conversation_invites",filter:"invitee_id=eq."+userId},scheduleGenieNotificationRefresh)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},scheduleGenieNotificationRefresh)
+  .subscribe(status=>{if(status==="SUBSCRIBED")scheduleGenieNotificationRefresh();});
+}
 function renderGenieNotifications(items){
  const list=$("genieNotificationList"),badge=$("genieNotificationBadge"),panel=$("genieNotificationPanel");if(!list||!badge)return;
  list.replaceChildren();const unread=items.filter(item=>item.unread).length;badge.textContent=unread>99?"99+":String(unread);badge.hidden=unread===0;
@@ -700,7 +720,7 @@ async function refreshGenieNotifications(){
 }
 $("genieNotificationBell")?.addEventListener("click",()=>{const panel=$("genieNotificationPanel");if(!panel)return;panel.hidden=!panel.hidden;if(!panel.hidden)refreshGenieNotifications();});
 document.addEventListener("click",event=>{const wrap=$("genieNotificationWrap");if(wrap&&!wrap.contains(event.target)){const panel=$("genieNotificationPanel");if(panel)panel.hidden=true;}});
-if(genieDb){genieDb.auth.onAuthStateChange((event,session)=>{if(session?.user){setTimeout(()=>refreshGenieNotifications(),0);}else{renderGenieNotifications([]);}});}
+if(genieDb){genieDb.auth.onAuthStateChange((event,session)=>{if(session?.user){startGenieNotificationLive(session.user.id);scheduleGenieNotificationRefresh();}else{stopGenieNotificationLive();renderGenieNotifications([]);}});}
 if(!genieNotificationRefreshTimer)genieNotificationRefreshTimer=setInterval(()=>{if(!document.hidden&&genieUser)refreshGenieNotifications();},30000);
 
 async function createShareCreateRoom(){
