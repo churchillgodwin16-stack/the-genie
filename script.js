@@ -1349,6 +1349,8 @@ async function openDirectVoiceMode(options={}){
 $("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}openDirectVoiceMode();});
 const categoryCameraButton=$("conversationCameraButton");
 if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openLiveCameraWorkspace());
+const liveCameraShortcut=$("liveCameraShortcut");
+if(liveCameraShortcut)liveCameraShortcut.addEventListener("click",()=>openLiveCameraWorkspace());
 function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
 function closeHistoryDrawer(){historyPage.hidden=true;document.body.classList.remove("history-open");}
 function openMediaViewer(media){
