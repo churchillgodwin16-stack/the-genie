@@ -296,7 +296,7 @@ async function loadChat(id){
 
 // Dedicated Live Camera workspace: preserve the exact conversation and screen that opened it.
 let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false,liveCameraReturnState=null,liveCameraFacingMode="environment",liveCameraSwitchBusy=false;
-let liveCameraTorchOn=false;
+let liveCameraTorchOn=false,liveCameraConversationExpanded=false;
 const liveCameraWorkspace=$("liveCameraWorkspace"),liveCameraPanel=$("liveCameraPanel"),liveCameraPreview=$("liveCameraPreview");
 function openLiveCameraWorkspace(){
  if(!liveCameraWorkspace||!liveCameraWorkspace.hidden)return;
@@ -342,7 +342,7 @@ function openLiveCameraWorkspace(){
 function closeLiveCameraWorkspace(){
  if(!liveCameraWorkspace||liveCameraWorkspace.hidden)return;
  stopLiveCameraPreview();
- liveCameraPanelHidden=false;liveCameraPanel.hidden=false;setLiveCameraExpanded(false);
+ liveCameraPanelHidden=false;liveCameraPanel.hidden=false;setLiveCameraConversationExpanded(false);setLiveCameraExpanded(false);
  $("liveCameraRestore").hidden=true;
  const state=liveCameraReturnState;
  liveCameraWorkspace.hidden=true;
@@ -464,6 +464,15 @@ async function switchLiveCameraFacing(){
 $("liveCameraSwitch").addEventListener("click",switchLiveCameraFacing);
 $("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").classList.toggle("camera-is-active",Boolean(liveCameraStream));$("liveCameraRestore").hidden=false;});
 $("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").classList.remove("camera-is-active");$("liveCameraRestore").hidden=true;});
+function setLiveCameraConversationExpanded(expanded){
+ liveCameraConversationExpanded=Boolean(expanded);
+ liveCameraWorkspace.classList.toggle("conversation-expanded",liveCameraConversationExpanded);
+ $("liveCameraPanel").hidden=liveCameraConversationExpanded;
+ $("liveCameraConversationExpand").hidden=liveCameraConversationExpanded;
+ $("liveCameraConversationRestore").hidden=!liveCameraConversationExpanded;
+}
+$("liveCameraConversationExpand").addEventListener("click",()=>setLiveCameraConversationExpanded(true));
+$("liveCameraConversationRestore").addEventListener("click",()=>setLiveCameraConversationExpanded(false));
 function setLiveCameraExpanded(expanded){
  liveCameraExpanded=Boolean(expanded);
  liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);
