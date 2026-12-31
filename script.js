@@ -2448,13 +2448,76 @@ async function replaceCreateShareCameraTrack(stream){
 
 function openCreateShareImageViewer(url,altText="Shared image"){
  let viewer=document.getElementById("createShareImageViewer");
- if(!viewer){viewer=document.createElement("div");viewer.id="createShareImageViewer";viewer.className="create-share-image-viewer";viewer.hidden=true;
- viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button data-zoom=\"out\">−</button><button data-zoom=\"reset\">↺</button><button data-zoom=\"in\">＋</button><button data-close>✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
- document.body.append(viewer);const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");let scale=1;
- viewer.querySelector("[data-close]").addEventListener("click",()=>viewer.hidden=true);
- viewer.querySelectorAll("[data-zoom]").forEach(button=>button.addEventListener("click",()=>{const action=button.dataset.zoom;scale=action==="reset"?1:Math.max(1,Math.min(4,scale+(action==="in"?0.5:-0.5)));image.style.width=(scale*100)+"%";image.style.maxWidth="none";if(scale===1){image.style.width="auto";image.style.maxWidth="100%";viewport.scrollTo(0,0);}}));
- viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});}
- const image=viewer.querySelector("img");viewer.querySelector("strong").textContent=altText;image.src=url;image.alt=altText;image.style.width="auto";image.style.maxWidth="100%";image.style.maxHeight="100%";viewer.hidden=false;
+ if(!viewer){
+  viewer=document.createElement("div");
+  viewer.id="createShareImageViewer";
+  viewer.className="create-share-image-viewer";
+  viewer.hidden=true;
+  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-zoom=\"out\" aria-label=\"Zoom out\">−</button><button type=\"button\" data-zoom=\"reset\" aria-label=\"Reset view\">↺</button><button type=\"button\" data-zoom=\"in\" aria-label=\"Zoom in\">＋</button><button type=\"button\" data-rotate aria-label=\"Rotate image\">⟳</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
+  document.body.append(viewer);
+  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");
+  let scale=1,rotation=0,currentUrl="";
+  const paint=()=>{
+   if(!image.naturalWidth||!image.naturalHeight)return;
+   const fit=Math.min((viewport.clientWidth-24)/image.naturalWidth,(viewport.clientHeight-24)/image.naturalHeight,1);
+   image.style.width=Math.max(1,image.naturalWidth*fit*scale)+"px";
+   image.style.height="auto";
+   image.style.transform="rotate("+rotation+"deg)";
+   image.style.transformOrigin="center center";
+  };
+  viewer.querySelector("[data-close]").addEventListener("click",()=>{viewer.hidden=true;});
+  viewer.querySelectorAll("[data-zoom]").forEach(button=>button.addEventListener("click",()=>{
+   const action=button.dataset.zoom;
+   scale=action==="reset"?1:Math.max(1,Math.min(5,scale+(action==="in"?0.5:-0.5)));
+   paint();
+  }));
+  viewer.querySelector("[data-rotate]").addEventListener("click",()=>{rotation=(rotation+90)%360;paint();});
+  viewer.querySelector("[data-save]").addEventListener("click",async()=>{
+   const saveButton=viewer.querySelector("[data-save]");
+   saveButton.disabled=true;
+   try{
+    const response=await fetch(currentUrl,{mode:"cors"});
+    if(!response.ok)throw new Error("Image download failed");
+    const blob=await response.blob(),objectUrl=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=objectUrl;link.download=(altText||"shared-image").replace(/[^a-z0-9._-]+/gi,"-")+".jpg";
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
+   }catch(error){
+    console.warn("Could not download shared image directly:",error);
+    window.open(currentUrl,"_blank","noopener");
+   }finally{saveButton.disabled=false;}
+  });
+  viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});
+  image.addEventListener("load",()=>{scale=1;rotation=0;paint();});
+  window.addEventListener("resize",()=>{if(!viewer.hidden)paint();});
+ }
+ const image=viewer.querySelector("img");
+ viewer.querySelector("strong").textContent=altText;
+ image.alt=altText;
+ image.src=url;
+ viewer.dataset.imageUrl=url;
+ viewer.querySelector("[data-save]").disabled=false;
+ viewer.hidden=false;
+ const saveHandler=viewer.querySelector("[data-save]");
+ const currentUrl=url;
+ viewer._currentUrl=currentUrl;
+ viewer.querySelector("[data-save]").onclick=null;
+ const originalSave=viewer.querySelector("[data-save]");
+ if(!originalSave.dataset.boundCurrentUrl){
+  originalSave.dataset.boundCurrentUrl="true";
+  originalSave.addEventListener("click",async()=>{
+   const source=viewer._currentUrl;
+   if(!source)return;
+   originalSave.disabled=true;
+   try{
+    const response=await fetch(source,{mode:"cors"});
+    if(!response.ok)throw new Error("Image download failed");
+    const blob=await response.blob(),objectUrl=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=objectUrl;link.download=(viewer.querySelector("strong").textContent||"shared-image").replace(/[^a-z0-9._-]+/gi,"-");
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
+   }catch(error){console.warn("Image save fallback:",error);window.open(source,"_blank","noopener");}
+   finally{originalSave.disabled=false;}
+  });
+ }
 }
 async function renderCreateShareStage(roomId=activeCreateShareRoomId){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome"),footer=$("createShareStageFooter");
