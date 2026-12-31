@@ -133,7 +133,7 @@
     <section class="account-view app-subview" id="accountView" hidden>
       <div class="subview-heading"><button class="back-button" id="accountBack">← Back</button><h2>Your profile</h2></div>
       <div class="account-auth" id="accountAuth">
-        <div class="account-avatar">✦</div><h3>Join CAM ERA</h3><p>Sign in with Google or your email. Your public name and location help people find the right local updates. Your phone number is optional.</p>
+        <div class="account-avatar">✦</div><h3>Welcome to CAM ERA</h3><p>Continue with Google or use your email to sign in. After signing in, choose your username to get started.</p>
         <button class="auth-google" id="googleSignIn">Continue with Google</button>
         <div class="auth-divider">or use email</div>
         <input id="authEmail" type="email" placeholder="Your email address" autocomplete="email">
@@ -142,24 +142,13 @@
       </div>
       <a class="copy-id-button genie-admin-link" id="genieAdminDashboardLink" href="admin-billing.html" target="_blank" rel="noopener noreferrer" aria-label="Open private Genie administration and finance dashboard" hidden>✦ Open private Admin &amp; Finance dashboard</a>
       <div class="profile-setup" id="profileSetup" hidden>
-        <h3>Set up your CAM ERA profile</h3><p>Complete these details once to enter your profile and see updates from your town. Your username is how people will find and contact you. You can use your name or business name.</p>
-        <label for="setupDisplayName">Your name or public name</label><input id="setupDisplayName" maxlength="100" placeholder="Your name" autocomplete="name">
-        <label for="setupBusinessName">Business name (optional)</label><input id="setupBusinessName" maxlength="120" placeholder="Your business or shop name">
-        <label for="setupUsername">Choose your username</label><input id="setupUsername" maxlength="24" minlength="3" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="e.g. churchillgodwin">
-        <small id="setupUsernameHint" class="username-help">People can use this username to find you. Letters, numbers and underscores only.</small>
-        <label for="setupServiceCategory">What work or business do you do?</label><select id="setupServiceCategory"><option value="">Choose your profession or business</option><option>Barber</option><option>Hair stylist</option><option>Tailor / Fashion designer</option><option>POP installer / Ceiling designer</option><option>Plumber</option><option>Electrician</option><option>Carpenter</option><option>Shoemaker</option><option>Painter</option><option>Welder / Metal fabricator</option><option>Mason / Bricklayer</option><option>Roofer</option><option>Pipe installer</option><option>Mechanic</option><option>Phone / Computer repairer</option><option>Furniture maker</option><option>Interior designer</option><option>Architect / Engineer</option><option>Builder / Contractor</option><option>Cleaner</option><option>Security services</option><option>Transport / Driver</option><option>Food vendor / Caterer</option><option>Farmer</option><option>Trader / Retailer</option><option>Shop owner</option><option>Teacher / Tutor</option><option>Student</option><option>Healthcare worker</option><option>Photographer / Videographer</option><option>Graphic designer</option><option>Software / IT professional</option><option>Business owner</option><option>Other</option></select>
-        <input id="setupServiceOther" maxlength="160" placeholder="Type your profession or business" hidden>
-        <label for="setupPhone">Phone number (optional)</label><input id="setupPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Your contact number">
-        <label class="phone-visibility-choice"><input id="setupPhonePublic" type="checkbox"> Make my phone number public</label>
-        <div class="setup-location"><p>Your location</p>
-          <label for="setupCountry">Country</label><select id="setupCountry"><option value="">Choose your country</option></select>
-          <label for="setupStateRegion">State / Region</label><select id="setupStateRegion" disabled><option value="">Choose your state or region</option></select><input id="setupStateOther" maxlength="100" placeholder="Enter state or region" hidden>
-          <label for="setupLocalGovernment">Local Government / County / District</label><select id="setupLocalGovernment" disabled><option value="">Choose local government or district</option></select><input id="setupLocalGovernmentOther" maxlength="100" placeholder="Enter county, district or local government" hidden>
-          <label for="setupTownName">Town / City</label><select id="setupTownName" disabled><option value="">Choose your town or city</option></select><input id="setupTownOther" maxlength="100" placeholder="Enter town or city" hidden>
-          <label for="setupAreaName">Area / Neighbourhood</label><input id="setupAreaName" maxlength="120" placeholder="Your area or neighbourhood">
-        </div>
-        <p class="auth-status" id="usernameStatus" aria-live="polite">Choose your location from the lists. Fields marked optional can be left blank.</p>
-        <button class="primary-button" id="saveUsername">Complete profile setup</button>
+        <h3>Create your username</h3>
+        <p>This is the name people will see and use to find you. You can use your own name or any available username. You can update it later.</p>
+        <label for="setupUsername">Your username</label>
+        <input id="setupUsername" maxlength="24" minlength="3" autocapitalize="none" autocomplete="username" spellcheck="false" placeholder="Choose a username">
+        <small id="setupUsernameHint" class="username-help">Use 3–24 letters, numbers or underscores.</small>
+        <p class="auth-status" id="usernameStatus" aria-live="polite"></p>
+        <button class="primary-button" id="saveUsername">Continue</button>
       </div>
       <div class="profile-card" id="profileCard" hidden>
         <label class="profile-photo-wrap"><img id="profilePhoto" alt="Profile photo"><span>＋</span><input id="avatarUpload" type="file" accept="image/*" hidden></label>
