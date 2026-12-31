@@ -2546,15 +2546,18 @@ async function refreshCreateShareInviteCount(user){
 }
 function setCreateShareRoomMode(mode){
  const panel=$("createShareRoomPanel"),form=$("createShareInviteForm"),pending=$("createSharePendingInvites");
+ const rail=$("createShareWorkspace")?.querySelector(".create-share-right");
  if(!panel)return;
  if(mode==="closed"){
   panel.hidden=true;
+  rail?.classList.remove("is-open");
   if(form)form.hidden=false;
   if(pending)pending.hidden=true;
   setCreateShareRoomStatus("");
   return;
  }
  panel.hidden=false;
+ rail?.classList.add("is-open");
  if(form)form.hidden=mode!=="invite";
  if(pending)pending.hidden=mode!=="join";
  setCreateShareRoomStatus("");
