@@ -4092,3 +4092,12 @@ body.create-share-mode #messageForm.composer-dock textarea{
 @keyframes genieThinking{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-5px) rotate(-1.5deg)}70%{transform:translateY(-2px) rotate(1deg)}}
 @keyframes genieListening{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(.8deg)}}
 @media(max-width:700px){.genie-character-body{width:94%}.genie-arm.left{left:-10%}.genie-arm.right{right:-10%}}
+
+
+/* Room-history state: only the room currently open in this view is bright green. */
+.create-share-history-status.is-inactive{color:#8b98a6;opacity:.62}
+.create-share-history-status.is-inactive:before{background:#718091;box-shadow:0 0 0 2px #71809118}
+.create-share-history-status.is-inactive:after{display:none}
+.create-share-history-status.is-active:after{display:none}
+.create-share-history-status.is-active:before{width:8px;height:8px;background:#20e36d;box-shadow:0 0 0 3px #20e36d2b,0 0 10px #20e36d88}
+.create-share-nav-back,.create-share-back{cursor:pointer}
