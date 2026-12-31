@@ -1256,7 +1256,8 @@ function selectGenieIdentity(id,options={}){
  const agent=GENIE_IDENTITIES.find(item=>item.id===id);if(!agent)return;
  try{localStorage.setItem("cam-era-selected-genie",agent.id);localStorage.setItem("genie-realtime-voice",agent.voice);}catch(error){}
  const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
- const robot=$("genieProfileRobot");if(robot)robot.className="genie-character agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");
+ const robot=$("genieProfileRobot");if(robot){robot.className="genie-character genie-spirit agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");robot.innerHTML=genieSpiritMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
+ const voiceRobotHost=$("genieVoiceRobotHost");if(voiceRobotHost){voiceRobotHost.innerHTML=genieRobotMarkup(agent);voiceRobotHost.dataset.agent=agent.id;}
  const name=$("genieProfileName"),description=$("genieProfileDescription");
  if(name)name.textContent=getGenieDisplayName(agent);if(description)description.textContent=agent.description;
  const status=$("genieProfileStatus");if(status)status.textContent="● READY";
