@@ -3537,22 +3537,63 @@ async function openDirectChat(conversationId,person){
  media.value="";
 };
  compose.onsubmit=async e=>{
-  e.preventDefault();const typed=input.value.trim(),file=activeDirectUpload;if(!typed&&!file)return;
-  const send=compose.querySelector('button[type="submit"]');send.disabled=true;
+  e.preventDefault();
+  if(compose.dataset.sending==="true")return;
+  const typed=input.value.trim(),file=activeDirectUpload;
+  if(!typed&&!file)return;
+  const send=compose.querySelector('button[type="submit"]');
+  const draft=input.value;
+  compose.dataset.sending="true";
+  if(send)send.disabled=true;
+  let optimisticId=null,messageCommitted=false;
   try{
+   const {data:{user},error:authError}=await genieDb.auth.getUser();
+   if(authError||!user)throw new Error("Please sign in again before sending this message.");
+   genieUser=user;
    const body=typed||(file.type.startsWith("video/")?"Shared a video":"Shared a photo");
-   const replySnapshot=activeDirectReplyTo;const optimisticId="pending-"+Date.now();appendDirectMessage({id:optimisticId,sender_id:genieUser.id,body,reply_to_body:replySnapshot?.body||null});
-    input.value="";input.style.height="44px";clearDirectAttachmentPreview();
-    const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:genieUser.id,body,reply_to_message_id:replySnapshot?.id||null,reply_to_body:replySnapshot?.body||null}).select().single();
-    if(error){$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();throw error;}
-    clearDirectReplyTarget();$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();appendDirectMessage(data,[]);
-    ensureFirstMessageFriendRequest(activeDirectFriend).catch(e=>console.warn("Friend request follow-up:",e));
-    if(file){const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=conversationId+"/"+genieUser.id+"/"+Date.now()+"-"+safeName;const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file);if(uploadError)toast("Message sent, but attachment failed: "+uploadError.message);else{const {error:metaError}=await genieDb.from("message_attachments").insert({message_id:data.id,storage_path:path,media_type:file.type.startsWith("video/")?"video":"image",file_name:file.name,mime_type:file.type,file_size:file.size});if(metaError)toast(metaError.message);}}
-    const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",data.id);const enriched=[];for(const att of atts||[]){const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});}
-    appendDirectMessage(data,enriched);await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);loadGenieInbox();
-  }catch(error){toast("Message could not be sent: "+(error.message||"Please try again."));}
-  finally{send.disabled=false;}
- };
+   const replySnapshot=activeDirectReplyTo;
+   optimisticId="pending-"+Date.now();
+   appendDirectMessage({id:optimisticId,sender_id:user.id,body,reply_to_body:replySnapshot?.body||null});
+   input.value="";input.style.height="44px";
+   // Keep the selected attachment available until the database confirms the message.
+   const {data,error}=await genieDb.from("messages").insert({conversation_id:conversationId,sender_id:user.id,body,reply_to_message_id:replySnapshot?.id||null,reply_to_body:replySnapshot?.body||null}).select().single();
+   if(error)throw error;
+   messageCommitted=true;
+   clearDirectReplyTarget();
+   $("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();
+   appendDirectMessage(data,[]);
+   clearDirectAttachmentPreview();
+   ensureFirstMessageFriendRequest(activeDirectFriend).catch(e=>console.warn("Friend request follow-up:",e));
+   if(file){
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=conversationId+"/"+user.id+"/"+Date.now()+"-"+safeName;
+    const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file);
+    if(uploadError)toast("Message sent, but attachment failed: "+uploadError.message);
+    else{
+     const {error:metaError}=await genieDb.from("message_attachments").insert({message_id:data.id,storage_path:path,media_type:file.type.startsWith("video/")?"video":"image",file_name:file.name,mime_type:file.type,file_size:file.size});
+     if(metaError)toast(metaError.message);
+    }
+   }
+   const {data:atts}=await genieDb.from("message_attachments").select("*").eq("message_id",data.id);
+   const enriched=[];
+   for(const att of atts||[]){
+    const {data:signed}=await genieDb.storage.from("genie-chat-media").createSignedUrl(att.storage_path,3600);
+    if(signed?.signedUrl)enriched.push({...att,url:signed.signedUrl});
+   }
+   appendDirectMessage(data,enriched);
+   await genieDb.from("conversations").update({updated_at:new Date().toISOString()}).eq("id",conversationId);
+   loadGenieInbox();
+  }catch(error){
+   if(optimisticId)$("directMessages").querySelector('[data-message-id="'+optimisticId+'"]')?.remove();
+   if(!messageCommitted&&draft&&!input.value){
+    input.value=draft;
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+   }
+   toast("Message could not be sent: "+(error.message||"Please try again."));
+  }finally{
+   compose.dataset.sending="false";
+   if(send)send.disabled=false;
+  }
+ };;
  const {data:items,error}=await genieDb.from("messages").select("id,sender_id,body,created_at,edited_at,deleted_at,pinned_at,reply_to_message_id,reply_to_body").eq("conversation_id",conversationId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
  loadingNote.remove();
  if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Message history could not load: "+error.message+" You can still send a message.";panel.append(note);}
