@@ -1184,14 +1184,6 @@ function waitForGenieVoiceChannel(){
 }
 async function openDirectVoiceMode(options={}){
   if(conversation.hidden&&!$("spaceView").hidden)spaceDetailScrollY=window.scrollY||window.pageYOffset||0;
-  if(options.lobby&&!genieVoiceConnection){
-    if(!activeCategoryKey)previousView="home";
-    openConversation();
-    showGenieVoiceStage("ready","Your Genie is ready. Tap Start Live Conversation when you are ready to speak.");
-    const start=$("genieVoiceStart");if(start)start.hidden=false;
-    const vision=$("genieVisionToggle");if(vision)vision.hidden=false;
-    return;
-  }
   if(genieVoiceConnection){
     if(options.withCamera){
       if(!genieVisionStream){
