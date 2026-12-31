@@ -572,6 +572,7 @@ function openShareCreateView(){
  hideMainViews();
  shareCreateView.hidden=false;
  document.body.classList.add("app-view-open","share-create-mode");
+ if(genieUser)loadShareCreateRooms().catch(error=>console.warn("Share & Create rooms:",error));
 }
 function closeShareCreateView(){
  if(!shareCreateView||shareCreateView.hidden)return;
