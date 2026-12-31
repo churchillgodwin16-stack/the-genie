@@ -2456,7 +2456,7 @@ function openCreateShareImageViewer(url,altText="Shared image"){
   viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-zoom=\"out\" aria-label=\"Zoom out\">−</button><button type=\"button\" data-zoom=\"reset\" aria-label=\"Reset view\">↺</button><button type=\"button\" data-zoom=\"in\" aria-label=\"Zoom in\">＋</button><button type=\"button\" data-rotate aria-label=\"Rotate image\">⟳</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
   document.body.append(viewer);
   const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");
-  let scale=1,rotation=0,currentUrl="";
+  let scale=1,rotation=0;
   const paint=()=>{
    if(!image.naturalWidth||!image.naturalHeight)return;
    const fit=Math.min((viewport.clientWidth-24)/image.naturalWidth,(viewport.clientHeight-24)/image.naturalHeight,1);
@@ -2472,20 +2472,6 @@ function openCreateShareImageViewer(url,altText="Shared image"){
    paint();
   }));
   viewer.querySelector("[data-rotate]").addEventListener("click",()=>{rotation=(rotation+90)%360;paint();});
-  viewer.querySelector("[data-save]").addEventListener("click",async()=>{
-   const saveButton=viewer.querySelector("[data-save]");
-   saveButton.disabled=true;
-   try{
-    const response=await fetch(currentUrl,{mode:"cors"});
-    if(!response.ok)throw new Error("Image download failed");
-    const blob=await response.blob(),objectUrl=URL.createObjectURL(blob),link=document.createElement("a");
-    link.href=objectUrl;link.download=(altText||"shared-image").replace(/[^a-z0-9._-]+/gi,"-")+".jpg";
-    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
-   }catch(error){
-    console.warn("Could not download shared image directly:",error);
-    window.open(currentUrl,"_blank","noopener");
-   }finally{saveButton.disabled=false;}
-  });
   viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});
   image.addEventListener("load",()=>{scale=1;rotation=0;paint();});
   window.addEventListener("resize",()=>{if(!viewer.hidden)paint();});
@@ -2497,10 +2483,7 @@ function openCreateShareImageViewer(url,altText="Shared image"){
  viewer.dataset.imageUrl=url;
  viewer.querySelector("[data-save]").disabled=false;
  viewer.hidden=false;
- const saveHandler=viewer.querySelector("[data-save]");
- const currentUrl=url;
- viewer._currentUrl=currentUrl;
- viewer.querySelector("[data-save]").onclick=null;
+ viewer._currentUrl=url;
  const originalSave=viewer.querySelector("[data-save]");
  if(!originalSave.dataset.boundCurrentUrl){
   originalSave.dataset.boundCurrentUrl="true";
