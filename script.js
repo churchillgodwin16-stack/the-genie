@@ -2380,7 +2380,7 @@ $("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode(
 function openCreateShareView(){
   previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
-  $("messageForm").hidden=true;
+  $("messageForm").hidden=true;loadCreateShareRoom().catch(error=>setCreateShareRoomStatus(error.message||"Shared room could not load.",true));
  }
  function closeCreateShareView(){
   $("createShareWorkspace").hidden=true;document.body.classList.remove("create-share-mode");
@@ -2400,8 +2400,7 @@ function openCreateShareView(){
   const label=document.createElement("p");label.className="stage-file-name";label.textContent=file.name;host.append(label);
   welcome.hidden=true;host.hidden=false;
  });
- $("createShareInviteButton").addEventListener("click",()=>toast("Room invitations are the next build step."));
- $("createShareJoinButton").addEventListener("click",()=>toast("Room joining is the next build step."));
+
  function hideMainViews(){stopLocalUpdateRotation();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;const createShare=$("createShareWorkspace");if(createShare)createShare.hidden=true;document.body.classList.remove("conversation-mode","create-share-mode");$("messageForm").hidden=false;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
 function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function closeAppSubview(){
