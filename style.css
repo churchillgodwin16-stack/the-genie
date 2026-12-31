@@ -4286,3 +4286,24 @@ body.create-share-mode #messageForm.composer-dock textarea{
  .genie-gallery-copy small{font-size:7px}
 }
 @media(prefers-reduced-motion:reduce){.gallery-robot{animation:none!important}}
+
+
+/* The selected full-body robot is the visible speaker during live voice sessions. */
+.genie-voice-robot-wrap{position:relative;width:min(250px,58vw);height:clamp(220px,38vh,340px);display:flex;align-items:center;justify-content:center}
+.genie-voice-robot-wrap .genie-voice-halo{inset:8% 0;border-radius:50%;background:radial-gradient(circle,var(--agent-glow,#8ceaff),transparent 68%);opacity:.24;filter:blur(25px)}
+.genie-voice-robot-host{position:relative;z-index:1;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.genie-voice-robot-host .gallery-robot{height:100%;width:100%;max-height:100%;min-height:0;animation:galleryRobotIdle 4s ease-in-out infinite}
+.genie-voice-robot-host .gallery-robot .gallery-head{height:25%;flex-basis:25%}
+.genie-voice-robot-host .gallery-robot .gallery-body{height:34%;flex-basis:34%}
+.genie-voice-robot-host .gallery-robot .gallery-legs{height:24%;flex-basis:24%}
+.genie-voice-stage .genie-voice-title{font-size:15px;letter-spacing:1.5px;color:#eef8ff}
+.genie-voice-stage[data-state="speaking"] .genie-voice-robot-host .gallery-robot{animation:genieVoiceRobotSpeak .42s ease-in-out infinite alternate}
+.genie-voice-stage[data-state="thinking"] .genie-voice-robot-host .gallery-robot{animation:genieVoiceRobotThink 1.5s ease-in-out infinite}
+.genie-voice-stage[data-state="listening"] .genie-voice-robot-host .gallery-robot{animation:genieVoiceRobotListen 2.8s ease-in-out infinite}
+.genie-voice-stage[data-state="speaking"] .genie-voice-robot-wrap .genie-voice-halo{opacity:.72;animation-duration:1.8s}
+.genie-voice-stage[data-state="thinking"] .genie-voice-robot-wrap .genie-voice-halo{opacity:.48;animation-duration:5s}
+.genie-voice-stage[data-state="listening"] .genie-voice-robot-wrap .genie-voice-halo{opacity:.56;animation-duration:4s}
+@keyframes genieVoiceRobotSpeak{from{transform:translateY(0) scale(1)}to{transform:translateY(-5px) scale(1.025)}}
+@keyframes genieVoiceRobotThink{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(1.2deg)}}
+@keyframes genieVoiceRobotListen{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.genie-voice-robot-host .gallery-robot{animation:none!important}}
