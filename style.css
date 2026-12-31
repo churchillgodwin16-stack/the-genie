@@ -3426,3 +3426,34 @@ body.create-share-mode #messageForm.composer-dock textarea{
   .create-share-room-messages{min-height:82px;max-height:29vh}
   body.create-share-mode main{padding-bottom:86px!important}
 }
+
+/* Persistent shared-stage controls and media viewing */
+.create-share-stage-toolbar{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid rgba(130,200,245,.16);background:rgba(5,18,34,.82)}
+.create-share-stage-toolbar .stage-action{min-height:38px;padding:8px 14px}
+#createShareStageContent{width:100%;min-width:0;min-height:180px;max-height:min(58vh,620px);overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+#createShareStageContent[hidden]{display:none!important}
+#createShareStageContent .stage-shared-media{display:block;width:100%;height:auto;max-width:100%;max-height:min(52vh,560px);object-fit:contain;border-radius:10px}
+#createShareStageContent img.stage-shared-media{cursor:zoom-in}
+#createShareStageContent video.stage-shared-media{background:#020812}
+#createShareStageContent .stage-file-name{width:100%;font-size:12px;text-align:center;overflow-wrap:anywhere}
+.create-share-image-viewer{position:fixed;z-index:100000;inset:0;background:rgba(1,7,15,.97);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+.create-share-image-viewer[hidden]{display:none!important}
+.create-share-image-viewer-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;color:#fff}
+.create-share-image-viewer-bar strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.create-share-image-viewer-bar div{display:flex;gap:7px}
+.create-share-image-viewer button{width:38px;height:38px;border:1px solid #80cfff66;border-radius:50%;background:#102c49;color:#fff;font-size:20px}
+.create-share-image-viewport{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom}
+.create-share-image-viewport img{display:block;object-fit:contain}
+.create-share-room-message{max-width:96%;padding:11px 13px}
+.create-share-room-message-meta{gap:8px;min-height:30px}
+.create-share-room-message-meta strong{font-size:12px}
+.create-share-room-message-meta time{font-size:10px}
+.create-share-room-message p{font-size:14px;line-height:1.5}
+@media(max-width:760px){
+ #createShareStageContent{max-height:48vh}
+ #createShareStageContent .stage-shared-media{max-height:43vh}
+ .create-share-stage-toolbar{justify-content:stretch}
+ .create-share-stage-toolbar .stage-action{flex:1}
+ .create-share-room-message{max-width:100%}
+ .create-share-room-message p{font-size:13px}
+}
