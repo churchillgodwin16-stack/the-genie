@@ -2676,7 +2676,7 @@ async function loadCreateShareRoomMessages(roomId){
  host.replaceChildren();
  if(!rows?.length){const empty=document.createElement("p");empty.className="empty-note create-share-room-empty";empty.textContent="No messages yet. Use the message bar below to talk to Genie and everyone in this room.";host.append(empty);return;}
  rows.forEach(message=>{
-  const row=document.createElement("article");
+  const row=document.createElement("article");row.dataset.roomMessageId=String(message.id);
   const isMine=Boolean(currentUserId)&&String(message.sender_id)===currentUserId;
   row.className="create-share-room-message"+(isMine?" is-mine":"");
   const person=byId.get(String(message.sender_id));const meta=document.createElement("div");meta.className="create-share-room-message-meta";
