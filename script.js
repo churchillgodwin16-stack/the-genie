@@ -377,6 +377,8 @@ async function startLiveCameraPreview(){
  if(liveCameraStream)return;
  if(!navigator.mediaDevices?.getUserMedia){status.textContent="Camera access is not supported in this browser.";indicator.hidden=true;return;}
  start.disabled=true;status.textContent="Requesting camera permission…";indicator.hidden=true;
+ // Reapply the complete-frame geometry on every start/restart; never inherit a cropped frame.
+ liveCameraPreview.style.objectFit="contain";liveCameraPreview.style.objectPosition="center center";liveCameraPreview.style.transform="none";
  try{
   // Start the camera independently so a Realtime voice/API failure cannot block the preview.
   liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:liveCameraFacingMode},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
@@ -386,7 +388,7 @@ async function startLiveCameraPreview(){
    liveTrack.addEventListener("ended",()=>{if(liveCameraStream===stream)stopLiveCameraPreview();},{once:true});
    try{await liveTrack.applyConstraints({advanced:[{focusMode:"continuous"}]});}catch(_){/* Continuous focus is not exposed by every phone/browser camera. */}
   }
-  liveCameraPreview.srcObject=stream;liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
+  liveCameraPreview.srcObject=stream;liveCameraPreview.style.objectFit="contain";liveCameraPreview.style.objectPosition="center center";liveCameraPreview.style.transform="none";liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
   await liveCameraPreview.play();
   $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;indicator.hidden=false;
   $("liveCameraSwitch").disabled=false;
