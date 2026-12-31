@@ -1128,7 +1128,7 @@ function renderCreateShareActiveGenie(){
  const role=document.createElement("small");role.textContent="Active Genie";
  host.append(avatar,name,role);
 }
-function selectGenieIdentity(id){
+function selectGenieIdentity(id,options={}){
  const agent=GENIE_IDENTITIES.find(item=>item.id===id);if(!agent)return;
  try{localStorage.setItem("cam-era-selected-genie",agent.id);localStorage.setItem("genie-realtime-voice",agent.voice);}catch(error){}
  const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
@@ -1139,6 +1139,9 @@ function selectGenieIdentity(id){
  const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
  const caption=$("genieProfileLiveCaption");if(caption&&!genieVoiceConnection){caption.hidden=true;caption.textContent="Your conversation will appear here.";}
  renderGenieAgentChoices();renderCreateShareActiveGenie();
+ if(options.syncRoom!==false&&activeCreateShareRoomId&&!createShareRoomStateApplying){
+  syncCreateShareRoomGenie(agent.id).catch(error=>console.warn("Shared Genie selection could not sync:",error));
+ }
 }
 function openGenieProfile(){
  const screen=$("genieProfileScreen");if(!screen)return;
@@ -2275,7 +2278,7 @@ function updateGenieHeaderAvatar(profile){
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
 
-let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null;
+let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null,createShareRoomStateApplying=false;
 
 let createShareCameraChannel=null,createShareCameraRoomId=null,createShareCameraClientId=null,createShareCameraRole="member",createShareCameraReady=false,createShareCameraReadyPromise=null,createShareCameraReadyResolve=null,createShareCameraPeers=new Map(),createShareCameraPendingIce=new Map(),createShareCameraRequestedHosts=new Set(),createShareRemotePeer=null,createShareRemoteStream=null,createShareRemoteVideo=null;
 function createShareCameraPeerId(){return window.crypto?.randomUUID?.()||("cam-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
@@ -2512,6 +2515,32 @@ async function ensureCreateShareInviteRealtime(user){
   })
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Room invitation realtime status:",status);});
 }
+async function applyCreateShareRoomGenie(genieId){
+ if(!GENIE_IDENTITIES.some(agent=>agent.id===genieId))return;
+ createShareRoomStateApplying=true;
+ try{selectGenieIdentity(genieId,{syncRoom:false});}
+ finally{createShareRoomStateApplying=false;}
+}
+async function loadCreateShareRoomGenie(user,roomId){
+ if(!genieDb||!user||!roomId)return;
+ const {data,error}=await genieDb.from("genie_room_state").select("active_genie_id").eq("conversation_id",roomId).maybeSingle();
+ if(error){console.warn("Shared Genie state could not load:",error.message);return;}
+ if(data?.active_genie_id){await applyCreateShareRoomGenie(data.active_genie_id);return;}
+ const {error:insertError}=await genieDb.from("genie_room_state").upsert({
+  conversation_id:roomId,active_genie_id:getSelectedGenie().id,updated_by:user.id
+ },{onConflict:"conversation_id",ignoreDuplicates:true});
+ if(insertError){console.warn("Shared Genie state could not initialise:",insertError.message);return;}
+ const {data:created,error:readError}=await genieDb.from("genie_room_state").select("active_genie_id").eq("conversation_id",roomId).maybeSingle();
+ if(readError)console.warn("Shared Genie state could not be confirmed:",readError.message);
+ else if(created?.active_genie_id)await applyCreateShareRoomGenie(created.active_genie_id);
+}
+async function syncCreateShareRoomGenie(genieId){
+ if(!genieDb||!genieUser||!activeCreateShareRoomId||!GENIE_IDENTITIES.some(agent=>agent.id===genieId))return;
+ const {error}=await genieDb.from("genie_room_state").upsert({
+  conversation_id:activeCreateShareRoomId,active_genie_id:genieId,updated_by:genieUser.id
+ },{onConflict:"conversation_id"});
+ if(error)throw error;
+}
 async function ensureCreateShareRoomRealtime(user,roomId){
  if(!genieDb||!user||!roomId)return;
  if(createShareRoomChannel)await genieDb.removeChannel(createShareRoomChannel);
@@ -2520,7 +2549,13 @@ async function ensureCreateShareRoomRealtime(user,roomId){
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},()=>loadCreateShareRoomMessages(roomId))
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
+  .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_state",filter:"conversation_id=eq."+roomId},payload=>{
+   if(activeCreateShareRoomId!==roomId)return;
+   const selected=payload.new?.active_genie_id;
+   if(selected&&selected!==getSelectedGenie().id)applyCreateShareRoomGenie(selected).catch(console.warn);
+  })
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);});
+ await loadCreateShareRoomGenie(user,roomId);
  await ensureCreateShareCameraChannel(user,roomId);
 }
 async function renderCreateShareParticipants(roomId){
