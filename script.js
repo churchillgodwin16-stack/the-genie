@@ -2449,14 +2449,14 @@ async function replaceCreateShareCameraTrack(stream){
  }
 }
 
-function openCreateShareImageViewer(url,altText="Shared image"){
+function openCreateShareImageViewer(url,altText="Shared image",stageItem=null){
  let viewer=document.getElementById("createShareImageViewer");
  if(!viewer){
   viewer=document.createElement("div");
   viewer.id="createShareImageViewer";
   viewer.className="create-share-image-viewer";
   viewer.hidden=true;
-  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-zoom=\"out\" aria-label=\"Zoom out\">−</button><button type=\"button\" data-zoom=\"reset\" aria-label=\"Reset view\">↺</button><button type=\"button\" data-zoom=\"in\" aria-label=\"Zoom in\">＋</button><button type=\"button\" data-rotate aria-label=\"Rotate image\">⟳</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
+  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-zoom=\"out\" aria-label=\"Zoom out\">−</button><button type=\"button\" data-zoom=\"reset\" aria-label=\"Reset view\">↺</button><button type=\"button\" data-zoom=\"in\" aria-label=\"Zoom in\">＋</button><button type=\"button\" data-rotate aria-label=\"Rotate image\">⟳</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-delete aria-label=\"Delete shared image\">Delete</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
   document.body.append(viewer);
   const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");
   let scale=1,rotation=0;
@@ -2487,6 +2487,27 @@ function openCreateShareImageViewer(url,altText="Shared image"){
  viewer.querySelector("[data-save]").disabled=false;
  viewer.hidden=false;
  viewer._currentUrl=url;
+ const deleteButton=viewer.querySelector("[data-delete]");
+ viewer._stageItem=stageItem;
+ deleteButton.hidden=!stageItem||String(stageItem.created_by)!==String(genieUser?.id);
+ deleteButton.disabled=false;deleteButton.textContent="Delete";
+ if(!deleteButton.dataset.bound){
+  deleteButton.dataset.bound="true";
+  deleteButton.addEventListener("click",async()=>{
+   const item=viewer._stageItem;
+   if(!item||String(item.created_by)!==String(genieUser?.id)||!activeCreateShareRoomId)return;
+   if(!window.confirm("Delete this shared image from the room?"))return;
+   deleteButton.disabled=true;deleteButton.textContent="Deleting…";
+   try{
+    const {error}=await genieDb.from("genie_room_stage_items").delete().eq("id",item.id).eq("conversation_id",activeCreateShareRoomId).eq("created_by",genieUser.id);
+    if(error)throw error;
+    const {error:storageError}=await genieDb.storage.from("genie-chat-media").remove([item.storage_path]);
+    if(storageError)console.warn("The image row was deleted, but its stored file could not be removed:",storageError);
+    viewer.hidden=true;await renderCreateShareStage(activeCreateShareRoomId);
+    setCreateShareRoomStatus("Shared image deleted from the room.");
+   }catch(error){setCreateShareRoomStatus(error.message||"The shared image could not be deleted.",true);deleteButton.disabled=false;deleteButton.textContent="Delete";}
+  });
+ }
  const originalSave=viewer.querySelector("[data-save]");
  if(!originalSave.dataset.boundCurrentUrl){
   originalSave.dataset.boundCurrentUrl="true";
@@ -2522,7 +2543,7 @@ async function renderCreateShareStage(roomId=activeCreateShareRoomId){
  host.replaceChildren();
  if(item.media_type==="image"){
   const media=document.createElement("img");media.src=signed.signedUrl;media.alt=item.file_name;media.className="stage-shared-media";media.tabIndex=0;media.setAttribute("role","button");
-  const openViewer=()=>openCreateShareImageViewer(signed.signedUrl,item.file_name);media.addEventListener("click",openViewer);
+  const openViewer=()=>openCreateShareImageViewer(signed.signedUrl,item.file_name,item);media.addEventListener("click",openViewer);
   host.append(media);
  }else if(item.media_type==="video"){
   const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";host.append(media);
