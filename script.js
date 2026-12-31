@@ -814,6 +814,36 @@ cancelRecordingButton.addEventListener("click",()=>{
   finishDictationUI();resizeDraft();toast("Recording cancelled.");
 });
 let genieVoiceConnection=null;
+let genieAvatarAudioContext=null,genieAvatarAnalyser=null,genieAvatarMeterFrame=0,genieAvatarAudioSource=null;
+function stopGenieAvatarAudioMeter(){
+ if(genieAvatarMeterFrame)cancelAnimationFrame(genieAvatarMeterFrame);
+ genieAvatarMeterFrame=0;genieAvatarAnalyser=null;genieAvatarAudioSource=null;
+ if(genieAvatarAudioContext){try{genieAvatarAudioContext.close()}catch(error){}}
+ genieAvatarAudioContext=null;
+ document.documentElement.style.setProperty("--genie-mouth-level","0");
+}
+async function startGenieAvatarAudioMeter(stream){
+ stopGenieAvatarAudioMeter();
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextClass||!stream)return;
+ try{
+  const context=new AudioContextClass(),analyser=context.createAnalyser();
+  analyser.fftSize=256;analyser.smoothingTimeConstant=.72;
+  const source=context.createMediaStreamSource(stream);source.connect(analyser);
+  genieAvatarAudioContext=context;genieAvatarAnalyser=analyser;genieAvatarAudioSource=source;
+  if(context.state==="suspended")await context.resume().catch(()=>{});
+  const samples=new Uint8Array(analyser.fftSize);
+  const tick=()=>{
+   if(!genieAvatarAnalyser)return;
+   analyser.getByteTimeDomainData(samples);
+   let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v;}
+   const level=Math.min(1,Math.max(0,(Math.sqrt(sum/samples.length)-.012)*13));
+   document.documentElement.style.setProperty("--genie-mouth-level",level.toFixed(3));
+   genieAvatarMeterFrame=requestAnimationFrame(tick);
+  };
+  tick();
+ }catch(error){console.warn("Genie avatar audio animation unavailable:",error);}
+}
 let genieVoiceStream=null;
 let genieVoicePeer=null;
 let genieVoiceChannel=null;
@@ -835,7 +865,14 @@ function showGenieVoiceStage(state,message){
     $("genieCameraHide")?.addEventListener("click",()=>hideGenieCameraPanel());
      $("genieCameraSwitch")?.addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip")?.addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
   }
-  stage.dataset.state=state;document.body.classList.toggle("genie-speaking",state==="speaking");
+  stage.dataset.state=state;
+  document.body.classList.toggle("genie-speaking",state==="speaking");
+  document.body.classList.toggle("genie-thinking",state==="thinking");
+  document.body.classList.toggle("genie-listening",state==="listening"||state==="connecting");
+  const profileStatus=$("genieProfileStatus");
+  if(profileStatus){
+   profileStatus.textContent=state==="speaking"?"● SPEAKING":state==="thinking"?"● THINKING":state==="connecting"?"● CONNECTING":state==="listening"?"● LISTENING":"● READY";
+  }
   stage.classList.toggle("genie-camera-active",Boolean(genieVisionStream));
   stage.classList.toggle("genie-camera-split",Boolean(genieVisionStream));
   stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection)&&!genieVisionStream);
@@ -944,6 +981,8 @@ function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
   if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
   if(genieVoiceStream)genieVoiceStream.getTracks().forEach(track=>track.stop());
   if(genieVoiceAudio){genieVoiceAudio.pause();genieVoiceAudio.srcObject=null;genieVoiceAudio.remove();}
+  stopGenieAvatarAudioMeter();
+  document.body.classList.remove("genie-speaking","genie-thinking","genie-listening");
   genieVoiceConnection=null;genieVoiceStream=null;genieVoicePeer=null;genieVoiceChannel=null;genieVoiceAudio=null;genieVoiceStarting=false;
   const button=$("voiceChatButton");if(button){button.classList.remove("voice-live-active");button.textContent="◖))";button.setAttribute("aria-label","Start voice conversation");button.title="Talk to the Genie";}
   $("genieVoiceStage")?.classList.remove("genie-camera-conversation");
@@ -969,6 +1008,8 @@ function addVoiceTranscript(text,role){
    pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));
    pendingGenieVoiceTranscriptMessages=[];
   }
+  const liveCaption=$("genieProfileLiveCaption");
+  if(liveCaption){liveCaption.textContent=(role==="user"?"You: ":"")+String(text).trim();liveCaption.dataset.role=role;liveCaption.hidden=false;}
   const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";if(role==="assistant")p.append(createGenieAvatar());const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":"")+String(text).trim();p.append(transcriptText);
   $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
@@ -1086,13 +1127,17 @@ function selectGenieIdentity(id){
  const robot=$("genieProfileRobot");if(robot)robot.className="genie-character agent-"+agent.id;
  const name=$("genieProfileName"),description=$("genieProfileDescription");
  if(name)name.textContent=agent.name;if(description)description.textContent=agent.description;
- const status=$("genieProfileStatus");if(status)status.textContent="Selected for this device";
+ const status=$("genieProfileStatus");if(status)status.textContent="● READY";
+ const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
+ const caption=$("genieProfileLiveCaption");if(caption&&!genieVoiceConnection){caption.hidden=true;caption.textContent="Your conversation will appear here.";}
  renderGenieAgentChoices();renderCreateShareActiveGenie();
 }
 function openGenieProfile(){
  const screen=$("genieProfileScreen");if(!screen)return;
  renderGenieAgentChoices();selectGenieIdentity(getSelectedGenie().id);
  screen.hidden=false;document.body.classList.add("genie-profile-mode");
+ const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
+ if(genieVoiceConnection)showGenieVoiceStage("listening","Your Genie is here. Speak naturally.");
 }
 function closeGenieProfile(){
  const screen=$("genieProfileScreen");if(screen)screen.hidden=true;
@@ -1100,7 +1145,11 @@ function closeGenieProfile(){
 }
 $("genieProfileBack")?.addEventListener("click",closeGenieProfile);
 $("genieProfileChat")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();requestAnimationFrame(()=>$("messageInput")?.focus());});
-$("genieProfileVoice")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();openDirectVoiceMode({startNow:true});});
+$("genieProfileVoice")?.addEventListener("click",()=>{
+ if(genieVoiceConnection){stopGenieVoice();return;}
+ beginFreshChat();
+ openDirectVoiceMode({startNow:true});
+});
 
 const genieVoiceChoice=$("genieVoiceChoice");
 if(genieVoiceChoice){
@@ -1373,14 +1422,18 @@ async function openDirectVoiceMode(options={}){
     const pc=new RTCPeerConnection();genieVoicePeer=pc;
     stream.getTracks().forEach(track=>pc.addTrack(track,stream));
     const audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.style.display="none";document.body.append(audio);genieVoiceAudio=audio;
-    pc.ontrack=event=>{audio.srcObject=event.streams[0];audio.play().catch(()=>toast("Tap the screen once to allow Genie voice playback."));};
+    pc.ontrack=event=>{
+      audio.srcObject=event.streams[0];
+      audio.play().catch(()=>toast("Tap the screen once to allow Genie voice playback."));
+      startGenieAvatarAudioMeter(event.streams[0]);
+    };
     const channel=pc.createDataChannel("oai-events");genieVoiceChannel=channel;
     channel.addEventListener("message",event=>{
       let data;try{data=JSON.parse(event.data)}catch(e){return;}
       if(data.type==="input_audio_transcription.completed"||data.type==="conversation.item.input_audio_transcription.completed"){addVoiceTranscript(data.transcript,"user");if(data.usage)recordGenieRealtimeUsage(data.usage,"realtime_transcription",data.event_id||data.item_id||null);}
       if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
       if(data.type==="input_audio_buffer.speech_started"){
-        showGenieVoiceStage("speaking","I hear you…");
+        showGenieVoiceStage("listening","I'm listening to you…");
         if(genieVisionStream&&genieVisionCaptureFrame)startGenieVisionSampling();
       }
       if(data.type==="input_audio_buffer.speech_stopped")stopGenieVisionSampling();
