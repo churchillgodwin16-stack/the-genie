@@ -4013,3 +4013,10 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .create-share-history-button{font-size:22px!important;font-weight:900!important;min-width:44px!important;min-height:40px!important;padding:6px 10px!important;text-shadow:0 0 1px currentColor,0 1px 2px #000;}
 .create-share-live-state{margin-left:0!important}
 @media(max-width:760px){.create-share-top-actions{flex:1 1 100%;width:100%;gap:7px}.create-share-history-wrap{margin-left:auto!important}.create-share-history-menu{right:0;left:auto}.create-share-image-viewer-bar div{gap:7px}.create-share-image-viewer-bar button{width:40px;height:40px}}
+
+/* Shared stage switching actions: keep controls below the displayed content. */
+.create-share-stage-actions{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;width:100%;padding:10px 0 4px}
+.create-share-stage-action{min-height:40px;padding:9px 16px;border:1px solid #72bfff88;border-radius:10px;background:#12365b;color:#f4faff;font-size:13px;font-weight:700}
+.create-share-stage-action:active{transform:scale(.98)}
+.create-share-image-viewer-bar [data-delete]{width:auto;min-width:68px;padding:7px 12px;border-radius:9px;background:#702c35;color:#fff;font-size:12px;font-weight:800}
+.create-share-image-viewport img{transform-origin:center center}
