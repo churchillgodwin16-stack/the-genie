@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./cam-era-icon.svg">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=cam-era-genie-profile-51">
+  <link rel="stylesheet" href="style.css?v=cam-era-shared-room-52">
 </head>
 <body>
   <header class="topbar">
@@ -121,12 +121,31 @@
             <div class="create-share-stage-content" id="createShareStageContent" hidden></div>
           </div>
           <div class="create-share-stage-footer"><span><i></i> Shared stage is ready</span><small>Live camera, uploads and AI-created displays will appear here.</small></div>
+          <section id="createShareRoomChat" class="create-share-room-chat" hidden aria-label="Shared room conversation">
+            <div class="create-share-room-chat-heading"><strong>Room conversation</strong><span>Visible to everyone in this room</span></div>
+            <div id="createShareRoomMessages" class="create-share-room-messages" aria-live="polite"><p class="empty-note">Room messages will appear here.</p></div>
+            <form id="createShareRoomMessageForm" class="create-share-room-message-form">
+              <input id="createShareRoomMessageInput" maxlength="4000" autocomplete="off" placeholder="Write a message to everyone…" required>
+              <button type="submit">Send</button>
+            </form>
+          </section>
         </div>
         <aside class="create-share-rail create-share-right">
           <div class="create-share-rail-heading"><span>ROOM</span><small id="createSharePeopleCount">Just you</small></div>
           <div class="room-empty-state"><span class="room-people-icon">◎</span><strong>Your room starts here</strong><p>Invite someone or join a room to share this screen together.</p></div>
           <button type="button" id="createShareInviteButton" class="room-primary-action">＋ Invite people</button>
           <button type="button" id="createShareJoinButton" class="room-secondary-action">Join a room</button>
+          <div id="createShareRoomPanel" class="create-share-room-panel" hidden>
+            <form id="createShareInviteForm" class="create-share-invite-form">
+              <label for="createShareRoomTitle">Room name</label>
+              <input id="createShareRoomTitle" maxlength="80" placeholder="e.g. Family creative room">
+              <label for="createShareInviteTarget">Invite by username or Genie ID</label>
+              <input id="createShareInviteTarget" autocomplete="off" autocapitalize="none" placeholder="@username or GENIE-00000001" required>
+              <button type="submit" class="room-primary-action" id="createShareSendInvite">Send invitation</button>
+            </form>
+            <div id="createSharePendingInvites" class="create-share-pending-invites" hidden></div>
+            <p id="createShareRoomStatus" class="create-share-room-status" role="status" aria-live="polite"></p>
+          </div>
           <div class="room-participants" id="createShareParticipants"><span class="room-participants-label">IN THIS ROOM</span><p>No one else has joined yet.</p></div>
         </aside>
       </div>
@@ -291,5 +310,5 @@
       </section>
     </div>
   </section>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-genie-profile-51"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-shared-room-52"></script>
 </body></html>
