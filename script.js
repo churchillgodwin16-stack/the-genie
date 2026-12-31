@@ -218,11 +218,19 @@ function getCategoryOperatingGuide(categoryKey,topic){
 }
 
 function startNewChat(){
- activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
- const chat={id:activeChatId,title:activeCategoryKey?(activeCategoryKey==="space"?"My Space":(categories[activeCategoryKey]?.title||""))+(activeCategoryTopic?" · "+activeCategoryTopic:""):"New conversation",category:activeCategoryKey||null,topic:activeCategoryTopic||null,updatedAt:Date.now(),messages:[]};
- chatHistory.unshift(chat);saveChatHistory();renderChatHistory();
+ // Opening a category or a fresh composer is only a draft. Do not archive it
+ // until the person actually sends text, a voice transcript, or an attachment.
+ activeChatId=null;
  $("conversationMessages").replaceChildren();
  const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);
+}
+function ensureActiveChat(){
+ let chat=chatHistory.find(c=>c.id===activeChatId);
+ if(chat)return chat;
+ activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+ chat={id:activeChatId,title:activeCategoryKey?(activeCategoryKey==="space"?"My Space":(categories[activeCategoryKey]?.title||""))+(activeCategoryTopic?" · "+activeCategoryTopic:""):"New conversation",category:activeCategoryKey||null,topic:activeCategoryTopic||null,updatedAt:Date.now(),messages:[]};
+ chatHistory.unshift(chat);
+ return chat;
 }
 function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
 async function loadChat(id){
@@ -497,7 +505,6 @@ $("liveCameraCollapse").addEventListener("click",()=>setLiveCameraExpanded(false
 // The workspace Back action exits only the workspace; it does not silently leave a camera running.
 $("closeConversation").addEventListener("click",event=>{if(!liveCameraWorkspace.hidden){event.preventDefault();stopLiveCameraPreview();closeLiveCameraWorkspace();}},true);
 function openConversation(){
- if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();
  const keepSpaceVisible=document.body.classList.contains("space-browse-mode")&&!$("spaceView").hidden;
  $("accountView").hidden=true;$("inboxView").hidden=true;if(!keepSpaceVisible)$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("updatesView").hidden=true;
  if(keepSpaceVisible){$("spaceView").append($("conversationSection"));$("conversationSection").hidden=false;$("spaceView").classList.add("space-with-conversation");}
@@ -920,9 +927,11 @@ function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
 }
 function addVoiceTranscript(text,role){
   if(!text||!String(text).trim())return;
+  // User speech transcribed into words is a real conversation message.
+  // Assistant transcripts join that same conversation; they never create one alone.
+  const chat=role==="user"?ensureActiveChat():chatHistory.find(c=>c.id===activeChatId);
   const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";p.textContent=(role==="user"?"You: ":"✦ ")+String(text).trim();
   $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
-  const chat=chatHistory.find(c=>c.id===activeChatId);
   if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
 async function switchGenieCamera(){
@@ -2023,8 +2032,7 @@ async function renderAiLibraryContents(host){
 }
 function addUserMessage(value,file=null,mediaUrl=null){
  const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){if(getGenieAttachmentKind(file)==="document"){const card=document.createElement("div");card.className="sent-document-card";const icon=document.createElement("span");icon.className="document-file-icon";icon.textContent=file.name.toLowerCase().endsWith(".pdf")?"PDF":"DOCX";const name=document.createElement("strong");name.textContent=file.name;card.append(icon,name);msg.append(card);}else{const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);}} $("conversationMessages").append(msg);
- let chat=chatHistory.find(c=>c.id===activeChatId);
- if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
+ let chat=ensureActiveChat();
  const replyTo=pendingAiReply?{role:pendingAiReply.role,text:pendingAiReply.text}:null;chat.messages.push({role:"user",text:value,replyTo});addAiMessageActions(msg,chat.messages.length-1,"user");
  if(chat.title==="New conversation")chat.title=value.length>48?value.slice(0,48)+"…":value;
  chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();
