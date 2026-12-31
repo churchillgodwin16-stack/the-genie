@@ -394,6 +394,9 @@ async function startLiveCameraPreview(){
   $("liveCameraSwitch").disabled=false;
   status.textContent="Camera is on";
   liveCameraTorchOn=false;updateLiveCameraFlashControl();
+  // The camera preview stays visible even if the paid live conversation cannot connect.
+  // Reuse this already-open camera stream for vision frames; do not request camera twice.
+  openDirectVoiceMode({withCamera:true,keepCameraOnFailure:true});
  }catch(error){
   const failedStream=liveCameraStream;liveCameraStream=null;
   failedStream?.getTracks().forEach(track=>track.stop());
@@ -846,24 +849,25 @@ function startGenieVisionSampling(){
   genieVisionCaptureFrame?.();
  },5000);
 }
-function stopGenieVision(){
+function stopGenieVision(preserveWorkspaceCamera=false){
  stopGenieVisionSampling();
  genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];genieVisionFrameCount=0;
  const stoppedStream=genieVisionStream;
- if(stoppedStream)stoppedStream.getTracks().forEach(track=>track.stop());
- if(liveCameraStream===stoppedStream)liveCameraStream=null;
+ const workspacePreview=liveCameraWorkspace&&!liveCameraWorkspace.hidden?liveCameraPreview:null;
+ const keepWorkspacePreview=Boolean(preserveWorkspaceCamera&&workspacePreview&&stoppedStream&&stoppedStream===liveCameraStream);
+ if(stoppedStream&&!keepWorkspacePreview)stoppedStream.getTracks().forEach(track=>track.stop());
+ if(liveCameraStream===stoppedStream&&!keepWorkspacePreview)liveCameraStream=null;
  genieVisionStream=null;
  const normalPreview=$("genieVisionPreview");if(normalPreview){normalPreview.pause();normalPreview.srcObject=null;normalPreview.hidden=true;normalPreview.style.transform="none";}
- const workspacePreview=liveCameraWorkspace&&!liveCameraWorkspace.hidden?liveCameraPreview:null;
- if(workspacePreview){workspacePreview.pause();workspacePreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraStatus").textContent="Camera is off";$("liveCameraRestore").classList.remove("camera-is-active");}
+ if(workspacePreview&&!keepWorkspacePreview){workspacePreview.pause();workspacePreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraStatus").textContent="Camera is off";$("liveCameraRestore").classList.remove("camera-is-active");}
  genieVisionZoom=1;
  const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation","genie-camera-split","genie-camera-expanded");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}document.body.classList.remove("genie-camera-split-open","genie-camera-expanded");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;
 }
 async function startGenieVision(){
  if(!genieVoiceConnection||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){toast("Connect to live voice first.");return;}
  try{
-  genieVisionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieVisionFacingMode},width:{ideal:1280},height:{ideal:960}},audio:false});
   const workspaceCamera=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+  genieVisionStream=workspaceCamera&&liveCameraStream?liveCameraStream:await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieVisionFacingMode},width:{ideal:1280},height:{ideal:960}},audio:false});
   const preview=workspaceCamera?liveCameraPreview:$("genieVisionPreview");
   if(!workspaceCamera)preview.hidden=false;
   preview.srcObject=genieVisionStream;await preview.play().catch(()=>{});
@@ -896,14 +900,14 @@ async function recordGenieRealtimeUsage(usage,feature,providerEventId=null){
   await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:frameCount,provider_event_id:providerEventId})});
  }catch(error){console.warn("Could not record Genie usage.",error);}
 }
-function stopGenieVoice(showMessage=true){
+function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
   if(genieVoiceMaxTimer)clearTimeout(genieVoiceMaxTimer);genieVoiceMaxTimer=null;
   if(genieVoiceStartedAt){
    const seconds=Math.max(0,Math.floor((Date.now()-genieVoiceStartedAt)/1000));genieVoiceStartedAt=0;
    if(!genieRealtimeMonitorActive)recordGenieRealtimeUsage({event:"session_duration",audio_seconds:seconds},"realtime_voice");
   }
   if(genieRealtimeMonitorSocket){genieRealtimeMonitorActive=false;try{genieRealtimeMonitorSocket.close()}catch(e){}genieRealtimeMonitorSocket=null;}
-  stopGenieVision();
+  stopGenieVision(preserveWorkspaceCamera);
   if(genieVoiceChannel){try{genieVoiceChannel.close()}catch(e){}}
   if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
   if(genieVoiceStream)genieVoiceStream.getTracks().forEach(track=>track.stop());
@@ -1292,7 +1296,7 @@ async function openDirectVoiceMode(options={}){
       }
       if(data.type==="response.audio.delta")showGenieVoiceStage("speaking","Genie is speaking…");
       if(data.type==="response.audio.done")showGenieVoiceStage("listening","I'm listening. You can speak again.");
-      if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";showGenieVoiceStage("error",message);toast(message);}
+      if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";displayGenieVoiceNotice(message);}
     });
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
     const sdpResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"create_call",offer_sdp:offer.sdp,feature:options.withCamera?"realtime_camera":"realtime_voice"})});
@@ -1351,7 +1355,7 @@ async function openDirectVoiceMode(options={}){
         genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
       }
     }
-  }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);displayGenieVoiceNotice(message);}
+  }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false,Boolean(options.keepCameraOnFailure));displayGenieVoiceNotice(message);}
 }
 $("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}openDirectVoiceMode();});
 const categoryCameraButton=$("conversationCameraButton");
