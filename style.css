@@ -3386,3 +3386,43 @@ body.create-share-mode #messageForm.composer-dock{
 body.create-share-mode #messageForm.composer-dock *{
   pointer-events:auto!important;
 }
+
+
+/* Create & Share room conversation: keep the message history readable and
+   make the shared Genie composer visually distinct from the stage. */
+body.create-share-mode #messageForm.composer-dock{
+  background:rgba(5,19,36,.98)!important;
+  border:1px solid rgba(117,207,255,.34)!important;
+  border-radius:18px!important;
+  box-shadow:0 12px 36px rgba(0,0,0,.42),0 0 0 1px rgba(117,207,255,.08)!important;
+  padding:7px 9px!important;
+  bottom:calc(env(safe-area-inset-bottom) + 10px)!important;
+}
+body.create-share-mode #messageForm.composer-dock textarea{
+  min-height:40px!important;
+  max-height:104px!important;
+  color:#f2f8ff!important;
+}
+.create-share-room-chat{
+  min-height:132px;
+  max-height:min(40vh,390px);
+}
+.create-share-room-messages{
+  flex:1 1 auto;
+  min-height:92px;
+  max-height:min(35vh,330px);
+  scrollbar-width:thin;
+  overscroll-behavior-y:contain;
+}
+.create-share-room-empty{
+  padding:12px 9px;
+  border:1px dashed rgba(137,194,232,.2);
+  border-radius:10px;
+  color:#a9c0d5;
+  line-height:1.5;
+}
+@media(max-width:760px){
+  .create-share-room-chat{min-height:120px;max-height:34vh}
+  .create-share-room-messages{min-height:82px;max-height:29vh}
+  body.create-share-mode main{padding-bottom:86px!important}
+}
