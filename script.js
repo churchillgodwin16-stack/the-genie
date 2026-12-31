@@ -2283,7 +2283,7 @@ async function loadCreateShareRoom(){
  if(error){setCreateShareRoomStatus("Your rooms could not load: "+error.message,true);return;}
  const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
  if(!ids.length){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareStageFooter").hidden=false;const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=false;const count=$("createSharePeopleCount");if(count)count.textContent="Just you";return;}
- const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,created_by,updated_at").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false}).limit(1);
+ const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,created_by,updated_at").eq("is_group",true).in("id",ids);
  if(roomError){setCreateShareRoomStatus("Your shared room could not load: "+roomError.message,true);return;}
  if(!rooms?.length){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
  activeCreateShareRoomId=rooms[0].id;
@@ -2355,7 +2355,7 @@ async function sendCreateShareRoomInvite(event){
   const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
   await Promise.all([renderCreateShareParticipants(roomId),loadCreateShareRoomMessages(roomId)]);
   await ensureCreateShareRoomRealtime(user,roomId);
-  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+". It will appear in their Join a room list after they refresh or when they reconnect.");
+  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+". They can find it under Join a room.");
   toast("Room invitation sent.");
  }catch(error){setCreateShareRoomStatus(error.message||"Could not send invitation.",true);}
  finally{send.disabled=false;}
