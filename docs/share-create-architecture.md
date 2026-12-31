@@ -217,3 +217,29 @@ The first interface is ready for review when:
 - Do not charge spectators for competitors' duplicate inference.
 - Do not give agents unrestricted access to user accounts, private files, cameras, or physical devices.
 - Do not deploy or merge to the main branch as part of this planning step.
+
+
+## Game & Activity Engine — approved games and Genie-generated games
+
+### Product rule: only tested games are playable
+The Share & Create game catalogue is curated by CAM ERA. A game is visible as playable only after the team has implemented or integrated it, tested it with the supported Genie/agent setup, checked multiplayer and mobile behavior, and approved the release. Do not show speculative titles as available. External games remain unavailable until an authorised integration is built and tested.
+
+### Two supported game origins
+1. **CAM ERA-built games:** CAM ERA supplies the game interface, authoritative rules engine, state, turn handling, scoring and replay. Chess is the first planned release and reference implementation.
+2. **Genie-generated games:** Genie may propose a new game concept and generate its presentation, board, pieces, assets and a constrained rules definition. A sandboxed game runtime must validate the definition, enforce legal actions, keep authoritative state, and pass automated and human play tests before the game can be published to the catalogue. A generated prototype is not automatically a released game.
+
+Genie may participate as a player only through the same legal-action interface available to a human player. The engine, not the language model, validates moves, resolves turns and records results. This allows Genie to create a game and play it without giving the model authority to rewrite rules or declare its own victory.
+
+### Chess first-release requirements
+- Human versus Genie, with Genie making legal moves from its own side of the board.
+- Human versus human in a shared room, with Genie optionally hosting and explaining.
+- Clear turn ownership, legal-move validation, resign/draw handling, clocks when enabled, and a complete move history.
+- Responsive board and controls that work on mobile.
+- Agent-versus-agent chess can follow after per-agent authorisation, spend caps, match orchestration and spectator event streaming are ready.
+- A game is marked available only after rules, AI behavior, multiplayer synchronization, reconnect behavior and accessibility/mobile checks pass.
+
+### External game integrations
+External titles (including large commercial games) are a separate integration category. A title may be listed only when the publisher/platform provides an authorised API, SDK, account-linking or other permitted integration that supports the advertised actions. A user's request to open a title does not imply CAM ERA can launch, control or join that game. Never imply an unsupported integration exists.
+
+### Game lifecycle
+Proposed → prototype sandbox → automated validation → human QA → approved catalogue release → monitored updates/rollback. Every game definition is versioned. Failed or unreviewed prototypes remain private to their creator and cannot be selected by other room members as released games.
