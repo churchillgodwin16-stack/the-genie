@@ -869,6 +869,11 @@ function showGenieVoiceStage(state,message){
   document.body.classList.toggle("genie-speaking",state==="speaking");
   document.body.classList.toggle("genie-thinking",state==="thinking");
   document.body.classList.toggle("genie-listening",state==="listening"||state==="connecting");
+  const profileVoiceButton=$("genieProfileVoice");
+  if(profileVoiceButton){
+   profileVoiceButton.textContent=state==="connecting"?"Connecting…":(["speaking","thinking","listening"].includes(state)?"End voice chat":"Start voice chat");
+   profileVoiceButton.disabled=state==="connecting";
+  }
   const profileStatus=$("genieProfileStatus");
   if(profileStatus){
    profileStatus.textContent=state==="speaking"?"● SPEAKING":state==="thinking"?"● THINKING":state==="connecting"?"● CONNECTING":state==="listening"?"● LISTENING":"● READY";
@@ -983,6 +988,8 @@ function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
   if(genieVoiceAudio){genieVoiceAudio.pause();genieVoiceAudio.srcObject=null;genieVoiceAudio.remove();}
   stopGenieAvatarAudioMeter();
   document.body.classList.remove("genie-speaking","genie-thinking","genie-listening");
+  const profileStatus=$("genieProfileStatus");if(profileStatus)profileStatus.textContent="● READY";
+  const profileVoiceButton=$("genieProfileVoice");if(profileVoiceButton){profileVoiceButton.textContent="Start voice chat";profileVoiceButton.disabled=false;}
   genieVoiceConnection=null;genieVoiceStream=null;genieVoicePeer=null;genieVoiceChannel=null;genieVoiceAudio=null;genieVoiceStarting=false;
   const button=$("voiceChatButton");if(button){button.classList.remove("voice-live-active");button.textContent="◖))";button.setAttribute("aria-label","Start voice conversation");button.title="Talk to the Genie";}
   $("genieVoiceStage")?.classList.remove("genie-camera-conversation");
