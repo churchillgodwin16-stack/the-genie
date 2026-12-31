@@ -2700,13 +2700,14 @@ async function loadCreateShareRoomMessages(roomId){
  rows.forEach(message=>{
   const row=document.createElement("article");row.dataset.roomMessageId=String(message.id);
   const isMine=Boolean(currentUserId)&&String(message.sender_id)===currentUserId;
-  row.className="create-share-room-message"+(isMine?" is-mine":"");
+  row.className="create-share-room-message";
   const person=byId.get(String(message.sender_id));const meta=document.createElement("div");meta.className="create-share-room-message-meta";
   const directGenieMatch=String(message.body||"").startsWith("[[GENIE_DIRECT]]");
   const genieReplyMatch=String(message.body||"").match(/^\[\[GENIE_REPLY:([^\]]+)\]\]/);
+  row.classList.add("create-share-room-message");if(isMine&&!genieReplyMatch)row.classList.add("is-mine");
   if(genieReplyMatch)row.classList.add("is-genie");if(directGenieMatch)row.classList.add("is-genie-directed");
   const avatar=document.createElement("span");avatar.className="create-share-room-message-avatar";
-  if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
+  if(genieReplyMatch){const agent=getSelectedGenie();avatar.classList.add("genie-choice-avatar","agent-"+agent.id);avatar.setAttribute("aria-label",agent.name);avatar.setAttribute("role","img");}else if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
   const who=document.createElement("strong");if(genieReplyMatch)who.textContent=genieReplyMatch[1];else who.textContent=directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member")));
   const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
   const body=document.createElement("p");body.textContent=genieReplyMatch?String(message.body).slice(genieReplyMatch[0].length):(directGenieMatch?String(message.body).slice("[[GENIE_DIRECT]]".length):(message.body||""));
@@ -2728,19 +2729,20 @@ async function appendCreateShareRoomMessage(message,roomId){
  const currentUserId=String(genieUser?.id||"");
  const isMine=Boolean(currentUserId)&&String(message.sender_id)===currentUserId;
  const row=document.createElement("article");row.dataset.roomMessageId=String(message.id);
- row.className="create-share-room-message"+(isMine?" is-mine":"");
+ row.className="create-share-room-message";
  const person=createShareRoomMessageProfiles.get(String(message.sender_id));
  const meta=document.createElement("div");meta.className="create-share-room-message-meta";
  const rawBody=String(message.body||"");
  const directGenieMatch=rawBody.startsWith("[[GENIE_DIRECT]]");
  const genieReplyMatch=rawBody.match(/^\[\[GENIE_REPLY:([^\]]+)\]\]/);
+  row.classList.add("create-share-room-message");if(isMine&&!genieReplyMatch)row.classList.add("is-mine");
  if(genieReplyMatch)row.classList.add("is-genie");if(directGenieMatch)row.classList.add("is-genie-directed");
  const avatar=document.createElement("span");avatar.className="create-share-room-message-avatar";
- if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
- const who=document.createElement("strong");who.textContent=genieReplyMatch?genieReplyMatch[1]:(directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member"))));
+ if(genieReplyMatch){const agent=getSelectedGenie();avatar.classList.add("genie-choice-avatar","agent-"+agent.id);avatar.setAttribute("aria-label",agent.name);avatar.setAttribute("role","img");}else if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
+ const who=document.createElement("strong");who.textContent=genieReplyMatch?getSelectedGenie().name:(directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member"))));
  const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
  const body=document.createElement("p");body.textContent=genieReplyMatch?rawBody.slice(genieReplyMatch[0].length):(directGenieMatch?rawBody.slice("[[GENIE_DIRECT]]".length):rawBody);
- meta.append(avatar,who,time);row.append(meta,body);host.append(row);host.scrollTop=host.scrollHeight;
+ meta.append(avatar,who,time);row.append(meta,body);host.append(row);host.scrollTop=host.scrollHeight;requestAnimationFrame(()=>{row.scrollIntoView({block:"end",behavior:"smooth"});host.scrollTop=host.scrollHeight;});
 }
 
 async function loadCreateShareRoomHistory(){
@@ -2755,8 +2757,13 @@ async function loadCreateShareRoomHistory(){
  if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
  const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at").eq("is_group",true).in("id",historyIds).order("updated_at",{ascending:false});
  if(roomError)throw roomError;
- if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
- rooms.forEach(room=>{
+ const candidateIds=(rooms||[]).map(room=>room.id);
+ const [{data:activityMessages,error:activityMessageError},{data:activityMedia,error:activityMediaError}]=candidateIds.length?await Promise.all([genieDb.from("messages").select("conversation_id").in("conversation_id",candidateIds).limit(1000),genieDb.from("genie_room_stage_items").select("conversation_id").in("conversation_id",candidateIds).limit(1000)]):[{data:[],error:null},{data:[],error:null}];
+ if(activityMessageError)throw activityMessageError;if(activityMediaError)throw activityMediaError;
+ const activeIds=new Set([...(activityMessages||[]).map(row=>row.conversation_id),...(activityMedia||[]).map(row=>row.conversation_id)]);
+ const roomsWithActivity=(rooms||[]).filter(room=>activeIds.has(room.id));
+ if(!roomsWithActivity.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
+ roomsWithActivity.forEach(room=>{
   const button=document.createElement("button");button.type="button";button.className="create-share-history-item";
   const name=document.createElement("strong");name.textContent=room.title||"Shared room";
   const date=document.createElement("small");date.textContent=room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
@@ -2930,7 +2937,7 @@ function closeCreateShareInlineCamera(){
  liveCameraPanel.style.cssText="";
 }
 function openCreateShareView(){
-  previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");
+  previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");$("createShareWorkspace")?.classList.remove("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");
   createShareConversationParent=conversation.parentNode;createShareConversationNextSibling=conversation.nextSibling;createShareConversationWasHidden=conversation.hidden;
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
   const currentChat=chatHistory.find(chat=>String(chat.id)===String(activeChatId));
@@ -2958,7 +2965,10 @@ function openCreateShareView(){
   $("messageForm").hidden=false;$("messageInput").setAttribute("aria-label","Message Genie");$("messageInput").placeholder="Ask anything…";setCreateShareAddressMode(false);home.hidden=false;categorySection.hidden=false;previousView="home";
   activeCategoryKey=null;markActiveCategory(null);restoreReturnScroll();
  }
- $("createShareBack").addEventListener("click",closeCreateShareView);
+ $("createShareMediaChoice")?.addEventListener("click",()=>{$("createShareWorkspace")?.classList.add("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");});
+$("createShareGamesChoice")?.addEventListener("click",()=>{$("createShareGamesNote")?.removeAttribute("hidden");});
+$("createShareGamesBack")?.addEventListener("click",()=>{$("createShareGamesNote")?.setAttribute("hidden","");});
+$("createShareBack").addEventListener("click",closeCreateShareView);
  $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
  $("createShareStageCamera")?.addEventListener("click",openCreateShareInlineCamera);
  

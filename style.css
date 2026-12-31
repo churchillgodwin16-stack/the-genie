@@ -4037,3 +4037,12 @@ body.create-share-mode #messageForm.composer-dock textarea{
     grid-template-rows:minmax(0,1fr) minmax(145px,34vh)!important;
   }
 }
+
+.create-share-workspace:not(.has-selected-mode) .create-share-topline,.create-share-workspace:not(.has-selected-mode) .create-share-layout{display:none!important}
+.create-share-choice-screen{width:min(680px,100%);margin:clamp(28px,8vh,76px) auto 24px;padding:0 16px;display:grid;gap:14px}
+.create-share-choice-heading{text-align:center;margin-bottom:10px}.create-share-choice-heading h2{margin:8px 0;font-size:clamp(22px,4vw,30px);color:#f2f8ff}.create-share-choice-heading p{margin:0;color:#a8bdd1;font-size:13px}
+.create-share-choice-card{display:flex;align-items:center;gap:14px;width:100%;min-height:100px;padding:18px;border:1px solid #74c9ff35;border-radius:18px;background:linear-gradient(135deg,#112a42,#0b1a2c);color:#f5faff;text-align:left}.create-share-choice-card.games{background:linear-gradient(135deg,#172642,#11182f)}
+.create-share-choice-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:14px;background:#17618c;color:#dff5ff;font-size:25px}.create-share-choice-card.games .create-share-choice-icon{background:#51417f}
+.create-share-choice-card strong,.create-share-choice-card small{display:block}.create-share-choice-card strong{font-size:15px}.create-share-choice-card small{margin-top:5px;color:#b0c4d8;font-size:12px;line-height:1.45}.create-share-choice-arrow{margin-left:auto;color:#bdeaff;font-size:28px}
+.create-share-games-note{padding:18px;border:1px solid #7e8fc744;border-radius:14px;background:#101d30;color:#d9e8f7;text-align:center}.create-share-games-note p{margin:0 0 12px;font-size:13px}
+.create-share-workspace.has-selected-mode .create-share-choice-screen{display:none}.create-share-room-message-avatar.genie-choice-avatar{width:32px;height:32px;border-radius:11px}
