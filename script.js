@@ -2670,6 +2670,28 @@ async function loadCreateShareRoomMessages(roomId){
  });
  host.scrollTop=host.scrollHeight;
 }
+async function loadCreateShareRoomHistory(){
+ const list=$("createShareHistoryList");if(!list||!genieDb)return;
+ list.replaceChildren();
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){const note=document.createElement("p");note.className="empty-note";note.textContent="Sign in to view room conversations.";list.append(note);return;}
+ const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
+ if(memberError)throw memberError;
+ const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
+ if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
+ const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false});
+ if(roomError)throw roomError;
+ if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
+ rooms.forEach(room=>{
+  const button=document.createElement("button");button.type="button";button.className="create-share-history-item";
+  const name=document.createElement("strong");name.textContent=room.title||"Shared room";
+  const date=document.createElement("small");date.textContent=room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  button.append(name,date);button.addEventListener("click",async()=>{
+   $("createShareHistoryMenu").hidden=true;$("createShareHistoryButton").setAttribute("aria-expanded","false");
+   try{await loadCreateShareRoom(room.id);}catch(error){setCreateShareRoomStatus(error.message||"Room conversation could not open.",true);}
+  });list.append(button);
+ });
+}
 async function loadCreateShareRoom(preferredRoomId=null){
  if(!genieDb){setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
  const {data:{user},error:authError}=await genieDb.auth.getUser();
@@ -2776,6 +2798,16 @@ $("createShareInviteForm")?.addEventListener("submit",sendCreateShareRoomInvite)
 $("createShareRoomMessageForm")?.addEventListener("submit",sendCreateShareRoomMessage);
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
 $("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
+$("createShareHistoryButton")?.addEventListener("click",async()=>{
+ const menu=$("createShareHistoryMenu"),button=$("createShareHistoryButton");
+ if(!menu||!button)return;
+ const opening=menu.hidden;menu.hidden=!opening;button.setAttribute("aria-expanded",String(opening));
+ if(opening){const list=$("createShareHistoryList");if(list)list.innerHTML='<p class="empty-note">Loading room history…</p>';try{await loadCreateShareRoomHistory();}catch(error){if(list)list.textContent=error.message||"Room history could not load.";}}
+});
+document.addEventListener("click",event=>{
+ const wrap=document.querySelector(".create-share-history-wrap");
+ if(wrap&&!wrap.contains(event.target)){const menu=$("createShareHistoryMenu"),button=$("createShareHistoryButton");if(menu&&!menu.hidden){menu.hidden=true;button?.setAttribute("aria-expanded","false");}}
+});
 
 let createShareInlineCameraOpen=false,createShareConversationParent=null,createShareConversationNextSibling=null,createShareConversationWasHidden=true;
 function openCreateShareInlineCamera(){
