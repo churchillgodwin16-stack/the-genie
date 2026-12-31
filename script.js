@@ -2275,6 +2275,31 @@ function updateGenieHeaderAvatar(profile){
 }
 
 let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null;
+async function renderCreateShareStage(roomId=activeCreateShareRoomId){
+ const host=$("createShareStageContent"),welcome=$("createShareStageWelcome"),footer=$("createShareStageFooter");
+ if(!host||!welcome||!genieDb||!roomId)return;
+ const {data:item,error}=await genieDb.from("genie_room_stage_items").select("id,created_by,media_type,storage_path,file_name,mime_type,created_at").eq("conversation_id",roomId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(error){console.warn("Shared stage could not load:",error);return;}
+ if(!item){
+  if(!createShareInlineCameraOpen){host.replaceChildren();host.hidden=true;welcome.hidden=false;}
+  if(footer){footer.querySelector("span").textContent="Shared stage is ready";footer.querySelector("small").textContent="Add a file to share it with everyone in this room.";}
+  return;
+ }
+ const {data:signed,error:signedError}=await genieDb.storage.from("genie-chat-media").createSignedUrl(item.storage_path,3600);
+ if(signedError){setCreateShareRoomStatus("The shared file could not be opened: "+signedError.message,true);return;}
+ const {data:owner}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",item.created_by).maybeSingle();
+ host.replaceChildren();
+ if(item.media_type==="image"){
+  const media=document.createElement("img");media.src=signed.signedUrl;media.alt=item.file_name;media.className="stage-shared-media";host.append(media);
+ }else if(item.media_type==="video"){
+  const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";host.append(media);
+ }else{
+  const card=document.createElement("a");card.className="stage-document-preview";card.href=signed.signedUrl;card.target="_blank";card.rel="noopener";card.textContent="Open shared document · "+item.file_name;host.append(card);
+ }
+ const label=document.createElement("p");label.className="stage-file-name";label.textContent=item.file_name+" · Shared by "+(owner?.username?"@"+owner.username:(owner?.genie_id||"a room member"));host.append(label);
+ welcome.hidden=true;host.hidden=false;
+ if(footer){footer.querySelector("span").textContent="Shared with everyone in this room";footer.querySelector("small").textContent="Latest shared item · "+new Date(item.created_at).toLocaleString();}
+}
 function setCreateShareRoomStatus(message,isError=false){
  const status=$("createShareRoomStatus");if(!status)return;
  status.textContent=message||"";status.classList.toggle("is-error",Boolean(isError));
@@ -2320,6 +2345,7 @@ async function ensureCreateShareRoomRealtime(user,roomId){
  createShareRoomChannel=genieDb.channel("create-share-room-"+roomId)
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},()=>loadCreateShareRoomMessages(roomId))
+  .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);});
 }
@@ -2382,7 +2408,7 @@ async function loadCreateShareRoom(preferredRoomId=null){
  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
  const title=$("createShareRoomTitle");if(title&&selectedRoom.title)title.value=selectedRoom.title;
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
- await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId)]);
+ await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
 }
 async function loadPendingCreateShareInvites(){
@@ -2518,15 +2544,31 @@ function openCreateShareView(){
  $("createShareBack").addEventListener("click",closeCreateShareView);
  $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
  $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
- $("createShareFileInput").addEventListener("change",event=>{
-  const file=event.target.files?.[0];if(!file)return;
-  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");host.replaceChildren();
-  const url=URL.createObjectURL(file);
-  if(file.type.startsWith("image/")){const media=document.createElement("img");media.src=url;media.alt=file.name;host.append(media);}
-  else if(file.type.startsWith("video/")){const media=document.createElement("video");media.src=url;media.controls=true;media.playsInline=true;host.append(media);}
-  else{const card=document.createElement("div");card.className="stage-document-preview";card.textContent=file.name;host.append(card);}
-  const label=document.createElement("p");label.className="stage-file-name";label.textContent=file.name;host.append(label);
-  welcome.hidden=true;host.hidden=false;
+ $("createShareFileInput").addEventListener("change",async event=>{
+  const input=event.currentTarget,file=input.files?.[0];if(!file)return;
+  input.value="";
+  if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Join or create a room before sharing a file.",true);return;}
+  if(file.size>20*1024*1024){setCreateShareRoomStatus("Choose a file smaller than 20 MB.",true);return;}
+  const mediaType=file.type.startsWith("image/")?"image":file.type.startsWith("video/")?"video":(file.type==="application/pdf"||file.type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document")?"document":null;
+  if(!mediaType){setCreateShareRoomStatus("Supported files are images, videos, PDF and DOCX documents.",true);return;}
+  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
+  host.replaceChildren();host.hidden=false;welcome.hidden=true;
+  const loading=document.createElement("p");loading.className="stage-file-name";loading.textContent="Uploading "+file.name+" for everyone in this room…";host.append(loading);
+  const uploadButton=$("createShareUploadButton");if(uploadButton)uploadButton.disabled=true;
+  try{
+   const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Sign in again before sharing a file.");
+   const safeName=String(file.name||"shared-file").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
+   const path=activeCreateShareRoomId+"/"+user.id+"/"+Date.now()+"-"+safeName;
+   const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+   if(uploadError)throw uploadError;
+   const {error:rowError}=await genieDb.from("genie_room_stage_items").insert({conversation_id:activeCreateShareRoomId,created_by:user.id,media_type:mediaType,storage_path:path,file_name:file.name||safeName,mime_type:file.type||null,file_size:file.size});
+   if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
+   await renderCreateShareStage(activeCreateShareRoomId);
+   setCreateShareRoomStatus("Your file is now shared on the room stage.");
+  }catch(error){
+   host.replaceChildren();host.hidden=true;welcome.hidden=false;
+   setCreateShareRoomStatus(error.message||"The file could not be shared.",true);
+  }finally{if(uploadButton)uploadButton.disabled=false;}
  });
 
  function hideMainViews(){stopLocalUpdateRotation();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;const createShare=$("createShareWorkspace");if(createShare)createShare.hidden=true;document.body.classList.remove("conversation-mode","create-share-mode");$("messageForm").hidden=false;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
