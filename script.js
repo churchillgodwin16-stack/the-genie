@@ -2450,82 +2450,39 @@ async function replaceCreateShareCameraTrack(stream){
  }
 }
 
+
 function openCreateShareImageViewer(url,altText="Shared image",stageItem=null){
  let viewer=document.getElementById("createShareImageViewer");
  if(!viewer){
-  viewer=document.createElement("div");
-  viewer.id="createShareImageViewer";
-  viewer.className="create-share-image-viewer";
-  viewer.hidden=true;
-  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-zoom=\"out\" aria-label=\"Zoom out\">−</button><button type=\"button\" data-zoom=\"reset\" aria-label=\"Reset view\">↺</button><button type=\"button\" data-zoom=\"in\" aria-label=\"Zoom in\">＋</button><button type=\"button\" data-rotate aria-label=\"Rotate image\">⟳</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-delete aria-label=\"Delete shared image\">Delete</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
+  viewer=document.createElement("div");viewer.id="createShareImageViewer";viewer.className="create-share-image-viewer";viewer.hidden=true;
+  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-zoom=\"reset\" aria-label=\"Reset view\">↺</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-delete aria-label=\"Delete shared item\">Delete</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
   document.body.append(viewer);
-  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");
-  let scale=1,rotation=0;
-  const paint=()=>{
-   if(!image.naturalWidth||!image.naturalHeight)return;
-   const fit=Math.min((viewport.clientWidth-24)/image.naturalWidth,(viewport.clientHeight-24)/image.naturalHeight,1);
-   image.style.width=Math.max(1,image.naturalWidth*fit*scale)+"px";
-   image.style.height="auto";
-   image.style.transform="rotate("+rotation+"deg)";
-   image.style.transformOrigin="center center";
-  };
+  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");let scale=1;
+  const paint=()=>{if(!image.naturalWidth||!image.naturalHeight)return;const fit=Math.min((viewport.clientWidth-24)/image.naturalWidth,(viewport.clientHeight-24)/image.naturalHeight,1);image.style.width=Math.max(1,image.naturalWidth*fit*scale)+"px";image.style.height="auto";image.style.transform="none";};
   viewer.querySelector("[data-close]").addEventListener("click",()=>{viewer.hidden=true;});
-  viewer.querySelectorAll("[data-zoom]").forEach(button=>button.addEventListener("click",()=>{
-   const action=button.dataset.zoom;
-   scale=action==="reset"?1:Math.max(1,Math.min(5,scale+(action==="in"?0.5:-0.5)));
-   paint();
-  }));
-  viewer.querySelector("[data-rotate]").addEventListener("click",()=>{rotation=(rotation+90)%360;paint();});
+  viewer.querySelector("[data-zoom=reset]").addEventListener("click",()=>{scale=1;paint();});
   viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});
-  image.addEventListener("load",()=>{scale=1;rotation=0;paint();});
+  image.addEventListener("load",()=>{scale=1;paint();});
   window.addEventListener("resize",()=>{if(!viewer.hidden)paint();});
  }
- const image=viewer.querySelector("img");
- viewer.querySelector("strong").textContent=altText;
- image.alt=altText;
- image.src=url;
- viewer.dataset.imageUrl=url;
- viewer.querySelector("[data-save]").disabled=false;
- viewer.hidden=false;
- viewer._currentUrl=url;
- const deleteButton=viewer.querySelector("[data-delete]");
- viewer._stageItem=stageItem;
- deleteButton.hidden=!stageItem||String(stageItem.created_by)!==String(genieUser?.id);
- deleteButton.disabled=false;deleteButton.textContent="Delete";
- if(!deleteButton.dataset.bound){
-  deleteButton.dataset.bound="true";
-  deleteButton.addEventListener("click",async()=>{
-   const item=viewer._stageItem;
-   if(!item||String(item.created_by)!==String(genieUser?.id)||!activeCreateShareRoomId)return;
-   if(!window.confirm("Delete this shared image from the room?"))return;
-   deleteButton.disabled=true;deleteButton.textContent="Deleting…";
-   try{
-    const {error}=await genieDb.from("genie_room_stage_items").delete().eq("id",item.id).eq("conversation_id",activeCreateShareRoomId).eq("created_by",genieUser.id);
-    if(error)throw error;
-    const {error:storageError}=await genieDb.storage.from("genie-chat-media").remove([item.storage_path]);
-    if(storageError)console.warn("The image row was deleted, but its stored file could not be removed:",storageError);
-    viewer.hidden=true;await renderCreateShareStage(activeCreateShareRoomId);
-    setCreateShareRoomStatus("Shared image deleted from the room.");
-   }catch(error){setCreateShareRoomStatus(error.message||"The shared image could not be deleted.",true);deleteButton.disabled=false;deleteButton.textContent="Delete";}
-  });
- }
- const originalSave=viewer.querySelector("[data-save]");
- if(!originalSave.dataset.boundCurrentUrl){
-  originalSave.dataset.boundCurrentUrl="true";
-  originalSave.addEventListener("click",async()=>{
-   const source=viewer._currentUrl;
-   if(!source)return;
-   originalSave.disabled=true;
-   try{
-    const response=await fetch(source,{mode:"cors"});
-    if(!response.ok)throw new Error("Image download failed");
-    const blob=await response.blob(),objectUrl=URL.createObjectURL(blob),link=document.createElement("a");
-    link.href=objectUrl;link.download=(viewer.querySelector("strong").textContent||"shared-image").replace(/[^a-z0-9._-]+/gi,"-");
-    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
-   }catch(error){console.warn("Image save fallback:",error);window.open(source,"_blank","noopener");}
-   finally{originalSave.disabled=false;}
-  });
- }
+ const image=viewer.querySelector("img"),deleteButton=viewer.querySelector("[data-delete]"),saveButton=viewer.querySelector("[data-save]");
+ viewer.querySelector("strong").textContent=altText;image.alt=altText;image.src=url;viewer.hidden=false;viewer._currentUrl=url;viewer._stageItem=stageItem;
+ deleteButton.hidden=!stageItem||String(stageItem.created_by)!==String(genieUser?.id);deleteButton.disabled=false;deleteButton.textContent="Delete";
+ if(!deleteButton.dataset.bound){deleteButton.dataset.bound="true";deleteButton.addEventListener("click",()=>deleteCreateShareStageItem(viewer._stageItem,deleteButton));}
+ if(!saveButton.dataset.boundCurrentUrl){saveButton.dataset.boundCurrentUrl="true";saveButton.addEventListener("click",async()=>{
+  const source=viewer._currentUrl;if(!source)return;saveButton.disabled=true;
+  try{const response=await fetch(source,{mode:"cors"});if(!response.ok)throw new Error("Image download failed");const blob=await response.blob(),objectUrl=URL.createObjectURL(blob),link=document.createElement("a");link.href=objectUrl;link.download=(viewer.querySelector("strong").textContent||"shared-image").replace(/[^a-z0-9._-]+/gi,"-");document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);}
+  catch(error){console.warn("Image save fallback:",error);window.open(source,"_blank","noopener");}finally{saveButton.disabled=false;}
+ });}
+}
+async function deleteCreateShareStageItem(item,button=null){
+ if(!item||!genieDb||!activeCreateShareRoomId||String(item.created_by)!==String(genieUser?.id))return;
+ if(!window.confirm("Delete this shared item from the room?"))return;
+ if(button){button.disabled=true;button.textContent="Deleting…";}
+ try{const roomId=activeCreateShareRoomId;const {error}=await genieDb.from("genie_room_stage_items").delete().eq("id",item.id).eq("conversation_id",roomId).eq("created_by",genieUser.id);if(error)throw error;
+  const {error:storageError}=await genieDb.storage.from("genie-chat-media").remove([item.storage_path]);if(storageError)console.warn("Shared media row deleted, but storage cleanup failed:",storageError);
+  const viewer=$("createShareImageViewer");if(viewer)viewer.hidden=true;await renderCreateShareStage(roomId);setCreateShareRoomStatus("Shared item deleted from the room.");
+ }catch(error){setCreateShareRoomStatus(error.message||"The shared item could not be deleted.",true);if(button){button.disabled=false;button.textContent="Delete";}}
 }
 async function renderCreateShareStage(roomId=activeCreateShareRoomId){
  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome"),footer=$("createShareStageFooter");
@@ -2547,7 +2504,7 @@ async function renderCreateShareStage(roomId=activeCreateShareRoomId){
   const openViewer=()=>openCreateShareImageViewer(signed.signedUrl,item.file_name,item);media.addEventListener("click",openViewer);
   host.append(media);
  }else if(item.media_type==="video"){
-  const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";host.append(media);
+  const wrap=document.createElement("div");wrap.className="stage-shared-video-wrap";const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";wrap.append(media);if(String(item.created_by)===String(genieUser?.id)){const remove=document.createElement("button");remove.type="button";remove.className="stage-shared-delete";remove.textContent="Delete";remove.addEventListener("click",()=>deleteCreateShareStageItem(item,remove));wrap.append(remove);}host.append(wrap);
  }else{
   const card=document.createElement("a");card.className="stage-document-preview";card.href=signed.signedUrl;card.target="_blank";card.rel="noopener";card.textContent="Open shared document · "+item.file_name;host.append(card);
  }
@@ -2729,8 +2686,9 @@ async function loadCreateShareRoomHistory(){
  const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
  if(memberError)throw memberError;
  const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
+ const historyIds=activeCreateShareRoomId&&ids.includes(activeCreateShareRoomId)?[activeCreateShareRoomId]:ids;
  if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
- const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false});
+ const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at").eq("is_group",true).in("id",historyIds).order("updated_at",{ascending:false});
  if(roomError)throw roomError;
  if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
  rooms.forEach(room=>{
