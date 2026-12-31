@@ -12,11 +12,11 @@
   <link rel="apple-touch-icon" href="./cam-era-icon.svg">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=cam-era-control-43">
+  <link rel="stylesheet" href="style.css?v=genie-profile-space-1">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand" href="#" aria-label="CAM ERA home"><span class="brand-mark camera-brand-mark" aria-hidden="true"><i></i></span><b><span class="brand-cam">CAM</span><span class="brand-divider">·</span><span class="brand-era">ERA</span></b><small class="brand-caption">An era of seeing more.</small></a></div>
+    <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand genie-brand-trigger" href="#" aria-label="Meet your Genie"><span class="brand-mark genie-brand-mark" aria-hidden="true"><span class="mini-genie-face"><i></i><i></i><em></em></span><span class="genie-brand-online"></span></span><b><span class="brand-cam">CAM</span><span class="brand-divider">·</span><span class="brand-era">ERA</span></b><small class="brand-caption">An era of seeing more.</small></a></div>
     <div class="top-actions"><button class="live-camera-shortcut" id="liveCameraShortcut" type="button" aria-label="Open Live Camera" title="Open Live Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.25" r="3.5"/></svg><span>LIVE</span></button><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
@@ -104,7 +104,20 @@
       <button type="button" id="liveCameraRestore" class="live-camera-restore" hidden>◉ Show camera</button>
       <div id="liveCameraConversationSlot"><div class="live-camera-conversation-actions"><button type="button" id="liveCameraConversationExpand" aria-label="Expand conversation" title="Expand conversation">⤢</button><button type="button" id="liveCameraConversationRestore" aria-label="Return to camera and conversation split" title="Return to split view" hidden>⤡</button></div></div>
     </section>
-    <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
+    <section class="genie-space-view" id="genieSpaceView" hidden aria-label="Meet your Genie">
+ <div class="genie-space-top"><button type="button" id="genieSpaceBack" class="back-button">← Back</button><div class="genie-space-title"><span class="live-dot"></span><span>GENIE</span><small>Your personal companion</small></div><span class="genie-space-available">AVAILABLE</span></div>
+ <div class="genie-stage-card">
+  <div class="genie-stage-glow"></div>
+  <div class="genie-full-avatar" id="genieFullAvatar" role="img" aria-label="Your selected Genie robotic character">
+   <div class="genie-robot-head"><div class="genie-robot-crown"></div><div class="genie-robot-side left"></div><div class="genie-robot-side right"></div><div class="genie-robot-face"><div class="genie-robot-brow left"></div><div class="genie-robot-brow right"></div><div class="genie-robot-eye left"><i></i></div><div class="genie-robot-eye right"><i></i></div><div class="genie-robot-nose"></div><div class="genie-robot-mouth"><i></i></div></div><div class="genie-robot-jaw"></div></div>
+   <div class="genie-robot-neck"></div><div class="genie-robot-shoulders"></div>
+  </div>
+  <div class="genie-stage-caption"><h1>Genie</h1><p id="geniePersonaVoiceLabel">Your Genie is here with you.</p><span class="genie-stage-status"><i></i><span id="genieStageStatusText">Ready to talk</span></span></div>
+ </div>
+ <div class="genie-space-intro"><strong>Talk to me.</strong><span>Speak naturally or type a message below. I’m listening.</span></div>
+ <div id="genieSpaceConversationSlot"></div>
+</section>
+<section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
 
     <section class="account-view app-subview" id="accountView" hidden>
       <div class="subview-heading"><button class="back-button" id="accountBack">← Back</button><h2>Your profile</h2></div>
@@ -254,5 +267,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-49-credits1"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-profile-space-1"></script>
 </body></html>
