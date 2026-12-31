@@ -2585,7 +2585,7 @@ async function loadCreateShareRoomMessages(roomId){
  const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",ids):{data:[]};
  const byId=new Map((people||[]).map(person=>[person.user_id,person]));
  host.replaceChildren();
- if(!rows?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="Start the conversation. Everyone in this room will see your messages.";host.append(empty);return;}
+ if(!rows?.length){const empty=document.createElement("p");empty.className="empty-note create-share-room-empty";empty.textContent="No messages yet. Use the message bar below to talk to Genie and everyone in this room.";host.append(empty);return;}
  rows.forEach(message=>{
   const row=document.createElement("article");row.className="create-share-room-message"+(message.sender_id===genieUser?.id?" is-mine":"");
   const person=byId.get(message.sender_id);const meta=document.createElement("div");meta.className="create-share-room-message-meta";
@@ -2732,10 +2732,12 @@ function openCreateShareView(){
   previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");
   createShareConversationParent=conversation.parentNode;createShareConversationNextSibling=conversation.nextSibling;createShareConversationWasHidden=conversation.hidden;
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
-  if(!activeChatId){startNewChat();$("conversationMessages").replaceChildren();}
+  const currentChat=chatHistory.find(chat=>String(chat.id)===String(activeChatId));
+  if(!activeChatId||!hasRealConversationContent(currentChat)){startNewChat();$("conversationMessages").replaceChildren();}
   renderCreateShareActiveGenie();
   $("createShareGenieConversationSlot").append(conversation);conversation.hidden=false;
   $("messageForm").hidden=false;
+  $("messageInput").setAttribute("aria-label","Message Genie and the room");
   $("messageInput").placeholder="Message Genie…";
   loadCreateShareRoom().then(async()=>{
    $("messageInput").placeholder=activeCreateShareRoomId?"Message Genie and everyone in the room…":"Message Genie…";
@@ -2752,7 +2754,7 @@ function openCreateShareView(){
    else createShareConversationParent.append(conversation);
   }
   conversation.hidden=createShareConversationWasHidden;createShareConversationParent=null;createShareConversationNextSibling=null;
-  $("messageForm").hidden=false;$("messageInput").placeholder="Ask anything…";home.hidden=false;categorySection.hidden=false;previousView="home";
+  $("messageForm").hidden=false;$("messageInput").setAttribute("aria-label","Message Genie");$("messageInput").placeholder="Ask anything…";home.hidden=false;categorySection.hidden=false;previousView="home";
   activeCategoryKey=null;markActiveCategory(null);restoreReturnScroll();
  }
  $("createShareBack").addEventListener("click",closeCreateShareView);
