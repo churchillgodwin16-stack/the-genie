@@ -689,11 +689,12 @@ function renderShareCreateStage(message,profile){
 async function loadShareCreateRoomMessages(roomId=activeShareCreateRoomId){
  if(!roomId||roomId!==activeShareCreateRoomId)return;
  const host=$("shareCreateRoomMessages");if(!host)return;
+ const shouldFollow=host.scrollHeight-host.scrollTop-host.clientHeight<60;
  const {data:rows,error}=await genieDb.from("messages").select("id,conversation_id,sender_id,body,created_at,deleted_at").eq("conversation_id",roomId).is("deleted_at",null).order("created_at",{ascending:true}).limit(150);
- if(error)throw error;
+ if(error)throw error;if(roomId!==activeShareCreateRoomId)return;
  const ids=[...new Set((rows||[]).map(row=>row.sender_id))];
  const {data:people,error:peopleError}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[],error:null};
- if(peopleError)throw peopleError;
+ if(peopleError)throw peopleError;if(roomId!==activeShareCreateRoomId)return;
  const profiles=new Map((people||[]).map(person=>[person.user_id,person]));
  host.replaceChildren();let latestStage=null;
  (rows||[]).forEach(row=>{
@@ -705,7 +706,7 @@ async function loadShareCreateRoomMessages(roomId=activeShareCreateRoomId){
   item.append(shareCreateNode("p","",row.body||""));host.append(item);
  });
  if(!host.children.length)host.append(shareCreateNode("p","share-create-chat-empty","No messages yet. Say hello to everyone in this room."));
- host.scrollTop=host.scrollHeight;renderShareCreateStage(latestStage?.row,latestStage?.person);
+ if(shouldFollow)host.scrollTop=host.scrollHeight;renderShareCreateStage(latestStage?.row,latestStage?.person);
 }
 async function sendShareCreateRoomMessage(event){
  event.preventDefault();const input=$("shareCreateRoomMessageInput"),button=$("shareCreateRoomMessageSend");
