@@ -1147,13 +1147,13 @@ function getGenieVoicePreference(){
 }
 
 const GENIE_IDENTITIES=[
- {id:"churchill",name:"Churchill",gender:"male",voice:"cedar",description:"A confident male humanoid Genie with a calm, grounded presence.",style:"Male · Signature"},
- {id:"jennifer",name:"Jennifer",gender:"female",voice:"coral",description:"A warm female humanoid Genie with an expressive, welcoming presence.",style:"Female · Signature"},
- {id:"marin",name:"Marin",gender:"male",voice:"marin",description:"A male Genie with a broad, angular frame and cool blue armour.",style:"Male · Azure"},
- {id:"echo",name:"Echo",gender:"female",voice:"echo",description:"A female Genie with a sleek silhouette and violet-lit details.",style:"Female · Violet"},
- {id:"ash",name:"Ash",gender:"male",voice:"ash",description:"A male Genie with a strong compact build and silver graphite finish.",style:"Male · Graphite"},
- {id:"shimmer",name:"Shimmer",gender:"female",voice:"shimmer",description:"A female Genie with a refined frame and warm gold illumination.",style:"Female · Gold"},
- {id:"alloy",name:"Alloy",gender:"female",voice:"alloy",description:"A female Genie with a sculpted silhouette and emerald energy accents.",style:"Female · Emerald"}
+ {id:"churchill",name:"Churchill",gender:"male",voice:"cedar",description:"A confident male Genie with a warm expression, a flowing teal sash and a calm, grounded presence.",style:"Male · Signature"},
+ {id:"jennifer",name:"Jennifer",gender:"female",voice:"coral",description:"A warm female Genie with a flowing coral scarf, bright eyes and a welcoming smile.",style:"Female · Signature"},
+ {id:"marin",name:"Marin",gender:"male",voice:"marin",description:"A blue-toned male Genie with a regal turban, expressive face and flowing silk details.",style:"Male · Azure"},
+ {id:"echo",name:"Echo",gender:"female",voice:"echo",description:"A violet-toned female Genie with a graceful turban, soft features and shimmering magical accents.",style:"Female · Violet"},
+ {id:"ash",name:"Ash",gender:"male",voice:"ash",description:"A charcoal-and-silver male Genie with a confident smile and a flowing smoke-like aura.",style:"Male · Graphite"},
+ {id:"shimmer",name:"Shimmer",gender:"female",voice:"shimmer",description:"A golden female Genie with a luminous headwrap, elegant sash and radiant magical details.",style:"Female · Gold"},
+ {id:"alloy",name:"Alloy",gender:"female",voice:"alloy",description:"An emerald female Genie with a graceful face, flowing fabrics and sparkling green magic.",style:"Female · Emerald"}
 ];
 function getSelectedGenie(){
  let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"churchill";}}catch(error){id="churchill";}
@@ -1189,7 +1189,7 @@ function getGenieDisplayName(agent=getSelectedGenie()){
 }
 function saveGenieDisplayName(agent,name){
  const names=getGenieNameOverrides();if(name===agent.name)delete names[agent.id];else names[agent.id]=name;
- try{localStorage.setItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"),JSON.stringify(names));}catch(error){}
+ try{localStorage.setItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"),JSON.stringify(names));}catch(error){throw new Error("Your browser could not save this Genie name. Check available storage and try again.");}
  if(genieDb&&genieUser){
   const metadata={...(genieUser.user_metadata||{}),cam_era_genie_names:names};
   genieDb.auth.updateUser({data:metadata}).then(({data,error})=>{
@@ -1198,12 +1198,15 @@ function saveGenieDisplayName(agent,name){
   }).catch(error=>console.warn("Personal Genie name sync:",error));
  }
 }
+function genieSpiritMarkup(agent){
+ return '<i class="spirit-aura"></i><i class="spirit-smoke"></i><i class="spirit-turban"><b></b><em></em></i><i class="spirit-head"><i class="spirit-brow left"></i><i class="spirit-brow right"></i><i class="spirit-eye left"></i><i class="spirit-eye right"></i><i class="spirit-nose"></i><i class="spirit-mouth"></i><i class="spirit-ear left"></i><i class="spirit-ear right"></i></i><i class="spirit-neck"></i><i class="spirit-torso"><i class="spirit-vest"></i><i class="spirit-sash"></i><i class="spirit-buckle"></i><i class="spirit-arm left"><i class="spirit-forearm"></i><i class="spirit-hand"><b></b></i></i><i class="spirit-arm right"><i class="spirit-forearm"></i><i class="spirit-hand"><b></b></i></i></i><i class="spirit-waist"></i><i class="spirit-leg left"><i class="spirit-knee"></i><i class="spirit-foot"></i></i><i class="spirit-leg right"><i class="spirit-knee"></i><i class="spirit-foot"></i></i><i class="spirit-magic"></i>';
+}
 function genieRobotMarkup(agent){
- return '<span class="gallery-robot agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="gallery-aura"></i><i class="gallery-antenna"></i><i class="gallery-head"><i class="gallery-crest"></i><i class="gallery-visor"></i><i class="gallery-brow left"></i><i class="gallery-brow right"></i><i class="gallery-eye left"></i><i class="gallery-eye right"></i><i class="gallery-mouth"></i><i class="gallery-ear left"></i><i class="gallery-ear right"></i><i class="gallery-jaw"></i></i><i class="gallery-neck"></i><i class="gallery-shoulder left"></i><i class="gallery-shoulder right"></i><i class="gallery-body"><i class="gallery-core"></i><i class="gallery-panel"></i><i class="gallery-arm left"><i class="gallery-hand"></i></i><i class="gallery-arm right"><i class="gallery-hand"></i></i></i><i class="gallery-waist"></i><i class="gallery-legs"><i class="gallery-leg left"><i class="gallery-knee"></i><i class="gallery-foot"></i></i><i class="gallery-leg right"><i class="gallery-knee"></i><i class="gallery-foot"></i></i></i></span>';
+ return '<span class="gallery-robot genie-spirit agent-'+agent.id+' agent-gender-'+agent.gender+'" role="img" aria-label="'+getGenieDisplayName(agent)+'">'+genieSpiritMarkup(agent)+'</span>';
 }
 let pendingGenieIdentityId=null;
 function genieRobotHeadMarkup(agent){
- return '<span class="genie-head-icon agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="head-aura"></i><i class="head-antenna"></i><i class="head-shell"><i class="head-visor"></i><i class="head-brow left"></i><i class="head-brow right"></i><i class="head-eye left"></i><i class="head-eye right"></i><i class="head-mouth"></i><i class="head-ear left"></i><i class="head-ear right"></i></i></span>';
+ return '<span class="genie-head-icon genie-spirit-head agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="mini-turban"><b></b></i><i class="mini-face"><i class="mini-eye left"></i><i class="mini-eye right"></i><i class="mini-smile"></i></i></span>';
 }
 function renderGenieHeaderAvatar(){
  const host=$("genieRobotShortcut");if(!host)return;
@@ -1217,7 +1220,7 @@ function renderGenieAgentChoices(){
  GENIE_IDENTITIES.forEach(agent=>{
   const button=document.createElement("button");button.type="button";
   button.className="genie-gallery-card"+(agent.id===preview.id?" is-selected":"")+(agent.id===current.id?" is-current":"");
-  button.dataset.agent=agent.id;button.setAttribute("aria-label","Preview "+getGenieDisplayName(agent)+", "+agent.gender+" robot");
+  button.dataset.agent=agent.id;button.setAttribute("aria-label","Preview "+getGenieDisplayName(agent)+", "+agent.gender+" Genie");
   const robot=document.createElement("span");robot.className="genie-gallery-art";robot.innerHTML=genieRobotHeadMarkup(agent);
   const name=document.createElement("strong");name.textContent=getGenieDisplayName(agent);
   button.append(robot,name);
@@ -1227,7 +1230,7 @@ function renderGenieAgentChoices(){
  });
 }
 function renderGeniePreview(agent){
- const robot=$("genieProfileRobot");if(robot)robot.className="genie-character agent-"+agent.id+" agent-gender-"+agent.gender;
+ const robot=$("genieProfileRobot");if(robot){robot.className="genie-character genie-spirit agent-"+agent.id+" agent-gender-"+agent.gender;robot.innerHTML=genieSpiritMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
  const name=$("genieProfileName"),description=$("genieProfileDescription"),field=$("geniePersonalName"),note=$("genieOriginalNameNote");
  if(name)name.textContent=getGenieDisplayName(agent);
  if(description)description.textContent=agent.description;
@@ -1282,19 +1285,27 @@ function closeGenieProfile(){
  const screen=$("genieProfileScreen");if(screen)screen.hidden=true;
  document.body.classList.remove("genie-profile-mode");
 }
-$("genieProfileBack")?.addEventListener("click",closeGenieProfile);
-$("genieRobotDetailClose")?.addEventListener("click",cancelGenieIdentityPreview);
-$("genieIdentityCancel")?.addEventListener("click",cancelGenieIdentityPreview);
-$("saveGeniePersonalName")?.addEventListener("click",()=>{
- const agent=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||getSelectedGenie();
- const field=$("geniePersonalName"),name=String(field?.value||"").trim();
- if(!name||name.length>32){toast("Enter a name between 1 and 32 characters.");field?.focus();return;}
- saveGenieDisplayName(agent,name);
- selectGenieIdentity(agent.id,{syncRoom:false});
- pendingGenieIdentityId=agent.id;
- renderGenieHeaderAvatar();renderGenieAgentChoices();renderGeniePreview(agent);
- toast(getGenieDisplayName(agent)+" is now your current Genie. Your choice and name are saved on this device.");
-});
+document.addEventListener("click",event=>{
+ const back=event.target.closest("#genieProfileBack");
+ const close=event.target.closest("#genieRobotDetailClose");
+ const cancel=event.target.closest("#genieIdentityCancel");
+ const save=event.target.closest("#saveGeniePersonalName");
+ if(back){event.preventDefault();closeGenieProfile();return;}
+ if(close||cancel){event.preventDefault();cancelGenieIdentityPreview();return;}
+ if(save){
+  event.preventDefault();
+  const agent=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||getSelectedGenie();
+  const field=$("geniePersonalName"),name=String(field?.value||"").trim();
+  if(!name||name.length>32){toast("Enter a name between 1 and 32 characters.");field?.focus();return;}
+  try{
+   saveGenieDisplayName(agent,name);
+   selectGenieIdentity(agent.id,{syncRoom:false});
+   pendingGenieIdentityId=agent.id;
+   renderGenieHeaderAvatar();renderGenieAgentChoices();renderGeniePreview(agent);
+   toast(getGenieDisplayName(agent)+" is now your current Genie. Your choice is saved on this device.");
+  }catch(error){toast(error.message||"Could not save your Genie. Please try again.");}
+ }
+},true);
 renderGenieHeaderAvatar();
 
 $("genieProfileChat")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();requestAnimationFrame(()=>$("messageInput")?.focus());});
