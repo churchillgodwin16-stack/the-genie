@@ -4020,3 +4020,20 @@ body.create-share-mode #messageForm.composer-dock textarea{
 .create-share-stage-action:active{transform:scale(.98)}
 .create-share-image-viewer-bar [data-delete]{width:auto;min-width:68px;padding:7px 12px;border-radius:9px;background:#702c35;color:#fff;font-size:12px;font-weight:800}
 .create-share-image-viewport img{transform-origin:center center}
+
+
+/* Room conversation comfort: give chat more height while slightly reducing the shared display. */
+.create-share-workspace .create-share-layout{
+  grid-template-rows:minmax(0,1fr) minmax(145px,34vh)!important;
+}
+.create-share-workspace .create-share-end-room{
+  border-color:#ef8b8b88!important;
+  color:#ffd0d0!important;
+  background:#54232d!important;
+}
+.create-share-workspace .create-share-end-room[hidden]{display:none!important}
+@media(max-width:760px){
+  .create-share-workspace .create-share-layout{
+    grid-template-rows:minmax(0,1fr) minmax(145px,34vh)!important;
+  }
+}
