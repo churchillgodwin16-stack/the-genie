@@ -3405,24 +3405,3 @@ function rememberAndBrowseTown(value){
 }
 loadLocationCatalog().then(()=>{wireOnboardingGeography();wireGeographyInputs("profile");});
 document.addEventListener("click",event=>{const tile=event.target.closest?.("#spaceCategoryGrid [data-space-kind]");if(!tile)return;event.preventDefault();event.stopPropagation();try{openSpaceCategory(tile.getAttribute("data-space-kind"));}catch(error){console.error("My Space tile navigation:",error);toast("This section could not open. Please try again.");}},true);
-
-
-/* Global message composer guard: the shared Genie composer must remain mounted,
-   visible and interactive on Explore, categories, subviews and every camera mode. */
-(()=>{
- const keepGlobalComposerVisible=()=>{
-  const form=document.getElementById("messageForm");
-  if(!form)return;
-  if(form.hidden)form.hidden=false;
-  if(form.getAttribute("aria-hidden")==="true")form.setAttribute("aria-hidden","false");
-  const styles={display:"flex",visibility:"visible",opacity:"1",position:"fixed",left:"50%",right:"auto",bottom:"calc(env(safe-area-inset-bottom) + 8px)",transform:"translateX(-50%)",width:"calc(100% - 22px)",maxWidth:"720px",minHeight:"58px",margin:"0",zIndex:"2147483647",pointerEvents:"auto"};
-  for(const [name,value] of Object.entries(styles))if(form.style.getPropertyValue(name)!==value||form.style.getPropertyPriority(name)!=="important")form.style.setProperty(name,value,"important");
- };
- keepGlobalComposerVisible();
- const observer=new MutationObserver(()=>keepGlobalComposerVisible());
- observer.observe(document.body,{attributes:true,attributeFilter:["class"]});
- const composer=document.getElementById("messageForm");
- if(composer)observer.observe(composer,{attributes:true,attributeFilter:["hidden","style","aria-hidden"]});
- document.addEventListener("DOMContentLoaded",keepGlobalComposerVisible,{once:true});
- window.addEventListener("pageshow",keepGlobalComposerVisible);
-})();
