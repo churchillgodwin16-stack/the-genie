@@ -327,16 +327,17 @@ function openLiveCameraWorkspace(){
   $("messageInput").value="";resizeDraft();updateComposerState();
  }
  hideMainViews();
- // Keep the fixed Live Camera workspace outside main so its viewport sizing is consistent.
- document.documentElement.append(liveCameraWorkspace);
+ // Keep the workspace inside body so its camera panel and the global composer share
+ // the same stacking context. The composer can then render above the camera workspace.
+ document.body.append(liveCameraWorkspace);
  liveCameraWorkspace.hidden=false;conversationSection.hidden=false;
  $("liveCameraConversationSlot").append(conversationSection);
  const existingVoiceStage=$("genieVoiceStage");if(existingVoiceStage)existingVoiceStage.hidden=true;
  document.body.classList.add("conversation-mode","live-camera-workspace-mode");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
- $("liveCameraStatus").textContent=liveCameraStream?"Camera is on":"Requesting camera permission…";
+ $("liveCameraStatus").textContent=liveCameraStream?"Camera is on":"Camera is off";
  $("messageInput").placeholder="Ask Genie about what the camera sees…";
- if(!liveCameraStream)startLiveCameraPreview();
+ // Camera permission is requested only after the user taps Start camera.
 }
 function closeLiveCameraWorkspace(){
  if(!liveCameraWorkspace||liveCameraWorkspace.hidden)return;
