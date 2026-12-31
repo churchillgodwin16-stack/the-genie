@@ -3050,7 +3050,7 @@ body.live-camera-workspace-mode #liveCameraWorkspace #liveCameraHide{display:gri
 .create-share-workspace[hidden]{display:none!important}.create-share-topline{display:flex;align-items:center;gap:14px;min-height:54px;flex:0 0 auto}
 .create-share-back{border:1px solid #ffffff20;border-radius:22px;padding:9px 13px;color:#c4e6ff;background:#102744}.create-share-topline h1{margin:2px 0 0;font:800 19px Manrope;color:#f1f8ff}.create-share-topline .eyebrow{font-size:8px}
 .create-share-live-state{margin-left:auto;border:1px solid #5ce0b844;color:#8ef0cb;border-radius:18px;padding:7px 10px;font-size:9px;letter-spacing:1px;white-space:nowrap}.create-share-live-state i,.create-share-stage-footer i,.agent-presence{display:inline-block;width:7px;height:7px;border-radius:50%;background:#61e7b7;margin-right:5px;box-shadow:0 0 8px #61e7b7}
-.create-share-layout{display:grid;grid-template-columns:minmax(145px,190px) minmax(0,1fr) minmax(160px,205px);gap:13px;flex:1;min-height:0;padding-top:12px}
+.create-share-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,235px);gap:13px;flex:1;min-height:0;padding-top:12px}
 .create-share-rail{border:1px solid #8ac9ff20;border-radius:17px;background:linear-gradient(160deg,#102b49d9,#08182de8);padding:14px 12px;min-width:0;overflow:auto}
 .create-share-rail-heading{display:flex;flex-direction:column;gap:5px;margin-bottom:15px}.create-share-rail-heading>span,.room-participants-label{font-size:9px;letter-spacing:1.4px;font-weight:800;color:#9bcfff}.create-share-rail-heading small{font-size:10px;color:#7f9bb9}
 .agent-card{display:flex;align-items:center;gap:9px;padding:10px 8px;margin:8px 0;border:1px solid #8acfff22;border-radius:12px;background:#10294799}.agent-card>div{display:flex;flex-direction:column;gap:3px;min-width:0}.agent-card strong{font:700 12px Manrope;color:#f2f8ff}.agent-card small{font-size:9px;color:#91a9c4}.agent-avatar{width:32px;height:32px;flex:0 0 32px;border-radius:11px;display:grid;place-items:center}.agent-robot-avatar{position:relative;background:linear-gradient(145deg,#236c99,#0b2341);border:1px solid #7de4ff66}.agent-robot-avatar:before{content:"";width:17px;height:13px;border:1px solid #a5f2ff;border-radius:5px}.agent-robot-avatar i,.agent-robot-avatar b{position:absolute;top:12px;width:3px;height:3px;border-radius:50%;background:#b7faff}.agent-robot-avatar i{left:10px}.agent-robot-avatar b{right:10px}.agent-jennifer-avatar{font:800 14px Manrope;color:#ffe3f3;background:linear-gradient(145deg,#985b9a,#442d70);border:1px solid #e9a6df77}.agent-presence{margin-left:auto;width:6px;height:6px;flex:0 0 6px}
@@ -3237,4 +3237,20 @@ body.genie-profile-mode main,body.genie-profile-mode #messageForm,body.genie-pro
  .create-share-right .create-share-room-panel{grid-column:1/-1;width:100%;margin-top:3px}
  .create-share-right .create-share-invite-form{grid-template-columns:minmax(0,1fr)}
  .create-share-right .create-share-invite-actions{grid-template-columns:1fr 1fr}
+}
+
+
+/* Shared-space refinements: active Genie only, persistent composer and inline camera. */
+.create-share-workspace .create-share-layout{grid-template-columns:minmax(0,1fr) minmax(190px,235px)!important}
+.create-share-workspace .create-share-stage-column{min-height:260px}
+.create-share-workspace .create-share-room-message-form{display:none!important}
+.create-share-workspace .create-share-right{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+.create-share-workspace .create-share-stage-content:has(.live-camera-panel){padding:0;min-height:240px}
+.create-share-workspace .live-camera-panel{flex:1 1 auto!important;width:100%;height:100%;min-height:240px;margin:0!important;border-radius:12px}
+.create-share-workspace .live-camera-panel video{object-fit:contain!important}
+.create-share-workspace .create-share-stage{min-height:260px}
+@media(max-width:760px){
+ .create-share-workspace .create-share-layout{grid-template-columns:minmax(0,1fr)!important;overflow-y:auto}
+ .create-share-workspace .create-share-right{max-height:34vh;min-height:140px}
+ .create-share-workspace .create-share-stage{min-height:250px}
 }
