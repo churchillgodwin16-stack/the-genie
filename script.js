@@ -572,7 +572,10 @@ function openShareCreateView(){
  hideMainViews();
  shareCreateView.hidden=false;
  document.body.classList.add("app-view-open","share-create-mode");
- if(genieUser)loadShareCreateRooms().catch(error=>console.warn("Share & Create rooms:",error));
+ if(genieUser){
+  loadShareCreateRooms().catch(error=>console.warn("Share & Create rooms:",error));
+  loadShareCreateInvitations().catch(error=>console.warn("Share & Create invitations:",error));
+ }
 }
 function closeShareCreateView(){
  if(!shareCreateView||shareCreateView.hidden)return;
@@ -635,6 +638,7 @@ async function loadShareCreateInvitations(){
  const user=await shareCreateCurrentUser();host.append(shareCreateNode("p","empty-note","Checking invitations…"));
  const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  if(error)throw error;host.replaceChildren();
+ const invitationPanel=$("shareCreateInvitations");if(invitationPanel)invitationPanel.hidden=false;
  if(!invites?.length){host.append(shareCreateNode("p","empty-note","You have no pending room invitations."));return;}
  const roomIds=[...new Set(invites.map(x=>x.conversation_id))],peopleIds=[...new Set(invites.map(x=>x.inviter_id))];
  if(!roomIds.length){host.append(shareCreateNode("p","empty-note","You have no pending room invitations."));return;}
