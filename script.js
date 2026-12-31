@@ -552,6 +552,7 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  rememberReturnScroll();
  if(key==="space"){openSpaceView();return;}
  if(key==="livecamera"){openLiveCameraWorkspace();return;}
+ if(key==="sharecreate"){openShareCreateView();return;}
  if(!categories[key])return;
  activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
  if(key==="localupdate"){openUpdatesView();return;}
@@ -562,6 +563,41 @@ document.querySelectorAll("[data-category]").forEach(button=>button.addEventList
  openConversation();
  // Do not auto-start microphone/voice when a category is opened. Navigation must work silently; the user can start voice manually from the conversation controls.
 }));
+const shareCreateView=$("shareCreateView");
+let shareCreateReturnState=null;
+function openShareCreateView(){
+ if(!shareCreateView)return;
+ rememberReturnScroll();
+ shareCreateReturnState={previousView,activeCategoryKey,activeCategoryTopic,wasConversationOpen:!conversation.hidden};
+ hideMainViews();
+ shareCreateView.hidden=false;
+ document.body.classList.add("app-view-open","share-create-mode");
+}
+function closeShareCreateView(){
+ if(!shareCreateView||shareCreateView.hidden)return;
+ shareCreateView.hidden=true;
+ document.body.classList.remove("app-view-open","share-create-mode");
+ const state=shareCreateReturnState||{previousView:"home"};
+ previousView=state.previousView||"home";
+ activeCategoryKey=state.activeCategoryKey||null;
+ activeCategoryTopic=state.activeCategoryTopic||null;
+ home.hidden=previousView!=="home";
+ detail.hidden=previousView!=="detail";
+ categorySection.hidden=previousView==="detail";
+ conversation.hidden=!state.wasConversationOpen;
+ if(previousView==="detail"&&activeCategoryKey)renderCategorySavedChats(activeCategoryKey);
+ shareCreateReturnState=null;
+ restoreReturnScroll();
+}
+$("shareCreateBack")?.addEventListener("click",closeShareCreateView);
+$("shareCreateNewRoom")?.addEventListener("click",()=>{
+ if(!genieUser){toast("Sign in to create a shared room.");openAccountView();return;}
+ toast("Room creation is the next connection step. No room has been created yet.");
+});
+$("shareCreateJoinRoom")?.addEventListener("click",()=>{
+ if(!genieUser){toast("Sign in to join a shared room.");openAccountView();return;}
+ toast("Room invitations and joining will be connected in the next step.");
+});
 function openCategoryConversation(categoryKey,topic,prompt,existingChatId=null){
  rememberReturnScroll();activeCategoryKey=categoryKey;activeCategoryTopic=topic;previousView="home";markActiveCategory(categoryKey);
  if(existingChatId){loadChat(existingChatId);const chat=chatHistory.find(c=>c.id===existingChatId);if(chat){chat.category=categoryKey;chat.topic=topic;}}
