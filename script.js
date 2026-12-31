@@ -93,6 +93,14 @@ function showPreviousView(){
 let chatHistory=[];
 let activeChatId=null;
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
+function hasRealConversationContent(chat){
+ return Array.isArray(chat?.messages)&&chat.messages.some(message=>
+  message&&typeof message==="object"&&(
+   String(message.text||"").trim().length>0||
+   (message.role==="user"&&(message.replyTo||message.attachmentId||message.mediaType||message.fileName))
+  )
+ );
+}
 function saveChatHistory(){
  try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,100)));}catch(e){toast("This browser could not save conversation history.");}
  syncAiChatsToCloud();
@@ -102,7 +110,7 @@ async function syncAiChatsToCloud(){
  if(!genieDb||!genieUser||cloudChatSyncBusy)return;
  cloudChatSyncBusy=true;
  try{
-  const rows=chatHistory.slice(0,200).map(chat=>({id:String(chat.id),user_id:genieUser.id,title:String(chat.title||"New conversation").slice(0,100),messages:Array.isArray(chat.messages)?chat.messages:[],updated_at:new Date(chat.updatedAt||Date.now()).toISOString()}));
+  const rows=chatHistory.filter(hasRealConversationContent).slice(0,200).map(chat=>({id:String(chat.id),user_id:genieUser.id,title:String(chat.title||"New conversation").slice(0,100),messages:Array.isArray(chat.messages)?chat.messages:[],updated_at:new Date(chat.updatedAt||Date.now()).toISOString()}));
   if(rows.length){
    const {error}=await genieDb.from("genie_ai_conversations").upsert(rows,{onConflict:"user_id,id"});
    if(error)console.warn("Cloud conversation save:",error.message);
@@ -130,12 +138,7 @@ function renderChatHistory(){
  host.replaceChildren();
  // The History drawer is a conversation archive, not a list of feature/category shortcuts.
  // Category entry screens create empty draft chats; keep those out until a real message exists.
- const realChats=chatHistory.filter(chat=>Array.isArray(chat.messages)&&chat.messages.some(message=>
-  message&&typeof message==="object"&&(
-   String(message.text||"").trim().length>0||
-   (message.role==="user"&&message.replyTo)
-  )
- ));
+ const realChats=chatHistory.filter(hasRealConversationContent);
  if(!realChats.length){const p=document.createElement("p");p.className="history-empty";p.textContent="Your conversations with Genie will appear here.";host.append(p);return;}
  realChats.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).forEach(chat=>{
   const b=document.createElement("button");b.className="history-item";b.type="button";
@@ -551,7 +554,7 @@ function openCategoryConversation(categoryKey,topic,prompt,existingChatId=null){
 }
 function renderCategorySavedChats(categoryKey){
  const host=$("categorySavedChats");if(!host)return;host.replaceChildren();
- const saved=chatHistory.filter(chat=>chat.category===categoryKey||String(chat.title||"").startsWith((categories[categoryKey]?.title||"")+" · "));
+ const saved=chatHistory.filter(chat=>hasRealConversationContent(chat)&&(chat.category===categoryKey||String(chat.title||"").startsWith((categories[categoryKey]?.title||"")+" · ")));
  if(!saved.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Your conversations in this area will be saved here.";host.append(p);return;}
  saved.slice(0,12).forEach(chat=>{const b=document.createElement("button");b.type="button";b.className="category-saved-chat";const t=document.createElement("b");t.textContent=chat.topic||chat.title||"Conversation";const d=document.createElement("small");d.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();b.append(t,d);b.addEventListener("click",()=>openCategoryConversation(categoryKey,chat.topic||"Conversation","",chat.id));host.append(b);});
 }
@@ -2012,7 +2015,7 @@ async function renderAiLibraryContents(host){
  if(chatError){const p=document.createElement("p");p.className="empty-note";p.textContent="Conversations could not load: "+chatError.message;host.append(p);return;}
  const merged=new Map(chatHistory.map(c=>[String(c.id),c]));
  for(const row of cloudChats||[]){const item={id:row.id,title:row.title,updatedAt:new Date(row.updated_at).getTime(),messages:Array.isArray(row.messages)?row.messages:[]};const local=merged.get(String(row.id));if(!local||item.updatedAt>(local.updatedAt||0))merged.set(String(row.id),item);}
- const chats=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ const chats=[...merged.values()].filter(hasRealConversationContent).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
  chatHistory=chats.slice(0,200);
  const filesHeading=document.createElement("h3");filesHeading.className="history-tool-heading";filesHeading.textContent="Files from your Genie conversations";host.append(filesHeading);
  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Saved files could not load: "+attachmentError.message;host.append(p);}
@@ -2033,7 +2036,7 @@ async function renderAiLibraryContents(host){
 function addUserMessage(value,file=null,mediaUrl=null){
  const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){if(getGenieAttachmentKind(file)==="document"){const card=document.createElement("div");card.className="sent-document-card";const icon=document.createElement("span");icon.className="document-file-icon";icon.textContent=file.name.toLowerCase().endsWith(".pdf")?"PDF":"DOCX";const name=document.createElement("strong");name.textContent=file.name;card.append(icon,name);msg.append(card);}else{const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);}} $("conversationMessages").append(msg);
  let chat=ensureActiveChat();
- const replyTo=pendingAiReply?{role:pendingAiReply.role,text:pendingAiReply.text}:null;chat.messages.push({role:"user",text:value,replyTo});addAiMessageActions(msg,chat.messages.length-1,"user");
+ const replyTo=pendingAiReply?{role:pendingAiReply.role,text:pendingAiReply.text}:null;chat.messages.push({role:"user",text:value,replyTo,...(file?{fileName:file.name||"Attachment",mediaType:getGenieAttachmentKind(file)}:{})});addAiMessageActions(msg,chat.messages.length-1,"user");
  if(chat.title==="New conversation")chat.title=value.length>48?value.slice(0,48)+"…":value;
  chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();
  requestAnimationFrame(()=>{$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight});
