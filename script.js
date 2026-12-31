@@ -1137,11 +1137,11 @@ function getGenieVoicePreference(){
 const GENIE_IDENTITIES=[
  {id:"churchill",name:"Churchill",gender:"male",voice:"cedar",description:"A confident male humanoid Genie with a calm, grounded presence.",style:"Male · Signature"},
  {id:"jennifer",name:"Jennifer",gender:"female",voice:"coral",description:"A warm female humanoid Genie with an expressive, welcoming presence.",style:"Female · Signature"},
- {id:"marin",name:"Agent 03",gender:"male",voice:"marin",description:"A male Genie with a broad, angular frame and cool blue armour.",style:"Male · Azure"},
- {id:"echo",name:"Agent 04",gender:"female",voice:"echo",description:"A female Genie with a sleek silhouette and violet-lit details.",style:"Female · Violet"},
- {id:"ash",name:"Agent 05",gender:"male",voice:"ash",description:"A male Genie with a strong compact build and silver graphite finish.",style:"Male · Graphite"},
- {id:"shimmer",name:"Agent 06",gender:"female",voice:"shimmer",description:"A female Genie with a refined frame and warm gold illumination.",style:"Female · Gold"},
- {id:"alloy",name:"Agent 07",gender:"female",voice:"alloy",description:"A female Genie with a sculpted silhouette and emerald energy accents.",style:"Female · Emerald"}
+ {id:"marin",name:"Marin",gender:"male",voice:"marin",description:"A male Genie with a broad, angular frame and cool blue armour.",style:"Male · Azure"},
+ {id:"echo",name:"Echo",gender:"female",voice:"echo",description:"A female Genie with a sleek silhouette and violet-lit details.",style:"Female · Violet"},
+ {id:"ash",name:"Ash",gender:"male",voice:"ash",description:"A male Genie with a strong compact build and silver graphite finish.",style:"Male · Graphite"},
+ {id:"shimmer",name:"Shimmer",gender:"female",voice:"shimmer",description:"A female Genie with a refined frame and warm gold illumination.",style:"Female · Gold"},
+ {id:"alloy",name:"Alloy",gender:"female",voice:"alloy",description:"A female Genie with a sculpted silhouette and emerald energy accents.",style:"Female · Emerald"}
 ];
 function getSelectedGenie(){
  let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"churchill";}}catch(error){id="churchill";}
@@ -1164,25 +1164,45 @@ function getSelectedGenieInstruction(){
 function createGenieAvatar(){
  const avatar=document.createElement("span");avatar.className="genie-message-avatar agent-"+getSelectedGenie().id;avatar.setAttribute("aria-label",getSelectedGenie().name);avatar.setAttribute("role","img");return avatar;
 }
+function getGenieNameOverrides(){
+ try{return JSON.parse(localStorage.getItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"))||"{}");}catch(error){return {};}
+}
+function getGenieDisplayName(agent=getSelectedGenie()){
+ const names=getGenieNameOverrides();return String(names[agent.id]||agent.name).trim()||agent.name;
+}
+function saveGenieDisplayName(agent,name){
+ const names=getGenieNameOverrides();if(name===agent.name)delete names[agent.id];else names[agent.id]=name;
+ try{localStorage.setItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"),JSON.stringify(names));}catch(error){}
+}
+function genieRobotMarkup(agent){
+ return '<span class="gallery-robot agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="gallery-aura"></i><i class="gallery-antenna"></i><i class="gallery-head"><i class="gallery-visor"></i><i class="gallery-eye left"></i><i class="gallery-eye right"></i><i class="gallery-mouth"></i><i class="gallery-ear left"></i><i class="gallery-ear right"></i></i><i class="gallery-neck"></i><i class="gallery-body"><i class="gallery-core"></i><i class="gallery-panel"></i><i class="gallery-arm left"></i><i class="gallery-arm right"></i></i></span>';
+}
 function renderGenieAgentChoices(){
- const host=$("genieAgentChoices");if(!host)return;host.replaceChildren();
+ const host=$("genieRobotGallery");if(!host)return;host.replaceChildren();
  const selected=getSelectedGenie();
  GENIE_IDENTITIES.forEach(agent=>{
-  const button=document.createElement("button");button.type="button";button.className="genie-agent-choice"+(agent.id===selected.id?" is-selected":"");button.dataset.agent=agent.id;
-  const avatar=document.createElement("span");avatar.className="genie-choice-avatar agent-"+agent.id;
-  const copy=document.createElement("span");copy.className="genie-choice-copy";
-  const name=document.createElement("strong");name.textContent=agent.name;
-  const style=document.createElement("small");style.textContent=agent.style;
-  copy.append(name,style);button.append(avatar,copy);
-  if(agent.id===selected.id){const check=document.createElement("span");check.className="genie-choice-check";check.textContent="✓";button.append(check);}
-  button.addEventListener("click",()=>selectGenieIdentity(agent.id));host.append(button);
+  const button=document.createElement("button");button.type="button";button.className="genie-gallery-card"+(agent.id===selected.id?" is-selected":"");button.dataset.agent=agent.id;button.setAttribute("aria-label","Choose "+getGenieDisplayName(agent)+", "+agent.gender+" robot");
+  const robot=document.createElement("span");robot.className="genie-gallery-art";robot.innerHTML=genieRobotMarkup(agent);
+  const copy=document.createElement("span");copy.className="genie-gallery-copy";
+  const name=document.createElement("strong");name.textContent=getGenieDisplayName(agent);
+  const identity=document.createElement("small");identity.textContent=agent.name+" · "+(agent.gender==="female"?"Female robot":"Male robot");
+  copy.append(name,identity);button.append(robot,copy);
+  if(agent.id===selected.id){const check=document.createElement("span");check.className="genie-gallery-check";check.textContent="ACTIVE ✓";button.append(check);}
+  button.addEventListener("click",()=>{selectGenieIdentity(agent.id);openGenieRobotDetail();});
+  host.append(button);
  });
+}
+function openGenieRobotDetail(){
+ const detail=$("genieRobotDetail");if(detail)detail.hidden=false;
+ const agent=getSelectedGenie(),field=$("geniePersonalName"),note=$("genieOriginalNameNote");
+ if(field)field.value=getGenieDisplayName(agent);
+ if(note)note.textContent="Original identity: "+agent.name+". Your personal name is private to your account.";
 }
 function renderCreateShareActiveGenie(){
  const host=$("createShareActiveGenie");if(!host)return;
  const agent=getSelectedGenie();host.replaceChildren();
  const avatar=document.createElement("span");avatar.className="genie-choice-avatar agent-"+agent.id;avatar.setAttribute("aria-hidden","true");
- const name=document.createElement("strong");name.textContent=agent.name;
+ const name=document.createElement("strong");name.textContent=getGenieDisplayName(agent);
  const role=document.createElement("small");role.textContent=activeCreateShareRoomId?"Shared Genie":"Active Genie";
  host.append(avatar,name,role);
 }
@@ -1192,7 +1212,7 @@ function selectGenieIdentity(id,options={}){
  const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
  const robot=$("genieProfileRobot");if(robot)robot.className="genie-character agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");
  const name=$("genieProfileName"),description=$("genieProfileDescription");
- if(name)name.textContent=agent.name;if(description)description.textContent=agent.description;
+ if(name)name.textContent=getGenieDisplayName(agent);if(description)description.textContent=agent.description;
  const status=$("genieProfileStatus");if(status)status.textContent="● READY";
  const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
  const caption=$("genieProfileLiveCaption");if(caption&&!genieVoiceConnection){caption.hidden=true;caption.textContent="Your conversation will appear here.";}
@@ -1213,6 +1233,13 @@ function closeGenieProfile(){
  document.body.classList.remove("genie-profile-mode");
 }
 $("genieProfileBack")?.addEventListener("click",closeGenieProfile);
+$("genieRobotDetailClose")?.addEventListener("click",()=>{const detail=$("genieRobotDetail");if(detail)detail.hidden=true;});
+$("saveGeniePersonalName")?.addEventListener("click",()=>{
+ const agent=getSelectedGenie(),field=$("geniePersonalName"),name=String(field?.value||"").trim();
+ if(!name||name.length>32){toast("Enter a name between 1 and 32 characters.");return;}
+ saveGenieDisplayName(agent,name);selectGenieIdentity(agent.id,{syncRoom:false});openGenieRobotDetail();toast("Your robot's personal name is saved.");
+});
+
 $("genieProfileChat")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();requestAnimationFrame(()=>$("messageInput")?.focus());});
 $("genieProfileVoice")?.addEventListener("click",()=>{
  if(genieVoiceConnection){stopGenieVoice();return;}
