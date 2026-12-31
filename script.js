@@ -1125,7 +1125,7 @@ function renderCreateShareActiveGenie(){
  const agent=getSelectedGenie();host.replaceChildren();
  const avatar=document.createElement("span");avatar.className="genie-choice-avatar agent-"+agent.id;avatar.setAttribute("aria-hidden","true");
  const name=document.createElement("strong");name.textContent=agent.name;
- const role=document.createElement("small");role.textContent="Active Genie";
+ const role=document.createElement("small");role.textContent=activeCreateShareRoomId?"Shared Genie":"Active Genie";
  host.append(avatar,name,role);
 }
 function selectGenieIdentity(id,options={}){
@@ -2338,7 +2338,7 @@ async function createShareCameraCreateHostPeer(viewerId){
  createShareCameraPeers.set(viewerId,pc);createShareCameraPendingIce.set(viewerId,[]);
  liveCameraStream.getVideoTracks().forEach(track=>pc.addTrack(track,liveCameraStream));
  pc.onicecandidate=event=>{if(event.candidate)sendCreateShareCameraSignal(viewerId,"ice",{candidate:event.candidate.toJSON()});};
- pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)){pc.close();createShareCameraPeers.delete(viewerId);createShareCameraPendingIce.delete(viewerId);}};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"){setCreateShareRoomStatus("A room camera connection failed. This network may require a TURN relay; try again on a different network.",true);pc.close();createShareCameraPeers.delete(viewerId);createShareCameraPendingIce.delete(viewerId);}else if(pc.connectionState==="closed"){createShareCameraPeers.delete(viewerId);createShareCameraPendingIce.delete(viewerId);}};
  try{
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
   await sendCreateShareCameraSignal(viewerId,"offer",{description:pc.localDescription});
@@ -2361,7 +2361,7 @@ async function handleCreateShareCameraSignal(event){
   const pc=new RTCPeerConnection(createShareCameraPeerConfig());createShareRemotePeer=pc;createShareCameraPendingIce.set("host",[]);
   pc.onicecandidate=event=>{if(event.candidate)sendCreateShareCameraSignal(data.from,"ice",{candidate:event.candidate.toJSON()});};
   pc.ontrack=event=>{const stream=event.streams?.[0]||new MediaStream([event.track]);event.track.addEventListener("ended",()=>{if(createShareRemotePeer===pc)clearCreateShareRemoteCamera();},{once:true});createShareCameraVideoElement(stream);};
-  pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)&&createShareRemotePeer===pc){clearCreateShareRemoteCamera();}};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"&&createShareRemotePeer===pc){setCreateShareRoomStatus("The live camera could not connect. Some mobile networks require a TURN relay; try another network or reconnect.",true);clearCreateShareRemoteCamera();}else if(pc.connectionState==="closed"&&createShareRemotePeer===pc){clearCreateShareRemoteCamera();}};
   try{
    await pc.setRemoteDescription(data.description);
    const queued=createShareCameraPendingIce.get("host")||[];for(const candidate of queued){try{await pc.addIceCandidate(candidate);}catch(_){}}createShareCameraPendingIce.set("host",[]);
