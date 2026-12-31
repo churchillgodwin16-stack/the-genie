@@ -47,7 +47,7 @@ begin
     raise exception 'You must be signed in to respond to an invitation.';
   end if;
 
-  if p_response not in ('accepted', 'declined') then
+  if p_response is null or p_response not in ('accepted', 'declined') then
     raise exception 'Invalid invitation response.';
   end if;
 
@@ -73,7 +73,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.respond_to_conversation_invite(uuid, text) from public, anon;
+revoke all on function public.respond_to_conversation_invite(uuid, text) from public, anon, authenticated;
 grant execute on function public.respond_to_conversation_invite(uuid, text) to authenticated;
 
 commit;
