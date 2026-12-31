@@ -3514,3 +3514,57 @@ function rememberAndBrowseTown(value){
 }
 loadLocationCatalog().then(()=>{wireOnboardingGeography();wireGeographyInputs("profile");});
 document.addEventListener("click",event=>{const tile=event.target.closest?.("#spaceCategoryGrid [data-space-kind]");if(!tile)return;event.preventDefault();event.stopPropagation();try{openSpaceCategory(tile.getAttribute("data-space-kind"));}catch(error){console.error("My Space tile navigation:",error);toast("This section could not open. Please try again.");}},true);
+
+
+// Genie Space: a dedicated, visible one-to-one home for the selected Genie identity.
+let genieSpaceOpen=false;
+const genieVoiceNames={marin:"Marin · natural and warm",cedar:"Cedar · warm, deeper tone",echo:"Echo · lower, clear tone",ash:"Ash · relaxed tone",shimmer:"Shimmer · bright tone",coral:"Coral · clear, lively tone",alloy:"Alloy · balanced tone",sage:"Sage · calm tone",verse:"Verse · expressive tone",ballad:"Ballad · gentle tone"};
+function updateGeniePersonaVisual(){
+ const voice=(typeof getGenieVoicePreference==="function"?getGenieVoicePreference():"marin");
+ const label=$("geniePersonaVoiceLabel");
+ if(label)label.textContent=(genieVoiceNames[voice]||"Your selected Genie voice")+" · Your Genie is here with you.";
+ const avatar=$("genieFullAvatar");
+ if(avatar)avatar.dataset.voice=voice;
+}
+function openGenieSpace(){
+ const view=$("genieSpaceView");if(!view)return;
+ if(!genieSpaceOpen){
+  rememberReturnScroll();
+  previousView="home";activeCategoryKey="ask";activeCategoryTopic="Meet Genie";
+  startNewChat();
+  $("conversationSection").querySelector("h2").textContent="Talk to Genie";
+  $("messageInput").placeholder="Talk to Genie…";
+  $("messageInput").value="";resizeDraft();updateComposerState();
+ }
+ genieSpaceOpen=true;
+ hideMainViews();
+ $("accountView").hidden=true;$("inboxView").hidden=true;
+ view.hidden=false;document.body.classList.add("genie-space-open","conversation-mode");
+ $("genieSpaceConversationSlot").append($("conversationSection"));
+ $("conversationSection").hidden=false;
+ $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ updateGeniePersonaVisual();
+}
+function closeGenieSpace(){
+ if(!genieSpaceOpen)return;
+ genieSpaceOpen=false;
+ $("genieSpaceView").hidden=true;
+ document.body.classList.remove("genie-space-open");
+ $("conversationSection").hidden=true;
+ document.body.classList.remove("conversation-mode");
+ $("messageInput").placeholder="Ask anything…";
+ home.hidden=false;categorySection.hidden=false;detail.hidden=true;
+ restoreReturnScroll();
+}
+document.querySelector(".genie-brand-trigger")?.addEventListener("click",event=>{event.preventDefault();openGenieSpace();});
+$("genieSpaceBack")?.addEventListener("click",closeGenieSpace);
+$("genieFullAvatar")?.addEventListener("click",()=>{$("voiceChatButton")?.click();});
+$("voiceChatButton")?.addEventListener("click",()=>{
+ if(!genieSpaceOpen)return;
+ const status=$("genieStageStatusText");
+ if(status)status.textContent=(genieVoiceConnection||genieVoiceStarting)?"Live conversation active":"Connecting your voice…";
+ $("genieFullAvatar")?.classList.toggle("is-speaking",Boolean(genieVoiceConnection||genieVoiceStarting));
+});
+$("genieVoiceChoice")?.addEventListener("change",updateGeniePersonaVisual);
+const genieSpaceVoiceObserver=new MutationObserver(()=>{if(!genieSpaceOpen)return;const active=Boolean(genieVoiceConnection||genieVoiceStarting);$("genieFullAvatar")?.classList.toggle("is-speaking",active);const status=$("genieStageStatusText");if(status)status.textContent=active?"Live conversation active":"Ready to talk";});
+genieSpaceVoiceObserver.observe(document.body,{attributes:true,subtree:true,attributeFilter:["class"]});
