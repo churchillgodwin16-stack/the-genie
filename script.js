@@ -2594,7 +2594,7 @@ async function loadCreateShareRoomMessages(roomId){
  const {data:rows,error}=await genieDb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id",roomId).order("created_at",{ascending:true}).limit(100);
  if(error){host.textContent="Room messages could not load: "+error.message;return;}
  const ids=[...new Set((rows||[]).map(row=>row.sender_id))];
- const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",ids):{data:[]};
+ const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
  const byId=new Map((people||[]).map(person=>[person.user_id,person]));
  host.replaceChildren();
  if(!rows?.length){const empty=document.createElement("p");empty.className="empty-note create-share-room-empty";empty.textContent="No messages yet. Use the message bar below to talk to Genie and everyone in this room.";host.append(empty);return;}
@@ -2603,10 +2603,12 @@ async function loadCreateShareRoomMessages(roomId){
   const person=byId.get(message.sender_id);const meta=document.createElement("div");meta.className="create-share-room-message-meta";
   const genieReplyMatch=String(message.body||"").match(/^\[\[GENIE_REPLY:([^\]]+)\]\]/);
   if(genieReplyMatch)row.classList.add("is-genie");
+  const avatar=document.createElement("span");avatar.className="create-share-room-message-avatar";
+  if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
   const who=document.createElement("strong");who.textContent=genieReplyMatch?genieReplyMatch[1]:(message.sender_id===genieUser?.id?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member")));
   const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
   const body=document.createElement("p");body.textContent=genieReplyMatch?String(message.body).slice(genieReplyMatch[0].length):(message.body||"");
-  meta.append(who,time);row.append(meta,body);host.append(row);
+  meta.append(avatar,who,time);row.append(meta,body);host.append(row);
  });
  host.scrollTop=host.scrollHeight;
 }
