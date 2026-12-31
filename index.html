@@ -12,12 +12,12 @@
   <link rel="apple-touch-icon" href="./cam-era-icon.svg">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=cam-era-control-43">
+  <link rel="stylesheet" href="style.css?v=share-create-mature-1">
 </head>
 <body>
   <header class="topbar">
     <div class="brand-wrap"><button class="menu-button" id="openHistoryButton" type="button" aria-label="Open conversation history">☰</button><a class="brand" href="#" aria-label="CAM ERA home"><span class="brand-mark camera-brand-mark" aria-hidden="true"><i></i></span><b><span class="brand-cam">CAM</span><span class="brand-divider">·</span><span class="brand-era">ERA</span></b><small class="brand-caption">An era of seeing more.</small></a></div>
-    <div class="top-actions"><button class="live-camera-shortcut" id="liveCameraShortcut" type="button" aria-label="Open Live Camera" title="Open Live Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.25" r="3.5"/></svg><span>LIVE</span></button><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
+    <div class="top-actions"><button class="live-camera-shortcut" id="liveCameraShortcut" type="button" aria-label="Open Live Camera" title="Open Live Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.25" r="3.5"/></svg><span>LIVE</span></button><button class="icon-button theme-button" id="themeButton" aria-label="Switch colour theme" title="Switch colour theme">☼</button><div class="genie-notification-wrap" id="genieNotificationWrap"><button class="icon-button genie-notification-bell" id="genieNotificationBell" type="button" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="genieNotificationBadge" class="genie-notification-badge" hidden>0</span></button><section class="genie-notification-panel" id="genieNotificationPanel" hidden><div class="genie-notification-heading"><b>Notifications</b><span>ROOM &amp; ACCOUNT ACTIVITY</span></div><div id="genieNotificationList"><p class="genie-notification-empty">You're all caught up.</p></div></section></div><button class="avatar" id="profileButton" aria-label="Profile">G</button></div>
   </header>
   <main>
     <section class="hero cam-era-home" id="homeView" aria-label="CAM ERA home"></section>
@@ -26,6 +26,7 @@
       <div class="section-heading"><span class="eyebrow">A little help for everything you do.</span></div>
       <div class="category-grid">
         <button class="category-card live-camera-category" data-category="livecamera" type="button"><span class="category-visual visual-livecamera" aria-hidden="true"><span class="live-lens-art"><span class="lens-ring"><span class="lens-core"></span></span><span class="lens-label">LIVE AI</span></span></span><span class="category-copy"><b>Live Camera</b><span>See what Genie sees, talk while the camera is active, and view its results alongside your conversation.</span></span></button>
+        <button class="category-card share-create-category" data-category="sharecreate" type="button"><span class="category-visual visual-sharecreate" aria-hidden="true"><i>⇄</i><span>TOGETHER</span></span><span class="category-copy"><b>Share &amp; Create</b><span>See it together. Discuss it together. Create together with people anywhere, while Genie helps bring ideas to life.</span></span></button>
         <button class="category-card featured" id="spaceHomeButton" data-category="space" type="button"><span class="category-visual visual-space" aria-hidden="true"><i>⌂</i></span><span class="category-copy"><b>My Space</b><span>Keep your contacts, family details, documents and memories together.</span></span></button>
         <button class="category-card " data-category="see" type="button"><span class="category-visual visual-vision" aria-hidden="true"><i>◉</i></span><span class="category-copy"><b>Help You See</b><span>Show me what is around you. I can identify objects, places, plants, animals and activities.</span></span></button>
         <button class="category-card " data-category="read" type="button"><span class="category-visual visual-read" aria-hidden="true"><i>▤</i></span><span class="category-copy"><b>Help You Read</b><span>I can read documents, signs, handwriting, labels and pages, then explain them.</span></span></button>
@@ -104,6 +105,44 @@
       <button type="button" id="liveCameraRestore" class="live-camera-restore" hidden>◉ Show camera</button>
       <div id="liveCameraConversationSlot"><div class="live-camera-conversation-actions"><button type="button" id="liveCameraConversationExpand" aria-label="Expand conversation" title="Expand conversation">⤢</button><button type="button" id="liveCameraConversationRestore" aria-label="Return to camera and conversation split" title="Return to split view" hidden>⤡</button></div></div>
     </section>
+    <section class="share-create-view" id="shareCreateView" hidden aria-label="Share and Create">
+ <div class="share-create-top"><button type="button" id="shareCreateBack" class="back-button">← Back</button><div class="share-create-brand"><span class="share-create-live-dot"></span><span>SHARE &amp; CREATE</span></div><span class="share-create-global">WORLDWIDE</span></div>
+ <div class="share-create-hero"><span class="share-create-eyebrow">ONE ROOM. MANY POSSIBILITIES.</span><h1>Bring your people.<br><em>Bring your ideas.</em></h1><p>Work together, create together, compete together — wherever everyone is.</p></div>
+ <div class="share-create-actions">
+  <button type="button" class="share-create-primary" id="shareCreateNewRoom"><span>＋</span><span><b>Create a room</b><small>Start a shared space for people and their agents</small></span><i>→</i></button>
+  <button type="button" class="share-create-secondary" id="shareCreateJoinRoom"><span>↗</span><span><b>Join a room</b><small>Open an invitation or enter a room code</small></span><i>→</i></button>
+ </div>
+ <div class="share-create-section-heading"><div><span class="share-create-eyebrow">WHAT CAN HAPPEN HERE</span><h2>Choose an activity</h2></div><span class="share-create-coming">EXPANDING</span></div>
+ <div class="share-create-activity-grid">
+  <article class="share-create-activity"><span class="activity-symbol activity-story">✧</span><div><b>Stories &amp; movies</b><p>Develop a story, plan scenes and create something everyone can watch.</p><small>STORY · NARRATION · VIDEO</small></div></article>
+  <article class="share-create-activity"><span class="activity-symbol activity-image">▧</span><div><b>Images &amp; design</b><p>Share references, develop ideas and create visuals together.</p><small>IMAGES · DESIGN · VERSIONS</small></div></article>
+  <article class="share-create-activity"><span class="activity-symbol activity-arena">⚔</span><div><b>Agent Arena</b><p>Bring two or more AI agents into a match while everyone watches the live competition.</p><small>AI VS AI · GAMES · TOURNAMENTS</small></div></article>
+  <article class="share-create-activity"><span class="activity-symbol activity-work">▤</span><div><b>Projects &amp; documents</b><p>Discuss, prepare, review and improve work with your group and Genie.</p><small>DOCUMENTS · PLANNING · LEARNING</small></div></article>
+ </div>
+ <div class="share-create-connected" id="shareCreateConnected">
+  <div class="share-create-connected-heading"><div><span class="share-create-eyebrow">YOUR SPACE</span><h2>Your shared rooms</h2></div><button type="button" class="share-create-text-action" id="shareCreateRefresh">Refresh</button></div>
+  <div id="shareCreateRoomsList"><p class="empty-note">Sign in to see your rooms.</p></div>
+ </div>
+ <section class="share-create-panel" id="shareCreateRoomSetup" hidden><h2>Create your room</h2><p>Give your shared space a name. You can invite people after creating it.</p><form id="shareCreateRoomForm"><input id="shareCreateRoomName" maxlength="80" minlength="3" placeholder="Room name" required><div class="share-create-panel-actions"><button type="button" id="shareCreateRoomCancel" class="share-create-small-secondary">Cancel</button><button type="submit" id="shareCreateRoomSubmit" class="share-create-small-primary">Create room</button></div></form></section>
+ <section class="share-create-panel" id="shareCreateInvitations" hidden><div class="share-create-connected-heading"><h2>Room invitations</h2><button type="button" id="shareCreateRefreshInvites" class="share-create-text-action">Refresh</button></div><div id="shareCreateInvitationsList"></div></section>
+ <section class="share-create-panel share-create-active-room" id="shareCreateActiveRoom" hidden><div class="share-create-connected-heading"><div><span class="share-create-eyebrow">SHARED ROOM</span><h2 id="shareCreateActiveRoomTitle">Room</h2></div><button type="button" id="shareCreateRoomClose" class="share-create-text-action">Close</button></div><h3>Participants</h3><div id="shareCreateRoomPeople"></div><form id="shareCreateInviteForm" class="share-create-invite-form" hidden><label for="shareCreateInviteUsername">Invite by username</label><div><input id="shareCreateInviteUsername" maxlength="25" placeholder="@username" required><button id="shareCreateInviteSubmit" type="submit" class="share-create-small-primary">Invite</button></div></form><div class="share-create-room-stage"><span>SHARED STAGE</span><p id="shareCreateRoomStage">Your room's shared stage.</p></div>
+ <div class="share-create-collaboration">
+  <section class="share-create-stage-workspace" aria-label="Collaborative shared stage">
+   <div class="share-create-connected-heading"><div><span class="share-create-eyebrow">ROOM WORKSPACE</span><h3>Shared stage</h3></div><span id="shareCreateRoomLiveStatus" class="share-create-live-status">Connecting…</span></div>
+   <p class="share-create-workspace-hint">Post an idea or direction here so everyone in the room can see the current shared focus.</p>
+   <div id="shareCreateStageContent" class="share-create-stage-content"><p class="share-create-stage-empty">Your shared stage is ready.</p></div>
+   <form id="shareCreateStageForm" class="share-create-stage-form"><textarea id="shareCreateStageInput" rows="3" maxlength="2000" placeholder="Add an idea, direction or shared note…" required></textarea><button id="shareCreateStagePublish" type="submit" class="share-create-small-primary">Share on stage</button></form>
+  </section>
+  <section class="share-create-room-chat" aria-label="Room conversation">
+   <div class="share-create-connected-heading"><div><span class="share-create-eyebrow">ROOM CONVERSATION</span><h3>Messages</h3></div></div>
+   <div id="shareCreateRoomMessages" class="share-create-room-messages" aria-live="polite"><p class="share-create-chat-empty">Loading room messages…</p></div>
+   <form id="shareCreateRoomMessageForm" class="share-create-room-composer"><textarea id="shareCreateRoomMessageInput" rows="2" maxlength="4000" placeholder="Message everyone in this room…" required></textarea><button id="shareCreateRoomMessageSend" type="submit" class="share-create-small-primary">Send</button></form>
+  </section>
+ </div></section>
+ <div class="share-create-stage-preview"><div class="stage-preview-top"><span><i></i> SHARED STAGE</span><span>ROOM DISPLAY</span></div><div class="stage-preview-center"><div class="stage-orbit"><span>✦</span></div><b>Your shared work will appear here</b><p>Stories, images, videos, documents and live activities — visible to everyone in the room.</p></div></div>
+ <p class="share-create-footnote">Camera and microphone are optional. You can take part with messages and shared content alone.</p>
+</section>
+
     <section class="conversation-section" id="conversationSection" hidden><div class="conversation-top"><button class="back-button conversation-back" id="closeConversation">← Back</button><div><span class="eyebrow">YOUR CONVERSATION</span><h2>Talk to your Genie</h2></div></div><div id="conversationMessages" class="conversation-messages"><p class="genie-message">✦ Hello. What would you like to explore today?</p></div><p class="connection-notice">Text AI replies need available API billing. Your conversations are saved to your account.</p></section>
 
     <section class="account-view app-subview" id="accountView" hidden>
@@ -254,5 +293,5 @@
     <div class="genie-camera-controls"><div class="camera-mode-switch"><button type="button" id="cameraPhotoMode" class="is-active">PHOTO</button><button type="button" id="cameraVideoMode">VIDEO</button></div><div class="camera-capture-row"><button type="button" id="cameraCaptureButton" aria-label="Take photo">●</button><span id="cameraCaptureHint">Tap to take a photo</span></div></div>
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=cam-era-control-49-credits1"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=share-create-mature-1"></script>
 </body></html>
