@@ -3422,7 +3422,7 @@ async function loadGenieInbox(){
  const people=peopleResult.data||[],members=membersResult.data||[];
  const convIds=[...new Set(members.map(m=>m.conversation_id))];
  const [convsResult,otherMembersResult,latestResult]=await Promise.all([
-  convIds.length?genieDb.from("conversations").select("id,updated_at").in("id",convIds).order("updated_at",{ascending:false}):Promise.resolve({data:[]}),
+  convIds.length?genieDb.from("conversations").select("id,updated_at").eq("is_group",false).in("id",convIds).order("updated_at",{ascending:false}):Promise.resolve({data:[]}),
   convIds.length?genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):Promise.resolve({data:[]}),
   convIds.length?genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(200):Promise.resolve({data:[]})
  ]);
@@ -3456,7 +3456,9 @@ async function loadNotifications(){
  const {data:profiles}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
  (reqs||[]).forEach(req=>{const p=(profiles||[]).find(x=>x.user_id===req.sender_id);if(!p)return;const row=document.createElement("button");row.type="button";row.className="notification-row";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt="";avatar.append(img)}else avatar.textContent=(p.username||"G")[0].toUpperCase();const copy=document.createElement("span");copy.className="search-person";const title=document.createElement("b");title.textContent="@"+(p.username||p.genie_id)+" sent you a friend request";const sub=document.createElement("small");sub.textContent="Open your profile to accept this request";copy.append(title,sub);row.append(avatar,copy);row.onclick=async()=>{await genieDb.from("friend_requests").update({viewed_at:new Date().toISOString()}).eq("id",req.id);openAccountView();};host.append(row);});
  const {data:members}=await genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id);
- const convIds=(members||[]).map(x=>x.conversation_id);
+ const allConvIds=(members||[]).map(x=>x.conversation_id);
+ const {data:directRooms}=allConvIds.length?await genieDb.from("conversations").select("id").eq("is_group",false).in("id",allConvIds):{data:[]};
+ const convIds=(directRooms||[]).map(room=>room.id);
  const {data:others}=convIds.length?await genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):{data:[]};
  const friendIds=[...new Set((others||[]).map(x=>x.user_id))];
  const {data:friends}=friendIds.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",friendIds):{data:[]};
