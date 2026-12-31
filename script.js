@@ -2310,7 +2310,8 @@ async function loadPendingCreateShareInvites(){
  genieUser=user;await ensureCreateShareInviteRealtime(user);
  const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  if(error){setCreateShareRoomStatus("Invitations could not load: "+error.message,true);return;}
- await refreshCreateShareInviteCount(user);\n if(!invites?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="There are no pending room invitations for this account yet. New invitations will appear here automatically.";host.append(empty);return;}
+ await refreshCreateShareInviteCount(user);
+ if(!invites?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="There are no pending room invitations for this account yet. New invitations will appear here automatically.";host.append(empty);return;}
  const roomIds=[...new Set(invites.map(item=>item.conversation_id))],inviterIds=[...new Set(invites.map(item=>item.inviter_id))];
  const [{data:rooms},{data:people}]=await Promise.all([
   genieDb.from("conversations").select("id,title").in("id",roomIds),
