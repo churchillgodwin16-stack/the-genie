@@ -1316,7 +1316,7 @@ async function openDirectVoiceMode(options={}){
                 const result=await task;
                 if(genieVoiceChannel?.readyState==="open"){
                   const output=call.name==="app_action_for_confirmation"
-                    ?{status:result?.error?"error":"app_action_processed",result:result??null,message:result?.error||"The requested app action was processed. Use the returned result to answer or read the actual information to the user."}
+                    ?{status:result?.error?"error":"app_action_processed",result:result??null,current_page_context:getCurrentGeniePageContext(),message:result?.error||"The requested app action was processed. The current CAM ERA page context is included. Continue helping the user from this page."}
                     :["genie_web_search","genie_image_task"].includes(call.name)
                       ?{status:"completed",result:result??null,message:result?.reply||"The requested research or image task is complete."}
                     :call.name==="capture_camera_photo"
@@ -1765,6 +1765,7 @@ async function executeGenieAppAction(action){
    hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("spaceView").hidden=true;
    home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;document.body.classList.remove("app-view-open","conversation-mode","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});return "Home";
   }
+  if(["live camera","camera","livecamera","open camera","start camera"].includes(key)){activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");openLiveCameraWorkspace();if(/start camera/.test(key))await startLiveCameraPreview();return "Live Camera";}
   if(["local update","local updates","updates","local update board","local updates board"].includes(key)){rememberReturnScroll();activeCategoryKey="localupdate";activeCategoryTopic=null;markActiveCategory("localupdate");openUpdatesView();return "Local Update";}
   if(["my space","space","locker","my locker"].includes(key)){openSpaceView();return "My Space";}
   if(["messages","message","chat","chats","inbox messages"].includes(key)){openMessagesView();return "Messages";}
