@@ -109,21 +109,21 @@
       <div class="create-share-topline"><button type="button" id="createShareBack" class="create-share-back">← Explore</button><div class="create-share-title"><span class="eyebrow">CAM ERA COLLABORATION</span><h1>Create, Share, and Play Together</h1></div><div class="create-share-top-actions"><button type="button" id="createShareInviteButton" class="room-primary-action">＋ Invite people</button><button type="button" id="createShareJoinButton" class="room-secondary-action">Join a room</button><span class="create-share-live-state"><i></i> YOUR SPACE</span></div></div>
       <div class="create-share-layout">
         <div class="create-share-stage-column">
-          <div class="create-share-stage-heading"><div><span class="eyebrow">SHARED STAGE</span><strong>Everything together, in one view</strong></div><span class="stage-private-label">PRIVATE UNTIL YOU SHARE</span><div id="createShareActiveGenie" class="create-share-active-genie" aria-live="polite"></div></div>
+          <div class="create-share-stage-heading" hidden><div><span class="eyebrow">SHARED STAGE</span><strong>Everything together, in one view</strong></div><span class="stage-private-label">PRIVATE UNTIL YOU SHARE</span><div id="createShareActiveGenie" class="create-share-active-genie" aria-live="polite"></div></div>
           <div class="create-share-stage" id="createShareStage">
             <div class="stage-welcome" id="createShareStageWelcome"><span class="stage-orbit"><span class="stage-robot"><i></i><b></b></span></span><h2>Your shared screen</h2><p>Show a live camera view, display something created with Genie, or bring in a photo, video or document. This is the space everyone will see together.</p><div class="stage-start-actions"><button type="button" id="createShareCameraButton" class="stage-action stage-camera-action"><span>◉</span> Use Live Camera</button><button type="button" id="createShareUploadButton" class="stage-action"><span>＋</span> Add a file</button><input type="file" id="createShareFileInput" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,.pdf,.docx" hidden></div></div>
             <div class="create-share-stage-content" id="createShareStageContent" hidden></div>
             <div class="create-share-stage-toolbar" aria-label="Shared stage controls"><button type="button" id="createShareStageUpload" class="stage-action">＋ Add media</button></div>
           </div>
-          <div id="createShareStageFooter" class="create-share-stage-footer"><span><i></i> Shared stage is ready</span><small>Live camera, uploads and AI-created displays will appear here.</small></div>
+          <div id="createShareStageFooter" class="create-share-stage-footer" hidden><span><i></i> Shared stage is ready</span><small>Live camera, uploads and AI-created displays will appear here.</small></div>
           <div id="createShareGenieConversationSlot" class="create-share-genie-conversation-slot"></div>
         </div>
         <section id="createShareRoomChat" class="create-share-room-chat" hidden aria-label="Shared room conversation">
           <div id="createShareRoomMessages" class="create-share-room-messages" aria-live="polite"><p class="empty-note">Messages from people in this room will appear here.</p></div>
         </section>
         <aside class="create-share-rail create-share-right">
-          <div class="create-share-rail-heading"><span>ROOM</span><small id="createSharePeopleCount">Just you</small></div>
-          <div class="room-empty-state"><span class="room-people-icon">◎</span><strong>Your room starts here</strong><p>Invite someone or join a room to share this screen together.</p></div>
+          <div class="create-share-rail-heading" hidden><span>ROOM</span><small id="createSharePeopleCount">Just you</small></div>
+          <div class="room-empty-state" hidden></div>
           <div id="createShareRoomPanel" class="create-share-room-panel" hidden>
             <button type="button" id="createSharePanelCancel" class="room-secondary-action">Cancel</button>
             <form id="createShareInviteForm" class="create-share-invite-form">
