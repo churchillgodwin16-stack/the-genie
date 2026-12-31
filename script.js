@@ -2285,12 +2285,14 @@ async function loadCreateShareRoom(){
  if(!ids.length){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareStageFooter").hidden=false;const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=false;const count=$("createSharePeopleCount");if(count)count.textContent="Just you";return;}
  const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,created_by,updated_at").eq("is_group",true).in("id",ids);
  if(roomError){setCreateShareRoomStatus("Your shared room could not load: "+roomError.message,true);return;}
- if(!rooms?.length){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
- activeCreateShareRoomId=rooms[0].id;
+ const roomById=new Map((rooms||[]).map(room=>[room.id,room]));
+ const selectedRoom=ids.map(id=>roomById.get(id)).find(Boolean);
+ if(!selectedRoom){activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;return;}
+ activeCreateShareRoomId=selectedRoom.id;
  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
- const title=$("createShareRoomTitle");if(title&&rooms[0].title)title.value=rooms[0].title;
- const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=rooms[0].title||"Shared room stage";
+ const title=$("createShareRoomTitle");if(title&&selectedRoom.title)title.value=selectedRoom.title;
+ const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
 }
