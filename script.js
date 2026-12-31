@@ -227,7 +227,7 @@ function getCurrentGeniePageContext(){
  const category=categories[activeCategoryKey]?.title||null;
  const topic=activeCategoryTopic||null;
  const visibleCategories=["Live Camera","My Space","Help You See","Help You Read","Help You Find"];
- return "CURRENT CAM ERA SCREEN: "+view+". ACTIVE CATEGORY: "+(category||"none; the user is on the app-wide Explore experience")+". ACTIVE SUBCATEGORY: "+(topic||"none")+". LIVE CAMERA STATUS: "+(cameraOn?"on":"off")+". The main Explore categories include "+visibleCategories.join(", ")+". Understand this screen context, continue the same task when the user moves between screens, and use supported CAM ERA navigation/actions when asked. Never claim a camera is active unless the app reports it is on.";
+ return "CURRENT CAM ERA SCREEN: "+view+". ACTIVE CATEGORY: "+(category||"none; the user is on the app-wide Explore experience")+". ACTIVE SUBCATEGORY: "+(topic||"none")+". LIVE CAMERA STATUS: "+(cameraOn?"on":"off")+". The main Explore categories include "+visibleCategories.join(", ")+". If this is the first response to a new general Explore conversation, greet with the exact words 'What would you like to do with your CAM ERA today?', briefly explain these five areas and ask which one the user wants. If the user has already stated a specific goal, skip the introduction and help with that goal immediately. Understand this screen context, continue the same task when the user moves between screens, and use supported CAM ERA navigation/actions when asked. Never claim a camera is active unless the app reports it is on.";
 }
 let genieVoiceExploreIntroPending=false;
 function getExploreIntroduction(){
@@ -1669,7 +1669,7 @@ async function requestGenieReply(value,file){
  try{
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
-  const categoryInstruction=getCurrentGeniePageContext()+" "+getCategoryOperatingGuide(chat.category,chat.topic)+" The category is guidance, not a restriction. Follow the user across CAM ERA when they request another supported task. Never invent results or claim an action succeeded before the app confirms it.";
+  const categoryInstruction=getCurrentGeniePageContext()+" "+getCategoryOperatingGuide(chat.category,chat.topic)+(chat.messages.length===1&&!chat.category?" "+getExploreIntroduction():"")+" The category is guidance, not a restriction. Follow the user across CAM ERA when they request another supported task. Never invent results or claim an action succeeded before the app confirms it.";
   const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-12).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"CAM ERA":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(getGenieAttachmentKind(file)==="document"?"Please read and analyse this document.":file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&getGenieAttachmentKind(file)==="document"){
@@ -1765,7 +1765,7 @@ async function executeGenieAppAction(action){
    hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("spaceView").hidden=true;
    home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;document.body.classList.remove("app-view-open","conversation-mode","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});return "Home";
   }
-  if(["live camera","camera","livecamera","open camera","start camera"].includes(key)){activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");openLiveCameraWorkspace();if(/start camera/.test(key))await startLiveCameraPreview();return "Live Camera";}
+  if(["live camera","camera","livecamera","open camera","start camera"].includes(key)){activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");openLiveCameraWorkspace();await startLiveCameraPreview();return "Live Camera";}
   if(["local update","local updates","updates","local update board","local updates board"].includes(key)){rememberReturnScroll();activeCategoryKey="localupdate";activeCategoryTopic=null;markActiveCategory("localupdate");openUpdatesView();return "Local Update";}
   if(["my space","space","locker","my locker"].includes(key)){openSpaceView();return "My Space";}
   if(["messages","message","chat","chats","inbox messages"].includes(key)){openMessagesView();return "Messages";}
