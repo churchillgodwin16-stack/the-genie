@@ -3045,8 +3045,13 @@ async function loadCreateShareRoom(preferredRoomId=null){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- if(/^(?:Games|Chess)\s*[·:]/i.test(selectedRoom.title||"")&&selectedRoom.created_by!==user.id){
-  await window.CamEraGames?.waitForOnlineMatch?.();
+ if(/^(?:Games|Chess)\s*[·:]/i.test(selectedRoom.title||"")){
+  if(selectedRoom.created_by!==user.id){
+   await window.CamEraGames?.waitForOnlineMatch?.();
+  }else{
+   const currentMatch=await window.CamEraOnlineChess?.findMatch?.(activeCreateShareRoomId);
+   if(currentMatch?.id)await window.CamEraGames?.joinOnlineMatch?.(currentMatch.id);
+  }
  }
 }
 async function loadPendingCreateShareInvites(preferredInviteId=null){
