@@ -3077,6 +3077,7 @@ function selectCreateShareRoomCategory(roomTitle){
  const workspace=$("createShareWorkspace"),library=$("createShareGameLibrary");
  const games=isCreateShareGamesRoom(roomTitle);
  workspace?.classList.add("has-selected-mode");
+ workspace?.classList.remove("join-all-categories");
  workspace?.classList.toggle("games-mode",games);
  if(library){library.hidden=!games;library.setAttribute("aria-hidden",String(!games));}
  workspace?.classList.remove("chess-active");
@@ -3117,8 +3118,17 @@ async function ensureCreateShareInviteRealtime(user){
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"invitee_id=eq."+user.id},payload=>{
    if(payload.new?.invitee_id!==user.id)return;
    if(payload.new?.status==="pending"){
-    toast("You have a new shared-room invitation.");
-    if(!$("createShareWorkspace")?.hidden&&$("createShareRoomPanel")?.hidden)setCreateShareRoomMode("join");
+    (async()=>{
+     const {data:room}=await genieDb.from("conversations").select("title").eq("id",payload.new.conversation_id).maybeSingle();
+     const isGame=isCreateShareGamesRoom(room?.title);
+     toast(isGame?"New Games invitation received.":"New Create & Share invitation received.");
+     const panel=$("createShareRoomPanel");
+     if(!activeCreateShareRoomId||!panel?.hidden){
+      if($("createShareWorkspace")?.hidden)openCreateShareView(false);
+      selectCreateShareRoomCategory(room?.title||"");
+      setCreateShareRoomMode("join");
+     }
+    })().catch(error=>console.warn("Incoming room invitation routing:",error));
    }
    refreshCreateShareInviteCount(user).catch(console.warn);
    if(!$("createShareRoomPanel")?.hidden&&$("createSharePendingInvites")&&!$("createSharePendingInvites").hidden)loadPendingCreateShareInvites().catch(console.warn);
