@@ -3172,7 +3172,7 @@ function openCreateShareView(){
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
   if(activeCreateShareRoomId)await teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
   if(createShareRoomChannel){const channel=createShareRoomChannel;createShareRoomChannel=null;await genieDb.removeChannel(channel);}
-  activeCreateShareRoomId=null;$("createShareRoomChat").hidden=true;$("createShareEndRoomButton").hidden=true;
+  activeCreateShareRoomId=null;$("messageForm").hidden=false;$("createShareRoomChat").hidden=true;$("createShareEndRoomButton").hidden=true;
   $("createShareWorkspace")?.classList.remove("has-selected-mode");
  });
  $("createShareMediaChoice")?.addEventListener("click",()=>{$("createShareWorkspace")?.classList.add("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");});
