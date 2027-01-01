@@ -113,3 +113,11 @@
 .cam-chess-controls button:disabled{opacity:.48;cursor:not-allowed}
 .cam-chess-square:disabled{cursor:default}
 .cam-chess-status{overflow-wrap:anywhere}
+
+.cam-chess-genie-commentary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(100%,860px);margin:8px auto 12px;padding:11px 13px;border:1px solid #7ec9f655;border-radius:12px;background:linear-gradient(120deg,#102b43,#183b55);color:#eef8ff}
+.cam-chess-genie-commentary[hidden]{display:none!important}
+.cam-chess-genie-commentary strong{display:block;font-size:11px;letter-spacing:.04em}
+.cam-chess-genie-commentary p{margin:4px 0 0;color:#c4d8e8;font-size:11px;line-height:1.45}
+.cam-chess-genie-commentary button{flex:0 0 auto;min-height:34px;padding:7px 11px;border:1px solid #7ec9f688;border-radius:8px;background:#245878;color:#fff;font-size:10px;font-weight:750}
+.cam-chess-genie-commentary button[hidden]{display:none!important}
+@media(max-width:480px){.cam-chess-genie-commentary{align-items:flex-start;flex-direction:column}.cam-chess-genie-commentary button{align-self:flex-end}}
