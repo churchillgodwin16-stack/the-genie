@@ -3390,9 +3390,24 @@ async function loadCreateShareRoomHistory(category="media"){
  if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" conversations yet.";list.append(note);return;}
  const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at,room_visibility,room_status").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false});
  if(roomError)throw roomError;
+ // A room is not history merely because it was created, shared, or joined.
+ // Keep it out until someone has actually used the room: sent a room message,
+ // shared an item on its stage, or made at least one chess move.
+ const [messageActivity,stageActivity,chessActivity]=await Promise.all([
+  genieDb.from("messages").select("conversation_id").in("conversation_id",ids).limit(5000),
+  genieDb.from("genie_room_stage_items").select("conversation_id").in("conversation_id",ids).limit(5000),
+  genieDb.from("genie_chess_matches").select("conversation_id").gt("ply",0).in("conversation_id",ids).limit(5000)
+ ]);
+ const activityError=messageActivity.error||stageActivity.error||chessActivity.error;
+ if(activityError)throw activityError;
+ const usedRoomIds=new Set([
+  ...(messageActivity.data||[]).map(row=>String(row.conversation_id)),
+  ...(stageActivity.data||[]).map(row=>String(row.conversation_id)),
+  ...(chessActivity.data||[]).map(row=>String(row.conversation_id))
+ ]);
  const isGameRoom=room=>isCreateShareGamesRoom(room.title);
- const historyRooms=(rooms||[]).filter(room=>isGames?isGameRoom(room):!isGameRoom(room));
- if(!historyRooms.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" conversations yet.";list.append(note);return;}
+ const historyRooms=(rooms||[]).filter(room=>usedRoomIds.has(String(room.id))&&(isGames?isGameRoom(room):!isGameRoom(room)));
+ if(!historyRooms.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" history yet. Rooms appear here after someone uses them.";list.append(note);return;}
  const presenceChecks=[];
  historyRooms.forEach(room=>{
   const item=document.createElement("button");item.type="button";item.className="create-share-history-item";
