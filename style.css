@@ -5058,3 +5058,6 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .create-share-workspace:not(.games-mode) .games-history-wrap{display:none!important}
 .create-share-workspace.games-mode .games-history-wrap{display:block!important}
 .create-share-workspace:not(.games-mode) .media-history-wrap{display:block!important}
+
+.create-share-join-choice{justify-self:center;margin:6px auto 0;min-height:40px;padding:8px 16px}
+.create-share-invite-room-name{display:block;color:#9ab9d2;font-size:11px;line-height:1.35;margin-top:3px}
