@@ -180,8 +180,8 @@ function makeRobot(id,headOnly){
 function mount(host){
  if(instances.has(host))return;
  const id=host.dataset.agent||"churchill",headOnly=host.dataset.mode==="head";
- const canvas=document.createElement("canvas");canvas.className="genie-3d-canvas";canvas.setAttribute("aria-hidden","true");host.replaceChildren(canvas);
- const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
+ const canvas=document.createElement("canvas");canvas.className="genie-3d-canvas";canvas.setAttribute("aria-hidden","true");host.appendChild(canvas);
+ let renderer;try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});}catch(error){console.error("Genie 3D renderer unavailable; showing visible robot fallback.",error);return;}
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));renderer.outputColorSpace=THREE.SRGBColorSpace;
  const robot=makeRobot(id,headOnly);robot.renderer=renderer;robot.canvas=canvas;instances.set(host,robot);
  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);robot.camera.aspect=w/h;robot.camera.updateProjectionMatrix();};
@@ -232,7 +232,7 @@ function mount(host){
   }
   if(t>robot.nextBlink){robot.blink=.16;robot.nextBlink=t+3.2+Math.random()*3.8;}
   if(robot.blink>0){robot.blink=Math.max(0,robot.blink-.025);robot.eyes.forEach(e=>e.eyeball.scale.y=.087*(1-robot.blink/.16*.92));}else robot.eyes.forEach(e=>e.eyeball.scale.y=.087);
-  renderer.render(robot.scene,robot.camera);
+  renderer.render(robot.scene,robot.camera);host.classList.add("genie-webgl-ready");
  }
  robot.raf=requestAnimationFrame(frame);
 }
