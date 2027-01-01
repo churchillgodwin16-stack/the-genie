@@ -5087,3 +5087,34 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
   touch-action:pan-y!important;
   pointer-events:auto!important;
 }
+
+
+/* Reliable touch scrolling for the shared room chat beside/under games. */
+.create-share-workspace #createShareRoomChat{
+  min-height:0!important;max-height:none!important;overflow:hidden!important;
+  overscroll-behavior:contain!important;
+}
+.create-share-workspace #createShareRoomMessages{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  flex:1 1 0!important;min-height:0!important;height:0!important;max-height:100%!important;
+  overflow-x:hidden!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;scrollbar-width:thin;
+}
+.create-share-workspace #createShareRoomMessages>.create-share-room-message{flex:0 0 auto!important}
+.create-share-workspace.games-mode.chess-active #createShareRoomChat{
+  min-height:120px!important;max-height:34vh!important;flex:0 1 34vh!important;
+}
+@media(max-width:760px){
+ .create-share-workspace.games-mode.chess-active .create-share-layout{
+   grid-template-rows:minmax(0,1fr) minmax(140px,32vh)!important;
+   min-height:0!important;overflow:hidden!important;
+ }
+ .create-share-workspace.games-mode.chess-active #createShareRoomChat{
+   min-height:125px!important;max-height:32vh!important;flex:0 1 32vh!important;
+ }
+ .create-share-workspace.games-mode.chess-active #createShareRoomMessages{
+   min-height:0!important;height:0!important;overflow-y:auto!important;
+   -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;
+ }
+}
