@@ -227,7 +227,11 @@
     const shell = document.createElement("section");
     const selfRoomPlayer = (Array.isArray(onlineContext?.players) ? onlineContext.players : [])
       .find(player => player?.userId === onlineContext?.userId);
-    const isSpectatorView = Boolean(online && selfRoomPlayer?.memberRole === "spectator");
+    // The room creator is never a spectator, even if an old/default membership
+    // role says "spectator". Room ownership is authoritative for the launch UI.
+    const isRoomCreator = Boolean(online && onlineContext?.userId &&
+      onlineContext.userId === onlineContext.roomCreatorId);
+    const isSpectatorView = Boolean(online && !isRoomCreator && selfRoomPlayer?.memberRole === "spectator");
     shell.className = "cam-chess-game" + (isSpectatorView ? " is-spectator-view" : "");
     shell.setAttribute("aria-label", "Playable chess game");
     shell.innerHTML = `
@@ -1422,6 +1426,10 @@
       // A fresh board with no match is a creator/player setup, never a spectator queue.
       queuePanel.hidden = !(isRoomHost || (onlineMatch && !isOnlineParticipant));
       if (queueButton) {
+        // A creator sees the request list, never the spectator request button.
+        // Set this synchronously; do not wait for the first queue fetch to finish.
+        queueButton.hidden = isRoomHost;
+        queueButton.disabled = false;
         // Bind directly to the button property so the request action cannot be
         // lost behind duplicate/stale listeners when the shared chess stage is rebuilt.
         queueButton.onclick = async event => {
@@ -1549,8 +1557,11 @@
     const match = await window.CamEraOnlineChess.findMatch(context.roomId);
     if (match?.id) return joinOnlineMatch(match.id);
     const self = (context.players || []).find(player => player.userId === context.userId);
-    const mode = self?.memberRole === "spectator" ? "online-spectator" : "online-human-human";
-    return startChess(mode, "normal", { context, match: null }, {
+    // The creator owns the room and must always enter the creator/setup view.
+    // A stale spectator role must never turn the creator into a queued guest.
+    const isCreator = context.userId === context.roomCreatorId;
+    const mode = !isCreator && self?.memberRole === "spectator" ? "online-spectator" : "online-human-human";
+    return startChess(mode, "normal", { context, match: null, roomOwnerLaunch: isCreator }, {
       myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
     });
   }
