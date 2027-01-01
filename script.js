@@ -1175,7 +1175,7 @@ function getSelectedGenieInstruction(){
  return "ORIGINAL GENIE IDENTITY: "+agent.name+". PERSONAL NAME GIVEN BY THIS USER: "+personalName+". "+(profiles[agent.id]||"You are "+agent.name+", the user's selected Genie companion. Be natural, helpful and consistent.")+" This original identity must remain unchanged internally, but address yourself to the user as "+personalName+". If asked who you are, introduce yourself as "+personalName+" and, when useful, explain that your original Genie identity is "+agent.name+". Do not call yourself another Genie or CAM ERA. Keep this identity and voice consistent in text and speech.";
 }
 function createGenieAvatar(){
- const avatar=document.createElement("span");avatar.className="genie-message-avatar agent-"+getSelectedGenie().id;avatar.setAttribute("aria-label",getSelectedGenie().name);avatar.setAttribute("role","img");return avatar;
+ const avatar=document.createElement("span");avatar.className="genie-message-avatar genie-human-portrait genie-human-head agent-"+getSelectedGenie().id;avatar.setAttribute("aria-label",getSelectedGenie().name);avatar.setAttribute("role","img");return avatar;
 }
 function getGenieNameOverrides(){
  let localNames={},accountNames={};
@@ -1248,7 +1248,7 @@ function openGenieRobotDetail(){
 function renderCreateShareActiveGenie(){
  const host=$("createShareActiveGenie");if(!host)return;
  const agent=getSelectedGenie();host.replaceChildren();
- const avatar=document.createElement("span");avatar.className="genie-choice-avatar agent-"+agent.id;avatar.setAttribute("aria-hidden","true");
+ const avatar=document.createElement("span");avatar.className="genie-choice-avatar genie-human-portrait genie-human-head agent-"+agent.id;avatar.setAttribute("aria-hidden","true");
  const name=document.createElement("strong");name.textContent=getGenieDisplayName(agent);
  const role=document.createElement("small");role.textContent=activeCreateShareRoomId?"Shared Genie":"Active Genie";
  host.append(avatar,name,role);
