@@ -2549,7 +2549,7 @@ window.CamEraOnlineChess = {
     if (!activeCreateShareRoomId) throw new Error("Open or join a shared room first, then start Online Chess.");
     const roomId = activeCreateShareRoomId;
     const { data: members, error: memberError } = await genieDb
-      .from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id", roomId).is("left_at",null);
+      .from("conversation_members").select("user_id,member_role,game_player_kind,game_clock_seconds").eq("conversation_id", roomId).is("left_at",null);
     if (memberError) throw memberError;
     if (!roomId || !Array.isArray(members) || !members.some(member => member.user_id === user.id)) {
       throw new Error("Your account is not a member of this shared room.");
@@ -2575,7 +2575,8 @@ window.CamEraOnlineChess = {
           userId: id,
           name: profile?.username ? "@" + profile.username : (profile?.genie_id || "Player"),
           memberRole: member?.member_role || "participant",
-          gamePlayerKind: member?.game_player_kind || null
+          gamePlayerKind: member?.game_player_kind || null,
+          gameClockSeconds: member?.game_clock_seconds || null
         };
       })
     };
@@ -2642,28 +2643,36 @@ window.CamEraOnlineChess = {
     if (error) throw error;
     return data;
   },
+  async chooseRoomClock(roomId, minutes) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("set_genie_chess_room_clock", {
+      p_conversation_id: roomId,
+      p_minutes: Number(minutes)
+    });
+    if (error) throw error;
+    return data;
+  },
   async loadMatch(matchId) {
     const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by,restart_count")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,white_initial_time_ms,black_initial_time_ms,last_move_at,draw_offer_by,restart_count")
       .eq("id", matchId).single();
     if (error) throw error;
     return data;
   },
   async findMatch(roomId) {
     const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by,restart_count")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,white_initial_time_ms,black_initial_time_ms,last_move_at,draw_offer_by,restart_count")
       .eq("conversation_id", roomId).eq("status", "active")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
     return data || null;
   },
   async createMatch(roomId, config = {}) {
-    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match_v2", {
+    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match_v3", {
       p_conversation_id: roomId,
       p_my_kind: config.myKind || "human",
       p_opponent_kind: config.opponentKind || "human",
-      p_my_color: config.myColor || "random",
-      p_time_control_seconds: Number(config.timeControlSeconds ?? 600),
+      p_my_color: config.myColor || "white",
       p_increment_seconds: Number(config.incrementSeconds ?? 0),
       p_opponent_user_id: config.opponentUserId || null
     });
