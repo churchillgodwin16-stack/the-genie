@@ -106,3 +106,10 @@
 .cam-game-ai-settings select{width:100%;min-height:37px;padding:7px 10px;border:1px solid #8acfff55;border-radius:8px;background:#153753;color:#f5fbff;font-size:11px}
 .cam-game-ai-settings small{display:block;margin-top:7px;color:#9db6ce;font-size:9px;line-height:1.45}
 .cam-game-mode:not(:disabled){cursor:pointer}
+
+
+/* Online Chess controls */
+.cam-game-mode-state{min-width:48px;text-align:right}
+.cam-chess-controls button:disabled{opacity:.48;cursor:not-allowed}
+.cam-chess-square:disabled{cursor:default}
+.cam-chess-status{overflow-wrap:anywhere}
