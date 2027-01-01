@@ -221,7 +221,10 @@
       if (game.history().length !== Number(onlineMatch.ply || 0)) game.load(onlineMatch.fen);
     }
     const shell = document.createElement("section");
-    shell.className = "cam-chess-game";
+    const selfRoomPlayer = (Array.isArray(onlineContext?.players) ? onlineContext.players : [])
+      .find(player => player?.userId === onlineContext?.userId);
+    const isSpectatorView = Boolean(online && selfRoomPlayer?.memberRole === "spectator");
+    shell.className = "cam-chess-game" + (isSpectatorView ? " is-spectator-view" : "");
     shell.setAttribute("aria-label", "Playable chess game");
     shell.innerHTML = `
       <div class="cam-chess-top">
@@ -287,6 +290,8 @@
       </div>
       <p class="cam-chess-footnote">Legal moves, castling, en passant and promotion are enforced by the chess rules engine. Select a piece, then a highlighted square.</p>
     `;
+    const footnote = shell.querySelector(".cam-chess-footnote");
+    if (footnote && isSpectatorView) footnote.textContent = "You are watching this live match. The board is view-only; use the room conversation below to chat.";
     const boardEl = shell.querySelector("[data-chess-board]");
     const statusEl = shell.querySelector("[data-chess-status]");
     const pendingPanel = shell.querySelector("[data-pending-match]");
@@ -348,19 +353,52 @@
         sideOwner(game.turn()) === onlineContext?.userId && onlineMatch.status === "active";
     }
     async function refreshNextQueue() {
-      if (!online || !queuePanel || !onlineMatch || isOnlineParticipant) return;
+      const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
+      if (!online || !queuePanel || !onlineMatch || (isOnlineParticipant && !isRoomHost)) return;
       try {
         queueRows = await window.CamEraOnlineChess.getNextQueue(onlineMatch.conversation_id);
-        const myIndex = queueRows.findIndex(row => row.user_id === onlineContext.userId);
-        queueStatus.textContent = myIndex >= 0
-          ? "You're number " + (myIndex + 1) + " in line."
-          : queueRows.length ? queueRows.length + (queueRows.length === 1 ? " person is" : " people are") + " waiting." : "Be first in line for the next game.";
-        queueButton.textContent = myIndex >= 0 ? "Leave the queue" : "Request to play next";
+        const myRequest = queueRows.find(row => row.user_id === onlineContext.userId);
         queueList.replaceChildren();
+        if (isRoomHost) {
+          queueButton.hidden = true;
+          queueStatus.textContent = queueRows.length
+            ? "Approve one watcher to play after this match. Requests stay in first-come order."
+            : "No one has requested the next game yet.";
+        } else {
+          queueButton.hidden = false;
+          queueStatus.textContent = myRequest?.status === "called"
+            ? "The room owner approved you. You'll play after this match."
+            : myRequest
+              ? "You're number " + (queueRows.findIndex(row => row.id === myRequest.id) + 1) + " in line."
+              : queueRows.length ? queueRows.length + (queueRows.length === 1 ? " person is" : " people are") + " waiting." : "Be first in line for the next game.";
+          queueButton.textContent = myRequest?.status === "called" ? "Approved for next game" : myRequest ? "Leave the queue" : "Request to play next";
+          queueButton.disabled = myRequest?.status === "called";
+        }
         queueRows.forEach((row,index) => {
           const item = document.createElement("li");
-          item.textContent = (index + 1) + ". " + row.name;
+          const name = document.createElement("span");
+          name.textContent = (index + 1) + ". " + row.name + (row.status === "called" ? " · APPROVED" : "");
           if (row.user_id === onlineContext.userId) item.classList.add("is-you");
+          item.append(name);
+          if (isRoomHost && row.status === "queued") {
+            const approve = document.createElement("button");
+            approve.type = "button";
+            approve.textContent = "Approve next";
+            approve.addEventListener("click", async () => {
+              approve.disabled = true;
+              approve.textContent = "Approving…";
+              try {
+                await window.CamEraOnlineChess.approveNextQueue(onlineMatch.id, row.id);
+                await refreshNextQueue();
+                if (onlineMatch.status !== "active") await advanceIfFinished();
+              } catch (error) {
+                approve.disabled = false;
+                approve.textContent = "Approve next";
+                queueStatus.textContent = error.message || "Could not approve this watcher.";
+              }
+            });
+            item.append(approve);
+          }
           queueList.append(item);
         });
       } catch (error) {
@@ -491,7 +529,7 @@
       const currentKind = isOnlineParticipant && onlineMatch
         ? sideKind(onlineColor)
         : (selfRoomPlayer?.gamePlayerKind || "human");
-      if (pickerWrap) pickerWrap.hidden = !online;
+      if (pickerWrap) pickerWrap.hidden = !online || isSpectatorView;
       shell.querySelectorAll("[data-player-mode-choice]").forEach(button => {
         const selected = button.dataset.playerModeChoice === currentKind;
         button.classList.toggle("is-selected", selected);
@@ -1303,13 +1341,15 @@
     activeGame = "chess";
     activeMatchId = onlineMatch?.id || null;
     window.CamEraSetGameChatRole?.(isOnlineParticipant);
-    if (online && onlineMatch && !isOnlineParticipant && queuePanel) {
+    const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
+    if (online && onlineMatch && queuePanel && (!isOnlineParticipant || isRoomHost)) {
       queuePanel.hidden = false;
-      queueButton?.addEventListener("click", async () => {
+      if (!isRoomHost) queueButton?.addEventListener("click", async () => {
         if (queueBusy) return;
         queueBusy = true; queueButton.disabled = true;
         try {
           const existing = queueRows.find(row => row.user_id === onlineContext.userId);
+          if (existing?.status === "called") return;
           if (existing) await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
           else await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
           await refreshNextQueue();
@@ -1320,7 +1360,7 @@
       refreshNextQueue();
       unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch.conversation_id, () => {
         refreshNextQueue();
-        if (onlineContext?.userId === onlineMatch?.created_by && onlineMatch?.status !== "active") advanceIfFinished();
+        if (isRoomHost && onlineMatch?.status !== "active") advanceIfFinished();
       });
     }
     if (matchWaitTimer) clearInterval(matchWaitTimer);
@@ -1378,22 +1418,28 @@
       return await startChess(mode, "normal", { context, match }, { myColor });
     } finally { if (joiningMatchId === matchId) joiningMatchId = null; }
   }
-  async function waitForOnlineMatch() {
-    if (activeGame === "chess" || activeGame === "chess-waiting") return;
+  async function openRoomChess() {
     if (typeof window.Chess !== "function") throw new Error("Chess is still loading. Please refresh the room.");
     if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading.");
-    if (pendingSetupTimer) clearInterval(pendingSetupTimer);
-    pendingSetupTimer = null;
     const context = await window.CamEraOnlineChess.getContext();
-    if (!context?.roomId || !context?.userId) throw new Error("The invitation room could not be opened.");
+    if (!context?.roomId || !context?.userId) throw new Error("The game room could not be opened.");
     const match = await window.CamEraOnlineChess.findMatch(context.roomId);
     if (match?.id) return joinOnlineMatch(match.id);
-    showLibraryMessage("There is no game running in this room yet. Choose a game to start one.");
-    return null;
+    if (activeGame === "chess" && !activeMatchId) return;
+    const self = (context.players || []).find(player => player.userId === context.userId);
+    const mode = self?.memberRole === "spectator" ? "online-spectator" : "online-human-human";
+    return startChess(mode, "normal", { context, match: null }, {
+      myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
+    });
+  }
+  async function waitForOnlineMatch() {
+    if (activeGame === "chess" || activeGame === "chess-waiting") return;
+    return openRoomChess();
   }
 
   window.CamEraGames = {
     openChess: openChessSetup,
+    openRoomChess,
     waitForOnlineMatch,
     joinOnlineMatch,
     get activeGame() { return activeGame; },
