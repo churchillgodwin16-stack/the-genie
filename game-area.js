@@ -295,6 +295,7 @@
           <div class="cam-chess-controls">
             <button type="button" data-undo>Undo move</button>
             <button type="button" data-offer-draw>Offer draw</button>
+            <button type="button" data-decline-draw hidden>Decline draw</button>
             <button type="button" data-resign>Resign</button>
             <button type="button" data-restart>New game</button>
           </div>
@@ -371,6 +372,92 @@
       }
       historyEl.scrollTop = historyEl.scrollHeight;
     }
+    function formatClock(milliseconds) {
+      if (!timeControlSeconds) return "∞";
+      const ms = Math.max(0, Number(milliseconds) || 0);
+      const seconds = Math.ceil(ms / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const remainder = seconds % 60;
+      const tenths = ms < 10000 ? "." + Math.floor((ms % 1000) / 100) : "";
+      return String(minutes) + ":" + String(remainder).padStart(2, "0") + tenths;
+    }
+    function remainingClock(color) {
+      if (!timeControlSeconds) return 0;
+      if (online && onlineMatch) {
+        const base = Number(color === "w" ? onlineMatch.white_time_ms : onlineMatch.black_time_ms) || 0;
+        const started = Date.parse(onlineMatch.last_move_at || "");
+        const elapsed = onlineMatch.status === "active" && game.turn() === color && Number.isFinite(started) ? Math.max(0, Date.now() - started) : 0;
+        return Math.max(0, base - elapsed);
+      }
+      return Math.max(0, Number(localClocks[color]) || 0);
+    }
+    function drawClocks() {
+      ["w","b"].forEach(color => {
+        const value = shell.querySelector('[data-clock="' + color + '"]');
+        const panel = shell.querySelector('[data-clock-panel="' + color + '"]');
+        if (value) value.textContent = formatClock(remainingClock(color));
+        if (panel) panel.classList.toggle("is-running", !isFinished() && game.turn() === color && (online ? onlineMatch?.status === "active" : timeControlSeconds > 0));
+        if (panel) panel.classList.toggle("is-low", timeControlSeconds > 0 && remainingClock(color) <= 10000);
+      });
+    }
+    function drawCaptures() {
+      const moves = game.history({ verbose: true });
+      const taken = { w: [], b: [] };
+      moves.forEach(move => { if (move.captured) taken[move.color].push(move.captured); });
+      const value = { p:1, n:3, b:3, r:5, q:9 };
+      const total = color => taken[color].reduce((sum,piece) => sum + (value[piece] || 0), 0);
+      ["w","b"].forEach(color => {
+        const host = shell.querySelector('[data-captured="' + color + '"]');
+        if (!host) return;
+        host.textContent = (color === "w" ? "White: " : "Black: ") + (taken[color].length ? taken[color].map(piece => glyphs[(color === "w" ? "b" : "w") + piece]).join(" ") : "—");
+      });
+      const board = game.board(); let white=0, black=0;
+      board.flat().forEach(piece => { if (!piece) return; const points=value[piece.type]||0; if(piece.color==="w")white+=points;else black+=points; });
+      const score = shell.querySelector("[data-material-score]");
+      if (score) score.textContent = white===black ? "Material even" : (white>black ? "White +" + (white-black) : "Black +" + (black-white)) + " material";
+    }
+    function playChessSound(kind) {
+      if (!soundEnabled) return;
+      try {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return;
+        audioContext = audioContext || new Audio();
+        if (audioContext.state === "suspended") audioContext.resume();
+        const settings = { move:[520,0.055], capture:[300,0.11], check:[740,0.15], mate:[880,0.22] }[kind] || [520,0.06];
+        const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
+        oscillator.type = kind === "capture" ? "triangle" : "sine";
+        oscillator.frequency.setValueAtTime(settings[0], audioContext.currentTime);
+        if (kind === "mate") oscillator.frequency.exponentialRampToValueAtTime(440, audioContext.currentTime + settings[1]);
+        gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.12, audioContext.currentTime + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + settings[1]);
+        oscillator.connect(gain); gain.connect(audioContext.destination);
+        oscillator.start(); oscillator.stop(audioContext.currentTime + settings[1] + 0.02);
+      } catch (_) {}
+    }
+    function drawMatchControls() {
+      const undo = shell.querySelector("[data-undo]");
+      const restart = shell.querySelector("[data-restart]");
+      const offer = shell.querySelector("[data-offer-draw]");
+      const decline = shell.querySelector("[data-decline-draw]");
+      const resign = shell.querySelector("[data-resign]");
+      if (undo) undo.disabled = online || game.history().length === 0;
+      if (restart) {
+        restart.disabled = online && onlineMatch?.status === "active";
+        restart.textContent = online ? (isFinished() ? "New match" : "Match in progress") : "New game";
+      }
+      if (offer) {
+        offer.hidden = !online;
+        offer.disabled = !online || isFinished() || onlineMatch?.draw_offer_by === onlineContext.userId;
+        offer.textContent = onlineMatch?.draw_offer_by === onlineContext?.userId ? "Draw offered" : "Offer draw";
+      }
+      if (decline) {
+        const incoming = online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext.userId && !isFinished();
+        decline.hidden = !incoming;
+        decline.textContent = "Decline draw";
+      }
+      if (resign) { resign.hidden = !online; resign.disabled = !online || isFinished(); }
+    }
     function drawBoard() {
       const matrix = game.board();
       boardEl.replaceChildren();
@@ -378,6 +465,14 @@
       const cols = [...Array(8).keys()];
       if (flipped) { rows.reverse(); cols.reverse(); }
       const targets = new Set(legalTargets.map(move => move.to));
+      const lastMove = game.history({ verbose: true }).slice(-1)[0] || null;
+      let checkedKing = null;
+      if (game.in_check()) {
+        for (let r=0;r<8;r++) for (let col=0;col<8;col++) {
+          const piece=matrix[r][col];
+          if (piece && piece.type==="k" && piece.color===game.turn()) checkedKing=squareName(r,col);
+        }
+      }
       rows.forEach(row => cols.forEach(col => {
         const square = squareName(row, col);
         const piece = matrix[row][col];
@@ -385,10 +480,12 @@
         button.type = "button";
         button.className = "cam-chess-square " + ((row + col) % 2 === 0 ? "is-light" : "is-dark");
         button.dataset.square = square;
-        button.disabled = (online && (onlineSaving || game.turn() !== onlineColor || game.game_over())) ||
-          (versusComputer && (aiThinking || game.turn() !== humanColor || game.game_over()));
+        button.disabled = (online && (!isOnlineHumanTurn() || onlineSaving || aiThinking || isFinished())) ||
+          (versusComputer && (aiThinking || game.turn() !== humanColor || isFinished())) || (!online && !versusComputer && isFinished());
         button.setAttribute("aria-label", square + (piece ? " " + (piece.color === "w" ? "white " : "black ") + piece.type : " empty"));
         if (selected === square) button.classList.add("is-selected");
+        if (lastMove && (lastMove.from === square || lastMove.to === square)) button.classList.add("is-last-move");
+        if (checkedKing === square) button.classList.add("is-in-check");
         if (targets.has(square)) button.classList.add(piece ? "is-capture-target" : "is-legal-target");
         const glyph = document.createElement("span");
         glyph.className = "cam-chess-piece " + (piece?.color === "w" ? "is-white" : "is-black");
@@ -406,33 +503,30 @@
       statusEl.textContent = currentStatus();
       shell.querySelectorAll("[data-player]").forEach(el => el.classList.toggle("is-active", el.dataset.player === game.turn() && !game.game_over()));
       if (versusComputer) {
-        const black = shell.querySelector('[data-player="b"]');
-        const white = shell.querySelector('[data-player="w"]');
-        if (black) {
-          black.querySelector("strong").textContent = versusGenie ? "Your Genie" : "Chess AI";
-          black.querySelector("small").textContent = versusGenie ? "CAM ERA opponent" : "Computer opponent";
-        }
-        if (white) { white.querySelector("strong").textContent = "You"; white.querySelector("small").textContent = "White pieces"; }
+        ["w","b"].forEach(color => {
+          const player = shell.querySelector('[data-player="' + color + '"]');
+          if (!player) return;
+          const human = color === humanColor;
+          player.querySelector("strong").textContent = human ? "You" : (versusGenie ? "Your Genie" : "Chess AI");
+          player.querySelector("small").textContent = (color === "w" ? "White" : "Black") + (human ? " · Your pieces" : " · Opponent");
+        });
       }
       if (online && onlineMatch) {
         for (const color of ["w", "b"]) {
           const player = shell.querySelector('[data-player="' + color + '"]');
           const playerId = color === "w" ? onlineMatch.player_white_id : onlineMatch.player_black_id;
           const label = onlineContext.players.find(item => item.userId === playerId)?.name || "Player";
+          const kind = sideKind(color);
           if (player) {
-            player.querySelector("strong").textContent = playerId === onlineContext.userId ? "You" : label;
-            player.querySelector("small").textContent = (color === "w" ? "White" : "Black") + (playerId === onlineContext.userId ? " · Your pieces" : "");
+            player.querySelector("strong").textContent = kind === "genie" ? (playerId === onlineContext.userId ? "Your Genie" : label + "'s Genie") : (playerId === onlineContext.userId ? "You" : label);
+            player.querySelector("small").textContent = (color === "w" ? "White" : "Black") + (kind === "genie" ? " · CAM ERA Genie" : " · Human player");
           }
-        }
-        const undo = shell.querySelector("[data-undo]");
-        if (undo) undo.disabled = true;
-        const restart = shell.querySelector("[data-restart]");
-        if (restart) {
-          restart.textContent = game.game_over() ? "New match" : "Match in progress";
-          restart.disabled = !game.game_over();
         }
       }
       drawHistory();
+      drawClocks();
+      drawCaptures();
+      drawMatchControls();
     }
     function clearSelection() { selected = null; legalTargets = []; }
     async function finishMove(from, to, promotion) {
