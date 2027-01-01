@@ -357,7 +357,7 @@
     }
     async function refreshNextQueue() {
       const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
-      if (!online || !queuePanel || !onlineMatch || (isOnlineParticipant && !isRoomHost)) return;
+      if (!online || !queuePanel || !onlineMatch) return;
       try {
         queueRows = await window.CamEraOnlineChess.getNextQueue(onlineMatch.conversation_id);
         const myRequest = queueRows.find(row => row.user_id === onlineContext.userId);
@@ -1366,7 +1366,7 @@
     activeMatchId = onlineMatch?.id || null;
     window.CamEraSetGameChatRole?.(isOnlineParticipant);
     const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
-    if (online && onlineMatch && queuePanel && (!isOnlineParticipant || isRoomHost)) {
+    if (online && onlineMatch && queuePanel) {
       queuePanel.hidden = false;
       if (!isRoomHost && queueButton) queueButton.addEventListener("click", async () => {
         if (queueBusy || queueButton.disabled) return;
