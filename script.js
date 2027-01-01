@@ -3181,7 +3181,8 @@ async function sendCreateShareRoomInvite(event){
    const rawRoomTitle=String(title?.value||"").trim();
    const categoryPrefix=$("createShareWorkspace")?.classList.contains("games-mode")?"Games · ":"Create & Share · ";
    const roomTitle=categoryPrefix+(rawRoomTitle||"Shared room");
-   const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:roomTitle});
+   const roomVisibility=$("createShareRoomVisibility")?.value==="public"?"public":"invite_only";
+   const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:roomTitle,p_visibility:roomVisibility});
    if(error)throw error;roomId=data;
    if(!roomId)throw new Error("The room was not created. Please try again.");
    activeCreateShareRoomId=roomId;rememberCreateShareRoom(user.id,roomId);const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;
