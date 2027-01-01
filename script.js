@@ -4658,12 +4658,16 @@ window.CamEraOnlineChess = {
       throw new Error("This room has no players yet.");
     }
     const ids = members.map(member => member.user_id);
-    const { data: profiles, error: profileError } = await genieDb
-      .from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id", ids);
+    const [{ data: profiles, error: profileError }, { data: room, error: roomError }] = await Promise.all([
+      genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id", ids),
+      genieDb.from("conversations").select("created_by").eq("id", roomId).single()
+    ]);
     if (profileError) throw profileError;
+    if (roomError) throw roomError;
     return {
       roomId,
       userId: user.id,
+      roomCreatorId: room.created_by,
       players: ids.map(id => {
         const profile = (profiles || []).find(item => item.user_id === id);
         return { userId: id, name: profile?.username ? "@" + profile.username : (profile?.genie_id || "Player") };
