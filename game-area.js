@@ -506,15 +506,20 @@
           ? context?.players?.find(player => String(player.userId ?? player.user_id ?? "") === creatorId)
           : context?.players?.find(player => String(player.userId ?? player.user_id ?? "") !== creatorId && player.memberRole !== "spectator" && player.member_role !== "spectator");
         const currentPlayer = context?.players?.find(player => String(player.userId ?? player.user_id ?? "") === userId);
-        const isMine = Boolean(online && !onlineMatch && userId && creatorId &&
-          currentPlayer?.memberRole !== "spectator" && currentPlayer?.member_role !== "spectator" &&
-          (color === "w" ? userId === creatorId : userId !== creatorId));
+        const isPlayer = Boolean(currentPlayer &&
+          currentPlayer.memberRole !== "spectator" && currentPlayer.member_role !== "spectator");
+        const isMine = Boolean(online && !onlineMatch && userId && owner &&
+          String(owner.userId ?? owner.user_id ?? "") === userId && isPlayer);
+        const canEdit = Boolean(online && !onlineMatch && isPlayer);
         const minutes = owner?.gameClockSeconds || owner?.game_clock_seconds
           ? Math.round(Number(owner.gameClockSeconds ?? owner.game_clock_seconds) / 60) : null;
         if (details) details.hidden = !online || Boolean(onlineMatch);
-        input.disabled = !isMine || Boolean(clockSaveBusy[color]);
+        // Keep both fields tappable so iPhone users can always open the keyboard.
+        // The Set action checks ownership before saving; the server remains authoritative.
+        input.disabled = !canEdit || Boolean(clockSaveBusy[color]);
         button.hidden = false;
-        button.disabled = !isMine || Boolean(clockSaveBusy[color]);
+        button.disabled = !canEdit || Boolean(clockSaveBusy[color]);
+        button.dataset.canSet = isMine ? "true" : "false";
         if (!input.dataset.dirty && minutes) input.value = String(minutes);
         status.textContent = minutes
           ? (isMine ? "Your time is set" : "This player's time is set")
@@ -1091,6 +1096,10 @@
         const color = button.dataset.clockSet;
         const input = shell.querySelector('[data-clock-minutes="' + color + '"]');
         const minutes = Number(input?.value);
+        if (button.dataset.canSet !== "true") {
+          showGameNotice("The " + (color === "w" ? "White" : "Black") + " player must set their own clock from their account.");
+          return;
+        }
         if (!online || !onlineContext?.roomId || !Number.isInteger(minutes) || minutes < 1 || minutes > 180) {
           showGameNotice("Enter a whole number from 1 to 180 minutes.");
           return;
