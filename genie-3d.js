@@ -28,7 +28,7 @@ function capsule(parent,name,a,b,r1,r2,material){
 }
 function makeRobot(id,headOnly){
  const p=palette[id]||palette.churchill,scene=new THREE.Scene();scene.background=null;
- const camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(0,headOnly?1.9:2.6,headOnly?6.5:8.7);camera.lookAt(0,headOnly?1.8:1.65,0);
+ const camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(0,headOnly?.15:2.6,headOnly?3.2:8.7);camera.lookAt(0,headOnly?.1:1.65,0);
  scene.add(new THREE.HemisphereLight(0xc9e9ff,0x14243a,2.0));
  const key=new THREE.DirectionalLight(0xffffff,3.1);key.position.set(-4,7,7);scene.add(key);
  const rim=new THREE.DirectionalLight(p.trim,2.2);rim.position.set(4,4,-4);scene.add(rim);
