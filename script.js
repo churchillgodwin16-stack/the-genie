@@ -3549,7 +3549,7 @@ async function sendCreateShareRoomInvite(event){
    const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:roomTitle,p_visibility:roomVisibility});
    if(error)throw error;roomId=data;
    if(!roomId)throw new Error("The room was not created. Please try again.");
-   activeCreateShareRoomId=roomId;rememberCreateShareRoom(user.id,roomId);const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;
+   activeCreateShareRoomId=roomId;activeCreateShareRoomOwner=true;rememberCreateShareRoom(user.id,roomId);const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;syncCreateShareInviteForm();
   }
   const {data:existingMember,error:memberCheckError}=await genieDb.from("conversation_members").select("user_id").eq("conversation_id",roomId).eq("user_id",person.user_id).maybeSingle();
   if(memberCheckError)throw memberCheckError;
