@@ -148,7 +148,7 @@
       if (match?.id) {
         await joinOnlineMatch(match.id);
       } else {
-        await startChess("online-human-human", "normal", { context, match: null }, {
+        await startChess("online-human-human", "normal", { context, match: null, roomOwnerLaunch: true }, {
           myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
         });
       }
@@ -1416,7 +1416,7 @@
     activeMatchId = onlineMatch?.id || null;
     window.CamEraSetGameChatRole?.(isOnlineParticipant);
     const isRoomHost = Boolean(online && onlineContext &&
-      (onlineContext.userId === onlineContext.roomCreatorId || onlineContext.userId === onlineMatch?.created_by));
+      (onlineSetup?.roomOwnerLaunch === true || onlineContext.userId === onlineContext.roomCreatorId || onlineContext.userId === onlineMatch?.created_by));
     if (online && onlineContext && queuePanel) {
       // Queue requests are only for non-playing spectators watching an actual match.
       // A fresh board with no match is a creator/player setup, never a spectator queue.
