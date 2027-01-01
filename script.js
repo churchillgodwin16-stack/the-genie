@@ -3268,11 +3268,6 @@ async function renderCreateShareParticipants(roomId){
  if(peopleButton){
   peopleButton.hidden=false;
   peopleButton.setAttribute("aria-expanded",String(!host.hidden));
-  peopleButton.onclick=()=>{
-   host.hidden=!host.hidden;
-   peopleButton.setAttribute("aria-expanded",String(!host.hidden));
-   if(!host.hidden)renderCreateShareParticipants(roomId);
-  };
  }
  host.hidden=peopleButton?.getAttribute("aria-expanded")!=="true";
  host.setAttribute("aria-hidden",String(host.hidden));
@@ -3758,6 +3753,7 @@ $("createSharePeopleButton")?.addEventListener("click",()=>{
  if(!button||!panel)return;
  panel.hidden=!panel.hidden;panel.setAttribute("aria-hidden",String(panel.hidden));
  button.setAttribute("aria-expanded",String(!panel.hidden));
+ if(!panel.hidden&&activeCreateShareRoomId)renderCreateShareParticipants(activeCreateShareRoomId);
 });
 document.addEventListener("click",event=>{
  const button=$("createSharePeopleButton"),panel=$("createShareParticipants");
