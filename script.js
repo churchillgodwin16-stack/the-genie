@@ -4667,6 +4667,11 @@ window.CamEraOnlineChess = {
     if (!genieDb) throw new Error("The online game service is unavailable. Refresh and sign in again.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
     if (authError || !user) throw new Error("Sign in to play Chess online.");
+    if (!activeCreateShareRoomId) {
+      let rememberedRoomId=null;
+      try { rememberedRoomId=localStorage.getItem(createShareRoomStorageKey(user.id)); } catch(error) {}
+      if (rememberedRoomId) await loadCreateShareRoom(rememberedRoomId);
+    }
     if (!activeCreateShareRoomId) throw new Error("Open or join a shared room first, then start Online Chess.");
     const roomId = activeCreateShareRoomId;
     const { data: members, error: memberError } = await genieDb
