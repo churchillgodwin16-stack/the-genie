@@ -1198,15 +1198,18 @@ function saveGenieDisplayName(agent,name){
   }).catch(error=>console.warn("Personal Genie name sync:",error));
  }
 }
-function genieSpiritMarkup(agent){
- return '<i class="spirit-aura"></i><i class="spirit-smoke"></i><i class="spirit-turban"><b></b><em></em></i><i class="spirit-head"><i class="spirit-brow left"></i><i class="spirit-brow right"></i><i class="spirit-eye left"></i><i class="spirit-eye right"></i><i class="spirit-nose"></i><i class="spirit-mouth"></i><i class="spirit-ear left"></i><i class="spirit-ear right"></i></i><i class="spirit-neck"></i><i class="spirit-torso"><i class="spirit-vest"></i><i class="spirit-sash"></i><i class="spirit-buckle"></i><i class="spirit-arm left"><i class="spirit-forearm"></i><i class="spirit-hand"><b></b></i></i><i class="spirit-arm right"><i class="spirit-forearm"></i><i class="spirit-hand"><b></b></i></i></i><i class="spirit-waist"></i><i class="spirit-leg left"><i class="spirit-knee"></i><i class="spirit-foot"></i></i><i class="spirit-leg right"><i class="spirit-knee"></i><i class="spirit-foot"></i></i><i class="spirit-magic"></i>';
+function genieRobotPartsMarkup(){
+ return '<i class="genie-character-aura"></i><i class="genie-character-antenna"></i><i class="genie-character-head"><i class="genie-ear left"></i><i class="genie-ear right"></i><i class="genie-eye left"></i><i class="genie-eye right"></i><i class="genie-mouth"></i></i><i class="genie-character-neck"></i><i class="genie-character-body"><i class="genie-chest-core"></i><i class="genie-body-line"></i></i>';
 }
 function genieRobotMarkup(agent){
- return '<span class="gallery-robot genie-spirit agent-'+agent.id+' agent-gender-'+agent.gender+'" role="img" aria-label="'+getGenieDisplayName(agent)+'">'+genieSpiritMarkup(agent)+'</span>';
+ return '<span class="gallery-robot agent-'+agent.id+' agent-gender-'+agent.gender+'" role="img" aria-label="'+getGenieDisplayName(agent)+'"><i class="gallery-aura"></i><i class="gallery-antenna"></i><i class="gallery-head"><i class="gallery-ear left"></i><i class="gallery-ear right"></i><i class="gallery-visor"><i class="gallery-eye left"></i><i class="gallery-eye right"></i><i class="gallery-mouth"></i></i></i><i class="gallery-neck"></i><i class="gallery-body"><i class="gallery-arm left"></i><i class="gallery-arm right"></i><i class="gallery-core"></i><i class="gallery-panel"></i></i></span>';
+}
+function genieRobotCharacterMarkup(agent){
+ return '<i class="genie-character-aura"></i><i class="genie-character-antenna"></i><i class="genie-character-head"><i class="genie-ear left"></i><i class="genie-ear right"></i><i class="genie-eye left"></i><i class="genie-eye right"></i><i class="genie-mouth"></i></i><i class="genie-character-neck"></i><i class="genie-character-body"><i class="genie-chest-core"></i><i class="genie-body-line"></i></i>';
 }
 let pendingGenieIdentityId=null;
 function genieRobotHeadMarkup(agent){
- return '<span class="genie-head-icon genie-spirit-head agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="mini-turban"><b></b></i><i class="mini-face"><i class="mini-eye left"></i><i class="mini-eye right"></i><i class="mini-smile"></i></i></span>';
+ return '<span class="genie-head-icon agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="head-aura"></i><i class="head-antenna"></i><i class="head-shell"><i class="head-ear left"></i><i class="head-ear right"></i><i class="head-visor"><i class="head-eye left"></i><i class="head-eye right"></i><i class="head-mouth"></i></i></i></span>';
 }
 function renderGenieHeaderAvatar(){
  const host=$("genieRobotShortcut");if(!host)return;
@@ -1238,7 +1241,7 @@ function renderGenieAgentChoices(){
  });
 }
 function renderGeniePreview(agent){
- const robot=$("genieProfileRobot");if(robot){robot.className="genie-character genie-spirit agent-"+agent.id+" agent-gender-"+agent.gender;robot.innerHTML=genieSpiritMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
+ const robot=$("genieProfileRobot");if(robot){robot.className="genie-character agent-"+agent.id+" agent-gender-"+agent.gender;robot.innerHTML=genieRobotCharacterMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
  const name=$("genieProfileName"),description=$("genieProfileDescription"),field=$("geniePersonalName"),note=$("genieOriginalNameNote");
  if(name)name.textContent=getGenieDisplayName(agent);
  if(description)description.textContent=agent.description;
@@ -1264,7 +1267,7 @@ function selectGenieIdentity(id,options={}){
  const agent=GENIE_IDENTITIES.find(item=>item.id===id);if(!agent)return;
  try{localStorage.setItem("cam-era-selected-genie",agent.id);localStorage.setItem("genie-realtime-voice",agent.voice);}catch(error){}
  const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
- const robot=$("genieProfileRobot");if(robot){robot.className="genie-character genie-spirit agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");robot.innerHTML=genieSpiritMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
+ const robot=$("genieProfileRobot");if(robot){robot.className="genie-character agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");robot.innerHTML=genieRobotCharacterMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
  const voiceRobotHost=$("genieVoiceRobotHost");if(voiceRobotHost){voiceRobotHost.innerHTML=genieRobotMarkup(agent);voiceRobotHost.dataset.agent=agent.id;}
  const name=$("genieProfileName"),description=$("genieProfileDescription");
  if(name)name.textContent=getGenieDisplayName(agent);if(description)description.textContent=agent.description;
@@ -1282,8 +1285,7 @@ function openGenieProfile(){
  pendingGenieIdentityId=getSelectedGenie().id;
  screen.hidden=false;document.body.classList.add("genie-profile-mode");
  renderGenieHeaderAvatar();renderGenieAgentChoices();openGenieRobotDetail();
- const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
- if(genieVoiceConnection)showGenieVoiceStage("listening","Your Genie is here. Speak naturally.");
+ 
 }
 function cancelGenieIdentityPreview(){
  pendingGenieIdentityId=getSelectedGenie().id;
@@ -1294,14 +1296,11 @@ function closeGenieProfile(){
  const screen=$("genieProfileScreen");if(screen)screen.hidden=true;
  document.body.classList.remove("genie-profile-mode");
 }
-document.addEventListener("click",event=>{
- const back=event.target.closest("#genieProfileBack");
- const close=event.target.closest("#genieRobotDetailClose");
- const cancel=event.target.closest("#genieIdentityCancel");
- const save=event.target.closest("#saveGeniePersonalName");
- if(back){event.preventDefault();closeGenieProfile();return;}
- if(close||cancel){event.preventDefault();cancelGenieIdentityPreview();return;}
- if(save){
+function bindGenieProfileActions(){
+ const back=$("genieProfileBack"),cancel=$("genieIdentityCancel"),save=$("saveGeniePersonalName");
+ if(back&&!back.dataset.genieBound){back.dataset.genieBound="1";back.addEventListener("click",event=>{event.preventDefault();closeGenieProfile();});}
+ if(cancel&&!cancel.dataset.genieBound){cancel.dataset.genieBound="1";cancel.addEventListener("click",event=>{event.preventDefault();cancelGenieIdentityPreview();});}
+ if(save&&!save.dataset.genieBound){save.dataset.genieBound="1";save.addEventListener("click",event=>{
   event.preventDefault();
   const agent=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||getSelectedGenie();
   const field=$("geniePersonalName"),name=String(field?.value||"").trim();
@@ -1311,18 +1310,18 @@ document.addEventListener("click",event=>{
    selectGenieIdentity(agent.id,{syncRoom:false});
    pendingGenieIdentityId=agent.id;
    renderGenieHeaderAvatar();renderGenieAgentChoices();renderGeniePreview(agent);
+   toast(getGenieDisplayName(agent)+" is now your current Genie.");
+  }catch(error){toast(error.message||"Could not save your Genie. Please try again.");}
+ });}
+}
+bindGenieProfileActions();
+renderGenieHeaderAvatar();renderGenieAgentChoices();renderGeniePreview(agent);
    toast(getGenieDisplayName(agent)+" is now your current Genie. Your choice is saved on this device.");
   }catch(error){toast(error.message||"Could not save your Genie. Please try again.");}
  }
 },true);
 renderGenieHeaderAvatar();
 
-$("genieProfileChat")?.addEventListener("click",()=>{closeGenieProfile();beginFreshChat();requestAnimationFrame(()=>$("messageInput")?.focus());});
-$("genieProfileVoice")?.addEventListener("click",()=>{
- if(genieVoiceConnection){stopGenieVoice();return;}
- beginFreshChat();
- openDirectVoiceMode({startNow:true});
-});
 
 const genieVoiceChoice=$("genieVoiceChoice");
 if(genieVoiceChoice){
