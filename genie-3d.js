@@ -35,12 +35,36 @@ function makeRobot(id,headOnly){
  const group=new THREE.Group();scene.add(group);
  const metal=mat(p.metal,.82,.25),trim=mat(p.trim,.78,.22),dark=mat(p.dark,.68,.34),eye= new THREE.MeshStandardMaterial({color:p.eye,emissive:p.eye,emissiveIntensity:1.8,metalness:.25,roughness:.18}),black=mat(0x07111d,.35,.18),rubber=mat(0x273b4e,.25,.55);
  const joints={};
+ // Each identity has its own adult facial silhouette and proportions.
+ const female=["jennifer","echo","shimmer","alloy"].includes(id);
+ const profiles={
+  churchill:{skull:[.58,.68,.49],face:[.48,.49,.18],jaw:[.43,.24,.24],brow:.13,crest:0},
+  jennifer:{skull:[.52,.72,.47],face:[.44,.51,.17],jaw:[.35,.20,.20],brow:.075,crest:.18},
+  marin:{skull:[.57,.65,.48],face:[.47,.47,.18],jaw:[.42,.25,.23],brow:.15,crest:.08},
+  echo:{skull:[.54,.70,.46],face:[.45,.50,.17],jaw:[.34,.19,.19],brow:.06,crest:.24},
+  ash:{skull:[.60,.64,.51],face:[.49,.46,.19],jaw:[.45,.27,.25],brow:.18,crest:.12},
+  shimmer:{skull:[.53,.72,.47],face:[.44,.52,.17],jaw:[.35,.19,.19],brow:.07,crest:.30},
+  alloy:{skull:[.55,.68,.49],face:[.45,.49,.18],jaw:[.36,.21,.21],brow:.09,crest:.20}
+ };
+ const profile=profiles[id]||profiles.churchill;
  const head=new THREE.Group();head.position.set(0,headOnly?0:2.48,0);group.add(head);joints.head=head;
- // Anatomical human-shaped skull, jaw, neck and faceplate.
- sphere(head,"cranium",V(0,.18,0),[.55,.68,.48],metal,32);
- sphere(head,"face-shell",V(0,-.02,.355),[.47,.48,.17],dark,32);
- sphere(head,"forehead-plate",V(0,.36,.39),[.43,.22,.08],trim,24);
- sphere(head,"jaw",V(0,-.36,.22),[.39,.22,.22],metal,24);
+ // Adult-scale engineered skulls: different cranial geometry, jawlines and brows per identity.
+ sphere(head,"cranium",V(0,.18,0),profile.skull,metal,36);
+ sphere(head,"face-shell",V(0,-.02,.355),profile.face,dark,36);
+ sphere(head,"forehead-plate",V(0,.36,.39),[profile.face[0]*.91,.22,.085],trim,28);
+ sphere(head,"jaw",V(0,-.36,.22),profile.jaw,metal,28);
+ // Individual crown/temple architecture gives every robot a recognisable outline.
+ if(profile.crest>.05){
+  sphere(head,"crown-crest",V(0,.72,0),[.20+profile.crest*.42,profile.crest,.20],trim,24);
+  for(const side of [-1,1]){
+   capsule(head,"temple-fin",[side*.40,.28,-.02],[side*(.48+profile.crest*.22),.62,-.08],.075,.025,trim);
+  }
+ }
+ // Layered cheek armour and luminous brow rails make the face read as engineered metal.
+ for(const side of [-1,1]){
+  sphere(head,"cheek-armor",V(side*.34,-.17,.43),[.13,.20,.12],metal,20);
+  capsule(head,"brow-rail",[side*.08,.25,.49],[side*.31,.25+profile.brow,.48],.035,.025,trim);
+ }
  capsule(head,"neck-collar",[0,-.58,0],[0,-.86,0],.23,.2,trim);
  // Eye sockets, eyeballs and independently movable pupils.
  const eyes=[];
@@ -52,22 +76,32 @@ function makeRobot(id,headOnly){
   eyes.push({socket,eyeball,pupil,side});
  }
  capsule(head,"nose-bridge",[0,.03,.47],[0,-.16,.58],.075,.055,metal);
- sphere(head,"mouth-panel",V(0,-.27,.425),[.2,.055,.035],black,20);
- const mouth=sphere(head,"mouth-light",V(0,-.27,.46),[.11,.012,.012],trim,16);
+ const mouthPanel=sphere(head,"mouth-panel",V(0,-.27,.435),[.205,.075,.045],black,24);
+ const mouth=sphere(head,"mouth-light",V(0,-.27,.482),[.135,.018,.018],trim,20);
+ const lowerLip=sphere(head,"articulated-mouth",V(0,-.355,.445),[.19,.045,.055],metal,20);
  const ears=[];
  for(const side of [-1,1]){sphere(head,"ear",V(side*.54,.08,0),[.12,.22,.18],metal,20);sphere(head,"ear-light",V(side*.62,.08,.03),[.035,.11,.08],trim,16);}
  if(!headOnly){
-  // Torso and waist are separate articulated sections.
+  // Adult body silhouettes: broad male frames; more tapered, contoured female frames.
   const torso=new THREE.Group();torso.position.set(0,1.47,0);group.add(torso);joints.torso=torso;
-  sphere(torso,"chest",V(0,.12,0),[.62,.67,.34],metal,32);
-  sphere(torso,"chest-core",V(0,.16,.315),[.28,.32,.065],dark,24);
-  sphere(torso,"core-light",V(0,.16,.375),[.12,.14,.025],trim,20);
+  const shoulderWidth=female?.55:(id==="ash"?.72:.67);
+  const waistWidth=female?.34:.42;
+  sphere(torso,"chest",V(0,.12,0),[shoulderWidth,.67,.36],metal,36);
+  sphere(torso,"upper-chest-armor",V(0,.48,.10),[shoulderWidth*.82,.23,.30],trim,28);
+  sphere(torso,"waist-shell",V(0,-.47,.015),[waistWidth,.30,.29],metal,28);
+   sphere(torso,"chest-core",V(0,.16,.335),[female?.23:.28,.30,.07],dark,28);
+  sphere(torso,"core-light",V(0,.16,.398),[.12,.14,.025],eye,24);
+  for(let n=0;n<3;n++){
+   const y=.40-n*.16;
+   capsule(torso,"chest-circuit-"+n,[-.17,y,.355],[.17,y,.355],.012,.012,trim);
+  }
   sphere(torso,"abdomen",V(0,-.54,0),[.4,.32,.3],dark,24);
   capsule(torso,"spine",[0,.55,-.04],[0,-.62,-.04],.12,.12,trim);
   const arms=[];
   for(const side of [-1,1]){
-   const shoulder=new THREE.Group();shoulder.position.set(side*.62,.48,0);torso.add(shoulder);
-   sphere(shoulder,"shoulder-cap",V(0,0,0),[.24,.25,.25],trim,22);
+   const shoulder=new THREE.Group();shoulder.position.set(side*(shoulderWidth*.98),.48,0);torso.add(shoulder);
+   sphere(shoulder,"shoulder-cap",V(0,0,0),[female?.21:.27,.25,.27],trim,26);
+   sphere(shoulder,"shoulder-inset",V(0,-.03,.20),[.13,.15,.035],dark,18);
    capsule(shoulder,"upper-arm",[0,-.08,0],[side*.04,-.58,0],.16,.125,metal);
    const elbow=new THREE.Group();elbow.position.set(side*.04,-.58,0);shoulder.add(elbow);
    sphere(elbow,"elbow",V(0,0,0),[.14,.14,.14],trim,18);
@@ -135,7 +169,11 @@ function mount(host){
   robot.head.rotation.x=Math.sin(t*.63)*.025+(thinking?-.1:0)+(nod?Math.sin(t*8)*.16:0);
   robot.head.rotation.z=Math.sin(t*.55)*.018+(shake?Math.sin(t*12)*.14:0);
   robot.eyes.forEach((e,i)=>{e.pupil.position.x=e.side*.205+Math.sin(t*.7)*.018+(turn?Math.sin(t*4)*.025:0);e.pupil.position.y=.09+Math.sin(t*.9+i)*.012;});
-  if(speaking){robot.mouth.scale.y=.012+(.035*(.5+.5*Math.sin(t*11)));}else robot.mouth.scale.y=.012;
+  if(speaking){
+   const syllable=.5+.5*Math.sin(t*13)+.22*Math.sin(t*21);
+   robot.mouth.scale.y=.018+.055*syllable;
+   robot.mouth.position.y=-.27-.012*syllable;
+  }else{robot.mouth.scale.y=.018;robot.mouth.position.y=-.27;}
   if(!robot.headOnly){
    a.torso.rotation.z=Math.sin(t*.8)*.018+(walk?Math.sin(t*7)*.035:0);
    a.torso.rotation.x=speaking?Math.sin(t*2.4)*.035:0;
