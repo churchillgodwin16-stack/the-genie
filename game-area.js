@@ -505,8 +505,9 @@
           : context?.players?.find(player => player.userId !== context?.roomCreatorId && player.memberRole !== "spectator")?.userId;
         const owner = context?.players?.find(player => player.userId === ownerId);
         const currentPlayer = context?.players?.find(player => player.userId === context?.userId);
-        const isMine = Boolean(online && !onlineMatch && currentPlayer && currentPlayer.memberRole !== "spectator" &&
-          (color === "w" ? context?.userId === context?.roomCreatorId : context?.userId !== context?.roomCreatorId));
+        const isMine = Boolean(online && !onlineMatch && context?.userId && context?.roomCreatorId &&
+          currentPlayer?.memberRole !== "spectator" &&
+          (color === "w" ? context.userId === context.roomCreatorId : context.userId !== context.roomCreatorId));
         const minutes = owner?.gameClockSeconds ? Math.round(Number(owner.gameClockSeconds) / 60) : null;
         details.hidden = !online || Boolean(onlineMatch);
         input.disabled = !isMine || clockSaveBusy[color];
@@ -531,8 +532,8 @@
       const resign = shell.querySelector("[data-resign]");
       if (undo) { undo.disabled = online || game.history().length === 0; undo.hidden = online; }
       if (restart) {
-        restart.hidden = online && (!onlineMatch || !isOnlineParticipant || onlineMatch.status !== "active");
-        restart.disabled = restartBusy || (online && (!onlineMatch || !isOnlineParticipant || onlineMatch.status !== "active"));
+        restart.hidden = online && (!onlineMatch || !isOnlineParticipant);
+        restart.disabled = restartBusy || (online && (!onlineMatch || !isOnlineParticipant));
         restart.textContent = "↻ Restart";
         restart.setAttribute("aria-label", "Restart this Chess match for both players");
       }
@@ -1113,6 +1114,21 @@
     });
     shell.querySelectorAll("[data-clock-minutes]").forEach(input => {
       input.addEventListener("input", () => { input.dataset.dirty = "true"; });
+      input.addEventListener("focus", () => { input.select?.(); });
+    });
+    shell.querySelectorAll("[data-clock-setting]").forEach(details => {
+      details.addEventListener("toggle", () => {
+        if (!details.open) return;
+        const color = details.dataset.clockSetting;
+        const input = shell.querySelector('[data-clock-minutes="' + color + '"]');
+        if (!input || input.disabled) return;
+        window.setTimeout(() => {
+          if (details.open && !input.disabled) {
+            input.focus({ preventScroll: true });
+            input.select?.();
+          }
+        }, 80);
+      });
     });
     drawClockSettings();
     pendingChoices?.querySelectorAll("[data-pending-kind]").forEach(button => {
