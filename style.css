@@ -5001,3 +5001,6 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .create-share-reply-preview[hidden]{display:none!important}
 
 #composerCameraButton[hidden],#uploadButton[hidden],#attachmentMenu[hidden],#mediaInput[hidden],#cameraInput[hidden]{display:none!important}
+
+.create-share-room-message{touch-action:pan-y}
+.create-share-room-reply-action{min-height:24px}
