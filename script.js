@@ -2555,6 +2555,216 @@ function updateGenieHeaderAvatar(profile){
 
 let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null,createShareRoomStateApplying=false;
 
+/* Online Chess bridge: reuses the authenticated shared-room membership. */
+window.CamEraOnlineChess = {
+  async ensureRoom() {
+    if (!genieDb) throw new Error("Sign in to open an online Chess room.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to open an online Chess room.");
+    if (activeCreateShareRoomId) {
+      const { data: currentRoom } = await genieDb.from("conversations").select("title").eq("id", activeCreateShareRoomId).maybeSingle();
+      if (/^(?:Games|Chess)\s*[·:]/i.test(currentRoom?.title || "")) return activeCreateShareRoomId;
+    }
+    const visibility = $("createShareRoomVisibility")?.value === "public" ? "public" : "invite_only";
+    const { data: roomId, error } = await genieDb.rpc("create_genie_group_room", {
+      p_title: "Games · Chess",
+      p_visibility: visibility
+    });
+    if (error) throw error;
+    if (!roomId) throw new Error("The Chess room could not be created.");
+    await loadCreateShareRoom(roomId, { skipGameStart: true });
+    return roomId;
+  },
+  async getContext() {
+    if (!genieDb) throw new Error("The online game service is unavailable. Refresh and sign in again.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to play Chess online.");
+    if (!activeCreateShareRoomId) {
+      let rememberedRoomId=null;
+      try { rememberedRoomId=localStorage.getItem(createShareRoomStorageKey(user.id)); } catch(error) {}
+      if (rememberedRoomId) await loadCreateShareRoom(rememberedRoomId);
+    }
+    if (!activeCreateShareRoomId) throw new Error("Open or join a shared room first, then start Online Chess.");
+    const roomId = activeCreateShareRoomId;
+    const { data: members, error: memberError } = await genieDb
+      .from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id", roomId).is("left_at",null);
+    if (memberError) throw memberError;
+    if (!roomId || !Array.isArray(members) || !members.some(member => member.user_id === user.id)) {
+      throw new Error("Your account is not a member of this shared room.");
+    }
+    if (!members.length) {
+      throw new Error("This room has no players yet.");
+    }
+    const ids = members.map(member => member.user_id).filter(Boolean);
+    const [{ data: profiles, error: profileError }, { data: room, error: roomError }] = await Promise.all([
+      genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id", ids),
+      genieDb.from("conversations").select("created_by").eq("id", roomId).single()
+    ]);
+    if (profileError) throw profileError;
+    if (roomError) throw roomError;
+    return {
+      roomId,
+      userId: user.id,
+      roomCreatorId: room.created_by,
+      players: ids.map(id => {
+        const profile = (profiles || []).find(item => item.user_id === id);
+        const member = (members || []).find(item => item.user_id === id);
+        return {
+          userId: id,
+          name: profile?.username ? "@" + profile.username : (profile?.genie_id || "Player"),
+          memberRole: member?.member_role || "participant",
+          gamePlayerKind: member?.game_player_kind || null
+        };
+      })
+    };
+  },
+  async joinNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to request the next game.");
+    const { data: existing, error: existingError } = await genieDb.from("genie_chess_next_queue")
+      .select("id,status").eq("conversation_id", roomId).eq("user_id", user.id).maybeSingle();
+    if (existingError) throw existingError;
+    if (existing?.status === "queued" || existing?.status === "called") return existing;
+    const { data: queueId, error: queueError } = await genieDb.rpc("request_genie_chess_next", { p_conversation_id: roomId });
+    if (queueError) throw queueError;
+    const { data, error } = await genieDb.from("genie_chess_next_queue").select("id,status")
+      .eq("id", queueId).single();
+    if (error) throw error;
+    return data;
+  },
+  async advanceNextQueue(matchId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("advance_genie_chess_next_queue", { p_finished_match_id: matchId });
+    if (error) throw error;
+    return data || null;
+  },
+  async leaveNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to update your queue request.");
+    const { error } = await genieDb.from("genie_chess_next_queue").delete()
+      .eq("conversation_id", roomId).eq("user_id", user.id).eq("status", "queued");
+    if (error) throw error;
+  },
+  async getNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: rows, error } = await genieDb.from("genie_chess_next_queue")
+      .select("id,user_id,requested_at,status").eq("conversation_id", roomId)
+      .in("status", ["queued","called"]).order("requested_at", { ascending: true }).order("id", { ascending: true });
+    if (error) throw error;
+    const ids = [...new Set((rows || []).map(row => row.user_id))];
+    const { data: people, error: peopleError } = ids.length
+      ? await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id", ids)
+      : { data: [], error: null };
+    if (peopleError) throw peopleError;
+    return (rows || []).map(row => {
+      const person = (people || []).find(item => item.user_id === row.user_id);
+      return { ...row, name: person?.username ? "@" + person.username : person?.genie_id || "Player" };
+    });
+  },
+  subscribeNextQueue(roomId, callback) {
+    const channel = genieDb.channel("genie-chess-next-queue-" + roomId + "-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "genie_chess_next_queue", filter: "conversation_id=eq." + roomId }, callback)
+      .subscribe();
+    return () => { genieDb.removeChannel(channel); };
+  },
+  async chooseRoomRole(roomId, kind) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in before choosing how to play.");
+    const { data, error } = await genieDb.rpc("set_genie_chess_room_choice", {
+      p_conversation_id: roomId,
+      p_kind: kind
+    });
+    if (error) throw error;
+    return data;
+  },
+  async loadMatch(matchId) {
+    const { data, error } = await genieDb.from("genie_chess_matches")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
+      .eq("id", matchId).single();
+    if (error) throw error;
+    return data;
+  },
+  async findMatch(roomId) {
+    const { data, error } = await genieDb.from("genie_chess_matches")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
+      .eq("conversation_id", roomId).eq("status", "active")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data || null;
+  },
+  async createMatch(roomId, config = {}) {
+    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match_v2", {
+      p_conversation_id: roomId,
+      p_my_kind: config.myKind || "human",
+      p_opponent_kind: config.opponentKind || "human",
+      p_my_color: config.myColor || "random",
+      p_time_control_seconds: Number(config.timeControlSeconds ?? 600),
+      p_increment_seconds: Number(config.incrementSeconds ?? 0),
+      p_opponent_user_id: config.opponentUserId || null
+    });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async submitMove(move) {
+    const { error } = await genieDb.rpc("make_genie_chess_move_v2", {
+      p_match_id: move.matchId,
+      p_expected_ply: move.expectedPly,
+      p_san: move.san,
+      p_fen: move.fen,
+      p_pgn: move.pgn,
+      p_status: move.status,
+      p_result: move.result || null
+    });
+    if (error) throw error;
+    return await this.loadMatch(move.matchId);
+  },
+  async resign(matchId) {
+    const { error } = await genieDb.rpc("resign_genie_chess_match", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async offerDraw(matchId) {
+    const { error } = await genieDb.rpc("offer_genie_chess_draw", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async respondDraw(matchId, accept) {
+    const { error } = await genieDb.rpc("respond_genie_chess_draw", { p_match_id: matchId, p_accept: Boolean(accept) });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async claimTimeout(matchId) {
+    const { error } = await genieDb.rpc("claim_genie_chess_timeout", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  subscribe(matchId, onUpdate) {
+    const channel = genieDb.channel("genie-chess-match-" + matchId + "-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "genie_chess_matches", filter: "id=eq." + matchId
+      }, payload => { if (payload.new) onUpdate(payload.new); })
+      .subscribe(async status => {
+        if (status === "SUBSCRIBED") {
+          try {
+            const latest = await this.loadMatch(matchId);
+            if (latest) onUpdate(latest);
+          } catch (error) {
+            console.warn("Online Chess initial sync:", error);
+          }
+        }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Online Chess realtime status:", status);
+        }
+      });
+    return () => { genieDb.removeChannel(channel); };
+  }
+};
+
+
+
 let createShareCameraChannel=null,createShareCameraRoomId=null,createShareCameraClientId=null,createShareCameraRole="member",createShareCameraReady=false,createShareCameraReadyPromise=null,createShareCameraReadyResolve=null,createShareCameraPeers=new Map(),createShareCameraPendingIce=new Map(),createShareCameraRequestedHosts=new Set(),createShareRemotePeer=null,createShareRemoteStream=null,createShareRemoteVideo=null;
 function createShareCameraPeerId(){return window.crypto?.randomUUID?.()||("cam-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
 function createShareCameraPresence(){return createShareCameraChannel?.presenceState?.()||{};}
@@ -4901,212 +5111,3 @@ function rememberAndBrowseTown(value){
 }
 loadLocationCatalog().then(()=>{wireOnboardingGeography();wireGeographyInputs("profile");});
 document.addEventListener("click",event=>{const tile=event.target.closest?.("#spaceCategoryGrid [data-space-kind]");if(!tile)return;event.preventDefault();event.stopPropagation();try{openSpaceCategory(tile.getAttribute("data-space-kind"));}catch(error){console.error("My Space tile navigation:",error);toast("This section could not open. Please try again.");}},true);
-
-
-/* Online Chess bridge: reuses the authenticated shared-room membership. */
-window.CamEraOnlineChess = {
-  async ensureRoom() {
-    if (!genieDb) throw new Error("Sign in to open an online Chess room.");
-    const { data: { user }, error: authError } = await genieDb.auth.getUser();
-    if (authError || !user) throw new Error("Sign in to open an online Chess room.");
-    if (activeCreateShareRoomId) {
-      const { data: currentRoom } = await genieDb.from("conversations").select("title").eq("id", activeCreateShareRoomId).maybeSingle();
-      if (/^(?:Games|Chess)\s*[·:]/i.test(currentRoom?.title || "")) return activeCreateShareRoomId;
-    }
-    const visibility = $("createShareRoomVisibility")?.value === "public" ? "public" : "invite_only";
-    const { data: roomId, error } = await genieDb.rpc("create_genie_group_room", {
-      p_title: "Games · Chess",
-      p_visibility: visibility
-    });
-    if (error) throw error;
-    if (!roomId) throw new Error("The Chess room could not be created.");
-    await loadCreateShareRoom(roomId, { skipGameStart: true });
-    return roomId;
-  },
-  async getContext() {
-    if (!genieDb) throw new Error("The online game service is unavailable. Refresh and sign in again.");
-    const { data: { user }, error: authError } = await genieDb.auth.getUser();
-    if (authError || !user) throw new Error("Sign in to play Chess online.");
-    if (!activeCreateShareRoomId) {
-      let rememberedRoomId=null;
-      try { rememberedRoomId=localStorage.getItem(createShareRoomStorageKey(user.id)); } catch(error) {}
-      if (rememberedRoomId) await loadCreateShareRoom(rememberedRoomId);
-    }
-    if (!activeCreateShareRoomId) throw new Error("Open or join a shared room first, then start Online Chess.");
-    const roomId = activeCreateShareRoomId;
-    const { data: members, error: memberError } = await genieDb
-      .from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id", roomId).is("left_at",null);
-    if (memberError) throw memberError;
-    if (!roomId || !Array.isArray(members) || !members.some(member => member.user_id === user.id)) {
-      throw new Error("Your account is not a member of this shared room.");
-    }
-    if (!members.length) {
-      throw new Error("This room has no players yet.");
-    }
-    const ids = members.map(member => member.user_id).filter(Boolean);
-    const [{ data: profiles, error: profileError }, { data: room, error: roomError }] = await Promise.all([
-      genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id", ids),
-      genieDb.from("conversations").select("created_by").eq("id", roomId).single()
-    ]);
-    if (profileError) throw profileError;
-    if (roomError) throw roomError;
-    return {
-      roomId,
-      userId: user.id,
-      roomCreatorId: room.created_by,
-      players: ids.map(id => {
-        const profile = (profiles || []).find(item => item.user_id === id);
-        const member = (members || []).find(item => item.user_id === id);
-        return {
-          userId: id,
-          name: profile?.username ? "@" + profile.username : (profile?.genie_id || "Player"),
-          memberRole: member?.member_role || "participant",
-          gamePlayerKind: member?.game_player_kind || null
-        };
-      })
-    };
-  },
-  async joinNextQueue(roomId) {
-    if (!genieDb) throw new Error("The Chess room service is unavailable.");
-    const { data: { user }, error: authError } = await genieDb.auth.getUser();
-    if (authError || !user) throw new Error("Sign in to request the next game.");
-    const { data: existing, error: existingError } = await genieDb.from("genie_chess_next_queue")
-      .select("id,status").eq("conversation_id", roomId).eq("user_id", user.id).maybeSingle();
-    if (existingError) throw existingError;
-    if (existing?.status === "queued" || existing?.status === "called") return existing;
-    const { data: queueId, error: queueError } = await genieDb.rpc("request_genie_chess_next", { p_conversation_id: roomId });
-    if (queueError) throw queueError;
-    const { data, error } = await genieDb.from("genie_chess_next_queue").select("id,status")
-      .eq("id", queueId).single();
-    if (error) throw error;
-    return data;
-  },
-  async advanceNextQueue(matchId) {
-    if (!genieDb) throw new Error("The Chess room service is unavailable.");
-    const { data, error } = await genieDb.rpc("advance_genie_chess_next_queue", { p_finished_match_id: matchId });
-    if (error) throw error;
-    return data || null;
-  },
-  async leaveNextQueue(roomId) {
-    if (!genieDb) throw new Error("The Chess room service is unavailable.");
-    const { data: { user }, error: authError } = await genieDb.auth.getUser();
-    if (authError || !user) throw new Error("Sign in to update your queue request.");
-    const { error } = await genieDb.from("genie_chess_next_queue").delete()
-      .eq("conversation_id", roomId).eq("user_id", user.id).eq("status", "queued");
-    if (error) throw error;
-  },
-  async getNextQueue(roomId) {
-    if (!genieDb) throw new Error("The Chess room service is unavailable.");
-    const { data: rows, error } = await genieDb.from("genie_chess_next_queue")
-      .select("id,user_id,requested_at,status").eq("conversation_id", roomId)
-      .in("status", ["queued","called"]).order("requested_at", { ascending: true }).order("id", { ascending: true });
-    if (error) throw error;
-    const ids = [...new Set((rows || []).map(row => row.user_id))];
-    const { data: people, error: peopleError } = ids.length
-      ? await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id", ids)
-      : { data: [], error: null };
-    if (peopleError) throw peopleError;
-    return (rows || []).map(row => {
-      const person = (people || []).find(item => item.user_id === row.user_id);
-      return { ...row, name: person?.username ? "@" + person.username : person?.genie_id || "Player" };
-    });
-  },
-  subscribeNextQueue(roomId, callback) {
-    const channel = genieDb.channel("genie-chess-next-queue-" + roomId + "-" + Math.random().toString(36).slice(2))
-      .on("postgres_changes", { event: "*", schema: "public", table: "genie_chess_next_queue", filter: "conversation_id=eq." + roomId }, callback)
-      .subscribe();
-    return () => { genieDb.removeChannel(channel); };
-  },
-  async chooseRoomRole(roomId, kind) {
-    if (!genieDb) throw new Error("The Chess room service is unavailable.");
-    const { data: { user }, error: authError } = await genieDb.auth.getUser();
-    if (authError || !user) throw new Error("Sign in before choosing how to play.");
-    const { data, error } = await genieDb.rpc("set_genie_chess_room_choice", {
-      p_conversation_id: roomId,
-      p_kind: kind
-    });
-    if (error) throw error;
-    return data;
-  },
-  async loadMatch(matchId) {
-    const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
-      .eq("id", matchId).single();
-    if (error) throw error;
-    return data;
-  },
-  async findMatch(roomId) {
-    const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
-      .eq("conversation_id", roomId).eq("status", "active")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (error) throw error;
-    return data || null;
-  },
-  async createMatch(roomId, config = {}) {
-    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match_v2", {
-      p_conversation_id: roomId,
-      p_my_kind: config.myKind || "human",
-      p_opponent_kind: config.opponentKind || "human",
-      p_my_color: config.myColor || "random",
-      p_time_control_seconds: Number(config.timeControlSeconds ?? 600),
-      p_increment_seconds: Number(config.incrementSeconds ?? 0),
-      p_opponent_user_id: config.opponentUserId || null
-    });
-    if (error) throw error;
-    return await this.loadMatch(matchId);
-  },
-  async submitMove(move) {
-    const { error } = await genieDb.rpc("make_genie_chess_move_v2", {
-      p_match_id: move.matchId,
-      p_expected_ply: move.expectedPly,
-      p_san: move.san,
-      p_fen: move.fen,
-      p_pgn: move.pgn,
-      p_status: move.status,
-      p_result: move.result || null
-    });
-    if (error) throw error;
-    return await this.loadMatch(move.matchId);
-  },
-  async resign(matchId) {
-    const { error } = await genieDb.rpc("resign_genie_chess_match", { p_match_id: matchId });
-    if (error) throw error;
-    return await this.loadMatch(matchId);
-  },
-  async offerDraw(matchId) {
-    const { error } = await genieDb.rpc("offer_genie_chess_draw", { p_match_id: matchId });
-    if (error) throw error;
-    return await this.loadMatch(matchId);
-  },
-  async respondDraw(matchId, accept) {
-    const { error } = await genieDb.rpc("respond_genie_chess_draw", { p_match_id: matchId, p_accept: Boolean(accept) });
-    if (error) throw error;
-    return await this.loadMatch(matchId);
-  },
-  async claimTimeout(matchId) {
-    const { error } = await genieDb.rpc("claim_genie_chess_timeout", { p_match_id: matchId });
-    if (error) throw error;
-    return await this.loadMatch(matchId);
-  },
-  subscribe(matchId, onUpdate) {
-    const channel = genieDb.channel("genie-chess-match-" + matchId + "-" + Math.random().toString(36).slice(2))
-      .on("postgres_changes", {
-        event: "UPDATE", schema: "public", table: "genie_chess_matches", filter: "id=eq." + matchId
-      }, payload => { if (payload.new) onUpdate(payload.new); })
-      .subscribe(async status => {
-        if (status === "SUBSCRIBED") {
-          try {
-            const latest = await this.loadMatch(matchId);
-            if (latest) onUpdate(latest);
-          } catch (error) {
-            console.warn("Online Chess initial sync:", error);
-          }
-        }
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.warn("Online Chess realtime status:", status);
-        }
-      });
-    return () => { genieDb.removeChannel(channel); };
-  }
-};
