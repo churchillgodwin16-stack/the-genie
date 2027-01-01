@@ -2523,9 +2523,28 @@ window.CamEraOnlineChess = {
     if (!genieDb) throw new Error("Sign in to open an online Chess room.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
     if (authError || !user) throw new Error("Sign in to open an online Chess room.");
+    // Restore the remembered room if the app has not yet attached one.
+    if (!activeCreateShareRoomId) {
+      let rememberedRoomId = null;
+      try { rememberedRoomId = localStorage.getItem(createShareRoomStorageKey(user.id)); } catch (error) {}
+      if (rememberedRoomId) {
+        try { await loadCreateShareRoom(rememberedRoomId, { skipGameStart: true }); }
+        catch (error) { console.warn("Previous room could not be restored before Chess launch:", error); }
+      }
+    }
     if (activeCreateShareRoomId) {
-      const { data: currentRoom } = await genieDb.from("conversations").select("title").eq("id", activeCreateShareRoomId).maybeSingle();
-      if (isCreateShareGamesRoom(currentRoom?.title)) return activeCreateShareRoomId;
+      const { data: currentRoom, error: roomError } = await genieDb.from("conversations")
+        .select("title,created_by").eq("id", activeCreateShareRoomId).maybeSingle();
+      if (roomError) throw roomError;
+      const { data: membership, error: memberError } = await genieDb.from("conversation_members")
+        .select("member_role").eq("conversation_id", activeCreateShareRoomId)
+        .eq("user_id", user.id).is("left_at", null).maybeSingle();
+      if (memberError) throw memberError;
+      // Only reuse a Games room that this user actually owns. Never launch a
+      // fresh game as a spectator in somebody else's previously opened room.
+      if (isCreateShareGamesRoom(currentRoom?.title) &&
+          currentRoom?.created_by === user.id &&
+          membership?.member_role !== "spectator") return activeCreateShareRoomId;
     }
     const visibility = $("createShareRoomVisibility")?.value === "public" ? "public" : "invite_only";
     const { data: roomId, error } = await genieDb.rpc("create_genie_group_room", {
