@@ -186,10 +186,10 @@
           const notes = {
             "local-human":"Two real people share this device and take turns.",
             "human-genie":"You play one colour. Your signed-in Genie plays the other and explains its moves.",
-            "online-human-human":"Both people must accept the chess room invitation. The match then syncs live between their devices.",
-            "online-human-genie":"You play as a human. The invited opponent's Genie makes the other side's moves.",
-            "online-genie-human":"Your Genie plays your side. The invited person controls the other side.",
-            "online-genie-genie":"Both accounts must be in the room. Each owner's signed-in Genie plays its own side."
+            "online-human-human":"Both people accept the room invitation. The inviter starts the match; moves sync live between devices.",
+            "online-human-genie":"You play as a human. The invited opponent's Genie makes the other side's moves. The inviter starts the match.",
+            "online-genie-human":"Your Genie plays your side. The invited person controls the other side. The inviter starts the match.",
+            "online-genie-genie":"Each owner's signed-in Genie plays its own side. The inviter starts after both accounts join."
           };
           note.textContent = notes[selectedMode] || "Choose the two players for this match.";
         }
