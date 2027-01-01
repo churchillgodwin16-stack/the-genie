@@ -4916,3 +4916,18 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .create-share-workspace #createShareRoomMessageInput{flex:1 1 auto!important;min-width:0!important;min-height:38px!important;max-height:88px!important;resize:none!important;overflow-y:auto!important;padding:8px 10px!important;border:1px solid #8bcfff45!important;border-radius:10px!important;background:#102943!important;color:#f4f8ff!important;font-size:13px!important}
 .create-share-workspace #createShareRoomMessageForm button{flex:0 0 36px!important;width:36px!important;height:36px!important;border:0!important;border-radius:50%!important;background:#72d4ff!important;color:#071a2a!important;font-size:21px!important;font-weight:800!important}
 #messageForm[hidden]{display:none!important}
+
+/* Keep the room conversation clearly separate from the shared game board. */
+.create-share-workspace #createShareRoomChat .create-share-room-chat-heading{
+ display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+ padding:2px 3px 6px!important;color:#d7ebfb!important;
+}
+.create-share-workspace #createShareRoomChat .create-share-room-chat-heading strong{font-size:10px!important;letter-spacing:.11em!important;font-weight:750!important}
+.create-share-workspace #createShareRoomChat .create-share-room-chat-heading span{font-size:10px!important;color:#91abc1!important}
+.create-share-workspace #createShareRoomChat #createShareRoomMessages{flex:1 1 auto!important;min-height:0!important;height:auto!important}
+.create-share-workspace #createShareRoomChat #createShareRoomMessageForm{flex:0 0 auto!important}
+@media(max-width:700px){
+ .create-share-workspace #createShareRoomChat .create-share-room-chat-heading{padding-bottom:4px!important}
+ .create-share-workspace #createShareRoomChat .create-share-room-chat-heading strong{font-size:9px!important}
+ .create-share-workspace #createShareRoomChat .create-share-room-chat-heading span{font-size:9px!important}
+}
