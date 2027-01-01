@@ -3255,7 +3255,7 @@ async function renderCreateShareParticipants(roomId){
  const {data:members,error}=await genieDb.from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id",roomId).is("left_at",null);
  if(error){host.replaceChildren();const note=document.createElement("p");note.textContent="Participants could not load.";host.append(note);return;}
  const ids=(members||[]).map(m=>m.user_id);
- const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
+ const {data:people,error:peopleError}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[],error:null};if(peopleError)console.warn("Room member profiles could not load:",peopleError.message);const peopleById=new Map((people||[]).map(person=>[String(person.user_id),person]));
  const current=genieUser?.id;
  const {data:roomRecord}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle();
  const isRoomOwner=String(roomRecord?.created_by||"")===String(current||"");
@@ -3281,13 +3281,13 @@ async function renderCreateShareParticipants(roomId){
  const total=document.createElement("span");total.textContent=ids.length+" "+(ids.length===1?"person":"people");
  label.append(labelText,total);
  host.replaceChildren(label);
- (people||[]).forEach(person=>{
+ (members||[]).forEach(membership=>{
+  const person=peopleById.get(String(membership.user_id))||{user_id:membership.user_id};
   const row=document.createElement("div");row.className="room-participant-row";
   const avatar=document.createElement("span");avatar.className="room-participant-avatar";
   if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img);}
   else avatar.textContent=(person.username||person.genie_id||"G").charAt(0).toUpperCase();
   const name=document.createElement("span");name.className="room-participant-name";name.textContent=(person.user_id===current?"You · ":"@")+(person.username||person.genie_id||"Member");
-  const membership=(members||[]).find(item=>item.user_id===person.user_id);
   const role=document.createElement("small");role.className="room-participant-role";role.textContent=membership?.member_role==="spectator"?"Watching":(membership?.game_player_kind==="genie"?"Playing with Genie":"Player");
   const identity=document.createElement("span");identity.className="room-participant-identity";identity.append(name,role);row.append(avatar,identity);
   if(isRoomOwner&&person.user_id!==current){
@@ -3485,7 +3485,7 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  const spectatorView=myMembership?.member_role==="spectator";
  $("createShareWorkspace")?.classList.toggle("is-room-spectator",spectatorView);
  const inviteButton=$("createShareInviteButton");if(inviteButton)inviteButton.hidden=spectatorView;
- const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=spectatorView||selectedRoom.created_by!==user.id;
+ const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=false;
  const joinButton=$("createShareJoinButton");if(joinButton)joinButton.hidden=false;$("messageForm").hidden=true;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;setCreateShareAddressMode(false);
  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
