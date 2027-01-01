@@ -3379,14 +3379,14 @@ async function renderCreateShareOpenRooms(user){
    const title=document.createElement("strong");title.textContent=String(room.title||"Open Chess game").replace(/^Games\s*[·:]\s*/i,"");
    const meta=document.createElement("span");meta.className="create-share-open-room-meta";meta.textContent=(Number(room.member_count)||0)+" in room · Open to everyone";
    const status=document.createElement("span");status.className="create-share-history-status is-inactive";status.textContent=roomIndex<10?"CHECKING":"OPEN";
-   const join=document.createElement("button");join.type="button";join.className="room-primary-action";join.textContent="Watch game";
+   const join=document.createElement("button");join.type="button";join.className="room-primary-action";join.textContent=isCreateShareGamesRoom(room.title)?"Watch game":"Join room";
    join.addEventListener("click",async()=>{
     join.disabled=true;join.textContent="Joining…";
     try{
      const {data,error:joinError}=await genieDb.rpc("join_open_genie_room",{p_conversation_id:room.room_id});
      if(joinError)throw joinError;
      setCreateShareRoomMode("closed");await loadCreateShareRoom(data||room.room_id);
-     setCreateShareRoomStatus("You're now watching this open game.");
+     setCreateShareRoomStatus(isCreateShareGamesRoom(room.title)?"You're watching this open game.":"You've joined this open Media room.");
     }catch(error){join.disabled=false;join.textContent="Watch game";setCreateShareRoomStatus(error.message||"Could not join this room.",true);}
    });
    const top=document.createElement("div");top.className="create-share-open-room-top";top.append(title,status);
@@ -3552,6 +3552,14 @@ document.addEventListener("click",event=>{
 });
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
 $("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
+$("createShareJoinChoiceButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
+$("createShareRoomVisibility")?.addEventListener("change",()=>{
+ const isPublic=$("createShareRoomVisibility").value==="public";
+ const label=$("createShareInviteTargetLabel"),target=$("createShareInviteTarget"),send=$("createShareSendInvite");
+ if(label)label.textContent=isPublic?"Invite by username or Genie ID (optional)":"Invite by username or Genie ID";
+ if(target)target.placeholder=isPublic?"Leave blank to open the room to everyone":"@username or GENIE-00000001";
+ if(send)send.textContent=isPublic?"Send invitation / open room":"Send invitation";
+});
 $("createShareEndRoomButton")?.addEventListener("click",endCreateShareActiveRoom);
 function bindCreateShareHistoryMenu(category){
  const isGames=category==="games";
