@@ -5095,7 +5095,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
   overscroll-behavior:contain!important;
 }
 .create-share-workspace #createShareRoomMessages{
-  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-content:start!important;align-items:start!important;
   flex:1 1 0!important;min-height:0!important;height:0!important;max-height:100%!important;
   overflow-x:hidden!important;overflow-y:auto!important;
   -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
