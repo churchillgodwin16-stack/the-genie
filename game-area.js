@@ -908,8 +908,8 @@
       const isSpectator = !whiteIsMe && !blackIsMe && self?.memberRole === "spectator";
       if (!whiteIsMe && !blackIsMe && !isSpectator) return;
       if ((whiteIsMe || blackIsMe) && !self?.gamePlayerKind) {
-        activeGame = null;
-        return await waitForOnlineMatch();
+        if (activeGame !== "chess-waiting") await waitForOnlineMatch();
+        return;
       }
       const myKind = isSpectator ? "human" : (whiteIsMe ? match.player_white_kind : match.player_black_kind) === "genie" ? "genie" : "human";
       const opponentKind = (whiteIsMe ? match.player_black_kind : match.player_white_kind) === "genie" ? "genie" : "human";
