@@ -1232,6 +1232,7 @@ function genieHumanPortraitMarkup(agent,mode="full"){
  host.setAttribute("aria-label","Open your Genie profile — "+getGenieDisplayName(agent));
  host.title="Your Genie: "+getGenieDisplayName(agent);
 }
+let pendingGenieIdentityId="churchill";
 function renderGenieAgentChoices(){
  const host=$("genieRobotGallery");if(!host)return;host.replaceChildren();
  const current=getSelectedGenie(),preview=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||current;
@@ -2765,6 +2766,7 @@ function selectCreateShareRoomCategory(roomTitle){
  workspace?.classList.add("has-selected-mode");
  workspace?.classList.toggle("games-mode",games);
  if(library){library.hidden=!games;library.setAttribute("aria-hidden",String(!games));}
+ workspace?.classList.remove("chess-active");
  $("createShareGamesNote")?.setAttribute("hidden","");
 }
 function setCreateShareRoomMode(mode,preferredInviteId=null){
@@ -2835,6 +2837,10 @@ async function ensureCreateShareRoomRealtime(user,roomId){
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},payload=>appendCreateShareRoomMessage(payload.new,roomId).catch(error=>console.warn("Room message display:",error)))
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"genie_chess_matches",filter:"conversation_id=eq."+roomId},payload=>{
+   if(activeCreateShareRoomId!==roomId||payload.new?.created_by===user.id)return;
+   window.CamEraGames?.joinOnlineMatch?.(payload.new?.id).catch(error=>console.warn("Accepted Chess match could not open automatically:",error));
+  })
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_state",filter:"conversation_id=eq."+roomId},payload=>{
    if(activeCreateShareRoomId!==roomId)return;
@@ -2995,6 +3001,9 @@ async function loadCreateShareRoom(preferredRoomId=null){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
+ if(/^Games\\s*[·:]/i.test(selectedRoom.title||"")&&selectedRoom.created_by!==user.id){
+  await window.CamEraGames?.waitForOnlineMatch?.();
+ }
 }
 async function loadPendingCreateShareInvites(preferredInviteId=null){
  const host=$("createSharePendingInvites");if(!host||!genieDb)return;
