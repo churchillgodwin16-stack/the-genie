@@ -5069,7 +5069,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 @media(max-width:520px){.global-join-room-button{min-height:30px;padding:5px 8px;font-size:10px}}
 
 /* Keep one back action visible at each collaboration navigation level. */
-.create-share-workspace.has-selected-mode .create-share-back{display:inline-flex!important}
+.create-share-workspace.has-selected-mode .create-share-back{display:none!important}
 .create-share-workspace:not(.has-selected-mode) .create-share-nav-back{display:none!important}
 .create-share-workspace:not(.has-selected-mode) #createShareChoiceBack{display:inline-flex!important}
 
