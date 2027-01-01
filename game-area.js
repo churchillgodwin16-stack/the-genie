@@ -1368,18 +1368,40 @@
     const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
     if (online && onlineMatch && queuePanel && (!isOnlineParticipant || isRoomHost)) {
       queuePanel.hidden = false;
-      if (!isRoomHost) queueButton?.addEventListener("click", async () => {
-        if (queueBusy) return;
-        queueBusy = true; queueButton.disabled = true;
+      if (!isRoomHost && queueButton) queueButton.addEventListener("click", async () => {
+        if (queueBusy || queueButton.disabled) return;
+        queueBusy = true;
+        queueButton.disabled = true;
+        const originalLabel = queueButton.textContent;
+        queueButton.textContent = "Please wait…";
+        queueStatus.textContent = "Updating your request with the room…";
         try {
-          const existing = queueRows.find(row => row.user_id === onlineContext.userId);
-          if (existing?.status === "called") return;
-          if (existing) await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
-          else await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
+          // Re-read the shared queue on tap. The first render and realtime
+          // refresh can race a quick tap, so never make the toggle decision
+          // from the possibly stale local queueRows array.
+          const latestRows = await window.CamEraOnlineChess.getNextQueue(onlineMatch.conversation_id);
+          const existing = latestRows.find(row => row.user_id === onlineContext.userId);
+          if (existing?.status === "called") {
+            queueStatus.textContent = "The room owner has already approved you for the next game.";
+          } else if (existing) {
+            await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
+            queueStatus.textContent = "Your request has been withdrawn.";
+          } else {
+            await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
+            queueStatus.textContent = "Your request has been sent to the room owner.";
+          }
           await refreshNextQueue();
         } catch (error) {
-          queueStatus.textContent = error.message || "Could not update your place in line.";
-        } finally { queueBusy = false; queueButton.disabled = queueRows.some(row => row.user_id === onlineContext.userId && row.status === "called"); }
+          queueStatus.textContent = error?.message || "Could not send your request. Please try again.";
+          queueButton.textContent = originalLabel;
+        } finally {
+          queueBusy = false;
+          const approved = queueRows.some(row => row.user_id === onlineContext.userId && row.status === "called");
+          queueButton.disabled = approved;
+          if (!approved && !queueRows.some(row => row.user_id === onlineContext.userId)) {
+            queueButton.textContent = "Request to play next";
+          }
+        }
       });
       refreshNextQueue();
       if (isRoomHost && onlineMatch.status !== "active") advanceIfFinished();
