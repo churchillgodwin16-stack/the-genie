@@ -26,7 +26,7 @@
   let setupPollTimer = null;
   let pendingSetupTimer = null;
   const glyphs = {
-    wk:"♚", wq:"♛", wr:"♜", wb:"♝", wn:"♞", wp:"♟",
+    wk:"♚", wq:"♛", wr:"♜", wb:"♝", wn:"♞", wp:"♟︎",
     bk:"♚", bq:"♛", br:"♜", bb:"♝", bn:"♞", bp:"♟︎"
   };
 
