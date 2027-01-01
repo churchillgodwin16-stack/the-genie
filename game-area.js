@@ -134,7 +134,12 @@
       const roomId = await window.CamEraOnlineChess.ensureRoom();
       const context = await window.CamEraOnlineChess.getContext();
       if (!roomId || !context?.roomId || !context?.userId) throw new Error("The Games room could not be opened. Please try again.");
-      const match = await window.CamEraOnlineChess.findMatch?.(context.roomId);
+      let match = null;
+      try {
+        match = await window.CamEraOnlineChess.findMatch?.(context.roomId) || null;
+      } catch (lookupError) {
+        console.warn("Chess match lookup failed; opening the ready board anyway:", lookupError);
+      }
       if (match?.id) {
         await joinOnlineMatch(match.id);
       } else {
@@ -143,9 +148,14 @@
         });
       }
     } catch (error) {
+      workspace.classList.remove("chess-active");
+      library.hidden = false;
+      library.setAttribute("aria-hidden", "false");
+      stageHost.hidden = true;
       showLibraryMessage(error?.message || "Chess could not open. Please try again.");
       const status = workspace.querySelector(".game-library-status");
       if (status) status.scrollIntoView?.({ block: "nearest" });
+      console.error("CAM ERA Chess could not open:", error);
     } finally {
       chessLaunchBusy = false;
       if (card) card.disabled = false;
