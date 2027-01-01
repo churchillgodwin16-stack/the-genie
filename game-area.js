@@ -182,6 +182,8 @@
       button.addEventListener("click", async () => {
         if (busy || !context?.roomId || !opponent) return;
         busy = true;
+        if (setupPollTimer) clearInterval(setupPollTimer);
+        setupPollTimer = null; setupRefreshFn = null;
         choices.querySelectorAll("button").forEach(item => item.disabled = true);
         status.textContent = "";
         try {
