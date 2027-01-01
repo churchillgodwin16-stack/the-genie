@@ -3579,6 +3579,14 @@ document.addEventListener("click",event=>{
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
 $("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
 $("createShareJoinChoiceButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
+$("globalJoinRoomButton")?.addEventListener("click",()=>{
+ const workspace=$("createShareWorkspace");
+ if(workspace?.hidden){
+  openCreateShareView(false);
+  workspace.classList.add("has-selected-mode");
+ }
+ setCreateShareRoomMode("join");
+});
 $("createShareRoomVisibility")?.addEventListener("change",()=>{
  const isPublic=$("createShareRoomVisibility").value==="public";
  const label=$("createShareInviteTargetLabel"),target=$("createShareInviteTarget"),send=$("createShareSendInvite");
