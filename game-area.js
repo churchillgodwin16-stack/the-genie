@@ -21,7 +21,8 @@
   let matchWaitTimer = null;
   let matchWaitRoomId = null;
   let matchWaitChecking = false;
-  let setupRefreshFn = null;\n  let setupPollTimer = null;
+  let setupRefreshFn = null;
+  let setupPollTimer = null;
   const glyphs = {
     wk:"♔", wq:"♕", wr:"♖", wb:"♗", wn:"♘", wp:"♙",
     bk:"♚", bq:"♛", br:"♜", bb:"♝", bn:"♞", bp:"♟︎"
