@@ -3332,7 +3332,7 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  $("createShareWorkspace")?.classList.toggle("is-room-spectator",spectatorView);
  const inviteButton=$("createShareInviteButton");if(inviteButton)inviteButton.hidden=spectatorView;
  const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=spectatorView;
- const joinButton=$("createShareJoinButton");if(joinButton)joinButton.hidden=true;$("messageForm").hidden=true;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;setCreateShareAddressMode(false);
+ const joinButton=$("createShareJoinButton");if(joinButton)joinButton.hidden=false;$("messageForm").hidden=true;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;setCreateShareAddressMode(false);
  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
  const title=$("createShareRoomTitle");if(title&&selectedRoom.title)title.value=selectedRoom.title;
