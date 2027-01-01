@@ -479,7 +479,7 @@
       }
       if (picker) {
         picker.value = canSwitch ? sideKind(onlineColor) : "human";
-        picker.disabled = !canSwitch || modeChangeBusy || restartBusy || onlineSaving || isFinished();
+        picker.disabled = !canSwitch || modeChangeBusy || restartBusy || onlineSaving;
       }
       ["b","w"].forEach(color => {
         const kind = sideKind(color);
