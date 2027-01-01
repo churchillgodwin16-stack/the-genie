@@ -5004,3 +5004,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 
 .create-share-room-message{touch-action:pan-y}
 .create-share-room-reply-action{min-height:24px}
+
+.create-share-room-reply-action{opacity:0;pointer-events:none;transition:opacity .15s ease}
+.create-share-room-message:hover .create-share-room-reply-action,.create-share-room-reply-action:focus-visible{opacity:1;pointer-events:auto}
+@media(hover:none){.create-share-room-reply-action{display:none}}
