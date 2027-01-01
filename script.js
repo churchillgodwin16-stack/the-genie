@@ -3045,31 +3045,27 @@ function createShareRoomMatchesCategory(title,category){
 }
 function syncCreateShareInviteForm(){
  const hasRoom=Boolean(activeCreateShareRoomId);
+ const workspace=$("createShareWorkspace");
+ const gamesMode=Boolean(workspace?.classList.contains("games-mode"));
  const visibility=$("createShareRoomVisibility"),target=$("createShareInviteTarget"),role=$("createShareInviteRole"),title=$("createShareRoomTitle"),send=$("createShareSendInvite");
- const canEditVisibility=!hasRoom||activeCreateShareRoomOwner;
- const isPublic=canEditVisibility&&visibility?.value==="public";
+ const publicRoom=!hasRoom&&visibility?.value==="public";
  const hasTarget=Boolean(String(target?.value||"").trim());
- const publicNoTarget=canEditVisibility&&isPublic&&!hasTarget;
- const hideOptionalTarget=publicNoTarget&&!hasRoom;
- const hideRoomSetup=hasRoom;
  const titleLabel=document.querySelector('label[for="createShareRoomTitle"]');
  const visibilityLabel=document.querySelector('label[for="createShareRoomVisibility"]');
  const targetLabel=$("createShareInviteTargetLabel");
  const roleLabel=document.querySelector('label[for="createShareInviteRole"]');
- if(titleLabel)titleLabel.hidden=hideRoomSetup;
- if(title)title.hidden=hideRoomSetup;
- if(visibilityLabel)visibilityLabel.hidden=!canEditVisibility;
- if(visibility)visibility.hidden=!canEditVisibility;
- if(targetLabel)targetLabel.hidden=hideOptionalTarget;
- if(target)target.hidden=hideOptionalTarget;
- if(roleLabel)roleLabel.hidden=publicNoTarget;
- if(role)role.hidden=publicNoTarget;
- if(target)target.required=!isPublic;
- if(visibility)visibility.disabled=hasRoom&&!activeCreateShareRoomOwner;
- if(targetLabel)targetLabel.textContent=isPublic?"Invite someone by username (optional)":"Invite by username or Genie ID";
- if(target)target.placeholder=isPublic?"Leave blank to open this room to everyone":"@username or GENIE-00000001";
- if(send)send.textContent=publicNoTarget?(hasRoom?"Open room to everyone":"Create open room"):(hasRoom?"Send invitation":(isPublic?"Create room & invite":"Create room & invite"));
+ if(titleLabel)titleLabel.hidden=hasRoom||gamesMode;
+ if(title)title.hidden=hasRoom||gamesMode;
+ if(visibilityLabel)visibilityLabel.hidden=hasRoom;
+ if(visibility)visibility.hidden=hasRoom;
+ if(targetLabel){targetLabel.hidden=false;targetLabel.textContent=publicRoom?"Invite someone too (optional)":"Invite by username or Genie ID";}
+ if(target){target.hidden=false;target.required=!publicRoom;target.placeholder=publicRoom?"Optional · @username or Genie ID":"@username or GENIE-00000001";}
+ if(roleLabel)roleLabel.hidden=publicRoom&&!hasTarget;
+ if(role)role.hidden=publicRoom&&!hasTarget;
+ if(visibility)visibility.disabled=hasRoom;
+ if(send)send.textContent=hasRoom?"Send invitation":publicRoom?(hasTarget?"Create open room & invite":"Create open room"):"Create room & invite";
 }
+
 function createShareRoomCategoryLabel(title){
  return isCreateShareGamesRoom(title)?"Share & Play Games":"Create & Share Media";
 }
