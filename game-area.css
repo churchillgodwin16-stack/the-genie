@@ -558,3 +558,17 @@
   -webkit-text-stroke:.45px #080b08;
   text-shadow:0 1px 0 #c9d0c1,0 3px 4px #0009;
 }
+
+
+/* A spectator sees the match, not the controls reserved for the two players. */
+.cam-chess-game.is-spectator-view .cam-chess-player-actions,
+.cam-chess-game.is-spectator-view .cam-chess-clock-settings,
+.cam-chess-game.is-spectator-view .cam-chess-controls,
+.cam-chess-game.is-spectator-view [data-claim-time],
+.cam-chess-game.is-spectator-view [data-promotion]{
+  display:none!important;
+}
+.cam-chess-game.is-spectator-view .cam-chess-next-queue{display:flex!important}
+.cam-chess-next-queue li{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.cam-chess-next-queue li button{flex:0 0 auto;min-height:28px;padding:5px 10px;border:1px solid #70b9ee;border-radius:9px;background:#174766;color:#f2f9ff;font:600 11px system-ui,sans-serif}
+.cam-chess-next-queue li button:disabled{opacity:.55;cursor:wait}
