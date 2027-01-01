@@ -330,6 +330,8 @@
     let nextGameAdvancing = false;
     let queueBusy = false;
     let queueRows = [];
+    let lastMyQueueStatus = null;
+    let acceptedSetupOpening = false;
     let clockTimer = null;
     let clockTickAt = Date.now();
     let clockFlagged = null;
@@ -372,6 +374,18 @@
       try {
         queueRows = await window.CamEraOnlineChess.getNextQueue(queueRoomId);
         const myRequest = queueRows.find(row => row.user_id === onlineContext.userId);
+        if (!isRoomHost && myRequest?.status && myRequest.status !== lastMyQueueStatus) {
+          const messages = {
+            called: "Your play request was accepted. You are now a player — your Chess setup is opening.",
+            queued: "The room creator kept your request in the queue. You will be notified when accepted.",
+            denied: "The room creator declined your play request."
+          };
+          if (messages[myRequest.status]) showGameNotice(messages[myRequest.status]);
+          lastMyQueueStatus = myRequest.status;
+        }
+        if (!isRoomHost && myRequest?.status === "called" && !isOnlineParticipant) {
+          void openAcceptedPlayerSetup();
+        }
         queueList.replaceChildren();
         if (isRoomHost) {
           queueButton.hidden = true;
@@ -437,6 +451,33 @@
         });
       } catch (error) {
         if (!queueBusy && !quiet) queueStatus.textContent = error.message || "The next-player queue is unavailable.";
+      }
+    }
+    async function openAcceptedPlayerSetup() {
+      if (acceptedSetupOpening || !shell.isConnected || !onlineContext?.roomId) return;
+      acceptedSetupOpening = true;
+      try {
+        const latestContext = await window.CamEraOnlineChess.getContext();
+        if (latestContext?.roomId !== onlineContext.roomId) return;
+        const self = (latestContext.players || []).find(player => player.userId === latestContext.userId);
+        if (!self || self.memberRole === "spectator") return;
+        onlineContext.players = latestContext.players || [];
+        if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+        pendingSetupTimer = null;
+        // Leave the spectator board, then create the complete fresh player setup.
+        shell.querySelector("[data-chess-back]")?.click();
+        await startChess("online-human-human", "normal", { context: latestContext, match: null }, {
+          myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
+        });
+        const playerShell = workspace.querySelector(".cam-chess-game");
+        const status = playerShell?.querySelector("[data-pending-status]");
+        if (status) status.textContent = "REQUEST ACCEPTED — You are now a player. Choose Human or Genie, set your clock, then get ready to play.";
+        playerShell?.classList.add("is-approved-player-setup");
+        playerShell?.querySelector(".cam-chess-main")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        playerShell?.querySelector("[data-pending-match]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        acceptedSetupOpening = false;
+        showGameNotice(error?.message || "Your request was accepted, but your player setup could not open. Tap Chess to reopen it.");
       }
     }
     function isFinished() {
@@ -1535,6 +1576,12 @@
       }
 ;
       refreshNextQueue();
+      // Realtime delivery is not guaranteed on every client/network. Poll the
+      // room queue as a fallback so accept/queue/deny decisions reach requesters.
+      const queueDecisionPoll = setInterval(() => {
+        if (shell.isConnected) void refreshNextQueue({ quiet: true });
+      }, 1400);
+      shell.addEventListener("cam-chess-cleanup", () => clearInterval(queueDecisionPoll), { once: true });
       if (isRoomHost && onlineMatch?.status && onlineMatch.status !== "active") advanceIfFinished();
       unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch?.conversation_id || onlineContext.roomId, async () => {
         await refreshNextQueue();
@@ -1545,26 +1592,7 @@
         if (isRoomHost || !shell.isConnected) return;
         const myRequest = queueRows.find(row => row.user_id === onlineContext.userId);
         if (myRequest?.status === "called" && !isOnlineParticipant) {
-          try {
-            const latestContext = await window.CamEraOnlineChess.getContext();
-            if (latestContext?.roomId !== onlineContext.roomId) return;
-            const self = (latestContext.players || []).find(player => player.userId === latestContext.userId);
-            if (self?.memberRole !== "spectator") {
-              onlineContext.players = latestContext.players || [];
-              if (pendingSetupTimer) clearInterval(pendingSetupTimer);
-              pendingSetupTimer = null;
-              // Tear down the spectator board first so its realtime listeners
-              // and clock cannot remain attached after the player setup opens.
-              shell.querySelector("[data-chess-back]")?.click();
-              // Open a fresh, interactive setup board. The current game remains
-              // with its existing players; this approved player prepares next.
-              await startChess("online-human-human", "normal", { context: latestContext, match: null }, {
-                myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
-              });
-            }
-          } catch (error) {
-            showGameNotice(error?.message || "Your accepted player setup could not open. Reopen Chess to continue.");
-          }
+          await openAcceptedPlayerSetup();
         }
       });
     }
