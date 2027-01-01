@@ -4860,3 +4860,5 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .notification-bell-button span{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;padding:0 4px;border:2px solid #071629;border-radius:99px;background:#f05d71;color:white;font:700 9px/13px system-ui;text-align:center}
 .notification-bell-button span[hidden]{display:none}
 @media(max-width:700px){.top-actions{gap:7px}.notification-bell-button{width:35px;height:35px;flex-basis:35px}.notification-bell-button svg{width:18px;height:18px}}
+
+.notification-sound-toggle{border:1px solid var(--line);border-radius:999px;background:#173653;color:#dceeff;padding:7px 11px;font-size:11px;font-weight:650;white-space:nowrap;cursor:pointer}.notification-sound-toggle[aria-pressed=false]{opacity:.65}
