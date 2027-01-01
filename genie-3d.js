@@ -294,6 +294,7 @@ function command(text,id=null){
 }
 function stopActions(id){document.querySelectorAll(".genie-3d-host").forEach(host=>{const s=live.get(host);if(s&&(!id||s.id===id)){s.action="idle";s.actionUntil=0;s.poseFromLeft=s.pose==="left-up"||s.pose==="both-up";s.poseFromRight=s.pose==="right-up"||s.pose==="both-up";s.pose="neutral";s.poseStarted=performance.now();}});}
 window.addEventListener("genie:action",e=>{const d=e.detail||{};playAction(d.agentId||null,d.action||"idle",d.duration||1800);});
+window.addEventListener("genie:command",e=>{const d=e.detail||{};command(d.text||d.transcript||"",d.agentId||null);});
 window.Genie3D={mount,scan,playAction,command,stopActions};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 })();
