@@ -3212,7 +3212,7 @@ async function ensureCreateShareRoomRealtime(user,roomId){
    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);
   });
  await loadCreateShareRoomGenie(user,roomId);
- await ensureCreateShareCameraChannel(user,roomId);
+ ensureCreateShareCameraChannel(user,roomId).catch(error=>console.warn("Room camera setup will retry when needed:",error));
 }
 async function renderCreateShareParticipants(roomId){
  const host=$("createShareParticipants");if(!host||!genieDb)return;
