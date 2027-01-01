@@ -112,116 +112,21 @@
   const chessCard = library.querySelector('[data-open-game="chess"]');
   chessCard?.addEventListener("click", openChessSetup);
 
-  function openChessSetup() {
+  async function openChessSetup() {
     if (typeof window.Chess !== "function") {
       showLibraryMessage("Chess is loading. Please try again.");
       return;
     }
-    const panel = document.createElement("section");
-    library.hidden = true;
-    library.setAttribute("aria-hidden", "true");
-    workspace.classList.add("has-selected-mode", "games-mode", "chess-active");
-    panel.className = "cam-game-lobby cam-game-room-start";
-    panel.setAttribute("aria-label", "Start Chess");
-    panel.innerHTML = `
-      <div class="cam-game-lobby-top"><button type="button" class="cam-game-back" data-game-back>← Games</button><span class="cam-game-kicker">CHESS</span></div>
-      <div class="cam-game-lobby-title"><span class="cam-game-piece">♟</span><h2>Chess</h2></div>
-      <div class="cam-chess-waiting-board" data-host-preview aria-label="Chess starting position"></div>
-      <p class="cam-game-lobby-note" data-room-state>Checking your room…</p>
-      <div class="cam-game-choice-actions" data-host-choice hidden>
-        <button type="button" data-host-kind="human">I'll play</button>
-        <button type="button" data-host-kind="genie">My Genie will play</button>
-      </div>
-      <p class="cam-game-lobby-note" data-choice-status aria-live="polite"></p>
-    `;
-    panel.querySelector("[data-game-back]").addEventListener("click", restoreStage);
-    const state = panel.querySelector("[data-room-state]");
-    const hostPreview = panel.querySelector("[data-host-preview]");
-    const previewGame = new window.Chess();
-    previewGame.board().forEach((row,r)=>row.forEach((piece,c)=>{
-      const square=document.createElement("div");
-      square.className="cam-chess-waiting-square "+((r+c)%2===0?"is-light":"is-dark");
-      if(piece){const item=document.createElement("span");item.className="cam-chess-piece "+(piece.color==="w"?"is-white":"is-black");item.textContent=pieceGlyph(piece);square.append(item);}
-      hostPreview.append(square);
-    }));
-    const choices = panel.querySelector("[data-host-choice]");
-    const status = panel.querySelector("[data-choice-status]");
-    let context = null;
-    let opponent = null;
-    let busy = false;
-
-    async function refresh() {
-      if (!panel.isConnected || busy) return;
-      try {
-        context = await window.CamEraOnlineChess.getContext();
-        if (!context?.roomId || !context?.userId) throw new Error("Open the room you created, then choose Chess.");
-        if (context.roomCreatorId !== context.userId) {
-          state.textContent = "You're in the invited room. Your choice will appear when you open Chess.";
-          choices.hidden = true;
-          return;
-        }
-        const players = (context.players || []).filter(p => p?.userId && p.userId !== context.userId && p.memberRole !== "spectator");
-        if (!players.length) {
-          opponent = null;
-          state.textContent = "Invite one player first.";
-          choices.hidden = true;
-          return;
-        }
-        if (players.length !== 1) {
-          opponent = null;
-          state.textContent = "One player only. Invite everyone else to watch.";
-          choices.hidden = true;
-          return;
-        }
-        opponent = players[0];
-        state.textContent = "Your opponent: " + (opponent.name || "Invited player");
-        choices.hidden = false;
-        const self = players.find(p => p.userId === context.userId);
-        if (self?.gamePlayerKind) {
-          choices.querySelectorAll("button").forEach(button => {
-            button.classList.toggle("is-selected", button.dataset.hostKind === self.gamePlayerKind);
-          });
-        }
-      } catch (error) {
-        state.textContent = error.message || "Chess room could not load.";
-        choices.hidden = true;
-      }
-    }
-
-    choices.querySelectorAll("[data-host-kind]").forEach(button => {
-      button.addEventListener("click", async () => {
-        if (busy || !context?.roomId || !opponent) return;
-        busy = true;
-        if (setupPollTimer) clearInterval(setupPollTimer);
-        setupPollTimer = null; setupRefreshFn = null;
-        choices.querySelectorAll("button").forEach(item => item.disabled = true);
-        status.textContent = "";
-        try {
-          const myKind = button.dataset.hostKind;
-          await window.CamEraOnlineChess.chooseRoomRole(context.roomId, myKind);
-          const mode = "online-" + myKind + "-" + (opponent.gamePlayerKind || "human");
-          await startChess(mode, "normal", null, {
-            myKind,
-            opponentKind: opponent.gamePlayerKind || "human",
-            opponentUserId: opponent.userId,
-            myColor: "random",
-            timeControlSeconds: 600,
-            incrementSeconds: 0
-          });
-        } catch (error) {
-          busy = false;
-          status.textContent = error.message || "Chess could not start. Please try again.";
-          choices.querySelectorAll("button").forEach(item => item.disabled = false);
-        }
+    try {
+      if (!window.CamEraOnlineChess?.getContext) throw new Error("Chess room is still loading.");
+      const context = await window.CamEraOnlineChess.getContext();
+      if (!context?.roomId || !context?.userId) throw new Error("Open or create a shared Games room first.");
+      await startChess("online-human-human", "normal", { context, match: null }, {
+        myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
       });
-    });
-
-    setupRefreshFn = refresh;
-    showStage(panel, "Chess", "Choose who plays. The room invitation already supplies the opponent.");
-    activeGame = "chess-setup";
-    refresh();
-    if (setupPollTimer) clearInterval(setupPollTimer);
-    setupPollTimer = setInterval(refresh, 2200);
+    } catch (error) {
+      showLibraryMessage(error.message || "Chess could not open.");
+    }
   }
 
   async function startChess(mode, difficulty, onlineSetup = null, matchConfig = {}) {
@@ -290,6 +195,13 @@
         <div><span class="cam-game-kicker">CAM ERA GAMES</span><strong>Chess</strong></div>
         <button type="button" class="cam-chess-flip" data-flip-board aria-label="Flip board">⇅</button>
       </div>
+      <section class="cam-chess-pending-setup" data-pending-match hidden aria-live="polite">
+        <span data-pending-status>Chess board ready. Invite one player to begin.</span>
+        <div class="cam-game-choice-actions" data-pending-choices hidden>
+          <button type="button" data-pending-kind="human">I'll play</button>
+          <button type="button" data-pending-kind="genie">My Genie will play</button>
+        </div>
+      </section>
       <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
       <section class="cam-chess-next-queue" data-next-queue hidden aria-label="Request to play next">
         <button type="button" data-next-queue-button>Request to play next</button>
@@ -330,6 +242,11 @@
     `;
     const boardEl = shell.querySelector("[data-chess-board]");
     const statusEl = shell.querySelector("[data-chess-status]");
+    const pendingPanel = shell.querySelector("[data-pending-match]");
+    const pendingStatus = shell.querySelector("[data-pending-status]");
+    const pendingChoices = shell.querySelector("[data-pending-choices]");
+    let pendingSetupTimer = null;
+    let pendingSetupBusy = false;
     const queuePanel = shell.querySelector("[data-next-queue]");
     const queueButton = shell.querySelector("[data-next-queue-button]");
     const queueStatus = shell.querySelector("[data-next-queue-status]");
@@ -877,6 +794,90 @@
       if (retry) retry.hidden = true;
       drawBoard();
     });
+    async function refreshPendingSetup() {
+      if (!online || onlineMatch || !pendingPanel || !shell.isConnected || pendingSetupBusy) return;
+      pendingSetupBusy = true;
+      try {
+        const latestContext = await window.CamEraOnlineChess.getContext();
+        if (!latestContext?.roomId || latestContext.roomId !== onlineContext?.roomId) return;
+        const match = await window.CamEraOnlineChess.findMatch(latestContext.roomId);
+        if (match?.id) {
+          if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+          pendingSetupTimer = null;
+          await window.CamEraGames?.joinOnlineMatch?.(match.id);
+          return;
+        }
+        const members = Array.isArray(latestContext.players) ? latestContext.players : [];
+        const self = members.find(person => person.userId === latestContext.userId);
+        const isCreator = latestContext.roomCreatorId === latestContext.userId;
+        const opponents = members.filter(person => person.userId !== latestContext.userId && person.memberRole !== "spectator");
+        if (self?.memberRole === "spectator") {
+          pendingStatus.textContent = "You're watching. The Chess board will start when both players are ready.";
+          pendingChoices.hidden = true;
+          return;
+        }
+        if (isCreator && !opponents.length) {
+          pendingStatus.textContent = "Your Chess board is ready. Invite one person to play.";
+          pendingChoices.hidden = true;
+          return;
+        }
+        if (opponents.length !== 1) {
+          pendingStatus.textContent = "Invite one player to start this game.";
+          pendingChoices.hidden = true;
+          return;
+        }
+        pendingPanel.hidden = false;
+        pendingChoices.hidden = false;
+        pendingStatus.textContent = isCreator
+          ? "Choose how you'll play. Your invited player chooses on their screen."
+          : "Are you playing or your Genie?";
+        pendingChoices.querySelectorAll("button").forEach(button => {
+          button.classList.toggle("is-selected", button.dataset.pendingKind === self?.gamePlayerKind);
+        });
+        if (isCreator && self?.gamePlayerKind && opponents[0]?.gamePlayerKind) {
+          const created = await window.CamEraOnlineChess.createMatch(latestContext.roomId, {
+            myKind: self.gamePlayerKind,
+            opponentKind: opponents[0].gamePlayerKind,
+            opponentUserId: opponents[0].userId,
+            myColor: "random",
+            timeControlSeconds: 600,
+            incrementSeconds: 0
+          });
+          if (created?.id) {
+            if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+            pendingSetupTimer = null;
+            await window.CamEraGames?.joinOnlineMatch?.(created.id);
+          }
+        }
+      } catch (error) {
+        pendingStatus.textContent = error.message || "Waiting for the other player.";
+      } finally {
+        pendingSetupBusy = false;
+      }
+    }
+    pendingChoices?.querySelectorAll("[data-pending-kind]").forEach(button => {
+      button.addEventListener("click", async () => {
+        if (pendingSetupBusy || !onlineContext?.roomId) return;
+        pendingSetupBusy = true;
+        pendingChoices.querySelectorAll("button").forEach(item => item.disabled = true);
+        try {
+          await window.CamEraOnlineChess.chooseRoomRole(onlineContext.roomId, button.dataset.pendingKind);
+          pendingStatus.textContent = "Choice saved. Starting Chess…";
+          await refreshPendingSetup();
+        } catch (error) {
+          pendingStatus.textContent = error.message || "Your choice could not be saved.";
+        } finally {
+          pendingSetupBusy = false;
+          pendingChoices.querySelectorAll("button").forEach(item => item.disabled = false);
+        }
+      });
+    });
+    if (online && !onlineMatch) {
+      pendingPanel.hidden = false;
+      pendingStatus.textContent = "Chess board ready. Invite one player to begin.";
+      pendingSetupTimer = setInterval(refreshPendingSetup, 1800);
+      refreshPendingSetup();
+    }
     showStage(shell, "Chess is on the shared board",
       online ? "Live two-account match · Moves sync through your shared room."
       : versusGenie ? "You are White · Your signed-in CAM ERA Genie is Black · Moves are checked by the chess rules engine."
