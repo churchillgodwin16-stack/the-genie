@@ -4997,3 +4997,5 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .create-share-room-reply-action{display:block;margin:4px 0 0 auto;padding:3px 8px;border:0;border-radius:7px;background:transparent;color:var(--muted-text,#8da9bf);font-size:11px;cursor:pointer}
 .create-share-room-reply-action:active{background:rgba(100,170,220,.14)}
 .create-share-room-message{overflow-wrap:anywhere}
+
+.create-share-reply-preview[hidden]{display:none!important}
