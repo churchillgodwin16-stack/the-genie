@@ -633,7 +633,7 @@
       const key = onlineMatch?.id ? String(onlineMatch.id) + ":" + String(onlineMatch.status) + ":" + String(onlineMatch.result || "") : "local:" + game.pgn();
       if (resultPresentationKey === key && !panel.hidden) return;
       resultPresentationKey = key;
-      const draw = onlineMatch?.status === "draw" || game.is_stalemate() || game.is_draw() || onlineMatch?.result === "1/2-1/2";
+      const draw = onlineMatch?.status === "draw" || game.in_stalemate() || game.in_draw() || onlineMatch?.result === "1/2-1/2";
       const winnerColor = draw ? null : (onlineMatch?.result === "1-0" ? "w" : onlineMatch?.result === "0-1" ? "b" : (game.turn() === "w" ? "b" : "w"));
       const people = Array.isArray(onlineContext?.players) ? onlineContext.players : [];
       const makePlayer = color => {
@@ -652,7 +652,7 @@
       };
       panel.replaceChildren();
       const heading = document.createElement("strong"); heading.className = "cam-chess-result-heading";
-      heading.textContent = draw ? (game.is_stalemate() ? "STALEMATE · DRAW" : "IT’S A DRAW") : "CHECKMATE · " + (winnerColor === "w" ? "WHITE WINS" : "BLACK WINS");
+      heading.textContent = draw ? (game.in_stalemate() ? "STALEMATE · DRAW" : "IT’S A DRAW") : "CHECKMATE · " + (winnerColor === "w" ? "WHITE WINS" : "BLACK WINS");
       const players = document.createElement("div"); players.className = "cam-chess-result-players";
       if (draw) players.append(makePlayer("w"),makePlayer("b"));
       else { players.append(makePlayer(winnerColor)); const caption = document.createElement("span"); caption.className = "cam-chess-result-vs"; caption.textContent = "WINS"; players.append(caption); }
