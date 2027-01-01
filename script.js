@@ -2841,6 +2841,7 @@ function setCreateShareRoomMode(mode,preferredInviteId=null){
  rail?.classList.add("is-open");
  if(form)form.hidden=mode!=="invite";
  if(pending)pending.hidden=mode!=="join";
+ const openRooms=$("createShareOpenRooms");if(openRooms)openRooms.hidden=mode!=="join";
  setCreateShareRoomStatus("");
  if(mode==="invite"){
   const gameMode=Boolean($("createShareWorkspace")?.classList.contains("games-mode"));
