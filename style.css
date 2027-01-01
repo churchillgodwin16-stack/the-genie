@@ -4982,7 +4982,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 /* Room-first Chess invitation flow */
 .cam-game-invite-choice{gap:14px}
 .cam-game-choice-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;margin:8px 0}
-.cam-game-choice-actions button{min-height:44px;padding:11px 18px;border:1px solid #78b9ef;border-radius:12px;background:#102e4a;color:#f4f9ff;font:600 14px inherit;cursor:pointer}
+.cam-game-choice-actions button{min-height:44px;padding:11px 18px;border:1px solid #78b9ef;border-radius:12px;background:#102e4a;color:#f4f9ff;font:600 14px system-ui,sans-serif;cursor:pointer}
 .cam-game-choice-actions button.is-selected{border-color:#58d7a0;background:#123d38;box-shadow:0 0 0 2px #58d7a033}
 .cam-game-choice-actions button:disabled{opacity:.6;cursor:wait}
 .cam-game-room-start .cam-game-online-finder{display:block;max-width:620px;margin:8px auto;padding:18px;border:1px solid #79b9e844;border-radius:14px;background:#0d2740}
