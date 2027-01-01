@@ -1199,18 +1199,17 @@ function saveGenieDisplayName(agent,name){
  }
 }
 function genieRobotPartsMarkup(){
- return '<i class="genie-character-aura"></i><i class="genie-character-antenna"></i><i class="genie-character-head"><i class="genie-ear left"></i><i class="genie-ear right"></i><i class="genie-eye left"></i><i class="genie-eye right"></i><i class="genie-mouth"></i></i><i class="genie-character-neck"></i><i class="genie-character-body"><i class="genie-chest-core"></i><i class="genie-body-line"></i></i>';
-}
+  return '<i class="genie-character-aura"></i><i class="genie-character-antenna"></i><i class="genie-character-head"><i class="genie-head-crown"></i><i class="genie-ear left"></i><i class="genie-ear right"></i><i class="genie-face-visor"><i class="genie-brow left"></i><i class="genie-brow right"></i><i class="genie-eye left"></i><i class="genie-eye right"></i><i class="genie-nose-bridge"></i><i class="genie-mouth"></i><i class="genie-cheek left"></i><i class="genie-cheek right"></i></i><i class="genie-jaw"></i><i class="genie-face-status"></i></i><i class="genie-character-neck"><i></i><b></b></i><i class="genie-character-body"><i class="genie-shoulder left"></i><i class="genie-shoulder right"></i><i class="genie-clavicle"></i><i class="genie-chest-panel"></i><i class="genie-chest-core"></i><i class="genie-torso-vent left"></i><i class="genie-torso-vent right"></i><i class="genie-body-line"></i><i class="genie-arm left"><i></i><b></b></i><i class="genie-arm right"><i></i><b></b></i></i><i class="genie-character-lower"><i class="genie-character-hip"></i><i class="genie-character-leg left"><i></i><b></b></i><i class="genie-character-leg right"><i></i><b></b></i></i>';
+ }
 function genieRobotMarkup(agent){
  return '<span class="gallery-robot agent-'+agent.id+' agent-gender-'+agent.gender+'" role="img" aria-label="'+getGenieDisplayName(agent)+'"><i class="gallery-aura"></i><i class="gallery-antenna"></i><i class="gallery-head"><i class="gallery-ear left"></i><i class="gallery-ear right"></i><i class="gallery-visor"><i class="gallery-eye left"></i><i class="gallery-eye right"></i><i class="gallery-mouth"></i></i></i><i class="gallery-neck"></i><i class="gallery-body"><i class="gallery-arm left"></i><i class="gallery-arm right"></i><i class="gallery-core"></i><i class="gallery-panel"></i></i></span>';
 }
 function genieRobotCharacterMarkup(agent){
- return '<i class="genie-character-aura"></i><i class="genie-character-antenna"></i><i class="genie-character-head"><i class="genie-ear left"></i><i class="genie-ear right"></i><i class="genie-eye left"></i><i class="genie-eye right"></i><i class="genie-mouth"></i></i><i class="genie-character-neck"></i><i class="genie-character-body"><i class="genie-chest-core"></i><i class="genie-body-line"></i></i>';
-}
-let pendingGenieIdentityId=null;
+  return genieRobotPartsMarkup();
+ }
 function genieRobotHeadMarkup(agent){
- return '<span class="genie-head-icon agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="head-aura"></i><i class="head-antenna"></i><i class="head-shell"><i class="head-ear left"></i><i class="head-ear right"></i><i class="head-visor"><i class="head-eye left"></i><i class="head-eye right"></i><i class="head-mouth"></i></i></i></span>';
-}
+  return '<span class="genie-head-icon agent-'+agent.id+' agent-gender-'+agent.gender+'"><i class="head-aura"></i><i class="head-antenna"></i><i class="head-crest"></i><i class="head-shell"><i class="head-ear left"></i><i class="head-ear right"></i><i class="head-brow left"></i><i class="head-brow right"></i><i class="head-visor"><i class="head-eye left"></i><i class="head-eye right"></i><i class="head-mouth"></i></i><i class="head-jaw"></i></i></span>';
+ }
 function renderGenieHeaderAvatar(){
  const host=$("genieRobotShortcut");if(!host)return;
  let hasSavedChoice=false;
