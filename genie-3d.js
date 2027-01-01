@@ -21,6 +21,17 @@ function sphere(parent,name,pos,scale,material,seg=24){
  const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,seg>>1)),material);
  m.name=name;m.position.copy(pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
+function hardPlate(parent,name,points,depth,material,z=.0){
+ const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+ for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+ shape.closePath();
+ const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.025,bevelThickness:.018});
+ const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.position.z=z;mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function ring(parent,name,pos,r,tube,material,rotation){
+ const mesh=new THREE.Mesh(new THREE.TorusGeometry(r,tube,10,32),material);
+ mesh.name=name;mesh.position.copy(pos);if(rotation)mesh.rotation.set(...rotation);mesh.castShadow=true;parent.add(mesh);return mesh;
+}
 function capsule(parent,name,a,b,r1,r2,material){
  const start=V(...a),end=V(...b),d=end.clone().sub(start),mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),18,1),material);
  mesh.name=name;mesh.position.copy(start.add(end).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());mesh.castShadow=true;parent.add(mesh);
@@ -51,6 +62,13 @@ function makeRobot(id,headOnly){
  // Adult-scale engineered skulls: different cranial geometry, jawlines and brows per identity.
  sphere(head,"cranium",V(0,.18,0),profile.skull,metal,36);
  sphere(head,"face-shell",V(0,-.02,.355),profile.face,dark,36);
+ // Hard-surface facial architecture: faceted brow visor, cheek guards and a separate chin shield.
+ hardPlate(head,"upper-face-visor",[[-.43,.20],[-.34,.34],[-.12,.39],[0,.34],[.12,.39],[.34,.34],[.43,.20],[.31,.13],[0,.17],[-.31,.13]],.075,metal,.47);
+ hardPlate(head,"left-cheek-blade",[[-.43,-.02],[-.31,.08],[-.25,-.19],[-.34,-.34],[-.46,-.22]],.065,trim,.48);
+ hardPlate(head,"right-cheek-blade",[[.43,-.02],[.31,.08],[.25,-.19],[.34,-.34],[.46,-.22]],.065,trim,.48);
+ hardPlate(head,"chin-shield",[[-.29,-.34],[-.20,-.48],[0,-.54],[.20,-.48],[.29,-.34],[0,-.30]],.07,metal,.46);
+ ring(head,"temple-port-left",V(-.51,.08,.18),.075,.018,trim,[0,0,0]);
+ ring(head,"temple-port-right",V(.51,.08,.18),.075,.018,trim,[0,0,0]);
  sphere(head,"forehead-plate",V(0,.36,.39),[profile.face[0]*.91,.22,.085],trim,28);
  sphere(head,"jaw",V(0,-.36,.22),profile.jaw,metal,28);
  // Individual crown/temple architecture gives every robot a recognisable outline.
@@ -68,6 +86,7 @@ function makeRobot(id,headOnly){
  capsule(head,"neck-collar",[0,-.58,0],[0,-.86,0],.23,.2,trim);
  // Eye sockets, eyeballs and independently movable pupils.
  const eyes=[];
+ const jaw=jawHinge;
  for(const side of [-1,1]){
   const socket=sphere(head,"eye-socket",V(side*.205,.09,.49),[.155,.13,.075],black,24);
   const eyeball=sphere(head,"eyeball",V(side*.205,.09,.545),[.105,.087,.055],eye,24);
@@ -78,7 +97,11 @@ function makeRobot(id,headOnly){
  capsule(head,"nose-bridge",[0,.03,.47],[0,-.16,.58],.075,.055,metal);
  const mouthPanel=sphere(head,"mouth-panel",V(0,-.27,.435),[.205,.075,.045],black,24);
  const mouth=sphere(head,"mouth-light",V(0,-.27,.482),[.135,.018,.018],trim,20);
- const lowerLip=sphere(head,"articulated-mouth",V(0,-.355,.445),[.19,.045,.055],metal,20);
+ const jawHinge=new THREE.Group();jawHinge.position.set(0,-.31,.43);head.add(jawHinge);
+ const lowerLip=sphere(jawHinge,"articulated-mouth",V(0,-.065,.015),[.19,.075,.065],metal,24);
+ hardPlate(jawHinge,"lower-jaw-armor",[[-.20,.00],[-.15,-.12],[0,-.16],[.15,-.12],[.20,.00],[0,.035]],.045,trim,.045);
+ const mouthCavity=sphere(head,"mouth-cavity",V(0,-.275,.49),[.145,.035,.018],black,20);
+ const teeth=sphere(head,"upper-teeth",V(0,-.282,.512),[.09,.012,.008],mat(0xdce9f0,.25,.22),16);
  const ears=[];
  for(const side of [-1,1]){sphere(head,"ear",V(side*.54,.08,0),[.12,.22,.18],metal,20);sphere(head,"ear-light",V(side*.62,.08,.03),[.035,.11,.08],trim,16);}
  if(!headOnly){
@@ -88,6 +111,12 @@ function makeRobot(id,headOnly){
   const waistWidth=female?.34:.42;
   sphere(torso,"chest",V(0,.12,0),[shoulderWidth,.67,.36],metal,36);
   sphere(torso,"upper-chest-armor",V(0,.48,.10),[shoulderWidth*.82,.23,.30],trim,28);
+  // Layered clavicle plates, fasteners and exposed illuminated actuator rails.
+  hardPlate(torso,"collarbone-armor",[[-.55,.53],[-.40,.68],[0,.58],[.40,.68],[.55,.53],[.31,.38],[0,.43],[-.31,.38]],.10,metal,.29);
+  for(const side of [-1,1]){
+   ring(torso,"chest-fastener",V(side*.40,.48,.37),.035,.012,trim,[0,0,0]);
+   capsule(torso,"sternum-rail",[side*.12,.40,.36],[side*.12,-.15,.39],.018,.018,trim);
+  }
   sphere(torso,"waist-shell",V(0,-.47,.015),[waistWidth,.30,.29],metal,28);
    sphere(torso,"chest-core",V(0,.16,.335),[female?.23:.28,.30,.07],dark,28);
   sphere(torso,"core-light",V(0,.16,.398),[.12,.14,.025],eye,24);
@@ -102,6 +131,8 @@ function makeRobot(id,headOnly){
    const shoulder=new THREE.Group();shoulder.position.set(side*(shoulderWidth*.98),.48,0);torso.add(shoulder);
    sphere(shoulder,"shoulder-cap",V(0,0,0),[female?.21:.27,.25,.27],trim,26);
    sphere(shoulder,"shoulder-inset",V(0,-.03,.20),[.13,.15,.035],dark,18);
+   ring(shoulder,"shoulder-actuator",V(0,0,.205),.145,.025,trim,[0,0,0]);
+   hardPlate(shoulder,"shoulder-armor",[[-.20,.10],[-.14,.23],[.12,.22],[.22,.08],[.12,-.10],[-.12,-.12]],.055,metal,.17);
    capsule(shoulder,"upper-arm",[0,-.08,0],[side*.04,-.58,0],.16,.125,metal);
    const elbow=new THREE.Group();elbow.position.set(side*.04,-.58,0);shoulder.add(elbow);
    sphere(elbow,"elbow",V(0,0,0),[.14,.14,.14],trim,18);
@@ -144,7 +175,7 @@ function makeRobot(id,headOnly){
   for(let n=0;n<3;n++)capsule(group,"back-fin-"+n,[-.12+n*.12,1.25,-.31],[-.12+n*.12,1.75,-.34],.035,.025,trim);
  }
  const floor=new THREE.Mesh(new THREE.CircleGeometry(headOnly?1.1:1.7,48),new THREE.MeshBasicMaterial({color:p.trim,transparent:true,opacity:.075,side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.position.y=headOnly?-.9:0;scene.add(floor);
- return {scene,camera,group,head,joints,eyes,mouth,id,headOnly,clock:new THREE.Clock(),renderer:null,canvas:null,blink:0,nextBlink:1.8,gesture:0,action:"idle",actionUntil:0,visible:true,raf:0};
+ return {scene,camera,group,head,joints,eyes,mouth,jaw,id,headOnly,clock:new THREE.Clock(),renderer:null,canvas:null,blink:0,nextBlink:1.8,gesture:0,action:"idle",actionUntil:0,visible:true,raf:0};
 }
 function mount(host){
  if(instances.has(host))return;
@@ -172,8 +203,11 @@ function mount(host){
   if(speaking){
    const syllable=.5+.5*Math.sin(t*13)+.22*Math.sin(t*21);
    robot.mouth.scale.y=.018+.055*syllable;
+   robot.jaw.rotation.x=.10+.34*syllable;
+   robot.jaw.position.y=-.31-.025*syllable;
    robot.mouth.position.y=-.27-.012*syllable;
-  }else{robot.mouth.scale.y=.018;robot.mouth.position.y=-.27;}
+  }else{robot.mouth.scale.y=.018;robot.mouth.position.y=-.27;
+   robot.jaw.rotation.x=0;robot.jaw.position.y=-.31;}
   if(!robot.headOnly){
    a.torso.rotation.z=Math.sin(t*.8)*.018+(walk?Math.sin(t*7)*.035:0);
    a.torso.rotation.x=speaking?Math.sin(t*2.4)*.035:0;
