@@ -3058,14 +3058,20 @@ function syncCreateShareInviteForm(){
  const roleLabel=document.querySelector('label[for="createShareInviteRole"]');
  if(titleLabel)titleLabel.hidden=hasRoom||gamesMode;
  if(title)title.hidden=hasRoom||gamesMode;
- if(visibilityLabel)visibilityLabel.hidden=hasRoom;
- if(visibility)visibility.hidden=hasRoom;
+ if(visibilityLabel)visibilityLabel.hidden=false;
+ if(visibility)visibility.hidden=false;
  if(targetLabel){targetLabel.hidden=false;targetLabel.textContent=publicRoom?"Invite someone too (optional)":"Invite by username or Genie ID";}
  if(target){target.hidden=false;target.required=!publicRoom;target.placeholder=publicRoom?"Optional · @username or Genie ID":"@username or GENIE-00000001";}
  if(roleLabel)roleLabel.hidden=false;
  if(role)role.hidden=false;
- if(visibility)visibility.disabled=hasRoom;
- if(send){send.textContent=publicRoom?(hasRoom?"Share open room":(hasTarget?"Create open room & invite":"Send open-room invitation")):(hasRoom?"Send invitation":"Create room & invite");send.disabled=!visibilityChosen||(!publicRoom&&!hasTarget);}
+ if(visibility)visibility.disabled=false;
+ const ready=visibilityChosen&&(publicRoom||hasTarget);
+ if(send){
+  send.textContent=publicRoom?(hasRoom?"Share open room":(hasTarget?"Create open room & invite":"Send open-room invitation")):(hasRoom?"Send invitation":"Create room & invite");
+  send.disabled=!ready;
+  send.classList.toggle("is-ready",ready);
+  send.setAttribute("aria-disabled",String(!ready));
+ }
 }
 
 async function shareCreateShareRoomLink(roomTitle){
