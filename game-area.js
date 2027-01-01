@@ -614,8 +614,10 @@
         button.type = "button";
         button.className = "cam-chess-square " + ((row + col) % 2 === 0 ? "is-light" : "is-dark");
         button.dataset.square = square;
-        button.disabled = (online && (!isOnlineHumanTurn() || onlineSaving || aiThinking || isFinished())) ||
-          (versusComputer && (aiThinking || game.turn() !== humanColor || isFinished())) || (!online && !versusComputer && isFinished());
+        // Keep the board tappable while waiting so the player gets a clear reason,
+        // rather than a silent row of disabled squares. clickSquare enforces turn rules.
+        button.disabled = isFinished() || pendingPromotion;
+        button.setAttribute("aria-disabled", button.disabled ? "true" : "false");
         button.setAttribute("aria-label", square + (piece ? " " + (piece.color === "w" ? "white " : "black ") + piece.type : " empty"));
         if (selected === square) button.classList.add("is-selected");
         if (lastMove && (lastMove.from === square || lastMove.to === square)) button.classList.add("is-last-move");
@@ -684,6 +686,7 @@
           nextStatus = "draw";
           resultText = "1/2-1/2";
         }
+        let moveFailure = "";
         try {
           const expectedPly = Number(onlineMatch.ply || 0);
           onlineMatch = await window.CamEraOnlineChess.submitMove({
@@ -697,18 +700,24 @@
           });
           if (Number(onlineMatch.ply || 0) === expectedPly) await restoreConfirmedPosition();
         } catch (error) {
+          moveFailure = error.message || "Your move could not be synchronised. Please try again.";
           try { await restoreConfirmedPosition(); }
-          catch (restoreError) { console.warn("Online Chess recovery:", restoreError); }
-          statusEl.textContent = error.message || "Your move could not be synchronised. Please try again.";
+          catch (restoreError) {
+            console.warn("Online Chess recovery:", restoreError);
+            moveFailure += " The latest board could not be reloaded; leave and reopen the match.";
+          }
         } finally {
           onlineSaving = false;
           drawBoard();
+          if (moveFailure) showGameNotice(moveFailure);
+          else showSpecialMoveNotice(result);
           maybeRunOnlineGenieMove();
           await advanceIfFinished();
         }
         return;
       }
       drawBoard();
+      showSpecialMoveNotice(result);
       if (versusComputer) scheduleAiMove();
     }
     async function restoreConfirmedPosition() {
@@ -851,6 +860,16 @@
         }
       }, 120);
     }
+    function showSpecialMoveNotice(move) {
+      if (!move) return;
+      if (move.san === "O-O") showGameNotice("Kingside castling — your king and rook moved together.");
+      else if (move.san === "O-O-O") showGameNotice("Queenside castling — your king and rook moved together.");
+      else if (move.flags?.includes("e")) showGameNotice("En passant capture!");
+      else if (move.flags?.includes("p")) showGameNotice("Pawn promoted to " + (move.promotion || "queen") + "!");
+      else if (move.captured) showGameNotice("Capture! " + move.san);
+      else if (game.in_checkmate()) showGameNotice("Checkmate!");
+      else if (game.in_check()) showGameNotice("Check!");
+    }
     function choosePromotion(from, to) {
       pendingPromotion = { from, to };
       promotionOptions.replaceChildren();
@@ -863,8 +882,21 @@
       promotionEl.hidden = false;
     }
     function clickSquare(square) {
-      if (isFinished() || pendingPromotion || aiThinking || onlineSaving ||
-          (versusComputer && game.turn() !== humanColor) || (online && !isOnlineHumanTurn())) return;
+      if (isFinished()) { statusEl.textContent = currentStatus(); return; }
+      if (pendingPromotion) return;
+      if (aiThinking) { showGameNotice("Your Genie is thinking. The board will unlock when its move is complete."); return; }
+      if (onlineSaving) { showGameNotice("Your move is being confirmed. Please wait a moment."); return; }
+      if (versusComputer && game.turn() !== humanColor) {
+        showGameNotice(versusGenie ? "Your Genie is playing this turn." : "The Chess opponent is thinking.");
+        return;
+      }
+      if (online && !isOnlineHumanTurn()) {
+        if (!isOnlineParticipant) showGameNotice("You are watching this match. Only the two players can move.");
+        else if (sideOwner(game.turn()) !== onlineContext?.userId) showGameNotice("Waiting for " + (game.turn() === "w" ? "White" : "Black") + " to move.");
+        else if (sideKind(game.turn()) === "genie") showGameNotice("Your side is set to GENIE. Switch to HUMAN if you want to move yourself.");
+        else showGameNotice("The match is checking whose turn it is. Please wait for the board to sync.");
+        return;
+      }
       if (selected) {
         const matching = legalTargets.filter(move => move.to === square);
         if (matching.length) {
