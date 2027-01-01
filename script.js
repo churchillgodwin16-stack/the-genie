@@ -2894,7 +2894,8 @@ async function syncCreateShareRoomGenie(genieId){
 async function ensureCreateShareRoomRealtime(user,roomId){
  if(!genieDb||!user||!roomId)return;
  if(createShareRoomChannel)await genieDb.removeChannel(createShareRoomChannel);
- createShareRoomChannel=genieDb.channel("create-share-room-"+roomId)
+ createShareRoomChannel=genieDb.channel("create-share-room-"+roomId,{config:{presence:{key:user.id}}})
+  .on("presence",{event:"sync"},()=>{})
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},()=>{renderCreateShareParticipants(roomId);window.CamEraGames?.refreshRoomState?.();})
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},payload=>appendCreateShareRoomMessage(payload.new,roomId).catch(error=>console.warn("Room message display:",error)))
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
@@ -2908,7 +2909,13 @@ async function ensureCreateShareRoomRealtime(user,roomId){
    const selected=payload.new?.active_genie_id;
    if(selected&&selected!==getSelectedGenie().id)applyCreateShareRoomGenie(selected).catch(console.warn);
   })
-  .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);});
+  .subscribe(async status=>{
+   if(status==="SUBSCRIBED"){
+    try{await createShareRoomChannel.track({user_id:user.id,active_room:true,online_at:new Date().toISOString()});}
+    catch(error){console.warn("Room presence could not be published:",error);}
+   }
+   if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);
+  });
  await loadCreateShareRoomGenie(user,roomId);
  await ensureCreateShareCameraChannel(user,roomId);
 }
@@ -3016,6 +3023,29 @@ async function appendCreateShareRoomMessage(message,roomId){
  meta.append(avatar,who,time);row.append(meta,body);addCreateShareRoomReplyControls(row,message,body.textContent);host.append(row);requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;});});
 }
 
+async function probeCreateShareRoomPresence(roomId,currentUserId){
+ if(!genieDb||!roomId)return false;
+ if(roomId===activeCreateShareRoomId&&createShareRoomChannel){
+  const state=createShareRoomChannel.presenceState?.()||{};
+  return Object.values(state).flat().some(item=>item?.user_id&&item.user_id!==currentUserId);
+ }
+ return await new Promise(resolve=>{
+  let finished=false,channel=null;
+  const finish=async online=>{
+   if(finished)return;finished=true;clearTimeout(timeout);
+   if(channel){try{await genieDb.removeChannel(channel);}catch(_){}}
+   resolve(Boolean(online));
+  };
+  const timeout=setTimeout(()=>finish(false),2200);
+  channel=genieDb.channel("create-share-room-"+roomId,{config:{presence:{key:"history-"+currentUserId+"-"+Math.random().toString(36).slice(2)}}})
+   .on("presence",{event:"sync"},()=>{
+    const state=channel.presenceState?.()||{};
+    const online=Object.values(state).flat().some(item=>item?.user_id&&item.user_id!==currentUserId);
+    finish(online);
+   })
+   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")finish(false);});
+ });
+}
 async function loadCreateShareRoomHistory(){
  const list=$("createShareHistoryList");if(!list||!genieDb)return;
  list.replaceChildren();
@@ -3034,6 +3064,7 @@ async function loadCreateShareRoomHistory(){
  const activeIds=new Set([...(activityMessages||[]).map(row=>row.conversation_id),...(activityMedia||[]).map(row=>row.conversation_id)]);
  const roomsWithActivity=(rooms||[]).filter(room=>activeIds.has(room.id));
  if(!roomsWithActivity.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
+ const presenceChecks=[];
  roomsWithActivity.forEach(room=>{
   const button=document.createElement("button");button.type="button";button.className="create-share-history-item";
   const name=document.createElement("strong");name.textContent=room.title||"Shared room";
@@ -3043,7 +3074,12 @@ async function loadCreateShareRoomHistory(){
    $("createShareHistoryMenu").hidden=true;$("createShareHistoryButton").setAttribute("aria-expanded","false");
    try{await loadCreateShareRoom(room.id);}catch(error){setCreateShareRoomStatus(error.message||"Room conversation could not open.",true);}
   });list.append(button);
+  if(!isActive)presenceChecks.push(probeCreateShareRoomPresence(room.id,user.id).then(online=>{
+   status.className="create-share-history-status"+(online?" is-active":" is-inactive");
+   status.textContent=online?"ACTIVE":"INACTIVE";
+  }));
  });
+ await Promise.all(presenceChecks);
 }
 async function loadCreateShareRoom(preferredRoomId=null){
  if(!genieDb){setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
