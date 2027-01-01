@@ -473,8 +473,8 @@
         const status = playerShell?.querySelector("[data-pending-status]");
         if (status) status.textContent = "REQUEST ACCEPTED — You are now a player. Choose Human or Genie, set your clock, then get ready to play.";
         playerShell?.classList.add("is-approved-player-setup");
+        // Land on the actual playable board, not just the role-choice banner.
         playerShell?.querySelector(".cam-chess-main")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        playerShell?.querySelector("[data-pending-match]")?.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (error) {
         acceptedSetupOpening = false;
         showGameNotice(error?.message || "Your request was accepted, but your player setup could not open. Tap Chess to reopen it.");
