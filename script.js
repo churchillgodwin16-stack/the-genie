@@ -2537,6 +2537,18 @@ window.CamEraOnlineChess = {
     await loadCreateShareRoom(roomId, { skipGameStart: true });
     return roomId;
   },
+  async setActiveGame(roomId, gameId) {
+    if (!genieDb) throw new Error("The room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to select a room game.");
+    if (!roomId || !["chess", null].includes(gameId)) throw new Error("This room game is not supported.");
+    const { error } = await genieDb.from("genie_room_state").upsert({
+      conversation_id: roomId, active_genie_id: getSelectedGenie().id,
+      active_game_id: gameId, updated_by: user.id
+    }, { onConflict: "conversation_id" });
+    if (error) throw error;
+    return true;
+  },
   async getContext() {
     if (!genieDb) throw new Error("The online game service is unavailable. Refresh and sign in again.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
@@ -3246,6 +3258,7 @@ async function ensureCreateShareRoomRealtime(user,roomId){
    if(activeCreateShareRoomId!==roomId)return;
    const selected=payload.new?.active_genie_id;
    if(selected&&selected!==getSelectedGenie().id)applyCreateShareRoomGenie(selected).catch(console.warn);
+   if(payload.new?.active_game_id==="chess"&&payload.new?.updated_by!==user.id){window.CamEraGames?.openRoomChess?.().catch(error=>console.warn("Selected room Chess could not open:",error));}
   })
   .subscribe(async status=>{
    if(status==="SUBSCRIBED"){
@@ -3454,9 +3467,8 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- // The room's saved activity is the source of truth. Restore Chess whenever
- // this room has a live or previous match, even if its title/category was edited.
- // A newly-created Games room with no match opens its ready board directly.
+ // Keep the shared room empty until its creator explicitly selects a game.
+ // Existing Chess matches are also treated as an explicit game selection.
  if(!options?.skipGameStart){
   const {data:activeMatch,error:activeMatchError}=await genieDb.from("genie_chess_matches")
    .select("id").eq("conversation_id",activeCreateShareRoomId).eq("status","active")
@@ -3472,8 +3484,10 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
   }
   if(roomMatchId){
    await window.CamEraGames?.joinOnlineMatch?.(roomMatchId);
-  }else if(isCreateShareGamesRoom(selectedRoom.title)){
-   await window.CamEraGames?.openRoomChess?.();
+  }else{
+   const {data:roomState,error:roomStateError}=await genieDb.from("genie_room_state").select("active_game_id").eq("conversation_id",activeCreateShareRoomId).maybeSingle();
+   if(roomStateError)throw roomStateError;
+   if(roomState?.active_game_id==="chess")await window.CamEraGames?.openRoomChess?.();
   }
  }
 }
