@@ -1553,6 +1553,9 @@
               onlineContext.players = latestContext.players || [];
               if (pendingSetupTimer) clearInterval(pendingSetupTimer);
               pendingSetupTimer = null;
+              // Tear down the spectator board first so its realtime listeners
+              // and clock cannot remain attached after the player setup opens.
+              shell.querySelector("[data-chess-back]")?.click();
               // Open a fresh, interactive setup board. The current game remains
               // with its existing players; this approved player prepares next.
               await startChess("online-human-human", "normal", { context: latestContext, match: null }, {
