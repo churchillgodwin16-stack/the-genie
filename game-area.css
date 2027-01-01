@@ -392,3 +392,14 @@
   .cam-chess-sound-toggle svg{width:16px;height:16px}
   .cam-chess-clock-row>[data-restart]{flex-basis:48px!important;width:48px;min-width:48px!important;min-height:28px;height:28px;padding:3px;font-size:8px}
 }
+
+
+/* Clear two-choice Human / Genie player-mode switch */
+.cam-chess-mode-picker{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}
+.cam-chess-mode-switch{display:flex;align-items:center;gap:3px}
+.cam-chess-mode-switch button{min-width:52px;min-height:29px;padding:5px 7px;border:1px solid #b8c7d3;border-radius:8px;background:#f4f7f9;color:#334155;font-size:9px;font-weight:850;letter-spacing:.03em;line-height:1;cursor:pointer}
+.cam-chess-mode-switch button.is-human.is-selected{background:#087b50;border-color:#28c98b;color:#fff;box-shadow:0 0 9px #28c98b44}
+.cam-chess-mode-switch button.is-genie.is-selected{background:#145b91;border-color:#65bdff;color:#fff;box-shadow:0 0 9px #65bdff55}
+.cam-chess-mode-switch button:disabled{opacity:1;cursor:default}
+.cam-chess-mode-switch button:not(.is-selected){opacity:.72}
+@media(max-width:520px){.cam-chess-mode-switch{gap:2px}.cam-chess-mode-switch button{min-width:43px;min-height:25px;padding:4px 5px;font-size:8px}}
