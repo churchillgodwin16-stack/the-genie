@@ -154,7 +154,8 @@
       try {
         if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading. Refresh and try again.");
         const context = await window.CamEraOnlineChess.getContext();
-        const roomPlayers = Array.isArray(context?.players) ? context.players : [];
+        if (!context?.userId || !context?.roomId) throw new Error("Open the room invitation you accepted, then try Chess again.");
+        const roomPlayers = Array.isArray(context.players) ? context.players : [];
         const opponents = roomPlayers.filter(player => player?.userId && player.userId !== context.userId);
         roomOpponentSelect.replaceChildren();
         if (!opponents.length) {
@@ -265,7 +266,8 @@
     if (mode.startsWith("online-") && !onlineSetup) {
       if (!window.CamEraOnlineChess) throw new Error("Online Chess is still loading. Refresh and try again.");
       const context = await window.CamEraOnlineChess.getContext();
-      const roomPlayers = Array.isArray(context?.players) ? context.players : [];
+      if (!context?.userId || !context?.roomId) throw new Error("Open the room invitation you accepted, then try Chess again.");
+      const roomPlayers = Array.isArray(context.players) ? context.players : [];
       if (roomPlayers.length < 2) throw new Error("Waiting for the other person to accept the room invitation and join this room.");
       if (roomPlayers.length === 2 && !matchConfig.opponentUserId) matchConfig = { ...matchConfig, opponentUserId: roomPlayers.find(player => player.userId !== context.userId)?.userId || null };
       if (roomPlayers.length > 2 && !matchConfig.opponentUserId) throw new Error("Choose one opponent from the people already in this room.");
