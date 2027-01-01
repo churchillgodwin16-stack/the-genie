@@ -3260,9 +3260,26 @@ async function renderCreateShareParticipants(roomId){
  const {data:roomRecord}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle();
  const isRoomOwner=String(roomRecord?.created_by||"")===String(current||"");
  const peopleButton=$("createSharePeopleButton");
- if(peopleButton)peopleButton.hidden=!isRoomOwner;
- if(!isRoomOwner){host.hidden=true;host.replaceChildren();return;}
- const label=document.createElement("span");label.className="room-participants-label";label.textContent="IN THIS ROOM";
+ const chat=$("createShareRoomChat");
+ const chatHeading=chat?.querySelector(".create-share-room-chat-heading");
+ // Keep the same live member list available to every room member. Only the
+ // room creator receives management controls on individual rows.
+ if(chatHeading&&host.parentElement!==chat)chatHeading.insertAdjacentElement("afterend",host);
+ if(peopleButton){
+  peopleButton.hidden=false;
+  peopleButton.setAttribute("aria-expanded",String(!host.hidden));
+  peopleButton.onclick=()=>{
+   host.hidden=!host.hidden;
+   peopleButton.setAttribute("aria-expanded",String(!host.hidden));
+   if(!host.hidden)renderCreateShareParticipants(roomId);
+  };
+ }
+ host.hidden=peopleButton?.getAttribute("aria-expanded")!=="true";
+ host.setAttribute("aria-hidden",String(host.hidden));
+ const label=document.createElement("div");label.className="room-participants-label";
+ const labelText=document.createElement("strong");labelText.textContent="PEOPLE IN THIS ROOM";
+ const total=document.createElement("span");total.textContent=ids.length+" "+(ids.length===1?"person":"people");
+ label.append(labelText,total);
  host.replaceChildren(label);
  (people||[]).forEach(person=>{
   const row=document.createElement("div");row.className="room-participant-row";
@@ -3295,6 +3312,8 @@ async function renderCreateShareParticipants(roomId){
   host.append(row);
  });
  const count=$("createSharePeopleCount");if(count)count.textContent=ids.length===1?"1 person":ids.length+" people";
+ host.setAttribute("aria-label",ids.length+" room members");
+ host.setAttribute("aria-hidden",String(host.hidden));
 }
 async function loadCreateShareRoomMessages(roomId){
  const host=$("createShareRoomMessages");if(!host||!genieDb||!roomId)return;
