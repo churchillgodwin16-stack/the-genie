@@ -3239,6 +3239,9 @@ async function ensureCreateShareRoomRealtime(user,roomId){
  createShareRoomChannel=roomChannel;
  roomChannel
   .on("presence",{event:"sync"},()=>{})
+  .on("postgres_changes",{event:"*",schema:"public",table:"genie_chess_next_queue",filter:"conversation_id=eq."+roomId},()=>{
+   if(activeCreateShareRoomId===roomId)renderCreateShareParticipants(roomId).catch(error=>console.warn("Chess play requests refresh:",error));
+  })
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},payload=>{
    renderCreateShareParticipants(roomId);window.CamEraGames?.refreshRoomState?.();
    if(payload.eventType==="INSERT"&&activeCreateShareRoomId===roomId&&activeCreateShareRoomOwner&&payload.new?.user_id&&payload.new.user_id!==user.id){
@@ -3281,6 +3284,33 @@ async function renderCreateShareParticipants(roomId){
  for(let i=0;i<ids.length;i+=100){const {data,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids.slice(i,i+100));if(error)console.warn("Room profiles:",error.message);(data||[]).forEach(p=>profiles.set(String(p.user_id),p));}
  const current=String(genieUser?.id||""),{data:room}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle(),owner=String(room?.created_by||"")===current;
  const head=document.createElement("div");head.className="room-participants-label";const title=document.createElement("strong");title.textContent="PEOPLE IN THIS ROOM";const total=document.createElement("span");total.textContent=ids.length+" "+(ids.length===1?"person":"people");head.append(title,total);host.replaceChildren(head);
+ // The room creator manages Chess play requests from the people panel,
+ // which remains available even when the Chess board is not currently open.
+ if(owner){
+  const requestSection=document.createElement("section");requestSection.className="room-play-requests";
+  const requestHeading=document.createElement("strong");requestHeading.textContent="PLAY REQUESTS";
+  const requestList=document.createElement("div");requestList.className="room-play-requests-list";
+  requestSection.append(requestHeading,requestList);host.append(requestSection);
+  requestList.textContent="Checking requests…";
+  try{
+   const requests=await window.CamEraOnlineChess?.getNextQueue?.(roomId)||[];
+   requestList.replaceChildren();
+   const visible=requests.filter(q=>["pending","queued","called","denied"].includes(q.status));
+   if(!visible.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="No new play requests.";requestList.append(empty);}
+   visible.forEach(q=>{
+    const requestRow=document.createElement("div");requestRow.className="room-play-request-row";
+    const details=document.createElement("div");details.className="room-play-request-person";
+    const personName=document.createElement("strong");personName.textContent=q.name||"Room member";
+    const state=document.createElement("small");state.textContent=q.status==="pending"?"New request":q.status==="queued"?"On pending list":q.status==="called"?"Accepted for next game":"Declined";
+    details.append(personName,state);requestRow.append(details);
+    const add=(label,decision,kind)=>{const action=document.createElement("button");action.type="button";action.className="room-play-request-action "+kind;action.textContent=label;action.addEventListener("click",async()=>{action.disabled=true;try{await window.CamEraOnlineChess.decideNextQueueRequest(roomId,q.id,decision);await renderCreateShareParticipants(roomId);}catch(error){action.disabled=false;setCreateShareRoomStatus(error.message||"Could not update this request.",true);}});requestRow.append(action);};
+    if(q.status==="pending"){add("Accept","accept","accept");add("Keep pending","queue","pending");add("Decline","deny","decline");}
+    else if(q.status==="queued"){add("Accept","accept","accept");add("Decline","deny","decline");}
+    else if(q.status==="called"||q.status==="denied"){add("Delete","delete","delete");}
+    requestList.append(requestRow);
+   });
+  }catch(error){requestList.textContent=error.message||"Play requests could not load.";}
+ }
  all.forEach(m=>{
   const p=profiles.get(String(m.user_id))||{user_id:m.user_id},row=document.createElement("div");row.className="room-participant-row";
   const avatar=document.createElement("span");avatar.className="room-participant-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt=(p.username||"Member")+" profile";img.loading="lazy";avatar.append(img);}else avatar.textContent=(p.username||p.genie_id||"G").charAt(0).toUpperCase();
