@@ -287,3 +287,28 @@
 .cam-chess-clock-editor input[data-clock-minutes]:disabled{opacity:.65}
 .cam-chess-clock-editor button[data-clock-set]{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-width:54px;min-height:38px;padding:7px 12px;border:1px solid #70d9ac;border-radius:7px;background:#14543f;color:#edfff6;font-size:11px;font-weight:900;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
 .cam-chess-clock-editor button[data-clock-set][hidden]{display:inline-flex!important}
+
+
+/* Clear, full-text controls for the active online Chess match. */
+.cam-chess-clock-heading .cam-chess-mode-arrow{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  flex:0 0 auto!important;width:auto!important;min-width:94px;min-height:29px;
+  padding:5px 9px;border-radius:8px;font-size:9px;font-weight:850;
+  line-height:1.1;white-space:nowrap;letter-spacing:0;
+}
+.cam-chess-clock-heading .cam-chess-mode-arrow.is-genie{
+  border-color:#79caff;background:#153c5d;color:#e5f5ff;
+}
+.cam-chess-clock-heading .cam-chess-mode-arrow:not(.is-genie){
+  border-color:#70d9ac;background:#14543f;color:#edfff6;
+}
+.cam-chess-clock-row>[data-restart]{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  flex:0 0 auto!important;min-width:108px!important;min-height:38px;
+  padding:8px 12px;font-size:10px;font-weight:900;white-space:nowrap;
+}
+.cam-chess-clock-row>[data-restart][hidden]{display:none!important}
+@media(max-width:600px){
+  .cam-chess-clock-heading .cam-chess-mode-arrow{min-width:88px;min-height:28px;padding:5px 7px;font-size:8px}
+  .cam-chess-clock-row>[data-restart]{min-width:104px!important;min-height:36px;padding:7px 9px;font-size:9px}
+}
