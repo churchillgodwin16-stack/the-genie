@@ -605,3 +605,18 @@
 .cam-chess-history-head [data-copy-pgn]:disabled{opacity:.42;cursor:not-allowed}
 .cam-chess-history ol{margin-top:4px}
 @media(max-width:600px){.cam-chess-history-head [data-copy-pgn]{min-height:30px;font-size:9px}}
+
+
+/* Chess play requests live in the room's People panel. */
+.room-play-requests{display:grid;gap:9px;margin:12px 0 14px;padding:12px;border:1px solid rgba(101,199,255,.28);border-radius:13px;background:rgba(8,35,57,.76)}
+.room-play-requests>strong{font-size:11px;letter-spacing:.09em;color:#9bdcff}
+.room-play-requests-list{display:grid;gap:8px}
+.room-play-request-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px;border-radius:10px;background:rgba(255,255,255,.055)}
+.room-play-request-person{display:grid;gap:3px;flex:1 1 100%;min-width:0}
+.room-play-request-person strong{font-size:13px;color:#f4f8ff;overflow-wrap:anywhere}
+.room-play-request-person small{font-size:11px;color:#a9c6da}
+.room-play-request-action{border:1px solid #527a98;border-radius:9px;padding:7px 10px;background:#17344d;color:#eef8ff;font:600 11px system-ui,sans-serif}
+.room-play-request-action.accept{background:#155c45;border-color:#53c69b}
+.room-play-request-action.pending{background:#284d70;border-color:#73b9ed}
+.room-play-request-action.decline,.room-play-request-action.delete{background:#5a2934;border-color:#d87988}
+.room-play-request-action:disabled{opacity:.55}
