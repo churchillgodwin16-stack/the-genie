@@ -4989,3 +4989,11 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .cam-game-room-start .cam-game-online-finder strong{display:block;margin-bottom:8px}
 .cam-game-room-start .cam-game-online-finder p{margin:0;line-height:1.5;color:#c5d8e9}
 .cam-game-room-start [data-start-chess]:disabled{opacity:.48;cursor:not-allowed}
+
+/* Calm room replies: keep the conversation surface clear and undisturbed. */
+.create-share-reply-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 12px 8px;padding:8px 11px;border-left:3px solid #60a9df;border-radius:8px;background:rgba(90,160,210,.09);color:var(--text-color,#dceaf4);font-size:12px}
+.create-share-reply-preview button{flex:0 0 auto;border:0;background:transparent;color:inherit;font-size:19px;line-height:1;padding:2px 6px}
+.create-share-room-reply-quote{margin:7px 0;padding:7px 10px;border-left:3px solid #66aee0;border-radius:6px;background:rgba(75,145,195,.09);font-size:12px;opacity:.88;white-space:pre-wrap;overflow-wrap:anywhere}
+.create-share-room-reply-action{display:block;margin:4px 0 0 auto;padding:3px 8px;border:0;border-radius:7px;background:transparent;color:var(--muted-text,#8da9bf);font-size:11px;cursor:pointer}
+.create-share-room-reply-action:active{background:rgba(100,170,220,.14)}
+.create-share-room-message{overflow-wrap:anywhere}
