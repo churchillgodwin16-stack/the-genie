@@ -3410,9 +3410,12 @@ async function renderCreateShareOpenRooms(user){
  const section=$("createShareOpenRooms"),list=$("createShareOpenRoomsList");
  if(!section||!list||!genieDb)return;
  section.hidden=false;const heading=section.querySelector(".create-share-open-rooms-heading strong");const subheading=section.querySelector(".create-share-open-rooms-heading span");list.replaceChildren();
+ const initialCategory=getCreateShareRoomViewCategory();
+ if(heading)heading.textContent=initialCategory==="games"?"Open Games rooms":initialCategory==="media"?"Open Create & Share rooms":"Open rooms worldwide";
+ if(subheading)subheading.textContent=initialCategory==="games"?"Join an open game as a watcher":initialCategory==="media"?"Join an open creative room":"Games and Create & Share rooms, clearly labelled";
  const {data:rooms,error}=await genieDb.rpc("list_open_genie_rooms");
  if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Open rooms could not load: "+error.message;list.append(note);return;}
- if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No public rooms are open right now.";list.append(note);return;}
+ if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent=initialCategory==="games"?"No public game rooms are open right now.":initialCategory==="media"?"No public Create & Share rooms are open right now.":"No public rooms are open right now.";list.append(note);return;}
  const {data:memberships}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id).is("left_at",null);
  const joinedRoomIds=new Set((memberships||[]).map(item=>item.conversation_id));
  const availableRooms=(rooms||[]).filter(room=>room.created_by!==user.id&&!joinedRoomIds.has(room.room_id));
@@ -3643,7 +3646,10 @@ document.addEventListener("click",event=>{
  }
 });
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
-$("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
+$("createShareJoinButton")?.addEventListener("click",()=>{
+ $("createShareWorkspace")?.classList.remove("join-all-categories");
+ setCreateShareRoomMode("join");
+});
 $("createShareJoinChoiceButton")?.addEventListener("click",()=>{
  $("createShareWorkspace")?.classList.add("has-selected-mode","join-all-categories");
  setCreateShareRoomMode("join");
