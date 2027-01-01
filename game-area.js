@@ -334,6 +334,7 @@
     let onlineSaving = false;
     let unsubscribeOnline = null;
     let unsubscribeQueue = null;
+    let nextGameAdvancing = false;
     let queueBusy = false;
     let queueRows = [];
     let clockTimer = null;
@@ -650,6 +651,18 @@
       promotionEl.hidden = true;
       drawBoard();
       maybeRunOnlineGenieMove();
+      if (latest.status !== "active" && online && onlineContext?.userId === latest.created_by && !nextGameAdvancing) {
+        nextGameAdvancing = true;
+        window.CamEraOnlineChess.advanceNextQueue(latest.id).then(async nextMatchId => {
+          if (!nextMatchId) return;
+          if (unsubscribeOnline) unsubscribeOnline();
+          if (unsubscribeQueue) unsubscribeQueue();
+          if (clockTimer) clearInterval(clockTimer);
+          if (aiTimer) clearTimeout(aiTimer);
+          await window.CamEraGames?.joinOnlineMatch?.(nextMatchId);
+        }).catch(error => console.warn("Next Chess player handover:", error))
+          .finally(() => { nextGameAdvancing = false; });
+      }
     }
     function maybeRunOnlineGenieMove() {
       if (isOnlineGenieTurn() && !aiThinking && lastGenieAttemptPly !== Number(onlineMatch.ply || 0)) scheduleAiMove();
@@ -880,7 +893,7 @@
   const status = library.querySelector(".game-library-status");
   if (status) status.textContent = "Choose a game to display it on the shared board.";
   async function joinOnlineMatch(matchId) {
-    if (!matchId || activeMatchId === matchId || activeGame === "chess" || joiningMatchId === matchId) return;
+    if (!matchId || activeMatchId === matchId || joiningMatchId === matchId) return;
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     matchWaitTimer = null;
     if (!window.CamEraOnlineChess?.getContext || !window.CamEraOnlineChess?.loadMatch) throw new Error("Online Chess is still loading.");
