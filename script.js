@@ -2036,6 +2036,37 @@ async function requestGenieReply(value,file){
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
 
+// A private, board-aware bridge for Chess. It uses the user's existing signed-in Genie service
+// and sends only the current match state; it does not add game moves to the normal chat transcript.
+window.CamEraChessGenie = {
+ async chooseMove(position){
+  if(!genieDb)throw new Error("Genie is not connected. Please refresh and sign in.");
+  const {data:{session},error:sessionError}=await genieDb.auth.getSession();
+  if(sessionError||!session?.access_token)throw new Error("Sign in to CAM ERA before playing against your Genie.");
+  const legalMoves=Array.isArray(position?.legalMoves)?position.legalMoves:[];
+  if(!legalMoves.length)throw new Error("There are no legal moves for Genie to choose.");
+  const system="You are the user's CAM ERA Genie playing a legal game of chess. Read the supplied FEN and move history. Choose exactly one move from the supplied legalMoves list. Never invent a move, never return a move not in that list, and do not alter the rules. Return ONLY valid JSON with exactly these keys: move_san (one exact SAN string copied from legalMoves) and explanation (one short, friendly explanation of your plan, maximum 2 sentences). No markdown fences or extra text.";
+  const request={fen:String(position.fen||""),turn:String(position.turn||"b"),moveNumber:Number(position.moveNumber||1),history:Array.isArray(position.history)?position.history.slice(-40):[],legalMoves:legalMoves.map(move=>({san:String(move.san),from:String(move.from),to:String(move.to),piece:String(move.piece||""),captured:move.captured?String(move.captured):null,promotion:move.promotion?String(move.promotion):null}))};
+  const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},
+   body:JSON.stringify({messages:[{role:"system",content:system},{role:"user",content:"Choose your move for this position:\n"+JSON.stringify(request)}]})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||data.message||"Genie could not analyse this chess position.");
+  const raw=String(data.reply||"").trim();
+  let result;
+  try{result=JSON.parse(raw);}catch(_){
+   const match=raw.match(/\{[\s\S]*\}/);
+   if(match){try{result=JSON.parse(match[0]);}catch(__){}}
+  }
+  if(!result||typeof result!=="object")throw new Error("Genie did not return a valid chess move. Please ask it to try again.");
+  const san=String(result.move_san||result.move||"").trim();
+  if(!legalMoves.some(move=>String(move.san)===san))throw new Error("Genie suggested a move that is not legal in this position. Please retry.");
+  return {san,explanation:String(result.explanation||"I chose this move to improve my position.").slice(0,420)};
+ }
+};
+
 async function runGenieVoiceCapability(kind,args={}){
  const {data:{session},error:sessionError}=await genieDb.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Sign in again to use Genie tools.");
  let content=[{type:"input_text",text:kind==="web_search"?"Search the web for this request and give a clear, current answer with useful source links: "+String(args.query||"").slice(0,1500):String(args.prompt||"Create the image requested by the user.").slice(0,1500)}];
