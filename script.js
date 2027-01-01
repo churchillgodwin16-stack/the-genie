@@ -3064,7 +3064,7 @@ function syncCreateShareInviteForm(){
  if(target){target.hidden=false;target.required=!publicRoom;target.placeholder=publicRoom?"Optional · @username or Genie ID":"@username or GENIE-00000001";}
  if(roleLabel)roleLabel.hidden=false;
  if(role)role.hidden=false;
- if(visibility)visibility.disabled=false;
+ if(visibility)visibility.disabled=hasRoom&&!activeCreateShareRoomOwner;
  const ready=visibilityChosen&&(publicRoom||hasTarget);
  if(send){
   send.textContent=publicRoom?(hasRoom?"Share open room":(hasTarget?"Create open room & invite":"Send open-room invitation")):(hasRoom?"Send invitation":"Create room & invite");
