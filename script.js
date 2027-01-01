@@ -1315,14 +1315,6 @@ function bindGenieProfileActions(){
  });}
 }
 bindGenieProfileActions();
-renderGenieHeaderAvatar();renderGenieAgentChoices();renderGeniePreview(agent);
-   toast(getGenieDisplayName(agent)+" is now your current Genie. Your choice is saved on this device.");
-  }catch(error){toast(error.message||"Could not save your Genie. Please try again.");}
- }
-},true);
-renderGenieHeaderAvatar();
-
-
 const genieVoiceChoice=$("genieVoiceChoice");
 if(genieVoiceChoice){
  genieVoiceChoice.value=getGenieVoicePreference();
