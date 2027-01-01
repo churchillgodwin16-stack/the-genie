@@ -201,6 +201,13 @@
 .cam-chess-next-queue p{margin:0;color:#c4d8e8;font-size:12px}
 .cam-chess-next-queue ol{display:flex;gap:12px;flex-wrap:wrap;list-style:none;padding:0;margin:0;width:100%;color:#d8e7f3;font-size:12px}
 .cam-chess-next-queue li.is-you{font-weight:700;color:#8fe1bb}
+.cam-chess-next-queue ol li{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.cam-chess-next-queue ol li button{border:1px solid #527a98;border-radius:999px;padding:6px 10px;background:#17344d;color:#eef8ff;font:600 11px system-ui,sans-serif}
+.cam-chess-next-queue ol li button.is-queue-accept{background:#155c45;border-color:#53c69b}
+.cam-chess-next-queue ol li button.is-queue-hold{background:#284d70;border-color:#73b9ed}
+.cam-chess-next-queue ol li button.is-queue-deny{background:#5a2934;border-color:#d87988}
+.cam-chess-next-queue ol li button:disabled{opacity:.55}
+
 .cam-game-choice-actions button{font:600 14px system-ui,sans-serif}
 
 .cam-chess-next-queue[hidden]{display:none!important}
