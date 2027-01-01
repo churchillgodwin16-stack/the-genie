@@ -383,7 +383,7 @@
           if (messages[myRequest.status]) showGameNotice(messages[myRequest.status]);
           lastMyQueueStatus = myRequest.status;
         }
-        if (!isRoomHost && myRequest?.status === "called" && !isOnlineParticipant) {
+        if (!isRoomHost && isSpectatorView && myRequest?.status === "called") {
           void openAcceptedPlayerSetup();
         }
         queueList.replaceChildren();
@@ -454,13 +454,13 @@
       }
     }
     async function openAcceptedPlayerSetup() {
-      if (acceptedSetupOpening || !shell.isConnected || !onlineContext?.roomId) return;
+      if (!isSpectatorView || acceptedSetupOpening || !shell.isConnected || !onlineContext?.roomId) return;
       acceptedSetupOpening = true;
       try {
         const latestContext = await window.CamEraOnlineChess.getContext();
         if (latestContext?.roomId !== onlineContext.roomId) return;
         const self = (latestContext.players || []).find(player => player.userId === latestContext.userId);
-        if (!self || self.memberRole === "spectator") return;
+        if (!self || self.memberRole === "spectator") { acceptedSetupOpening = false; return; }
         onlineContext.players = latestContext.players || [];
         if (pendingSetupTimer) clearInterval(pendingSetupTimer);
         pendingSetupTimer = null;
@@ -1580,8 +1580,8 @@
       // room queue as a fallback so accept/queue/deny decisions reach requesters.
       const queueDecisionPoll = setInterval(() => {
         if (shell.isConnected) void refreshNextQueue({ quiet: true });
+        else clearInterval(queueDecisionPoll);
       }, 1400);
-      shell.addEventListener("cam-chess-cleanup", () => clearInterval(queueDecisionPoll), { once: true });
       if (isRoomHost && onlineMatch?.status && onlineMatch.status !== "active") advanceIfFinished();
       unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch?.conversation_id || onlineContext.roomId, async () => {
         await refreshNextQueue();
@@ -1591,7 +1591,7 @@
         }
         if (isRoomHost || !shell.isConnected) return;
         const myRequest = queueRows.find(row => row.user_id === onlineContext.userId);
-        if (myRequest?.status === "called" && !isOnlineParticipant) {
+        if (myRequest?.status === "called" && isSpectatorView) {
           await openAcceptedPlayerSetup();
         }
       });
