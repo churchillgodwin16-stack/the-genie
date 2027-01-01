@@ -67,6 +67,7 @@
     };
   }
   function restoreStage() {
+    window.CamEraSetGameChatRole?.(false);
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     if (setupPollTimer) clearInterval(setupPollTimer);
     setupPollTimer = null; setupRefreshFn = null;
@@ -833,6 +834,7 @@
       : "Local two-player match.");
     activeGame = "chess";
     activeMatchId = onlineMatch?.id || null;
+    window.CamEraSetGameChatRole?.(isOnlineParticipant);
     if (online && onlineMatch && !isOnlineParticipant && queuePanel) {
       queuePanel.hidden = false;
       queueButton?.addEventListener("click", async () => {
