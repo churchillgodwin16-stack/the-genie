@@ -21,6 +21,7 @@
   let matchWaitTimer = null;
   let matchWaitRoomId = null;
   let matchWaitChecking = false;
+  let spectatorNextMatchTimer = null;
   let setupRefreshFn = null;
   let setupPollTimer = null;
   let pendingSetupTimer = null;
@@ -72,6 +73,8 @@
     window.CamEraChessActiveContext = null;
     window.CamEraSetGameChatRole?.(false);
     if (matchWaitTimer) clearInterval(matchWaitTimer);
+    if (spectatorNextMatchTimer) clearInterval(spectatorNextMatchTimer);
+    spectatorNextMatchTimer = null;
     if (setupPollTimer) clearInterval(setupPollTimer);
     if (pendingSetupTimer) clearInterval(pendingSetupTimer);
     pendingSetupTimer = null;
@@ -899,6 +902,22 @@
       drawBoard();
       maybeRunOnlineGenieMove();
       advanceIfFinished();
+      // Spectators stay attached to the room after a match ends. Follow the
+      // next active match automatically once the owner completes the handover.
+      if (isSpectatorView && latest.status !== "active" && !spectatorNextMatchTimer) {
+        spectatorNextMatchTimer = setInterval(async () => {
+          try {
+            const nextMatch = await window.CamEraOnlineChess.findMatch(onlineContext.roomId);
+            if (nextMatch?.id && nextMatch.id !== onlineMatch?.id) {
+              clearInterval(spectatorNextMatchTimer);
+              spectatorNextMatchTimer = null;
+              await window.CamEraGames?.joinOnlineMatch?.(nextMatch.id);
+            }
+          } catch (error) {
+            console.warn("Waiting for the next room match:", error);
+          }
+        }, 1500);
+      }
     }
     function maybeRunOnlineGenieMove() {
       if (isOnlineGenieTurn() && !aiThinking && lastGenieAttemptPly !== Number(onlineMatch.ply || 0)) scheduleAiMove();
@@ -1398,6 +1417,8 @@
   if (status) status.textContent = "Choose a game to display it on the shared board.";
   async function joinOnlineMatch(matchId) {
     if (!matchId || activeMatchId === matchId || joiningMatchId === matchId) return;
+    if (spectatorNextMatchTimer) clearInterval(spectatorNextMatchTimer);
+    spectatorNextMatchTimer = null;
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     if (pendingSetupTimer) clearInterval(pendingSetupTimer);
     pendingSetupTimer = null;
