@@ -5118,3 +5118,12 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
    -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;
  }
 }
+
+
+/* Dedicated spectator room background: full live stage above a persistent group chat. */
+#createShareWorkspace.is-room-spectator{background:radial-gradient(ellipse at 50% 0%,rgba(37,104,151,.2),transparent 55%),#071522!important}
+#createShareWorkspace.is-room-spectator .create-share-layout{grid-template-columns:minmax(0,1fr)!important}
+#createShareWorkspace.is-room-spectator .create-share-stage-column{background:linear-gradient(155deg,rgba(16,47,73,.82),rgba(7,22,37,.96))!important;border:1px solid rgba(123,194,239,.18)!important;border-radius:16px!important;padding:8px!important}
+#createShareWorkspace.is-room-spectator #createShareRoomChat{display:flex!important;flex:0 0 min(31vh,260px)!important;min-height:150px!important;max-height:31vh!important;margin-top:8px!important;padding:9px 10px 8px!important;border:1px solid rgba(123,194,239,.2)!important;border-radius:14px!important;background:linear-gradient(145deg,rgba(14,39,61,.98),rgba(7,23,38,.98))!important}
+#createShareWorkspace.is-room-spectator #createShareRoomChat .create-share-room-chat-heading{padding-bottom:7px!important;border-bottom:1px solid rgba(123,194,239,.13)!important}
+#createShareWorkspace.is-room-spectator #createShareRoomMessageForm{padding-bottom:2px!important}
