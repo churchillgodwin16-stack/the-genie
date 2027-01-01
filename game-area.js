@@ -469,7 +469,7 @@
       }, 1500);
     }
     function drawPlayerModeControl() {
-      const canSwitch = online && isOnlineParticipant && onlineMatch?.status === "active";
+      const canSwitch = online && isOnlineParticipant && Boolean(onlineMatch);
       ["b","w"].forEach(color => {
         const kind = sideKind(color);
         const control = shell.querySelector('[data-player-mode-control="' + color + '"]');
@@ -477,7 +477,7 @@
         const player = shell.querySelector('[data-player="' + color + '"]');
         if (control) {
           control.hidden = !(canSwitch && onlineColor === color);
-          control.disabled = modeChangeBusy || restartBusy || onlineSaving;
+          control.disabled = modeChangeBusy || restartBusy || onlineSaving || isFinished();
           control.classList.toggle("is-genie", kind === "genie");
           control.setAttribute("aria-label", "Switch your " + (color === "w" ? "White" : "Black") + " side to " + (kind === "genie" ? "Human" : "Genie"));
           control.title = "Switch to " + (kind === "genie" ? "Human" : "Genie");
