@@ -3067,7 +3067,7 @@ async function loadCreateShareRoomHistory(category="media"){
  if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" conversations yet.";list.append(note);return;}
  const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at,room_visibility,room_status").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false});
  if(roomError)throw roomError;
- const isGameRoom=room=>/^(?:Games|Chess)\\s*[·:]/i.test(String(room.title||""));
+ const isGameRoom=room=>/^(?:Games|Chess)\s*[·:]/i.test(String(room.title||""));
  const historyRooms=(rooms||[]).filter(room=>isGames?isGameRoom(room):!isGameRoom(room));
  if(!historyRooms.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" conversations yet.";list.append(note);return;}
  const presenceChecks=[];
