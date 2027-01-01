@@ -67,6 +67,7 @@
     };
   }
   function restoreStage() {
+    window.CamEraChessActiveContext = null;
     window.CamEraSetGameChatRole?.(false);
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     if (setupPollTimer) clearInterval(setupPollTimer);
@@ -511,6 +512,21 @@
     }
     function drawBoard() {
       const matrix = game.board();
+      if (online && isOnlineParticipant) {
+        window.CamEraChessActiveContext = {
+          roomId: onlineContext.roomId,
+          matchId: onlineMatch?.id,
+          fen: game.fen(),
+          pgn: game.pgn(),
+          turn: game.turn() === "w" ? "White" : "Black",
+          yourSide: onlineColor === "w" ? "White" : "Black",
+          legalMoves: game.moves(),
+          moveNumber: game.history().length + 1,
+          status: onlineMatch?.status || "active"
+        };
+      } else {
+        window.CamEraChessActiveContext = null;
+      }
       boardEl.replaceChildren();
       const rows = [...Array(8).keys()];
       const cols = [...Array(8).keys()];
