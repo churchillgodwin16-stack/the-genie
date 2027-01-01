@@ -3122,19 +3122,20 @@ async function ensureCreateShareInviteRealtime(user){
      const {data:room}=await genieDb.from("conversations").select("title").eq("id",payload.new.conversation_id).maybeSingle();
      const isGame=isCreateShareGamesRoom(room?.title);
      toast(isGame?"New Games invitation received.":"New Create & Share invitation received.");
-     const panel=$("createShareRoomPanel");
-     if(!activeCreateShareRoomId||!panel?.hidden){
+     if(!activeCreateShareRoomId){
       if($("createShareWorkspace")?.hidden)openCreateShareView(false);
       selectCreateShareRoomCategory(room?.title||"");
       setCreateShareRoomMode("join");
      }
     })().catch(error=>console.warn("Incoming room invitation routing:",error));
+   }else if(!$("createShareRoomPanel")?.hidden&&$("createSharePendingInvites")&&!$("createSharePendingInvites").hidden){
+    loadPendingCreateShareInvites().catch(console.warn);
    }
    refreshCreateShareInviteCount(user).catch(console.warn);
-   if(!$("createShareRoomPanel")?.hidden&&$("createSharePendingInvites")&&!$("createSharePendingInvites").hidden)loadPendingCreateShareInvites().catch(console.warn);
   })
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Room invitation realtime status:",status);});
 }
+
 async function applyCreateShareRoomGenie(genieId){
  if(!GENIE_IDENTITIES.some(agent=>agent.id===genieId))return;
  createShareRoomStateApplying=true;
