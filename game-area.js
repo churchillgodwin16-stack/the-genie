@@ -239,12 +239,12 @@
     const versusGenie = mode === "human-genie";
     const versusComputer = versusAI || versusGenie;
     const online = mode.startsWith("online-");
-    const humanColor = matchConfig.myColor === "black" ? "b" : "w";
+    const humanColor = matchConfig.myColor === "black" ? "b" : matchConfig.myColor === "white" ? "w" : (Math.random() < 0.5 ? "w" : "b");
     const aiColor = humanColor === "w" ? "b" : "w";
-    const timeControlSeconds = Number(matchConfig.timeControlSeconds ?? 600);
-    const incrementSeconds = Number(matchConfig.incrementSeconds ?? 0);
     const onlineContext = onlineSetup?.context || null;
     let onlineMatch = onlineSetup?.match || null;
+    const timeControlSeconds = online && onlineMatch ? Number(onlineMatch.time_control_seconds || 0) : Number(matchConfig.timeControlSeconds ?? 600);
+    const incrementSeconds = online && onlineMatch ? Number(onlineMatch.increment_seconds || 0) : Number(matchConfig.incrementSeconds ?? 0);
     const onlineColor = online && onlineMatch
       ? (onlineMatch.player_white_id === onlineContext.userId ? "w" : "b")
       : null;
