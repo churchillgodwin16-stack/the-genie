@@ -3278,21 +3278,27 @@ async function sendCreateShareRoomMessage(event){
 async function endCreateShareActiveRoom(){
  if(!activeCreateShareRoomId)return;
  const roomId=activeCreateShareRoomId;
- if(!window.confirm("End this room on your screen? Its conversation will remain in Room History and can be reopened later."))return;
+ if(!window.confirm("Exit this room? The room and its conversation will remain in your history. Other people can continue playing."))return;
  try{
+  const {error}=await genieDb.rpc("exit_genie_room",{p_conversation_id:roomId});
+  if(error)throw error;
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
   await teardownCreateShareCameraRoom();
   if(createShareRoomChannel){const channel=createShareRoomChannel;createShareRoomChannel=null;await genieDb.removeChannel(channel);}
+  try{if(genieUser?.id)localStorage.removeItem(createShareRoomStorageKey(genieUser.id));}catch(_){}
   activeCreateShareRoomId=null;setCreateShareAddressMode(false);$("messageForm").hidden=false;
   const endButton=$("createShareEndRoomButton");if(endButton)endButton.hidden=true;
   const chat=$("createShareRoomChat");if(chat)chat.hidden=true;
   const panel=$("createShareRoomPanel");if(panel)setCreateShareRoomMode("closed");
   const content=$("createShareStageContent");if(content){content.replaceChildren();content.hidden=true;}
   const welcome=$("createShareStageWelcome");if(welcome)welcome.hidden=false;
+  $("createShareWorkspace")?.classList.remove("is-room-spectator");
+  const inviteButton=$("createShareInviteButton");if(inviteButton)inviteButton.hidden=false;
+  const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=false;
   const status=$("createShareRoomStatus");if(status)status.textContent="";
   const menu=$("createShareHistoryMenu");if(menu){menu.hidden=true;$("createShareHistoryButton")?.setAttribute("aria-expanded","false");}
-  setCreateShareRoomStatus("Room ended on this screen. Its conversation is saved in Room History.");
- }catch(error){setCreateShareRoomStatus(error.message||"The room could not be closed.",true);}
+  setCreateShareRoomStatus("You exited. The room remains in your history.");
+ }catch(error){setCreateShareRoomStatus(error.message||"You could not exit this room.",true);}
 }
 $("createShareInviteForm")?.addEventListener("submit",sendCreateShareRoomInvite);
 $("createShareRoomMessageForm")?.addEventListener("submit",sendCreateShareRoomMessage);
