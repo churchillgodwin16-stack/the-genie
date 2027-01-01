@@ -2834,6 +2834,8 @@ function setCreateShareRoomMode(mode,preferredInviteId=null){
   rail?.classList.remove("is-open");
   if(form)form.hidden=false;
   if(pending)pending.hidden=true;
+  const openRooms=$("createShareOpenRooms");if(openRooms)openRooms.hidden=true;
+  const visibility=$("createShareRoomVisibility");if(visibility)visibility.disabled=Boolean(activeCreateShareRoomId);
   setCreateShareRoomStatus("");
   return;
  }
@@ -2842,6 +2844,7 @@ function setCreateShareRoomMode(mode,preferredInviteId=null){
  if(form)form.hidden=mode!=="invite";
  if(pending)pending.hidden=mode!=="join";
  const openRooms=$("createShareOpenRooms");if(openRooms)openRooms.hidden=mode!=="join";
+ const visibility=$("createShareRoomVisibility");if(visibility)visibility.disabled=Boolean(activeCreateShareRoomId);
  setCreateShareRoomStatus("");
  if(mode==="invite"){
   const gameMode=Boolean($("createShareWorkspace")?.classList.contains("games-mode"));
@@ -3153,11 +3156,11 @@ async function renderCreateShareOpenRooms(user){
   const query=String(search?.value||"").trim().toLowerCase();list.replaceChildren();
   const visible=rooms.filter(room=>String(room.title||"").toLowerCase().includes(query));
   if(!visible.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No open games match that search.";list.append(note);return;}
-  visible.forEach(room=>{
+  visible.slice(0,40).forEach((room,roomIndex)=>{
    const card=document.createElement("article");card.className="create-share-open-room-card";
    const title=document.createElement("strong");title.textContent=String(room.title||"Open Chess game").replace(/^Games\s*[·:]\s*/i,"");
    const meta=document.createElement("span");meta.className="create-share-open-room-meta";meta.textContent=(Number(room.member_count)||0)+" in room · Open to everyone";
-   const status=document.createElement("span");status.className="create-share-history-status is-inactive";status.textContent="CHECKING";
+   const status=document.createElement("span");status.className="create-share-history-status is-inactive";status.textContent=roomIndex<10?"CHECKING":"OPEN";
    const join=document.createElement("button");join.type="button";join.className="room-primary-action";join.textContent="Watch game";
    join.addEventListener("click",async()=>{
     join.disabled=true;join.textContent="Joining…";
@@ -3170,7 +3173,7 @@ async function renderCreateShareOpenRooms(user){
    });
    const top=document.createElement("div");top.className="create-share-open-room-top";top.append(title,status);
    card.append(top,meta,join);list.append(card);
-   probeCreateShareRoomPresence(room.room_id,user.id).then(online=>{
+   if(roomIndex<10)probeCreateShareRoomPresence(room.room_id,user.id).then(online=>{
     status.className="create-share-history-status"+(online?" is-active":" is-inactive");
     status.textContent=online?"ACTIVE":"OPEN";
    });
