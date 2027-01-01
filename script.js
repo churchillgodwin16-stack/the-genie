@@ -3140,12 +3140,50 @@ async function loadCreateShareRoom(preferredRoomId=null){
   }
  }
 }
+async function renderCreateShareOpenRooms(user){
+ const section=$("createShareOpenRooms"),list=$("createShareOpenRoomsList");
+ if(!section||!list||!genieDb)return;
+ section.hidden=false;list.replaceChildren();
+ const {data:rooms,error}=await genieDb.rpc("list_open_genie_rooms");
+ if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Open games could not load: "+error.message;list.append(note);return;}
+ if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No public Chess rooms are open right now.";list.append(note);return;}
+ const search=$("createShareOpenRoomsSearch");
+ const render=()=>{
+  const query=String(search?.value||"").trim().toLowerCase();list.replaceChildren();
+  const visible=rooms.filter(room=>String(room.title||"").toLowerCase().includes(query));
+  if(!visible.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No open games match that search.";list.append(note);return;}
+  visible.forEach(room=>{
+   const card=document.createElement("article");card.className="create-share-open-room-card";
+   const title=document.createElement("strong");title.textContent=String(room.title||"Open Chess game").replace(/^Games\s*[·:]\s*/i,"");
+   const meta=document.createElement("span");meta.className="create-share-open-room-meta";meta.textContent=(Number(room.member_count)||0)+" in room · Open to everyone";
+   const status=document.createElement("span");status.className="create-share-history-status is-inactive";status.textContent="CHECKING";
+   const join=document.createElement("button");join.type="button";join.className="room-primary-action";join.textContent="Watch game";
+   join.addEventListener("click",async()=>{
+    join.disabled=true;join.textContent="Joining…";
+    try{
+     const {data,error:joinError}=await genieDb.rpc("join_open_genie_room",{p_conversation_id:room.room_id});
+     if(joinError)throw joinError;
+     setCreateShareRoomMode("closed");await loadCreateShareRoom(data||room.room_id);
+     setCreateShareRoomStatus("You're now watching this open game.");
+    }catch(error){join.disabled=false;join.textContent="Watch game";setCreateShareRoomStatus(error.message||"Could not join this room.",true);}
+   });
+   const top=document.createElement("div");top.className="create-share-open-room-top";top.append(title,status);
+   card.append(top,meta,join);list.append(card);
+   probeCreateShareRoomPresence(room.room_id,user.id).then(online=>{
+    status.className="create-share-history-status"+(online?" is-active":" is-inactive");
+    status.textContent=online?"ACTIVE":"OPEN";
+   });
+  });
+ };
+ if(search&&!search.dataset.bound){search.dataset.bound="1";search.addEventListener("input",render);}
+ render();
+}
 async function loadPendingCreateShareInvites(preferredInviteId=null){
  const host=$("createSharePendingInvites");if(!host||!genieDb)return;
  host.replaceChildren();
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){setCreateShareRoomStatus("Sign in to see invitations sent to this account.",true);return;}
- genieUser=user;await ensureCreateShareInviteRealtime(user);
+ genieUser=user;await ensureCreateShareInviteRealtime(user);await renderCreateShareOpenRooms(user);
  const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,invite_role,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  if(error){setCreateShareRoomStatus("Invitations could not load: "+error.message,true);return;}
  await refreshCreateShareInviteCount(user);
