@@ -59,10 +59,11 @@
   }
   function restoreStage() {
     if (matchWaitTimer) clearInterval(matchWaitTimer);
-    matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false; activeMatchId = null;
+    matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false; activeMatchId = null; joiningMatchId = null;
     workspace.classList.remove("chess-active");
     library.hidden = false;
-    if (!savedStage) return;
+    library.setAttribute("aria-hidden", "false");
+    if (!savedStage) { activeGame = null; return; }
     stageHost.replaceChildren(savedStage.fragment);
     stageHost.hidden = savedStage.hostHidden;
     welcome.hidden = savedStage.welcomeHidden;
@@ -908,6 +909,7 @@
     } finally { if (joiningMatchId === matchId) joiningMatchId = null; }
   }
   async function waitForOnlineMatch() {
+    if (activeGame === "chess") return;
     if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading.");
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     const waiting = document.createElement("section");
