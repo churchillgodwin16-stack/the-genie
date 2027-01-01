@@ -129,6 +129,8 @@
               <input id="createShareRoomTitle" maxlength="80" placeholder="e.g. Family creative room">
               <label for="createShareInviteTarget">Invite by username or Genie ID</label>
               <input id="createShareInviteTarget" autocomplete="off" autocapitalize="none" placeholder="@username or GENIE-00000001" required>
+              <label for="createShareInviteRole">Invitation purpose</label>
+              <select id="createShareInviteRole"><option value="participant">Invite to participate</option><option value="spectator">Invite to watch</option></select>
               <button type="submit" class="room-primary-action" id="createShareSendInvite">Send invitation</button>
             </form>
             <div id="createSharePendingInvites" class="create-share-pending-invites" hidden></div>
