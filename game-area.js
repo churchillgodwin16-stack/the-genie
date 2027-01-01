@@ -249,6 +249,7 @@
         <div class="cam-game-choice-actions"><button type="button" data-start-match hidden>Start</button></div>
       </section>
       <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
+      <section class="cam-chess-result" data-chess-result hidden aria-live="assertive" aria-atomic="true"></section>
       <div class="cam-chess-live-notice" data-game-notice role="status" aria-live="polite" hidden></div>
       <section class="cam-chess-next-queue" data-next-queue hidden aria-label="Request to play next">
         <button type="button" data-next-queue-button>Request to play next</button>
@@ -341,6 +342,9 @@
     let modeChangeBusy = false;
     let restartBusy = false;
     let aiRunToken = 0;
+    let resultPresentationTimer = null;
+    let resultPresentationKey = null;
+    let nextGameAdvanceTimer = null;
 
     const squareName = (row, col) => String.fromCharCode(97 + col) + (8 - row);
     const pieceGlyph = piece => piece ? glyphs[(piece.color === "w" ? "w" : "b") + piece.type] : "";
@@ -623,6 +627,42 @@
               : "Waiting for this player to set a time";
       });
     }
+    function showFinishedResult() {
+      const panel = shell.querySelector("[data-chess-result]");
+      if (!panel || !isFinished()) return;
+      const key = onlineMatch?.id ? String(onlineMatch.id) + ":" + String(onlineMatch.status) + ":" + String(onlineMatch.result || "") : "local:" + game.pgn();
+      if (resultPresentationKey === key && !panel.hidden) return;
+      resultPresentationKey = key;
+      const draw = onlineMatch?.status === "draw" || game.is_stalemate() || game.is_draw() || onlineMatch?.result === "1/2-1/2";
+      const winnerColor = draw ? null : (onlineMatch?.result === "1-0" ? "w" : onlineMatch?.result === "0-1" ? "b" : (game.turn() === "w" ? "b" : "w"));
+      const people = Array.isArray(onlineContext?.players) ? onlineContext.players : [];
+      const makePlayer = color => {
+        const id = onlineMatch ? (color === "w" ? onlineMatch.player_white_id : onlineMatch.player_black_id) : null;
+        const person = people.find(item => String(item.userId) === String(id));
+        const kind = onlineMatch ? (color === "w" ? onlineMatch.player_white_kind : onlineMatch.player_black_kind) : "human";
+        const label = kind === "genie" ? (person?.name ? person.name + "’s Genie" : "Genie") : (person?.name || (color === "w" ? "White" : "Black"));
+        const avatar = person?.avatarUrl || "";
+        const card = document.createElement("div"); card.className = "cam-chess-result-player" + (color === winnerColor ? " is-winner" : "");
+        const face = document.createElement("span"); face.className = "cam-chess-result-avatar";
+        if (avatar) { const img = document.createElement("img"); img.src = avatar; img.alt = label; img.loading = "eager"; face.append(img); }
+        else face.textContent = kind === "genie" ? "✦" : (label.replace(/^@/,"").charAt(0).toUpperCase() || (color === "w" ? "W" : "B"));
+        const name = document.createElement("strong"); name.textContent = label;
+        const side = document.createElement("small"); side.textContent = color === "w" ? "WHITE" : "BLACK";
+        card.append(face,name,side); return card;
+      };
+      panel.replaceChildren();
+      const heading = document.createElement("strong"); heading.className = "cam-chess-result-heading";
+      heading.textContent = draw ? (game.is_stalemate() ? "STALEMATE · DRAW" : "IT’S A DRAW") : "CHECKMATE · " + (winnerColor === "w" ? "WHITE WINS" : "BLACK WINS");
+      const players = document.createElement("div"); players.className = "cam-chess-result-players";
+      if (draw) players.append(makePlayer("w"),makePlayer("b"));
+      else { players.append(makePlayer(winnerColor)); const caption = document.createElement("span"); caption.className = "cam-chess-result-vs"; caption.textContent = "WINS"; players.append(caption); }
+      panel.append(heading,players); panel.hidden = false;
+    }
+    function scheduleFinishedResult() {
+      if (!isFinished()) { const panel = shell.querySelector("[data-chess-result]"); if (panel) panel.hidden = true; resultPresentationKey = null; if (resultPresentationTimer) clearTimeout(resultPresentationTimer); resultPresentationTimer = null; return; }
+      if (resultPresentationTimer || resultPresentationKey) return;
+      resultPresentationTimer = setTimeout(() => { resultPresentationTimer = null; showFinishedResult(); }, 1800);
+    }
     function drawMatchControls() {
       const undo = shell.querySelector("[data-undo]");
       const restart = shell.querySelector("[data-restart]");
@@ -760,6 +800,7 @@
         boardEl.append(button);
       }));
       statusEl.textContent = currentStatus();
+      scheduleFinishedResult();
       shell.querySelectorAll("[data-player]").forEach(el => el.classList.toggle("is-active", el.dataset.player === game.turn() && !game.game_over()));
       if (versusComputer) {
         ["w","b"].forEach(color => {
@@ -863,6 +904,9 @@
     async function advanceIfFinished() {
       if (!online || !onlineMatch || onlineMatch.status === "active" ||
           onlineContext?.userId !== onlineMatch.created_by || nextGameAdvancing) return;
+      if (nextGameAdvanceTimer) clearTimeout(nextGameAdvanceTimer);
+      nextGameAdvanceTimer = setTimeout(async () => {
+      if (nextGameAdvancing) return;
       nextGameAdvancing = true;
       try {
         const nextMatchId = await window.CamEraOnlineChess.advanceNextQueue(onlineMatch.id);
@@ -877,6 +921,7 @@
       } finally {
         nextGameAdvancing = false;
       }
+      }, 4200);
     }
     function applyRemoteMatch(latest) {
       if (!online || !latest) return;
