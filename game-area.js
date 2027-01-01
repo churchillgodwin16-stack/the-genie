@@ -126,6 +126,7 @@
     panel.innerHTML = `
       <div class="cam-game-lobby-top"><button type="button" class="cam-game-back" data-game-back>← Games</button><span class="cam-game-kicker">CHESS</span></div>
       <div class="cam-game-lobby-title"><span class="cam-game-piece">♟</span><h2>Chess</h2></div>
+      <div class="cam-chess-waiting-board" data-host-preview aria-label="Chess starting position"></div>
       <p class="cam-game-lobby-note" data-room-state>Checking your room…</p>
       <div class="cam-game-choice-actions" data-host-choice hidden>
         <button type="button" data-host-kind="human">I'll play</button>
@@ -135,6 +136,14 @@
     `;
     panel.querySelector("[data-game-back]").addEventListener("click", restoreStage);
     const state = panel.querySelector("[data-room-state]");
+    const hostPreview = panel.querySelector("[data-host-preview]");
+    const previewGame = new window.Chess();
+    previewGame.board().forEach((row,r)=>row.forEach((piece,c)=>{
+      const square=document.createElement("div");
+      square.className="cam-chess-waiting-square "+((r+c)%2===0?"is-light":"is-dark");
+      if(piece){const item=document.createElement("span");item.className="cam-chess-piece "+(piece.color==="w"?"is-white":"is-black");item.textContent=pieceGlyph(piece);square.append(item);}
+      hostPreview.append(square);
+    }));
     const choices = panel.querySelector("[data-host-choice]");
     const status = panel.querySelector("[data-choice-status]");
     let context = null;
