@@ -3707,7 +3707,13 @@ $("createShareRoomMessageForm")?.addEventListener("submit",sendCreateShareRoomMe
 $("createSharePeopleButton")?.addEventListener("click",event=>{
  event.preventDefault();event.stopPropagation();const button=$("createSharePeopleButton"),panel=$("createShareParticipants");if(!button||!panel)return;
  const opening=button.getAttribute("aria-expanded")!=="true";button.setAttribute("aria-expanded",String(opening));panel.hidden=!opening;panel.setAttribute("aria-hidden",String(!opening));
- if(opening&&activeCreateShareRoomId)renderCreateShareParticipants(activeCreateShareRoomId);
+ if(opening){
+  const rect=button.getBoundingClientRect(),maxPanel=Math.min(window.innerHeight*.68,620);
+  const top=Math.max(12,Math.min(rect.bottom+8,window.innerHeight-maxPanel-12));
+  panel.style.setProperty("--room-people-top",top+"px");
+  panel.style.setProperty("--room-people-right",Math.max(12,window.innerWidth-rect.right)+"px");
+  if(activeCreateShareRoomId)renderCreateShareParticipants(activeCreateShareRoomId);
+ }
 });
 document.addEventListener("click",event=>{const button=$("createSharePeopleButton"),panel=$("createShareParticipants");if(button&&panel&&!button.contains(event.target)&&!panel.contains(event.target)&&!panel.hidden){panel.hidden=true;panel.setAttribute("aria-hidden","true");button.setAttribute("aria-expanded","false");}},true);
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
