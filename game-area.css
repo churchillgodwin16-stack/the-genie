@@ -165,3 +165,7 @@
  .cam-chess-captures{grid-column:1/-1}
  .cam-chess-controls{grid-template-columns:1fr 1fr}
 }
+
+.cam-chess-room-opponent{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;color:#d7eaff;font-size:9px;font-weight:800}
+.cam-chess-room-opponent select{grid-column:1/-1;width:100%;min-height:35px;padding:6px 8px;border:1px solid #8acfff44;border-radius:8px;background:#153753;color:#f5fbff;font-size:10px}
+.cam-chess-room-opponent button{min-height:30px;padding:5px 9px;border:1px solid #8acfff44;border-radius:7px;background:#102943;color:#dff3ff;font-size:9px}
