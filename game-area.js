@@ -409,7 +409,7 @@
           queueList.append(item);
         });
       } catch (error) {
-        queueStatus.textContent = error.message || "The next-player queue is unavailable.";
+        if (!queueBusy) queueStatus.textContent = error.message || "The next-player queue is unavailable.";
       }
     }
     function isFinished() {
