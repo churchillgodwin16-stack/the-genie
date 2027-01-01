@@ -592,6 +592,11 @@
 .cam-chess-next-queue [data-next-queue-button]:disabled{opacity:.65!important;cursor:wait}
 .cam-chess-next-queue [data-next-queue-status]{min-height:1.3em}
 
+/* The HTML hidden state must win over the spectator styling above. */
+.cam-chess-next-queue[hidden],
+.cam-chess-next-queue [data-next-queue-button][hidden]{display:none!important}
+
+
 /* Game record export: compact, accessible move-history action. */
 
 .cam-chess-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
