@@ -108,7 +108,7 @@
           <span class="cam-game-mode-icon">♙✦</span><span><strong>You versus your Genie</strong><small>One person plays; their Genie takes the other side.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
         <button type="button" class="cam-game-mode" data-game-mode="online-human-human" aria-pressed="false">
-          <span class="cam-game-mode-icon">♙♟</span><span><strong>Human versus Human</strong><small>Two real people, each on their own device.</small></span><span class="cam-game-mode-state">Online</span>
+          <span class="cam-game-mode-icon">♙♟</span><span><strong>Human versus Human · Online</strong><small>Play on separate devices. Your accepted room invite is selected automatically.</small></span><span class="cam-game-mode-state">Online</span>
         </button>
         <button type="button" class="cam-game-mode" data-game-mode="online-human-genie" aria-pressed="false">
           <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus Genie</strong><small>You play; the other person's Genie plays.</small></span><span class="cam-game-mode-state">Online</span>
@@ -126,8 +126,8 @@
         <label>Your colour <select data-chess-color><option value="random" selected>Random</option><option value="white">White</option><option value="black">Black</option></select></label>
       </div>
       <section class="cam-game-online-finder" data-online-finder hidden>
-        <strong>Find an opponent</strong>
-        <p>Search any CAM ERA member by username or Genie ID, then send a chess invitation. They can accept it from Join a room.</p>
+        <strong>Choose your opponent</strong>
+        <p>If you already invited someone to this room, their account appears below automatically after they accept. You do not need to search for them again. Search is only for inviting a new person.</p>
         <label class="cam-chess-room-opponent">Opponent in this room
           <select data-chess-room-opponent><option value="">Loading room players…</option></select>
           <button type="button" data-refresh-room-players>Refresh players</button>
@@ -269,7 +269,7 @@
       if (!context?.userId || !context?.roomId) throw new Error("Open the room invitation you accepted, then try Chess again.");
       const roomPlayers = Array.isArray(context.players) ? context.players : [];
       if (roomPlayers.length < 2) throw new Error("Waiting for the other person to accept the room invitation and join this room.");
-      if (roomPlayers.length === 2 && !matchConfig.opponentUserId) matchConfig = { ...matchConfig, opponentUserId: roomPlayers.find(player => player.userId !== context.userId)?.userId || null };
+      if (roomPlayers.length === 2) matchConfig = { ...matchConfig, opponentUserId: roomPlayers.find(player => player.userId !== context.userId)?.userId || null };
       if (roomPlayers.length > 2 && !matchConfig.opponentUserId) throw new Error("Choose one opponent from the people already in this room.");
       if (matchConfig.opponentUserId && !roomPlayers.some(player => player.userId === matchConfig.opponentUserId)) throw new Error("That opponent is not a member of this room. Refresh the room members and try again.");
       let match = await window.CamEraOnlineChess.findMatch(context.roomId);
