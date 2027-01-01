@@ -23,6 +23,7 @@
   let matchWaitChecking = false;
   let setupRefreshFn = null;
   let setupPollTimer = null;
+  let pendingSetupTimer = null;
   const glyphs = {
     wk:"♔", wq:"♕", wr:"♖", wb:"♗", wn:"♘", wp:"♙",
     bk:"♚", bq:"♛", br:"♜", bb:"♝", bn:"♞", bp:"♟︎"
@@ -71,6 +72,8 @@
     window.CamEraSetGameChatRole?.(false);
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     if (setupPollTimer) clearInterval(setupPollTimer);
+    if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+    pendingSetupTimer = null;
     setupPollTimer = null; setupRefreshFn = null;
     matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false; activeMatchId = null; joiningMatchId = null;
     workspace.classList.remove("chess-active");
@@ -245,7 +248,6 @@
     const pendingPanel = shell.querySelector("[data-pending-match]");
     const pendingStatus = shell.querySelector("[data-pending-status]");
     const pendingChoices = shell.querySelector("[data-pending-choices]");
-    let pendingSetupTimer = null;
     let pendingSetupBusy = false;
     const queuePanel = shell.querySelector("[data-next-queue]");
     const queueButton = shell.querySelector("[data-next-queue-button]");
@@ -936,6 +938,8 @@
   async function joinOnlineMatch(matchId) {
     if (!matchId || activeMatchId === matchId || joiningMatchId === matchId) return;
     if (matchWaitTimer) clearInterval(matchWaitTimer);
+    if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+    pendingSetupTimer = null;
     matchWaitTimer = null;
     if (!window.CamEraOnlineChess?.getContext || !window.CamEraOnlineChess?.loadMatch) throw new Error("Online Chess is still loading.");
     joiningMatchId = matchId;
@@ -960,101 +964,20 @@
     } finally { if (joiningMatchId === matchId) joiningMatchId = null; }
   }
   async function waitForOnlineMatch() {
-    if (activeGame === "chess-waiting") return;
+    if (activeGame === "chess" || activeGame === "chess-waiting") return;
     if (typeof window.Chess !== "function") throw new Error("Chess is still loading. Please refresh the room.");
     if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading.");
-    if (matchWaitTimer) clearInterval(matchWaitTimer);
-    const waiting = document.createElement("section");
-    waiting.className = "cam-game-waiting cam-game-invite-choice";
-    waiting.setAttribute("role", "status");
-    waiting.innerHTML = `
-      <strong data-choice-heading>Chess invitation accepted</strong>
-      <div class="cam-chess-waiting-board" data-waiting-board aria-label="Chess starting position"></div>
-      <p data-choice-detail>Are you playing or your Genie?</p>
-      <div class="cam-game-choice-actions" data-choice-actions>
-        <button type="button" data-choice-kind="human">I'll play</button>
-        <button type="button" data-choice-kind="genie">My Genie will play</button>
-      </div>
-      <span class="cam-game-waiting-pulse" data-choice-status>Choose one option to continue.</span>
-    `;
-    showStage(waiting, "Chess", "You are in the room invited by the game creator.");
-    activeGame = "chess-waiting";
-    const heading = waiting.querySelector("[data-choice-heading]");
-    const detail = waiting.querySelector("[data-choice-detail]");
-    const actions = waiting.querySelector("[data-choice-actions]");
-    const status = waiting.querySelector("[data-choice-status]");
-    const previewBoard = waiting.querySelector("[data-waiting-board]");
-    const previewGame = new window.Chess();
-    previewGame.board().forEach((row,r)=>row.forEach((piece,c)=>{
-      const square=document.createElement("div");
-      square.className="cam-chess-waiting-square "+((r+c)%2===0?"is-light":"is-dark");
-      const item=piece?document.createElement("span"):null;
-      if(item){item.className="cam-chess-piece "+(piece.color==="w"?"is-white":"is-black");item.textContent=pieceGlyph(piece);square.append(item);}
-      previewBoard.append(square);
-    }));
-    let context = null;
-    let savingChoice = false;
-
-    const check = async () => {
-      if (matchWaitChecking || activeGame !== "chess-waiting") return;
-      matchWaitChecking = true;
-      try {
-        context = await window.CamEraOnlineChess.getContext();
-        if (!context?.roomId) return;
-        matchWaitRoomId = context.roomId;
-        const self = (context.players || []).find(player => player.userId === context.userId);
-        if (context.roomCreatorId === context.userId) {
-          heading.textContent = "You created this Chess room";
-          detail.textContent = "Open Chess from the Games area to start the match. Your invited player's choice will already be connected.";
-          actions.hidden = true;
-        } else if (self?.memberRole === "spectator") {
-          heading.textContent = "You're watching the game";
-          detail.textContent = "You can chat and request to play next.";
-          actions.hidden = true;
-          status.textContent = "Watch-only access";
-        } else {
-          heading.textContent = "Are you playing or your Genie?";
-          detail.textContent = "";
-          actions.hidden = false;
-          const chosen = self?.gamePlayerKind;
-          actions.querySelectorAll("button").forEach(button => {
-            button.classList.toggle("is-selected", button.dataset.choiceKind === chosen);
-            button.disabled = savingChoice;
-          });
-          status.textContent = chosen ? (chosen === "genie" ? "Your Genie is selected." : "You are selected to play.") + " Waiting for the room owner to start Chess." : "Choose: I'll play or My Genie will play.";
-        }
-        const match = await window.CamEraOnlineChess.findMatch(context.roomId);
-        if (match?.id) {
-          if (match.player_white_id === context.userId || match.player_black_id === context.userId || self?.memberRole === "spectator") {
-            await joinOnlineMatch(match.id);
-          }
-        }
-      } catch (error) { console.warn("Waiting for Chess match:", error); }
-      finally { matchWaitChecking = false; }
-    };
-
-    actions.querySelectorAll("[data-choice-kind]").forEach(button => {
-      button.addEventListener("click", async () => {
-        if (savingChoice || !context?.roomId) return;
-        savingChoice = true;
-        actions.querySelectorAll("button").forEach(item => item.disabled = true);
-        status.textContent = "Saving your choice…";
-        try {
-          await window.CamEraOnlineChess.chooseRoomRole(context.roomId, button.dataset.choiceKind);
-          status.textContent = button.dataset.choiceKind === "genie" ? "Your Genie will play. Waiting for the room owner…" : "You will play. Waiting for the room owner…";
-          await check();
-        } catch (error) {
-          status.textContent = error.message || "Your choice could not be saved. Please try again.";
-        } finally {
-          savingChoice = false;
-          actions.querySelectorAll("button").forEach(item => item.disabled = false);
-        }
-      });
+    if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+    pendingSetupTimer = null;
+    const context = await window.CamEraOnlineChess.getContext();
+    if (!context?.roomId || !context?.userId) throw new Error("The invitation room could not be opened.");
+    const match = await window.CamEraOnlineChess.findMatch(context.roomId);
+    if (match?.id) return joinOnlineMatch(match.id);
+    return startChess("online-human-human", "normal", { context, match: null }, {
+      myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
     });
-
-    await check();
-    if (activeGame === "chess-waiting") matchWaitTimer = setInterval(check, 2200);
   }
+
   window.CamEraGames = {
     openChess: openChessSetup,
     waitForOnlineMatch,
