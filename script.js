@@ -4097,7 +4097,23 @@ $("saveUsername").addEventListener("click",async()=>{
 });
 $("copyUsernameButton").addEventListener("click",async()=>{const username=genieProfile?.username;if(!username){toast("Choose your username in your profile settings first.");return;}try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText("@"+username);else{const field=document.createElement("textarea");field.value="@"+username;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();document.execCommand("copy");field.remove();}toast("Copied! Your @"+username+" username is ready to share.");}catch(error){toast("Your username is @"+username);}});
 $("saveProfileUsername").addEventListener("click",async()=>{const field=$("profileUsernameInput"),status=$("profileUsernameStatus"),button=$("saveProfileUsername"),username=field.value.trim();if(!validUsername(username)){status.textContent="Use 3–24 letters, numbers or underscores.";return;}const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Sign in again to update your username.";return;}button.disabled=true;status.textContent="Checking username…";const check=await genieDb.from("profiles").select("user_id").ilike("username",username).neq("user_id",user.id).limit(1);if(check.error||check.data?.length){button.disabled=false;status.textContent=check.error?"Could not check username: "+check.error.message:"That username is already taken.";return;}const update=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",user.id);button.disabled=false;if(update.error){status.textContent="Could not save username: "+update.error.message;return;}if(genieProfile)genieProfile.username=username;$("profileUsernameHandle").textContent="@"+username;status.textContent="Username saved. People can now find you using @"+username+".";toast("Your username has been updated.");});
-$("signOut").addEventListener("click",async()=>{await genieDb.auth.signOut();$("accountCard")?.setAttribute("hidden","");refreshGenieAccount();toast("Signed out.");});
+$("signOut")?.addEventListener("click",async()=>{
+ const button=$("signOut");if(!genieDb){toast("Account service is unavailable. Please refresh and try again.");return;}
+ button.disabled=true;button.textContent="Signing out…";
+ try{
+  const {error}=await genieDb.auth.signOut({scope:"local"});
+  if(error)throw error;
+  genieUser=null;genieProfile=null;
+  await refreshGenieAccount();
+  $("accountAuth").hidden=false;$("profileSetup").hidden=true;$("profileCard").hidden=true;
+  button.textContent="Sign out";
+  toast("You have been signed out on this device.");
+ }catch(error){
+  button.textContent="Sign out";
+  toast("Sign out failed: "+(error?.message||"Please check your connection and try again."));
+  console.error("CAM ERA sign out failed:",error);
+ }finally{button.disabled=false;}
+});
 $("avatarUpload").addEventListener("change",async e=>{
  const file=e.target.files?.[0];if(!file||!genieUser)return;
  if(!file.type.startsWith("image/")){toast("Please choose an image.");e.target.value="";return;}
