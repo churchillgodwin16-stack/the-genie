@@ -388,6 +388,7 @@
       if (onlineSaving) return "Confirming your move…";
       if (online && onlineMatch?.status === "draw") return "Draw agreed — the match is over.";
       if (online && onlineMatch?.status === "completed" && onlineMatch.result) return "Match finished · " + onlineMatch.result + (onlineMatch.result === "1-0" ? " White wins." : onlineMatch.result === "0-1" ? " Black wins." : "");
+      if (online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext.userId) return "Your opponent offered a draw. Accept or decline.";
       if (clockFlagged) return (clockFlagged === "w" ? "White" : "Black") + " ran out of time.";
       if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
       if (game.in_stalemate()) return "Draw — stalemate.";
