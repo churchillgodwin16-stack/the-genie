@@ -98,8 +98,13 @@ function addArmour(model,bones,id,p) {
   }
   const foot=findBone(bones,s<0?"foot.L":"foot.R");
   if(foot){
+   sphere(foot,"ankle-bearing",dark,[0,0,0],[.085,.075,.09]);
    sphere(foot,"toe-shell",metal,[0,-.025,.045],[.105,.055,.17]);
    sphere(foot,"toe-light",edge,[0,-.005,.17],[.055,.018,.018]);
+   for(let toe=1;toe<=5;toe++)for(let segment=1;segment<=3;segment++){
+    const toeBone=findBone(bones,`toe${toe}-${segment}.${s<0?"L":"R"}`);
+    if(toeBone)capsule(toeBone,"toe-joint-armour-"+toe+"-"+segment,metal,[0,-.012,0],[.018,.032,.019]);
+   }
   }
  }
  // Waist, pelvis and segmented spine armour.
@@ -117,6 +122,15 @@ function addArmour(model,bones,id,p) {
   sphere(head,"face-visor",glass,[0,-.012,.112],[.126,.095,.045]);
   sphere(head,"brow-rail",edge,[0,.065,.143],[.13,.025,.035]);
   sphere(head,"chin-guard",metal,[0,-.115,.09],[.095,.055,.055]);
+  const jaw=findBone(bones,"jaw");
+  if(jaw){
+   sphere(jaw,"jaw-actuator",dark,[0,0,-.015],[.075,.028,.035]);
+   sphere(jaw,"jaw-front-plate",edge,[0,-.045,.018],[.068,.018,.02]);
+  }
+  for(const side of ["L","R"]){
+   const eye=findBone(bones,"eye."+side);
+   if(eye)sphere(eye,"eye-gimbal",edge,[0,0,0],[.028,.028,.028]);
+  }
   for(const s of [-1,1]){
    sphere(head,"optic-socket",dark,[s*.055,.012,.151],[.044,.034,.018]);
    sphere(head,"optic-lens",glow,[s*.055,.012,.168],[.027,.021,.012]);
@@ -210,6 +224,8 @@ async function mount(host) {
   const b=state.bones,r=state.rest;
   const set=(name,x=0,y=0,z=0)=>{const bone=b[name],base=r[name];if(!bone||!base)return;bone.rotation.set(base.x+x,base.y+y,base.z+z);};
   set("head",Math.sin(t*.6)*.025+(thinking?-.08:0)+(nod?Math.sin(t*8)*.13:0),Math.sin(t*.8)*.07+(listening?.06:0)+(turn?Math.sin(t*3.5)*.24:0),shake?Math.sin(t*11)*.12:Math.sin(t*.5)*.018);
+  set("eye.L",0,Math.sin(t*.7)*.06,0);set("eye.R",0,Math.sin(t*.7)*.06,0);
+  set("jaw",speaking?.18+.18*(.5+.5*Math.sin(t*13)):0,0,0);
   set("spine03",Math.sin(t*.7)*.015,0,Math.sin(t*.8)*.012);
   set("upperarm01.L",wave?-.85:celebrate?-1.1:(speaking?-.12:0)+(walk?Math.sin(t*6)*.32:Math.sin(t*.8)*.025),0,0);
   set("upperarm01.R",celebrate?1.1:(speaking?-.16:0)+(walk?Math.sin(t*6+Math.PI)*.32:Math.sin(t*.8+1)*.025),0,0);
@@ -224,7 +240,6 @@ async function mount(host) {
   set("upperleg01.R",walk?Math.sin(t*6+Math.PI)*.34:Math.sin(t*.8+1)*.008,0,0);
   set("lowerleg01.L",walk?Math.max(0,Math.sin(t*6+1)*.52):0,0,0);
   set("lowerleg01.R",walk?Math.max(0,Math.sin(t*6+Math.PI+1)*.52):0,0,0);
-  set("jaw",speaking?.18+.18*(.5+.5*Math.sin(t*13)):0,0,0);
   state.root.position.y=walk?Math.abs(Math.sin(t*6))*.035:Math.sin(t*1.1)*.008;
   state.root.rotation.y=Math.sin(t*.32)*.025+(turn?Math.sin(t*3.5)*.32:0);
   renderer.render(scene,camera);
