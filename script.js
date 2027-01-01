@@ -3030,9 +3030,10 @@ async function loadPendingCreateShareInvites(preferredInviteId=null){
   const room=(rooms||[]).find(item=>item.id===invite.conversation_id),person=(people||[]).find(item=>item.user_id===invite.inviter_id);
   const card=document.createElement("article");card.className="create-share-invite-card"+(invite.id===preferredInviteId?" is-priority-invite":"");
   const title=document.createElement("strong");title.textContent=room?.title||"Shared Genie room";
-  const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · "+(invite.invite_role==="spectator"?"Watch only":"Participate");
+  const gameInvite=/^Games\\s*[·:]/i.test(String(room?.title||""));
+  const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · "+(invite.invite_role==="spectator"?"Watch only":gameInvite?"Play":"Participate");
   const actions=document.createElement("div");actions.className="create-share-invite-actions";
-  const accept=document.createElement("button");accept.type="button";accept.textContent=invite.invite_role==="spectator"?"Accept & watch":"Accept & participate";accept.className="room-primary-action";
+  const accept=document.createElement("button");accept.type="button";accept.textContent=invite.invite_role==="spectator"?"Accept & watch":gameInvite?"Accept & play":"Accept & participate";accept.className="room-primary-action";
   const decline=document.createElement("button");decline.type="button";decline.textContent="Decline";decline.className="room-secondary-action";
   accept.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {data,error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"accepted"});if(error)throw error;activeCreateShareRoomId=data||invite.conversation_id;setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadCreateShareRoom(invite.conversation_id);setCreateShareRoomMode("closed");setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not accept this invitation.",true);}};
   decline.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"declined"});if(error)throw error;card.remove();setCreateShareRoomStatus("Invitation declined.");if(!host.children.length)loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not decline this invitation.",true);}};
@@ -3086,7 +3087,7 @@ async function sendCreateShareRoomInvite(event){
   const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
   await Promise.all([renderCreateShareParticipants(roomId),loadCreateShareRoomMessages(roomId)]);
   await ensureCreateShareRoomRealtime(user,roomId);
-  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+" · "+(inviteRole==="spectator"?"invited to watch":"invited to participate")+". They can find it under Join a room.");
+  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+" · "+(inviteRole==="spectator"?"invited to watch":roomIsGames?"invited to play":"invited to participate")+". They can find it under Join a room.");
   toast("Room invitation sent.");
  }catch(error){setCreateShareRoomStatus(error.message||"Could not send invitation.",true);}
  finally{send.disabled=false;}
