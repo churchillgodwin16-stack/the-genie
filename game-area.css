@@ -357,3 +357,38 @@
   .cam-chess-mode-picker select{min-width:72px;min-height:32px;font-size:10px}
   .cam-chess-mode-indicator{min-width:43px;height:20px;padding:3px 5px;font-size:7px}
 }
+
+
+/* Compact chess clock controls: keep both timer cards fully visible on phones. */
+.cam-chess-clock-row{gap:5px;align-items:center}
+.cam-chess-clock-row>.cam-chess-clock{flex:1 1 0;min-width:0}
+.cam-chess-mode-picker{
+  flex:0 0 62px;display:flex;flex-direction:column;align-items:stretch;
+  gap:2px;padding:3px 4px;border-radius:7px;font-size:7px;line-height:1.1;
+}
+.cam-chess-mode-picker>span{font-size:7px;line-height:1.1;letter-spacing:.01em}
+.cam-chess-mode-picker select{
+  display:block;width:100%;min-width:0;min-height:25px;height:25px;
+  padding:3px 14px 3px 5px;border-radius:5px;font-size:9px;line-height:1;
+}
+.cam-chess-clock-row>.cam-chess-sound-toggle{
+  display:inline-flex;flex:0 0 30px;align-items:center;justify-content:center;
+  width:30px;min-width:30px;height:30px;min-height:30px;padding:5px;
+  border:1px solid #8acfff55;border-radius:7px;background:#102943;color:#d9efff;
+}
+.cam-chess-sound-toggle svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cam-chess-sound-toggle[aria-pressed="true"]{border-color:#70d9ac;background:#123b35;color:#baf6d9}
+.cam-chess-sound-toggle[aria-pressed="false"]{border-color:#8b9aab;background:#172535;color:#9aabba}
+.cam-chess-clock-row>[data-restart]{
+  flex:0 0 52px!important;width:52px;min-width:52px!important;
+  min-height:30px;height:30px;padding:4px 5px;border-radius:7px;
+  font-size:8px;line-height:1.1;
+}
+@media(max-width:600px){
+  .cam-chess-clock-row{gap:4px}
+  .cam-chess-mode-picker{flex-basis:58px;padding:3px}
+  .cam-chess-mode-picker select{min-height:24px;height:24px;font-size:8px}
+  .cam-chess-clock-row>.cam-chess-sound-toggle{flex-basis:28px;width:28px;min-width:28px;height:28px;min-height:28px;padding:4px}
+  .cam-chess-sound-toggle svg{width:16px;height:16px}
+  .cam-chess-clock-row>[data-restart]{flex-basis:48px!important;width:48px;min-width:48px!important;min-height:28px;height:28px;padding:3px;font-size:8px}
+}
