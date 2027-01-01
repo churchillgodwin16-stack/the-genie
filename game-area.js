@@ -304,6 +304,8 @@
     const promotionOptions = shell.querySelector(".cam-chess-promotion-options");
     let selected = null;
     let legalTargets = [];
+    let dragFrom = null;
+    let suppressBoardClickUntil = 0;
     let flipped = false;
     let pendingPromotion = null;
     let aiTimer = null;
@@ -373,8 +375,12 @@
       if (onlineSaving) return "Confirming your move…";
       if (online && onlineMatch?.status === "draw") return "Draw agreed — the match is over.";
       if (online && onlineMatch?.status === "completed" && onlineMatch.result) return "Match finished · " + onlineMatch.result + (onlineMatch.result === "1-0" ? " White wins." : onlineMatch.result === "0-1" ? " Black wins." : "");
-      if (online && !onlineMatch) return "Waiting for both players to choose.";
-      if (online && !isOnlineParticipant) return "You are watching this match. Only the two selected players can make moves or match decisions.";
+      if (online && !onlineMatch) return "Board ready. Both players must choose HUMAN or GENIE, then the room host taps Start.";
+      if (online && !isOnlineParticipant) return "Spectator view — only the two selected players can move.";
+      if (online && game.turn() !== onlineColor) return "Waiting for " + opponentName + " (" + (game.turn() === "w" ? "White" : "Black") + ") to move.";
+      if (online && isOnlineGenieTurn()) return "Your Genie is playing this turn. Choose HUMAN to move yourself.";
+      if (online && isOnlineHumanTurn()) return "Your move — tap a piece and a highlighted square, or drag it.";
+
       if (online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext.userId) return "Your opponent offered a draw. Accept or decline.";
       if (clockFlagged) return (clockFlagged === "w" ? "White" : "Black") + " ran out of time.";
       if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
@@ -448,7 +454,10 @@
         if (!Audio) return;
         audioContext = audioContext || new Audio();
         if (audioContext.state === "suspended") audioContext.resume();
-        const settings = { move:[520,0.055], capture:[300,0.11], check:[740,0.15], mate:[880,0.22] }[kind] || [520,0.06];
+        const settings = {
+          select:[410,0.025], move:[520,0.055], capture:[300,0.11],
+          check:[740,0.15], mate:[880,0.22], castle:[620,0.12], promotion:[790,0.17]
+        }[kind] || [520,0.06];
         const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
         oscillator.type = kind === "capture" ? "triangle" : "sine";
         oscillator.frequency.setValueAtTime(settings[0], audioContext.currentTime);
@@ -616,7 +625,7 @@
         button.dataset.square = square;
         // Keep the board tappable while waiting so the player gets a clear reason,
         // rather than a silent row of disabled squares. clickSquare enforces turn rules.
-        button.disabled = isFinished() || pendingPromotion;
+        button.disabled = isFinished() || pendingPromotion || (online && (!onlineMatch || !isOnlineParticipant));
         button.setAttribute("aria-disabled", button.disabled ? "true" : "false");
         button.setAttribute("aria-label", square + (piece ? " " + (piece.color === "w" ? "white " : "black ") + piece.type : " empty"));
         if (selected === square) button.classList.add("is-selected");
@@ -633,7 +642,53 @@
         if ((flipped ? col === 7 : col === 0)) {
           const rank = document.createElement("small"); rank.className = "cam-chess-rank"; rank.textContent = square[1]; button.append(rank);
         }
-        button.addEventListener("click", () => clickSquare(square));
+        button.draggable = Boolean(piece && piece.color === game.turn() && !isFinished() && !pendingPromotion);
+        button.addEventListener("click", () => {
+          if (Date.now() < suppressBoardClickUntil) return;
+          clickSquare(square);
+        });
+        button.addEventListener("dragstart", event => {
+          const currentPiece = game.get(square);
+          if (!currentPiece || currentPiece.color !== game.turn() || isFinished() || pendingPromotion || aiThinking || onlineSaving ||
+              (online && !isOnlineHumanTurn()) || (versusComputer && game.turn() !== humanColor)) {
+            event.preventDefault();
+            return;
+          }
+          dragFrom = square;
+          selected = square;
+          legalTargets = game.moves({ square, verbose: true });
+          button.classList.add("is-selected");
+          legalTargets.forEach(move => {
+            const target = boardEl.querySelector('[data-square="' + move.to + '"]');
+            if (target) target.classList.add(game.get(move.to) ? "is-capture-target" : "is-legal-target");
+          });
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", square);
+          }
+        });
+        button.addEventListener("dragover", event => {
+          if (dragFrom && legalTargets.some(move => move.to === square)) {
+            event.preventDefault();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+          }
+        });
+        button.addEventListener("drop", event => {
+          if (!dragFrom) return;
+          event.preventDefault();
+          const from = dragFrom;
+          dragFrom = null;
+          suppressBoardClickUntil = Date.now() + 450;
+          selected = from;
+          const choices = legalTargets.filter(move => move.to === square);
+          if (choices.some(move => move.flags.includes("p"))) choosePromotion(from, square);
+          else if (choices.length) finishMove(from, square);
+          else clickSquare(square);
+        });
+        button.addEventListener("dragend", () => {
+          dragFrom = null;
+          if (selected) drawBoard();
+        });
         boardEl.append(button);
       }));
       statusEl.textContent = currentStatus();
@@ -671,7 +726,12 @@
       if (!result) return;
       clockTickAt = Date.now();
       if (!online && timeControlSeconds > 0) localClocks[result.color] = Math.max(0, localClocks[result.color]) + incrementSeconds * 1000;
-      playChessSound(game.in_checkmate() ? "mate" : game.in_check() ? "check" : result.captured ? "capture" : "move");
+      const specialSound = result.flags?.includes("k") || result.flags?.includes("q") ? "castle"
+        : result.flags?.includes("p") ? "promotion"
+        : result.flags?.includes("e") || result.captured ? "capture"
+        : game.in_checkmate() ? "mate" : game.in_check() ? "check" : "move";
+      playChessSound(specialSound);
+      try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(game.in_checkmate() ? [35,25,60] : result.captured ? 22 : 10); } catch (_) {}
       pendingPromotion = null;
       promotionEl.hidden = true;
       clearSelection();
@@ -890,11 +950,15 @@
         showGameNotice(versusGenie ? "Your Genie is playing this turn." : "The Chess opponent is thinking.");
         return;
       }
+      if (online && !onlineMatch) {
+        showGameNotice("The match has not started yet. Both players must choose a mode and the room host must tap Start.");
+        return;
+      }
       if (online && !isOnlineHumanTurn()) {
         if (!isOnlineParticipant) showGameNotice("You are watching this match. Only the two players can move.");
-        else if (sideOwner(game.turn()) !== onlineContext?.userId) showGameNotice("Waiting for " + (game.turn() === "w" ? "White" : "Black") + " to move.");
-        else if (sideKind(game.turn()) === "genie") showGameNotice("Your side is set to GENIE. Switch to HUMAN if you want to move yourself.");
-        else showGameNotice("The match is checking whose turn it is. Please wait for the board to sync.");
+        else if (sideOwner(game.turn()) !== onlineContext?.userId) showGameNotice("It is " + (game.turn() === "w" ? "White" : "Black") + "'s turn. Wait for your opponent.");
+        else if (sideKind(game.turn()) === "genie") showGameNotice("Your side is set to GENIE. Tap HUMAN above the board to take control.");
+        else showGameNotice("Your move is syncing. Please wait a moment.");
         return;
       }
       if (selected) {
@@ -909,6 +973,7 @@
       if (piece && piece.color === game.turn()) {
         selected = square;
         legalTargets = game.moves({ square, verbose: true });
+        playChessSound("select");
       } else clearSelection();
       drawBoard();
     }
