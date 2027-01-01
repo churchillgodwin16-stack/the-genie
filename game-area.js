@@ -270,7 +270,10 @@
           if (choice && !game.game_over() && game.turn() === aiColor) game.move(choice.san);
         } catch (error) {
           console.error("CAM ERA chess opponent:", error);
-          statusEl.textContent = "The chess opponent could not calculate a move. You can restart or continue with two players.";
+          const legalFallbacks = game.moves();
+          if (legalFallbacks.length && !game.game_over() && game.turn() === aiColor) {
+            game.move(legalFallbacks[Math.floor(Math.random() * legalFallbacks.length)]);
+          }
         } finally {
           aiThinking = false;
           drawBoard();
