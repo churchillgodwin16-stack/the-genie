@@ -138,6 +138,7 @@
       const roomId = await window.CamEraOnlineChess.ensureRoom();
       const context = await window.CamEraOnlineChess.getContext();
       if (!roomId || !context?.roomId || !context?.userId) throw new Error("The Games room could not be opened. Please try again.");
+      await window.CamEraOnlineChess.setActiveGame(context.roomId, "chess");
       let match = null;
       try {
         match = await window.CamEraOnlineChess.findMatch?.(context.roomId) || null;
@@ -1438,7 +1439,7 @@
       }
 ;
       refreshNextQueue();
-      if (isRoomHost && onlineMatch.status !== "active") advanceIfFinished();
+      if (isRoomHost && onlineMatch?.status && onlineMatch.status !== "active") advanceIfFinished();
       unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch?.conversation_id || onlineContext.roomId, () => {
         refreshNextQueue();
         if (isRoomHost && onlineMatch?.status !== "active") advanceIfFinished();
