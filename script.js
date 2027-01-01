@@ -3069,6 +3069,10 @@ function syncCreateShareInviteForm(){
 function createShareRoomCategoryLabel(title){
  return isCreateShareGamesRoom(title)?"Share & Play Games":"Create & Share Media";
 }
+function createShareRoomDisplayName(title){
+ const raw=String(title||"").trim();
+ return raw.replace(/^(?:Create & Share\\s*[·:]\\s*)?(?:Games|Chess|Create & Share Media|Media)\\s*[·:]\\s*/i,"").trim()||"Shared room";
+}
 function selectCreateShareRoomCategory(roomTitle){
  const workspace=$("createShareWorkspace"),library=$("createShareGameLibrary");
  const games=isCreateShareGamesRoom(roomTitle);
@@ -3329,7 +3333,7 @@ async function loadCreateShareRoomHistory(category="media"){
  const presenceChecks=[];
  historyRooms.forEach(room=>{
   const item=document.createElement("button");item.type="button";item.className="create-share-history-item";
-  const name=document.createElement("strong");name.textContent=room.title||"Shared room";
+  const name=document.createElement("strong");name.textContent=createShareRoomDisplayName(room.title);
   const status=document.createElement("span");const isActive=room.id===activeCreateShareRoomId;status.className="create-share-history-status"+(isActive?" is-active":" is-inactive");status.textContent=isActive?"ACTIVE":"INACTIVE";
   const date=document.createElement("small");date.textContent=(room.room_visibility==="public"?"OPEN TO EVERYONE · ":"INVITE ONLY · ")+(room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"");
   item.append(name,status,date);
