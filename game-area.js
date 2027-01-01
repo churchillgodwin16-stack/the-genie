@@ -372,9 +372,9 @@
         } else {
           queueButton.hidden = false;
           queueStatus.textContent = myRequest?.status === "called"
-            ? "The room owner approved you. You'll play after this match."
+            ? "Request approved. You'll play after this match."
             : myRequest
-              ? "You're number " + (queueRows.findIndex(row => row.id === myRequest.id) + 1) + " in line."
+              ? "Request sent — you're number " + (queueRows.findIndex(row => row.id === myRequest.id) + 1) + " in line."
               : queueRows.length ? queueRows.length + (queueRows.length === 1 ? " person is" : " people are") + " waiting." : "Be first in line for the next game.";
           queueButton.textContent = myRequest?.status === "called" ? "Approved for next game" : myRequest ? "Leave the queue" : "Request to play next";
           queueButton.disabled = myRequest?.status === "called";
@@ -1372,45 +1372,45 @@
         if (queueBusy || queueButton.disabled) return;
         queueBusy = true;
         queueButton.disabled = true;
-        const originalLabel = queueButton.textContent;
-        queueButton.textContent = "Please wait…";
-        queueStatus.textContent = "Updating your request with the room…";
+        queueButton.textContent = "Sending request…";
+        queueStatus.textContent = "Sending your request to the room…";
         try {
-          // Re-read the shared queue on tap. The first render and realtime
-          // refresh can race a quick tap, so never make the toggle decision
-          // from the possibly stale local queueRows array.
-          const latestRows = await window.CamEraOnlineChess.getNextQueue(onlineMatch.conversation_id);
-          const existing = latestRows.find(row => row.user_id === onlineContext.userId);
+          // The database RPC is the source of truth and is idempotent. Do not
+          // wait for a queue/profile read before confirming the user's tap.
+          const existing = queueRows.find(row => row.user_id === onlineContext.userId);
           if (existing?.status === "called") {
-            queueRows = latestRows;
-            queueStatus.textContent = "The room owner has already approved you for the next game.";
+            queueStatus.textContent = "Request already approved. You will play after this match.";
             queueButton.textContent = "Approved for next game";
           } else if (existing) {
             await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
-            queueRows = latestRows.filter(row => row.user_id !== onlineContext.userId);
+            queueRows = queueRows.filter(row => row.user_id !== onlineContext.userId);
             queueStatus.textContent = "Your request has been withdrawn.";
             queueButton.textContent = "Request to play next";
           } else {
             const request = await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
-            queueRows = [...latestRows.filter(row => row.user_id !== onlineContext.userId), {
+            queueRows = [...queueRows.filter(row => row.user_id !== onlineContext.userId), {
               id: request.id,
               user_id: onlineContext.userId,
               status: request.status || "queued",
               requested_at: new Date().toISOString(),
               name: "You"
             }];
-            queueStatus.textContent = "Your request is in the queue. The room owner can approve you for the next game.";
-            queueButton.textContent = request.status === "called" ? "Approved for next game" : "Leave the queue";
+            queueStatus.textContent = "Request sent. You are in line for the next game.";
+            queueButton.textContent = "Leave the queue";
           }
-          await refreshNextQueue();
+          // Refresh names and position in the background. A slow profile lookup
+          // must never make the request button appear frozen.
+          refreshNextQueue();
         } catch (error) {
           queueStatus.textContent = error?.message || "Could not send your request. Please try again.";
-          queueButton.textContent = originalLabel;
+          queueButton.textContent = "Request to play next";
         } finally {
           queueBusy = false;
           const approved = queueRows.some(row => row.user_id === onlineContext.userId && row.status === "called");
           queueButton.disabled = approved;
-          if (!approved && !queueRows.some(row => row.user_id === onlineContext.userId)) {
+          if (!approved && queueRows.some(row => row.user_id === onlineContext.userId)) {
+            queueButton.textContent = "Leave the queue";
+          } else if (!approved) {
             queueButton.textContent = "Request to play next";
           }
         }
