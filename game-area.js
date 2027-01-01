@@ -1418,7 +1418,9 @@
     const isRoomHost = Boolean(online && onlineContext &&
       (onlineContext.userId === onlineContext.roomCreatorId || onlineContext.userId === onlineMatch?.created_by));
     if (online && onlineContext && queuePanel) {
-      queuePanel.hidden = false;
+      // Queue requests are only for non-playing spectators watching an actual match.
+      // A fresh board with no match is a creator/player setup, never a spectator queue.
+      queuePanel.hidden = !(onlineMatch && !isRoomHost && !isOnlineParticipant);
       if (queueButton) {
         // Bind directly to the button property so the request action cannot be
         // lost behind duplicate/stale listeners when the shared chess stage is rebuilt.
