@@ -3148,7 +3148,7 @@ function selectCreateShareRoomCategory(roomTitle){
  workspace?.classList.add("has-selected-mode");
  workspace?.classList.remove("join-all-categories");
  workspace?.classList.toggle("games-mode",games);
- if(library){library.hidden=!games;library.setAttribute("aria-hidden",String(!games));}
+ if(library){library.hidden=true;library.setAttribute("aria-hidden","true");}
  workspace?.classList.remove("chess-active");
  $("createShareGamesNote")?.setAttribute("hidden","");
 }
