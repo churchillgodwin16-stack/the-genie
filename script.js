@@ -2591,7 +2591,7 @@ window.CamEraOnlineChess = {
     });
     if (error) throw error;
     if (!queueId) throw new Error("The room did not confirm your request. Please try again.");
-    return { id: queueId, status: "queued" };
+    return { id: queueId, status: "pending" };
   },
   async advanceNextQueue(matchId) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
@@ -2608,19 +2608,29 @@ window.CamEraOnlineChess = {
     if (error) throw error;
     return data === true;
   },
+  async decideNextQueueRequest(roomId, queueId, decision) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("decide_genie_chess_play_request", {
+      p_conversation_id: roomId,
+      p_queue_id: queueId,
+      p_decision: decision
+    });
+    if (error) throw error;
+    return data;
+  },
   async leaveNextQueue(roomId) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
     if (authError || !user) throw new Error("Sign in to update your queue request.");
     const { error } = await genieDb.from("genie_chess_next_queue").delete()
-      .eq("conversation_id", roomId).eq("user_id", user.id).eq("status", "queued");
+      .eq("conversation_id", roomId).eq("user_id", user.id).in("status", ["pending","queued"]);
     if (error) throw error;
   },
   async getNextQueue(roomId) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
     const { data: rows, error } = await genieDb.from("genie_chess_next_queue")
       .select("id,user_id,requested_at,status").eq("conversation_id", roomId)
-      .in("status", ["queued","called"]).order("requested_at", { ascending: true }).order("id", { ascending: true });
+      .in("status", ["pending","queued","called","denied"]).order("requested_at", { ascending: true }).order("id", { ascending: true });
     if (error) throw error;
     const ids = [...new Set((rows || []).map(row => row.user_id))];
     const { data: people, error: peopleError } = ids.length
