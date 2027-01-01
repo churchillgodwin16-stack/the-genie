@@ -4758,3 +4758,20 @@ body.genie-speaking .genie-spirit .spirit-arm.left{animation:genieSpeechGestureL
 /* The original entry mark stays still until Genie is actually speaking. */
 .robot-face i{animation:none!important}
 body.genie-speaking .robot-face i{animation:genieRobotBlink 2.8s ease-in-out infinite!important}
+
+
+/* Genie selector recovery: restore the established robot artwork and keep the shared composer available. */
+.genie-character.agent-churchill,.genie-character.agent-jennifer,.genie-character.agent-marin,.genie-character.agent-echo,.genie-character.agent-ash,.genie-character.agent-shimmer,.genie-character.agent-alloy{animation:genieCharacterFloat 4s ease-in-out infinite!important}
+.genie-eye{animation:none!important}
+body.genie-speaking .genie-eye{animation:genieEyeBlink 3.2s ease-in-out infinite!important}
+.genie-speaking .genie-mouth{height:13px!important;width:17%!important;border:2px solid var(--agent-glow)!important;background:#07172a!important;animation:genieTalk .19s infinite alternate!important}
+.genie-character-head{flex:0 0 43%!important}
+.genie-character-body{flex:0 0 42%!important}
+.genie-robot-detail .genie-character{overflow:visible!important}
+body.genie-profile-mode main,body.genie-profile-mode footer{visibility:hidden!important;pointer-events:none!important}
+body.genie-profile-mode #messageForm{visibility:visible!important;pointer-events:auto!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:2147483601!important;margin:0 auto!important;width:min(100%,900px)!important;padding-bottom:calc(env(safe-area-inset-bottom) + 8px)!important;background:#071629!important}
+body.genie-profile-mode .genie-profile-screen{bottom:88px!important;padding-bottom:12px!important}
+@media(max-width:700px){
+ body.genie-profile-mode .genie-profile-screen{bottom:88px!important;padding-bottom:8px!important}
+ body.genie-profile-mode #messageForm{padding:7px 8px calc(env(safe-area-inset-bottom) + 8px)!important}
+}
