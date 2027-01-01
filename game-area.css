@@ -223,3 +223,11 @@
 .cam-chess-pending-setup .cam-game-choice-actions{display:flex;flex-wrap:wrap;gap:7px;margin:0}
 .cam-chess-pending-setup .cam-game-choice-actions button{min-height:34px;padding:7px 12px}
 @media(max-width:620px){.cam-chess-pending-setup{align-items:stretch;flex-direction:column}.cam-chess-pending-setup .cam-game-choice-actions button{flex:1}}
+
+/* Live, per-player Human / Genie control and shared restart notices. */
+.cam-chess-live-notice{width:100%;max-width:700px;min-height:0;padding:0 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#c9f8e2;font-size:10px;font-weight:800;opacity:0;transform:translateY(-4px);transition:opacity .16s ease,transform .16s ease}
+.cam-chess-live-notice.is-visible{padding:7px 11px;border-color:#49d99a66;background:linear-gradient(110deg,#124c3a,#102f35);opacity:1;transform:translateY(0)}
+.cam-chess-live-notice[hidden]{display:none!important}
+.cam-chess-clock-row>[data-player-mode]{align-self:center;min-height:32px;padding:6px 10px;border:1px solid #55d9a0;border-radius:8px;background:#14543f;color:#e8fff4;font-size:9px;font-weight:800;white-space:nowrap}
+.cam-chess-clock-row>[data-player-mode].is-genie{border-color:#7bcaff;background:#153c5d;color:#e5f5ff}
+.cam-chess-clock-row>[data-player-mode]:disabled{opacity:.55}
