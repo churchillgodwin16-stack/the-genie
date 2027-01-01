@@ -261,6 +261,9 @@
       if (context.players.length < 2) throw new Error("Waiting for the other person to accept the chess invitation and join this room.");
       if (context.players.length > 2 && !matchConfig.opponentUserId) throw new Error("Choose the opponent from the room members before starting.");
       let match = await window.CamEraOnlineChess.findMatch(context.roomId);
+      if (!match && context.roomCreatorId !== context.userId) {
+        throw new Error("The person who sent the chess invitation will start the match. Stay in this room and wait for them to begin.");
+      }
       if (!match) match = await window.CamEraOnlineChess.createMatch(context.roomId, matchConfig);
       return startChess(mode, difficulty, { context, match }, matchConfig);
     }
