@@ -4767,7 +4767,12 @@ window.CamEraOnlineChess = {
       const person = (people || []).find(item => item.user_id === row.user_id);
       return { ...row, name: person?.username ? "@" + person.username : person?.genie_id || "Player" };
     });
-  }
+  },
+  subscribeNextQueue(roomId, callback) {
+    const channel = genieDb.channel("genie-chess-next-queue-" + roomId + "-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "genie_chess_next_queue", filter: "conversation_id=eq." + roomId }, callback)
+      .subscribe();
+    return () => { genieDb.removeChannel(channel); };
   },
   async chooseRoomRole(roomId, kind) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
