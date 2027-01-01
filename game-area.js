@@ -269,12 +269,14 @@
           <div class="cam-chess-players">
             <div class="cam-chess-player is-active" data-player="b"><span class="cam-chess-player-piece">♚</span><span class="cam-chess-player-name"><strong>Black</strong><small>Player 2</small></span><span class="cam-chess-mode-indicator" data-mode-indicator="b" hidden>HUMAN</span></div>
             <div class="cam-chess-player" data-player="w"><span class="cam-chess-player-piece">♔</span><span class="cam-chess-player-name"><strong>White</strong><small>Player 1</small></span><span class="cam-chess-mode-indicator" data-mode-indicator="w" hidden>HUMAN</span></div>
-            <div class="cam-chess-mode-picker" data-mode-picker-wrap hidden><span>You play as</span><div class="cam-chess-mode-switch" role="group" aria-label="Choose player mode"><button type="button" data-player-mode-choice="human">HUMAN</button><button type="button" data-player-mode-choice="genie">GENIE</button></div></div>
+            <div class="cam-chess-player-actions">
+              <div class="cam-chess-mode-picker" data-mode-picker-wrap hidden><span>You play as</span><div class="cam-chess-mode-switch" role="group" aria-label="Choose player mode"><button type="button" data-player-mode-choice="human">HUMAN</button><button type="button" data-player-mode-choice="genie">GENIE</button></div></div>
+              <button type="button" class="cam-chess-restart-inline" data-restart aria-label="Restart this Chess match for both players" title="Restart game">↻</button>
+            </div>
           </div>
           <div class="cam-chess-captures" data-captures><strong>Captured pieces</strong><div data-captured="w">White: —</div><div data-captured="b">Black: —</div><small data-material-score>Material even</small></div>
           <div class="cam-chess-history"><strong>Move history</strong><ol data-chess-history><li>Game started</li></ol></div>
           <div class="cam-chess-controls">
-            <button type="button" data-restart>↻ Restart Game</button>
             <button type="button" data-undo>Undo move</button>
             <button type="button" data-offer-draw>Offer draw</button>
             <button type="button" data-decline-draw hidden>Decline draw</button>
@@ -472,11 +474,14 @@
       }, 2300);
     }
     function drawPlayerModeControl() {
-      const canSwitch = online && isOnlineParticipant && Boolean(onlineMatch) && onlineMatch.status === "active";
+      const selfRoomPlayer = (Array.isArray(onlineContext?.players) ? onlineContext.players : [])
+        .find(player => player?.userId === onlineContext?.userId);
+      const canChooseRoomRole = online && !onlineMatch && Boolean(onlineContext?.roomId) && selfRoomPlayer?.memberRole !== "spectator";
+      const canSwitch = (online && isOnlineParticipant && Boolean(onlineMatch) && onlineMatch.status === "active") || canChooseRoomRole;
       const pickerWrap = shell.querySelector("[data-mode-picker-wrap]");
-      const currentKind = isOnlineParticipant && onlineMatch ? sideKind(onlineColor) : "human";
-      // Keep the switch visible in the online chess interface; disable it only until
-      // the current player/match is ready to accept a mode change.
+      const currentKind = isOnlineParticipant && onlineMatch
+        ? sideKind(onlineColor)
+        : (selfRoomPlayer?.gamePlayerKind || "human");
       if (pickerWrap) pickerWrap.hidden = !online;
       shell.querySelectorAll("[data-player-mode-choice]").forEach(button => {
         const selected = button.dataset.playerModeChoice === currentKind;
@@ -549,10 +554,11 @@
       const resign = shell.querySelector("[data-resign]");
       if (undo) { undo.disabled = online || game.history().length === 0; undo.hidden = online; }
       if (restart) {
-        restart.hidden = online && (!onlineMatch || !isOnlineParticipant);
+        restart.hidden = false;
         restart.disabled = restartBusy || (online && (!onlineMatch || !isOnlineParticipant));
-        restart.textContent = "↻ Restart Game";
-        restart.setAttribute("aria-label", "Restart this Chess match for both players");
+        restart.textContent = "↻";
+        restart.title = online ? "Restart this game for both players" : "Restart game";
+        restart.setAttribute("aria-label", online ? "Restart this Chess match for both players" : "Restart this game");
       }
       const canActOnline = online && isOnlineParticipant;
       const incomingOffer = canActOnline && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext?.userId && !isFinished();
@@ -887,7 +893,31 @@
     shell.querySelectorAll("[data-player-mode-choice]").forEach(button => {
       button.addEventListener("click", async () => {
         const nextKind = button.dataset.playerModeChoice === "genie" ? "genie" : "human";
-        if (!online || !isOnlineParticipant || modeChangeBusy || !onlineMatch || onlineMatch.status !== "active") return;
+        if (!online || modeChangeBusy || onlineSaving) return;
+        const selfRoomPlayer = (Array.isArray(onlineContext?.players) ? onlineContext.players : [])
+          .find(player => player?.userId === onlineContext?.userId);
+        const choosingBeforeStart = !onlineMatch && Boolean(onlineContext?.roomId) && selfRoomPlayer?.memberRole !== "spectator";
+        if (choosingBeforeStart) {
+          const previousKind = selfRoomPlayer?.gamePlayerKind || "human";
+          if (nextKind === previousKind) return;
+          modeChangeBusy = true;
+          drawMatchControls();
+          try {
+            await window.CamEraOnlineChess.chooseRoomRole(onlineContext.roomId, nextKind);
+            const refreshed = await window.CamEraOnlineChess.getContext();
+            onlineContext.players = refreshed.players || [];
+            await refreshPendingSetup();
+            showGameNotice("Your player is now set to " + (nextKind === "genie" ? "Genie" : "Human") + ".");
+            drawBoard();
+          } catch (error) {
+            showGameNotice(error.message || "Your player choice could not be saved.");
+          } finally {
+            modeChangeBusy = false;
+            drawBoard();
+          }
+          return;
+        }
+        if (!isOnlineParticipant || !onlineMatch || onlineMatch.status !== "active") return;
         const previousKind = sideKind(onlineColor);
         if (nextKind === previousKind) return;
         modeChangeBusy = true;
@@ -976,7 +1006,7 @@
       clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
     });
     shell.querySelector("[data-restart]").addEventListener("click", async () => {
-      if (restartBusy || (online && !isOnlineParticipant)) return;
+      if (restartBusy || (online && (!onlineMatch || !isOnlineParticipant))) return;
       if (online && !window.confirm("Restart this game for both players?")) return;
       restartBusy = true;
       const restartButton = shell.querySelector("[data-restart]");
