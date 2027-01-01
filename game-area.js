@@ -618,6 +618,7 @@
           onlineSaving = false;
           drawBoard();
           maybeRunOnlineGenieMove();
+          await advanceIfFinished();
         }
         return;
       }
@@ -636,6 +637,24 @@
       pendingPromotion = null;
       promotionEl.hidden = true;
     }
+    async function advanceIfFinished() {
+      if (!online || !onlineMatch || onlineMatch.status === "active" ||
+          onlineContext?.userId !== onlineMatch.created_by || nextGameAdvancing) return;
+      nextGameAdvancing = true;
+      try {
+        const nextMatchId = await window.CamEraOnlineChess.advanceNextQueue(onlineMatch.id);
+        if (!nextMatchId) return;
+        if (unsubscribeOnline) unsubscribeOnline();
+        if (unsubscribeQueue) unsubscribeQueue();
+        if (clockTimer) clearInterval(clockTimer);
+        if (aiTimer) clearTimeout(aiTimer);
+        await window.CamEraGames?.joinOnlineMatch?.(nextMatchId);
+      } catch (error) {
+        console.warn("Next Chess player handover:", error);
+      } finally {
+        nextGameAdvancing = false;
+      }
+    }
     function applyRemoteMatch(latest) {
       if (!online || !latest) return;
       if (Number(latest.ply || 0) < Number(onlineMatch.ply || 0)) return;
@@ -651,18 +670,7 @@
       promotionEl.hidden = true;
       drawBoard();
       maybeRunOnlineGenieMove();
-      if (latest.status !== "active" && online && onlineContext?.userId === latest.created_by && !nextGameAdvancing) {
-        nextGameAdvancing = true;
-        window.CamEraOnlineChess.advanceNextQueue(latest.id).then(async nextMatchId => {
-          if (!nextMatchId) return;
-          if (unsubscribeOnline) unsubscribeOnline();
-          if (unsubscribeQueue) unsubscribeQueue();
-          if (clockTimer) clearInterval(clockTimer);
-          if (aiTimer) clearTimeout(aiTimer);
-          await window.CamEraGames?.joinOnlineMatch?.(nextMatchId);
-        }).catch(error => console.warn("Next Chess player handover:", error))
-          .finally(() => { nextGameAdvancing = false; });
-      }
+      advanceIfFinished();
     }
     function maybeRunOnlineGenieMove() {
       if (isOnlineGenieTurn() && !aiThinking && lastGenieAttemptPly !== Number(onlineMatch.ply || 0)) scheduleAiMove();
@@ -783,6 +791,7 @@
           ? await window.CamEraOnlineChess.respondDraw(onlineMatch.id, true)
           : await window.CamEraOnlineChess.offerDraw(onlineMatch.id);
         drawBoard();
+        await advanceIfFinished();
       } catch (error) { statusEl.textContent = error.message || "The draw action could not be completed."; drawBoard(); }
     });
     shell.querySelector("[data-decline-draw]")?.addEventListener("click", async () => {
@@ -793,13 +802,13 @@
     shell.querySelector("[data-claim-time]")?.addEventListener("click", async () => {
       if (!online || isFinished()) return;
       const button = shell.querySelector("[data-claim-time]"); button.disabled = true;
-      try { onlineMatch = await window.CamEraOnlineChess.claimTimeout(onlineMatch.id); drawBoard(); }
+      try { onlineMatch = await window.CamEraOnlineChess.claimTimeout(onlineMatch.id); drawBoard(); await advanceIfFinished(); }
       catch (error) { button.disabled = false; statusEl.textContent = error.message || "A timeout could not be claimed."; drawBoard(); }
     });
     shell.querySelector("[data-resign]")?.addEventListener("click", async () => {
       if (!online || isFinished() || !window.confirm("Resign this chess match?")) return;
       const button = shell.querySelector("[data-resign]"); button.disabled = true;
-      try { onlineMatch = await window.CamEraOnlineChess.resign(onlineMatch.id); drawBoard(); }
+      try { onlineMatch = await window.CamEraOnlineChess.resign(onlineMatch.id); drawBoard(); await advanceIfFinished(); }
       catch (error) { button.disabled = false; statusEl.textContent = error.message || "You could not resign."; }
     });
     shell.querySelector("[data-undo]").addEventListener("click", () => {
