@@ -1831,13 +1831,13 @@ function setCreateShareReplyTarget(message){
  const input=$("createShareRoomMessageForm")?.hidden?$("messageInput"):$("createShareRoomMessageInput");
  input?.focus();
 }
-function addCreateShareRoomReplyControls(row,message,bodyText){
+function addCreateShareRoomReplyControls(row,message,bodyElement){
  if(message.reply_to_body){
   const quote=document.createElement("blockquote");quote.className="create-share-room-reply-quote";
-  quote.textContent=String(message.reply_to_body).slice(0,180);row.append(quote);
+  quote.textContent=String(message.reply_to_body).slice(0,180);row.insertBefore(quote,bodyElement);
  }
  const reply=document.createElement("button");reply.type="button";reply.className="create-share-room-reply-action";reply.textContent="Reply";
- reply.addEventListener("click",()=>setCreateShareReplyTarget({id:message.id,body:bodyText}));
+ reply.addEventListener("click",()=>setCreateShareReplyTarget({id:message.id,body:bodyElement.textContent}));
  row.append(reply);
 }
 $("createShareReplyCancel")?.addEventListener("click",clearCreateShareReplyTarget);
@@ -2957,7 +2957,7 @@ async function loadCreateShareRoomMessages(roomId){
   const who=document.createElement("strong");if(genieReplyMatch)who.textContent=genieReplyMatch[1];else who.textContent=directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member")));
   const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
   const body=document.createElement("p");body.textContent=genieReplyMatch?String(message.body).slice(genieReplyMatch[0].length):(directGenieMatch?String(message.body).slice("[[GENIE_DIRECT]]".length):(message.body||""));
-  meta.append(avatar,who,time);row.append(meta,body);addCreateShareRoomReplyControls(row,message,body.textContent);host.append(row);
+  meta.append(avatar,who,time);row.append(meta,body);addCreateShareRoomReplyControls(row,message,body);host.append(row);
  });
  host.scrollTop=host.scrollHeight;
  requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;});
