@@ -417,6 +417,7 @@
       if (onlineSaving) return "Confirming your move…";
       if (online && onlineMatch?.status === "draw") return "Draw agreed — the match is over.";
       if (online && onlineMatch?.status === "completed" && onlineMatch.result) return "Match finished · " + onlineMatch.result + (onlineMatch.result === "1-0" ? " White wins." : onlineMatch.result === "0-1" ? " Black wins." : "");
+      if (online && !onlineMatch && isSpectatorView) return "Spectator view — waiting for the players to start Chess.";
       if (online && !onlineMatch) return "Board ready. Both players must choose HUMAN or GENIE, then the room host taps Start.";
       if (online && !isOnlineParticipant) return "Spectator view — only the two selected players can move.";
       if (online && game.turn() !== onlineColor) return "Waiting for " + opponentName + " (" + (game.turn() === "w" ? "White" : "Black") + ") to move.";
