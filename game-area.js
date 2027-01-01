@@ -336,7 +336,8 @@
             result: resultText
           });
         } catch (error) {
-          await restoreConfirmedPosition();
+          try { await restoreConfirmedPosition(); }
+          catch (restoreError) { console.warn("Online Chess recovery:", restoreError); }
           statusEl.textContent = error.message || "Your move could not be synchronised. Please try again.";
         } finally {
           onlineSaving = false;
@@ -445,6 +446,7 @@
     shell.querySelector("[data-restart]").addEventListener("click", async () => {
       if (online) {
         if (!game.game_over()) return;
+        if (unsubscribeOnline) { unsubscribeOnline(); unsubscribeOnline = null; }
         try { await startChess("online-human", difficulty); }
         catch (error) { statusEl.textContent = error.message || "A new match could not start."; }
         return;
