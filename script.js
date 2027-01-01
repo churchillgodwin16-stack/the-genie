@@ -2835,7 +2835,6 @@ function setCreateShareRoomMode(mode,preferredInviteId=null){
   if(form)form.hidden=false;
   if(pending)pending.hidden=true;
   const openRooms=$("createShareOpenRooms");if(openRooms)openRooms.hidden=true;
-  const visibility=$("createShareRoomVisibility");if(visibility)visibility.disabled=Boolean(activeCreateShareRoomId);
   setCreateShareRoomStatus("");
   return;
  }
@@ -3087,7 +3086,7 @@ async function loadCreateShareRoomHistory(){
  });
  await Promise.all(presenceChecks);
 }
-async function loadCreateShareRoom(preferredRoomId=null){
+async function loadCreateShareRoom(preferredRoomId=null,options={}){
  if(!genieDb){setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){activeCreateShareRoomId=null;setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
@@ -3122,7 +3121,7 @@ async function loadCreateShareRoom(preferredRoomId=null){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- if(/^(?:Games|Chess)\s*[·:]/i.test(selectedRoom.title||"")){
+ if(!options?.skipGameStart && /^(?:Games|Chess)\s*[·:]/i.test(selectedRoom.title||"")){
   if(selectedRoom.created_by!==user.id){
    await window.CamEraGames?.waitForOnlineMatch?.();
   }else{
@@ -3243,6 +3242,13 @@ async function sendCreateShareRoomInvite(event){
   const {data:existingMember,error:memberCheckError}=await genieDb.from("conversation_members").select("user_id").eq("conversation_id",roomId).eq("user_id",person.user_id).maybeSingle();
   if(memberCheckError)throw memberCheckError;
   if(existingMember)throw new Error("That person is already in this room.");
+  const roomVisibility=$("createShareRoomVisibility")?.value==="public"?"public":"invite_only";
+  const {data:roomMeta,error:roomMetaError}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle();
+  if(roomMetaError)throw roomMetaError;
+  if(roomMeta?.created_by===user.id){
+   const {error:visibilityError}=await genieDb.rpc("set_genie_room_visibility",{p_conversation_id:roomId,p_visibility:roomVisibility});
+   if(visibilityError)throw visibilityError;
+  }
   setCreateShareRoomStatus("Sending invitation to @"+(person.username||person.genie_id)+"…");
   const inviteRole=$("createShareInviteRole")?.value==="spectator"?"spectator":"participant";
   const roomIsGames=Boolean($("createShareWorkspace")?.classList.contains("games-mode"))||String($("createShareRoomTitle")?.value||"").trim().startsWith("Games");
@@ -4880,6 +4886,24 @@ document.addEventListener("click",event=>{const tile=event.target.closest?.("#sp
 
 /* Online Chess bridge: reuses the authenticated shared-room membership. */
 window.CamEraOnlineChess = {
+  async ensureRoom() {
+    if (!genieDb) throw new Error("Sign in to open an online Chess room.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to open an online Chess room.");
+    if (activeCreateShareRoomId) {
+      const { data: currentRoom } = await genieDb.from("conversations").select("title").eq("id", activeCreateShareRoomId).maybeSingle();
+      if (/^(?:Games|Chess)\s*[·:]/i.test(currentRoom?.title || "")) return activeCreateShareRoomId;
+    }
+    const visibility = $("createShareRoomVisibility")?.value === "public" ? "public" : "invite_only";
+    const { data: roomId, error } = await genieDb.rpc("create_genie_group_room", {
+      p_title: "Games · Chess",
+      p_visibility: visibility
+    });
+    if (error) throw error;
+    if (!roomId) throw new Error("The Chess room could not be created.");
+    await loadCreateShareRoom(roomId, { skipGameStart: true });
+    return roomId;
+  },
   async getContext() {
     if (!genieDb) throw new Error("The online game service is unavailable. Refresh and sign in again.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
