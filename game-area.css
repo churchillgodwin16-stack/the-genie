@@ -454,3 +454,41 @@
 .cam-chess-restart-inline:disabled{opacity:.45;cursor:not-allowed}
 .cam-chess-restart-inline[hidden]{display:none!important}
 @media(max-width:600px){.cam-chess-player-actions{gap:6px}.cam-chess-restart-inline{flex-basis:29px;width:29px;height:29px;min-height:29px}}
+
+
+/* Chess board quality pass: larger pieces, clearer squares, responsive touch feedback. */
+.cam-chess-board-wrap{width:min(100%,min(58vh,520px));}
+.cam-chess-board{border:4px solid #59442f;border-radius:10px;background:#59442f;box-shadow:0 12px 34px #0008,0 0 0 1px #f5e4c055}
+.cam-chess-square{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease,filter .12s ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cam-chess-square.is-light{background:#eeeed2}
+.cam-chess-square.is-dark{background:#769656}
+.cam-chess-square:active{filter:brightness(1.12)}
+.cam-chess-square.is-selected{z-index:2;box-shadow:inset 0 0 0 4px #ffd54a, inset 0 0 18px #fff4}
+.cam-chess-square.is-last-move{box-shadow:inset 0 0 0 999px #f6d64c55}
+.cam-chess-square.is-legal-target:after{width:29%;height:29%;background:#174b32bb;box-shadow:0 1px 5px #0004}
+.cam-chess-square.is-capture-target:after{inset:5%;border:4px solid #174b32bb;box-shadow:inset 0 0 0 2px #fff5}
+.cam-chess-piece{font-size:clamp(27px,6.5vw,52px);filter:drop-shadow(0 2px 1px #0006)}
+.cam-chess-piece.is-white{color:#fffdf2;text-shadow:0 2px 2px #302418,1px 0 #302418,-1px 0 #302418,0 -1px #302418}
+.cam-chess-piece.is-black{color:#20251e;text-shadow:0 1px 1px #fff9}
+.cam-chess-square:focus-visible{z-index:3;outline:3px solid #42b7ff;outline-offset:-4px}
+.cam-chess-status{font-size:clamp(12px,2.6vw,15px);font-weight:750;letter-spacing:.01em}
+.cam-chess-live-notice{font-size:11px;line-height:1.4}
+.cam-chess-history{scrollbar-width:thin;scrollbar-color:#5683a5 #0c2035}
+@media(max-width:600px){
+  .cam-chess-board-wrap{width:min(100%,min(48vh,460px))}
+  .cam-chess-piece{font-size:clamp(25px,7.4vw,43px)}
+  .cam-chess-board{border-width:3px;border-radius:8px}
+  .cam-chess-square.is-selected{box-shadow:inset 0 0 0 3px #ffd54a,inset 0 0 14px #fff4}
+  .cam-chess-square.is-capture-target:after{border-width:3px}
+}
+@media(max-width:380px){.cam-chess-piece{font-size:clamp(23px,7.8vw,34px)}}
+
+/* Touch scrolling for the room chat on iPhone and other mobile browsers. */
+.create-share-workspace #createShareRoomMessages{
+  touch-action:pan-y!important;
+  overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  scrollbar-width:thin;
+  scrollbar-color:#477b9f transparent;
+  pointer-events:auto!important;
+}
