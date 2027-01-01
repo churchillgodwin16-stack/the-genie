@@ -253,6 +253,7 @@
         <div class="cam-chess-clock" data-clock-panel="w"><span>WHITE</span><strong data-clock="w">10:00</strong></div>
         <button type="button" data-sound-toggle aria-pressed="true">Sound on</button>
         <button type="button" data-player-mode hidden>Switch to Genie</button>
+        <button type="button" data-restart>Restart</button>
       </div>
       <div class="cam-chess-main">
         <div class="cam-chess-board-wrap"><div class="cam-chess-board" data-chess-board role="group" aria-label="Interactive chessboard"></div>
@@ -271,7 +272,6 @@
             <button type="button" data-decline-draw hidden>Decline draw</button>
             <button type="button" data-claim-time hidden>Claim win on time</button>
             <button type="button" data-resign>Resign</button>
-            <button type="button" data-restart>New game</button>
           </div>
         </aside>
       </div>
@@ -460,7 +460,7 @@
       gameNoticeTimer = setTimeout(() => {
         notice.classList.remove("is-visible");
         setTimeout(() => { if (!notice.classList.contains("is-visible")) notice.hidden = true; }, 180);
-      }, 2200);
+      }, 1500);
     }
     function drawPlayerModeControl() {
       const button = shell.querySelector("[data-player-mode]");
@@ -816,6 +816,7 @@
       modeChangeBusy = true;
       drawMatchControls();
       try {
+        if (nextKind === "genie") lastGenieAttemptPly = -1;
         if (nextKind === "human") {
           aiRunToken++;
           if (aiTimer) clearTimeout(aiTimer);
@@ -1135,9 +1136,8 @@
     if (!context?.roomId || !context?.userId) throw new Error("The invitation room could not be opened.");
     const match = await window.CamEraOnlineChess.findMatch(context.roomId);
     if (match?.id) return joinOnlineMatch(match.id);
-    return startChess("online-human-human", "normal", { context, match: null }, {
-      myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
-    });
+    showLibraryMessage("There is no game running in this room yet. Choose a game to start one.");
+    return null;
   }
 
   window.CamEraGames = {
