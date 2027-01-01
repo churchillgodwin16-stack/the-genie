@@ -3194,7 +3194,7 @@ function openCreateShareView(restoreLastRoom=false){
   $("createShareWorkspace")?.classList.remove("has-selected-mode");
  });
  $("createShareMediaChoice")?.addEventListener("click",()=>{$("createShareWorkspace")?.classList.add("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");});
- $("createShareGamesChoice")?.addEventListener("click",()=>{$("createShareGamesNote")?.removeAttribute("hidden");});
+ $("createShareGamesChoice")?.addEventListener("click",()=>{$("createShareGamesNote")?.setAttribute("hidden","");});
  $("createShareGamesBack")?.addEventListener("click",()=>{$("createShareGamesNote")?.setAttribute("hidden","");});
 $("createShareBack").addEventListener("click",closeCreateShareView);
  $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
