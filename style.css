@@ -5074,3 +5074,16 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .create-share-workspace:not(.has-selected-mode) #createShareChoiceBack{display:inline-flex!important}
 
 .cam-game-choice-actions [data-start-match]:not([hidden]):not(:disabled){border:1px solid #39d98a;background:linear-gradient(120deg,#159b61,#087a4d);color:#fff;box-shadow:0 0 0 2px #39d98a24,0 5px 18px #0b9b5a35}
+
+
+/* Ensure the shared-room message list captures vertical touch scrolling. */
+.create-share-workspace #createShareRoomChat{min-height:0!important;overflow:hidden!important}
+.create-share-workspace #createShareRoomMessages{
+  min-height:0!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  touch-action:pan-y!important;
+  pointer-events:auto!important;
+}
