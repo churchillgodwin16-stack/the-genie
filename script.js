@@ -2424,7 +2424,7 @@ function addUserMessage(value,file=null,mediaUrl=null){
 const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
 // Always return authentication to the stable preview branch URL, not a one-off deployment URL or the legacy GitHub Pages app.
-const GENIE_AUTH_REDIRECT_URL="https://genie-live-camera-preview-git-genie-live-came-1961a8-genie-b359.vercel.app/";
+const GENIE_AUTH_REDIRECT_URL="https://churchillgodwin16-stack.github.io/the-genie/";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY,{
  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce",storage:window.localStorage}
 });
@@ -4677,7 +4677,15 @@ window.CamEraOnlineChess = {
       .on("postgres_changes", {
         event: "UPDATE", schema: "public", table: "genie_chess_matches", filter: "id=eq." + matchId
       }, payload => { if (payload.new) onUpdate(payload.new); })
-      .subscribe(status => {
+      .subscribe(async status => {
+        if (status === "SUBSCRIBED") {
+          try {
+            const latest = await this.loadMatch(matchId);
+            if (latest) onUpdate(latest);
+          } catch (error) {
+            console.warn("Online Chess initial sync:", error);
+          }
+        }
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn("Online Chess realtime status:", status);
         }
