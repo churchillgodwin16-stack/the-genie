@@ -289,6 +289,7 @@
     const pendingChoices = shell.querySelector("[data-pending-choices]");
     const startMatchButton = shell.querySelector("[data-start-match]");
     let pendingSetupBusy = false;
+    const clockSaveBusy = { b:false, w:false };
     const queuePanel = shell.querySelector("[data-next-queue]");
     const queueButton = shell.querySelector("[data-next-queue-button]");
     const queueStatus = shell.querySelector("[data-next-queue-status]");
@@ -506,9 +507,9 @@
         const isMine = Boolean(online && !onlineMatch && ownerId && ownerId === context?.userId && owner?.memberRole !== "spectator");
         const minutes = owner?.gameClockSeconds ? Math.round(Number(owner.gameClockSeconds) / 60) : null;
         details.hidden = !online || Boolean(onlineMatch) || !ownerId;
-        input.disabled = !isMine || pendingSetupBusy;
+        input.disabled = !isMine || clockSaveBusy[color];
         button.hidden = !isMine;
-        button.disabled = pendingSetupBusy;
+        button.disabled = !isMine || clockSaveBusy[color];
         if (!input.dataset.dirty && minutes) input.value = String(minutes);
         summary.textContent = minutes ? minutes + " min set" : "Set time · example 10 min";
         status.textContent = minutes ? (isMine ? "Your time is set" : "Opponent's time is set") : (isMine ? "Choose your time, then tap Set" : "Waiting for this player to set a time");
@@ -1083,7 +1084,8 @@
           showGameNotice("Enter a whole number from 1 to 180 minutes.");
           return;
         }
-        button.disabled = true;
+        clockSaveBusy[color] = true;
+        drawClockSettings();
         try {
           await window.CamEraOnlineChess.chooseRoomClock(onlineContext.roomId, minutes);
           if (input) delete input.dataset.dirty;
@@ -1095,7 +1097,8 @@
         } catch (error) {
           showGameNotice(error.message || "Your clock setting could not be saved.");
         } finally {
-          button.disabled = false;
+          clockSaveBusy[color] = false;
+          drawClockSettings();
         }
       });
     });
