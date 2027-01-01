@@ -284,10 +284,12 @@
     let onlineMatch = onlineSetup?.match || null;
     const timeControlSeconds = online && onlineMatch ? Number(onlineMatch.time_control_seconds || 0) : Number(matchConfig.timeControlSeconds ?? 600);
     const incrementSeconds = online && onlineMatch ? Number(onlineMatch.increment_seconds || 0) : Number(matchConfig.incrementSeconds ?? 0);
-    const onlineColor = online && onlineMatch
+    const isOnlineParticipant = Boolean(online && onlineMatch &&
+      (onlineMatch.player_white_id === onlineContext.userId || onlineMatch.player_black_id === onlineContext.userId));
+    const onlineColor = isOnlineParticipant
       ? (onlineMatch.player_white_id === onlineContext.userId ? "w" : "b")
       : null;
-    const opponentId = online && onlineMatch
+    const opponentId = isOnlineParticipant
       ? (onlineMatch.player_white_id === onlineContext.userId ? onlineMatch.player_black_id : onlineMatch.player_white_id)
       : null;
     const opponentName = online
@@ -391,6 +393,7 @@
       if (onlineSaving) return "Confirming your move…";
       if (online && onlineMatch?.status === "draw") return "Draw agreed — the match is over.";
       if (online && onlineMatch?.status === "completed" && onlineMatch.result) return "Match finished · " + onlineMatch.result + (onlineMatch.result === "1-0" ? " White wins." : onlineMatch.result === "0-1" ? " Black wins." : "");
+      if (online && !isOnlineParticipant) return "You are watching this match. Only the two selected players can make moves or match decisions.";
       if (online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext.userId) return "Your opponent offered a draw. Accept or decline.";
       if (clockFlagged) return (clockFlagged === "w" ? "White" : "Black") + " ran out of time.";
       if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
@@ -488,10 +491,11 @@
         restart.disabled = online && (!isFinished() || !canStartRematch);
         restart.textContent = online ? (isFinished() ? (canStartRematch ? "New match" : "Waiting for rematch") : "Match in progress") : "New game";
       }
-      const incomingOffer = online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext?.userId && !isFinished();
+      const canActOnline = online && isOnlineParticipant;
+      const incomingOffer = canActOnline && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext?.userId && !isFinished();
       if (offer) {
-        offer.hidden = !online;
-        offer.disabled = !online || isFinished() || (onlineMatch?.draw_offer_by === onlineContext?.userId);
+        offer.hidden = !canActOnline;
+        offer.disabled = !canActOnline || isFinished() || (onlineMatch?.draw_offer_by === onlineContext?.userId);
         offer.textContent = incomingOffer ? "Accept draw" : (onlineMatch?.draw_offer_by === onlineContext?.userId ? "Draw offered" : "Offer draw");
       }
       if (decline) {
@@ -499,9 +503,9 @@
         decline.textContent = "Decline draw";
       }
       const claimTime = shell.querySelector("[data-claim-time]");
-      const timeExpired = online && !isFinished() && game.turn() !== onlineColor && timeControlSeconds > 0 && remainingClock(game.turn()) <= 0;
+      const timeExpired = canActOnline && !isFinished() && game.turn() !== onlineColor && timeControlSeconds > 0 && remainingClock(game.turn()) <= 0;
       if (claimTime) { claimTime.hidden = !timeExpired; claimTime.disabled = !timeExpired; }
-      if (resign) { resign.hidden = !online; resign.disabled = !online || isFinished(); }
+      if (resign) { resign.hidden = !canActOnline; resign.disabled = !canActOnline || isFinished(); }
     }
     function drawBoard() {
       const matrix = game.board();
