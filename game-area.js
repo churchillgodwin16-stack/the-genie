@@ -278,6 +278,11 @@
         <button type="button" class="cam-chess-flip" data-flip-board aria-label="Flip board">⇅</button>
       </div>
       <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
+      <section class="cam-chess-next-queue" data-next-queue hidden aria-label="Request to play next">
+        <button type="button" data-next-queue-button>Request to play next</button>
+        <p data-next-queue-status></p>
+        <ol data-next-queue-list></ol>
+      </section>
       <section class="cam-chess-genie-commentary" data-genie-commentary hidden aria-live="polite">
         <div><strong data-genie-title>Genie's move</strong><p data-genie-explanation>Genie is studying the position.</p></div>
         <button type="button" data-genie-retry hidden>Ask Genie again</button>
@@ -312,6 +317,10 @@
     `;
     const boardEl = shell.querySelector("[data-chess-board]");
     const statusEl = shell.querySelector("[data-chess-status]");
+    const queuePanel = shell.querySelector("[data-next-queue]");
+    const queueButton = shell.querySelector("[data-next-queue-button]");
+    const queueStatus = shell.querySelector("[data-next-queue-status]");
+    const queueList = shell.querySelector("[data-next-queue-list]");
     const historyEl = shell.querySelector("[data-chess-history]");
     const promotionEl = shell.querySelector("[data-promotion]");
     const promotionOptions = shell.querySelector(".cam-chess-promotion-options");
@@ -323,6 +332,9 @@
     let aiThinking = false;
     let onlineSaving = false;
     let unsubscribeOnline = null;
+    let unsubscribeQueue = null;
+    let queueBusy = false;
+    let queueRows = [];
     let clockTimer = null;
     let clockTickAt = Date.now();
     let clockFlagged = null;
@@ -349,6 +361,26 @@
     function isOnlineHumanTurn() {
       return online && onlineMatch && sideKind(game.turn()) === "human" &&
         sideOwner(game.turn()) === onlineContext?.userId && onlineMatch.status === "active";
+    }
+    async function refreshNextQueue() {
+      if (!online || !queuePanel || !onlineMatch || isOnlineParticipant) return;
+      try {
+        queueRows = await window.CamEraOnlineChess.getNextQueue(onlineMatch.conversation_id);
+        const myIndex = queueRows.findIndex(row => row.user_id === onlineContext.userId);
+        queueStatus.textContent = myIndex >= 0
+          ? "You're number " + (myIndex + 1) + " in line."
+          : queueRows.length ? queueRows.length + (queueRows.length === 1 ? " person is" : " people are") + " waiting." : "Be first in line for the next game.";
+        queueButton.textContent = myIndex >= 0 ? "Leave the queue" : "Request to play next";
+        queueList.replaceChildren();
+        queueRows.forEach((row,index) => {
+          const item = document.createElement("li");
+          item.textContent = (index + 1) + ". " + row.name;
+          if (row.user_id === onlineContext.userId) item.classList.add("is-you");
+          queueList.append(item);
+        });
+      } catch (error) {
+        queueStatus.textContent = error.message || "The next-player queue is unavailable.";
+      }
     }
     function isFinished() {
       return game.game_over() || Boolean(clockFlagged) || (online && onlineMatch && onlineMatch.status !== "active");
@@ -712,7 +744,8 @@
       if (clockTimer) clearInterval(clockTimer);
       aiTimer = null; clockTimer = null; aiThinking = false;
       if (unsubscribeOnline) unsubscribeOnline();
-      unsubscribeOnline = null;
+      if (unsubscribeQueue) unsubscribeQueue();
+      unsubscribeOnline = null; unsubscribeQueue = null;
       restoreStage();
     });
     shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
@@ -800,6 +833,23 @@
       : "Local two-player match.");
     activeGame = "chess";
     activeMatchId = onlineMatch?.id || null;
+    if (online && onlineMatch && !isOnlineParticipant && queuePanel) {
+      queuePanel.hidden = false;
+      queueButton?.addEventListener("click", async () => {
+        if (queueBusy) return;
+        queueBusy = true; queueButton.disabled = true;
+        try {
+          const existing = queueRows.find(row => row.user_id === onlineContext.userId);
+          if (existing) await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
+          else await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
+          await refreshNextQueue();
+        } catch (error) {
+          queueStatus.textContent = error.message || "Could not update your place in line.";
+        } finally { queueBusy = false; queueButton.disabled = false; }
+      });
+      refreshNextQueue();
+      unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch.conversation_id, () => refreshNextQueue());
+    }
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false;
     library.hidden = true;
