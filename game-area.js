@@ -957,9 +957,9 @@
     waiting.className = "cam-game-waiting cam-game-invite-choice";
     waiting.setAttribute("role", "status");
     waiting.innerHTML = `
-      <span class="cam-game-waiting-piece">♟</span>
       <strong data-choice-heading>Chess invitation accepted</strong>
-      <p data-choice-detail>Choose how you want to take part in this game.</p>
+      <div class="cam-chess-waiting-board" data-waiting-board aria-label="Chess starting position"></div>
+      <p data-choice-detail>Are you playing or your Genie?</p>
       <div class="cam-game-choice-actions" data-choice-actions>
         <button type="button" data-choice-kind="human">I'll play</button>
         <button type="button" data-choice-kind="genie">My Genie will play</button>
@@ -972,6 +972,15 @@
     const detail = waiting.querySelector("[data-choice-detail]");
     const actions = waiting.querySelector("[data-choice-actions]");
     const status = waiting.querySelector("[data-choice-status]");
+    const previewBoard = waiting.querySelector("[data-waiting-board]");
+    const previewGame = new window.Chess();
+    previewGame.board().forEach((row,r)=>row.forEach((piece,c)=>{
+      const square=document.createElement("div");
+      square.className="cam-chess-waiting-square "+((r+c)%2===0?"is-light":"is-dark");
+      const item=piece?document.createElement("span"):null;
+      if(item){item.className="cam-chess-piece "+(piece.color==="w"?"is-white":"is-black");item.textContent=pieceGlyph(piece);square.append(item);}
+      previewBoard.append(square);
+    }));
     let context = null;
     let savingChoice = false;
 
