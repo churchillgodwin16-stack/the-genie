@@ -385,18 +385,21 @@
               : approved ? "A player has been approved for the next game."
               : "No new play requests.";
         } else {
-          queueButton.hidden = false;
-          queueStatus.textContent = myRequest?.status === "called"
-            ? "Accepted! The room creator approved you for the next game."
-            : myRequest?.status === "queued"
-              ? "The room creator added you to the waiting queue."
-              : myRequest?.status === "denied"
-                ? "The room creator declined your request."
-                : myRequest?.status === "pending"
-                  ? "Request sent. Waiting for the room creator to accept, queue, or decline it."
+          const requestStatus = myRequest?.status;
+          queueStatus.textContent = requestStatus === "called"
+            ? "Request accepted. Opening your player setup…"
+            : requestStatus === "queued"
+              ? "You are still in the queue. The room creator has kept your request for a later game."
+              : requestStatus === "denied"
+                ? "Your request was denied by the room creator."
+                : requestStatus === "pending"
+                  ? "Your request is sent and waiting for the room creator."
                   : "Request to play when you're ready.";
-          queueButton.textContent = myRequest?.status === "called" ? "Approved for next game" : myRequest ? "Cancel request" : "Request to play next";
-          queueButton.disabled = myRequest?.status === "called" || myRequest?.status === "denied";
+          // Once sent, the request is a status item, not a cancel button.
+          // Acceptance removes this panel when the playable setup opens.
+          queueButton.hidden = Boolean(myRequest);
+          queueButton.textContent = "Request to play next";
+          queueButton.disabled = false;
         }
         queueRows.forEach((row,index) => {
           const item = document.createElement("li");
@@ -1313,7 +1316,11 @@
         const members = Array.isArray(latestContext.players) ? latestContext.players : [];
         onlineContext.players = members;
         const self = members.find(person => person.userId === latestContext.userId);
-        if (match?.id && (self?.memberRole === "spectator" || self?.gamePlayerKind)) {
+        // A spectator becoming an approved participant must prepare for the
+        // next game, not be pulled back into the match they were watching.
+        const isInThisMatch = Boolean(match?.id &&
+          (match.player_white_id === latestContext.userId || match.player_black_id === latestContext.userId));
+        if (isInThisMatch) {
           if (pendingSetupTimer) clearInterval(pendingSetupTimer);
           pendingSetupTimer = null;
           await window.CamEraGames?.joinOnlineMatch?.(match.id);
@@ -1529,9 +1536,33 @@
 ;
       refreshNextQueue();
       if (isRoomHost && onlineMatch?.status && onlineMatch.status !== "active") advanceIfFinished();
-      unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch?.conversation_id || onlineContext.roomId, () => {
-        refreshNextQueue();
-        if (isRoomHost && onlineMatch?.status !== "active") advanceIfFinished();
+      unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch?.conversation_id || onlineContext.roomId, async () => {
+        await refreshNextQueue();
+        if (isRoomHost && onlineMatch?.status !== "active") {
+          advanceIfFinished();
+          return;
+        }
+        if (isRoomHost || !shell.isConnected) return;
+        const myRequest = queueRows.find(row => row.user_id === onlineContext.userId);
+        if (myRequest?.status === "called" && !isOnlineParticipant) {
+          try {
+            const latestContext = await window.CamEraOnlineChess.getContext();
+            if (latestContext?.roomId !== onlineContext.roomId) return;
+            const self = (latestContext.players || []).find(player => player.userId === latestContext.userId);
+            if (self?.memberRole !== "spectator") {
+              onlineContext.players = latestContext.players || [];
+              if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+              pendingSetupTimer = null;
+              // Open a fresh, interactive setup board. The current game remains
+              // with its existing players; this approved player prepares next.
+              await startChess("online-human-human", "normal", { context: latestContext, match: null }, {
+                myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
+              });
+            }
+          } catch (error) {
+            showGameNotice(error?.message || "Your accepted player setup could not open. Reopen Chess to continue.");
+          }
+        }
       });
     }
     if (matchWaitTimer) clearInterval(matchWaitTimer);
