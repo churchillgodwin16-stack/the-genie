@@ -4703,6 +4703,7 @@ window.CamEraOnlineChess = {
     });
     if (inviteError) throw inviteError;
     await loadCreateShareRoom(roomId);
+    window.CamEraGames?.openChess?.();
     return { roomId, name: displayName };
   },
   async loadMatch(matchId) {
@@ -4714,7 +4715,7 @@ window.CamEraOnlineChess = {
   },
   async findMatch(roomId) {
     const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,next_player_id,status,fen,pgn,ply,move_history,result,updated_at")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
       .eq("conversation_id", roomId).eq("status", "active")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
