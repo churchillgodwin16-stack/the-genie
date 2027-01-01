@@ -361,9 +361,11 @@
         queueList.replaceChildren();
         if (isRoomHost) {
           queueButton.hidden = true;
-          queueStatus.textContent = queueRows.length
-            ? "Approve one watcher to play after this match. Requests stay in first-come order."
-            : "No one has requested the next game yet.";
+          queueStatus.textContent = queueRows.some(row => row.status === "called")
+            ? "The next player is approved. They will take the next game after this match."
+            : queueRows.length
+              ? "Approve the first watcher in line to play after this match."
+              : "No one has requested the next game yet.";
         } else {
           queueButton.hidden = false;
           queueStatus.textContent = myRequest?.status === "called"
@@ -380,7 +382,9 @@
           name.textContent = (index + 1) + ". " + row.name + (row.status === "called" ? " · APPROVED" : "");
           if (row.user_id === onlineContext.userId) item.classList.add("is-you");
           item.append(name);
-          if (isRoomHost && row.status === "queued") {
+          const firstWaiting = queueRows.find(candidate => candidate.status === "queued");
+          const hasApprovedRequest = queueRows.some(candidate => candidate.status === "called");
+          if (isRoomHost && !hasApprovedRequest && firstWaiting?.id === row.id) {
             const approve = document.createElement("button");
             approve.type = "button";
             approve.textContent = "Approve next";
@@ -1358,6 +1362,7 @@
         } finally { queueBusy = false; queueButton.disabled = false; }
       });
       refreshNextQueue();
+      if (isRoomHost && onlineMatch.status !== "active") advanceIfFinished();
       unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch.conversation_id, () => {
         refreshNextQueue();
         if (isRoomHost && onlineMatch?.status !== "active") advanceIfFinished();
