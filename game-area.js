@@ -238,6 +238,7 @@
         <div class="cam-game-choice-actions"><button type="button" data-start-match hidden>Start</button></div>
       </section>
       <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
+      <div class="cam-chess-live-notice" data-game-notice role="status" aria-live="polite" hidden></div>
       <section class="cam-chess-next-queue" data-next-queue hidden aria-label="Request to play next">
         <button type="button" data-next-queue-button>Request to play next</button>
         <p data-next-queue-status></p>
@@ -251,6 +252,7 @@
         <div class="cam-chess-clock" data-clock-panel="b"><span>BLACK</span><strong data-clock="b">10:00</strong></div>
         <div class="cam-chess-clock" data-clock-panel="w"><span>WHITE</span><strong data-clock="w">10:00</strong></div>
         <button type="button" data-sound-toggle aria-pressed="true">Sound on</button>
+        <button type="button" data-player-mode hidden>Switch to Genie</button>
       </div>
       <div class="cam-chess-main">
         <div class="cam-chess-board-wrap"><div class="cam-chess-board" data-chess-board role="group" aria-label="Interactive chessboard"></div>
@@ -309,6 +311,10 @@
     let lastSoundPly = -1;
     let soundEnabled = true;
     let audioContext = null;
+    let gameNoticeTimer = null;
+    let modeChangeBusy = false;
+    let restartBusy = false;
+    let aiRunToken = 0;
 
     const squareName = (row, col) => String.fromCharCode(97 + col) + (8 - row);
     const pieceGlyph = piece => piece ? glyphs[(piece.color === "w" ? "w" : "b") + piece.type] : "";
@@ -443,6 +449,31 @@
         oscillator.start(); oscillator.stop(audioContext.currentTime + settings[1] + 0.02);
       } catch (_) {}
     }
+    function showGameNotice(message) {
+      const notice = shell.querySelector("[data-game-notice]");
+      if (!notice) return;
+      notice.textContent = message;
+      notice.hidden = false;
+      notice.classList.remove("is-visible");
+      requestAnimationFrame(() => notice.classList.add("is-visible"));
+      if (gameNoticeTimer) clearTimeout(gameNoticeTimer);
+      gameNoticeTimer = setTimeout(() => {
+        notice.classList.remove("is-visible");
+        setTimeout(() => { if (!notice.classList.contains("is-visible")) notice.hidden = true; }, 180);
+      }, 2200);
+    }
+    function drawPlayerModeControl() {
+      const button = shell.querySelector("[data-player-mode]");
+      if (!button) return;
+      const canSwitch = online && isOnlineParticipant && onlineMatch?.status === "active";
+      button.hidden = !canSwitch;
+      if (!canSwitch) return;
+      const currentKind = sideKind(onlineColor);
+      button.textContent = currentKind === "genie" ? "Switch to Human" : "Switch to Genie";
+      button.disabled = modeChangeBusy || restartBusy || onlineSaving;
+      button.setAttribute("aria-label", currentKind === "genie" ? "Switch your side to Human" : "Switch your side to Genie");
+      button.classList.toggle("is-genie", currentKind === "genie");
+    }
     function drawMatchControls() {
       const undo = shell.querySelector("[data-undo]");
       const restart = shell.querySelector("[data-restart]");
@@ -451,10 +482,9 @@
       const resign = shell.querySelector("[data-resign]");
       if (undo) { undo.disabled = online || game.history().length === 0; undo.hidden = online; }
       if (restart) {
-        restart.hidden = online;
-        const canStartRematch = online && onlineMatch?.created_by === onlineContext?.userId;
-        restart.disabled = online && (!isFinished() || !canStartRematch);
-        restart.textContent = online ? (isFinished() ? (canStartRematch ? "New match" : "Waiting for rematch") : "Match in progress") : "New game";
+        restart.hidden = online && !isOnlineParticipant;
+        restart.disabled = restartBusy || (online && !isOnlineParticipant);
+        restart.textContent = "Restart";
       }
       const canActOnline = online && isOnlineParticipant;
       const incomingOffer = canActOnline && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext?.userId && !isFinished();
@@ -471,6 +501,7 @@
       const timeExpired = canActOnline && !isFinished() && game.turn() !== onlineColor && timeControlSeconds > 0 && remainingClock(game.turn()) <= 0;
       if (claimTime) { claimTime.hidden = !timeExpired; claimTime.disabled = !timeExpired; }
       if (resign) { resign.hidden = !canActOnline; resign.disabled = !canActOnline || isFinished(); }
+      drawPlayerModeControl();
     }
     function drawBoard() {
       const matrix = game.board();
@@ -638,8 +669,31 @@
     }
     function applyRemoteMatch(latest) {
       if (!online || !latest) return;
-      if (Number(latest.ply || 0) < Number(onlineMatch.ply || 0)) return;
+      if (Number(latest.ply || 0) < Number(onlineMatch.ply || 0) && Number(latest.restart_count || 0) <= Number(onlineMatch.restart_count || 0)) return;
       if (Number(latest.ply || 0) === Number(onlineMatch.ply || 0) && latest.updated_at === onlineMatch.updated_at) return;
+      const previous = onlineMatch;
+      const whiteChanged = previous.player_white_kind !== latest.player_white_kind;
+      const blackChanged = previous.player_black_kind !== latest.player_black_kind;
+      const restarted = Number(latest.restart_count || 0) > Number(previous.restart_count || 0);
+      if (whiteChanged || blackChanged) {
+        const changedId = whiteChanged ? latest.player_white_id : latest.player_black_id;
+        const changedKind = whiteChanged ? latest.player_white_kind : latest.player_black_kind;
+        const actor = changedId === onlineContext?.userId ? "You" : opponentName;
+        showGameNotice(actor + " switched to " + (changedKind === "genie" ? "Genie" : "Human") + ".");
+        if (changedId === onlineContext?.userId && changedKind === "human") {
+          aiRunToken++;
+          if (aiTimer) clearTimeout(aiTimer);
+          aiTimer = null;
+          aiThinking = false;
+        }
+      }
+      if (restarted) {
+        aiRunToken++;
+        if (aiTimer) clearTimeout(aiTimer);
+        aiTimer = null;
+        aiThinking = false;
+        showGameNotice("Game restarted for both players.");
+      }
       onlineMatch = latest;
       game.reset();
       for (const move of (latest.move_history || [])) {
@@ -663,6 +717,7 @@
       const currentPly = Number(onlineMatch?.ply ?? game.history().length);
       if (onlineGenieTurn && lastGenieAttemptPly === currentPly) return;
       lastGenieAttemptPly = currentPly;
+      const runToken = ++aiRunToken;
       aiThinking = true;
       const commentary = shell.querySelector("[data-genie-commentary]");
       const explanation = shell.querySelector("[data-genie-explanation]");
@@ -688,6 +743,7 @@
             })).then(value => { clearTimeout(timeout); resolve(value); }, error => { clearTimeout(timeout); reject(error); });
           });
           const choice = legalMoves.find(move => move.san === answer.san);
+          if (onlineGenieTurn && (runToken !== aiRunToken || !isOnlineGenieTurn())) return;
           if (!choice) throw new Error("Genie's move was not in the legal move list. Please retry.");
           if (explanation) explanation.textContent = answer.explanation || "I chose this move to improve my position.";
           await finishMove(choice.from, choice.to, choice.promotion);
@@ -698,6 +754,7 @@
           try {
             const fallback = window.CamEraChessAI?.chooseMove(game.fen(), "normal");
             const fallbackMove = game.moves({ verbose: true }).find(move => move.san === fallback?.san);
+            if (onlineGenieTurn && (runToken !== aiRunToken || !isOnlineGenieTurn())) return;
             if (!fallbackMove) throw error;
             if (explanation) explanation.textContent = "The online Genie service could not respond. The built-in chess engine has chosen a legal move so your game can continue. This fallback uses no AI API credits.";
             await finishMove(fallbackMove.from, fallbackMove.to, fallbackMove.promotion);
@@ -752,6 +809,31 @@
       restoreStage();
     });
     shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
+    shell.querySelector("[data-player-mode]")?.addEventListener("click", async () => {
+      if (!online || !isOnlineParticipant || modeChangeBusy || !onlineMatch || onlineMatch.status !== "active") return;
+      const nextKind = sideKind(onlineColor) === "genie" ? "human" : "genie";
+      const button = shell.querySelector("[data-player-mode]");
+      modeChangeBusy = true;
+      drawMatchControls();
+      try {
+        if (nextKind === "human") {
+          aiRunToken++;
+          if (aiTimer) clearTimeout(aiTimer);
+          aiTimer = null;
+          aiThinking = false;
+        }
+        onlineMatch = await window.CamEraOnlineChess.setPlayerMode(onlineMatch.id, nextKind);
+        showGameNotice("You switched to " + (nextKind === "genie" ? "Genie" : "Human") + ".");
+        drawBoard();
+        if (nextKind === "genie") maybeRunOnlineGenieMove();
+      } catch (error) {
+        showGameNotice(error.message || "Your player mode could not be changed.");
+      } finally {
+        modeChangeBusy = false;
+        drawBoard();
+        if (button) button.disabled = false;
+      }
+    });
     shell.querySelector("[data-genie-retry]")?.addEventListener("click", () => {
       const retry = shell.querySelector("[data-genie-retry]");
       if (retry) retry.hidden = true;
@@ -811,24 +893,44 @@
       clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
     });
     shell.querySelector("[data-restart]").addEventListener("click", async () => {
-      if (online) {
-        if (!isFinished()) return;
-        if (unsubscribeOnline) { unsubscribeOnline(); unsubscribeOnline = null; }
-        try { await startChess(mode, difficulty, null, matchConfig); }
-        catch (error) { statusEl.textContent = error.message || "A new match could not start."; }
-        return;
-      }
+      if (restartBusy || (online && !isOnlineParticipant)) return;
+      if (online && !window.confirm("Restart this game for both players?")) return;
+      restartBusy = true;
+      const restartButton = shell.querySelector("[data-restart]");
+      if (restartButton) restartButton.disabled = true;
+      aiRunToken++;
       if (aiTimer) clearTimeout(aiTimer);
-      aiTimer = null; aiThinking = false;
-      game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true;
-      clockFlagged = null; localClocks = { w: timeControlSeconds * 1000, b: timeControlSeconds * 1000 }; clockTickAt = Date.now();
-      const commentary = shell.querySelector("[data-genie-commentary]");
-      if (commentary) commentary.hidden = !versusGenie;
-      const explanation = shell.querySelector("[data-genie-explanation]");
-      if (explanation && versusGenie) explanation.textContent = "A new match. Your Genie is ready.";
-      const retry = shell.querySelector("[data-genie-retry]");
-      if (retry) retry.hidden = true;
-      drawBoard();
+      aiTimer = null;
+      aiThinking = false;
+      try {
+        if (online) {
+          onlineMatch = await window.CamEraOnlineChess.restartMatch(onlineMatch.id);
+          showGameNotice("Game restarted for both players.");
+        } else {
+          game.reset();
+          clockFlagged = null;
+          localClocks = { w: timeControlSeconds * 1000, b: timeControlSeconds * 1000 };
+          clockTickAt = Date.now();
+          showGameNotice("Game restarted.");
+        }
+        clearSelection();
+        pendingPromotion = null;
+        promotionEl.hidden = true;
+        lastGenieAttemptPly = -1;
+        const commentary = shell.querySelector("[data-genie-commentary]");
+        if (commentary) commentary.hidden = !versusGenie;
+        const explanation = shell.querySelector("[data-genie-explanation]");
+        if (explanation && versusGenie) explanation.textContent = "A new game. Your Genie is ready.";
+        const retry = shell.querySelector("[data-genie-retry]");
+        if (retry) retry.hidden = true;
+        drawBoard();
+        maybeRunOnlineGenieMove();
+      } catch (error) {
+        showGameNotice(error.message || "The game could not be restarted.");
+      } finally {
+        restartBusy = false;
+        drawBoard();
+      }
     });
     async function refreshPendingSetup() {
       if (!online || onlineMatch || !pendingPanel || !shell.isConnected || pendingSetupBusy) return;
