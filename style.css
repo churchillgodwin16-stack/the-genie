@@ -4819,3 +4819,37 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
  .genie-identity-actions button{min-height:32px!important;height:32px!important;font-size:9px!important;padding:4px 6px!important}
  body.genie-profile-mode #messageForm.composer-dock{left:7px!important;right:7px!important;width:auto!important;padding:6px 7px calc(env(safe-area-inset-bottom) + 7px)!important}
 }
+
+/* Clean Genie selector: the seven choices stay at the top; the selected
+   humanoid robot owns the open stage with no surrounding card or copy. */
+.genie-profile-top.genie-profile-minimal{height:34px!important;min-height:34px!important;flex:0 0 34px!important;padding:0!important}
+.genie-profile-top.genie-profile-minimal>button{width:32px!important;height:32px!important;flex:0 0 32px!important}
+.genie-profile-top.genie-profile-minimal>div,.genie-profile-top.genie-profile-minimal>span{display:none!important}
+.genie-profile-layout.genie-gallery-layout{display:flex!important;flex-direction:column!important;gap:7px!important;padding-top:4px!important;min-height:0!important;flex:1 1 auto!important}
+.genie-gallery-intro{display:none!important}
+.genie-robot-gallery{flex:0 0 76px!important;height:76px!important;min-height:76px!important;max-height:76px!important;gap:5px!important}
+.genie-gallery-card{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:2px 1px!important}
+.genie-gallery-card.is-selected{border:0!important;background:transparent!important;box-shadow:inset 0 -2px 0 #77e7d0!important}
+.genie-robot-detail{position:relative!important;inset:auto!important;display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:center!important;justify-content:space-between!important;gap:0!important;min-height:0!important;width:100%!important;height:100%!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+.genie-detail-robot-wrap{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;overflow:visible!important}
+.genie-detail-robot-wrap .genie-character{height:100%!important;max-height:none!important;width:min(100%,520px)!important;min-height:0!important}
+.genie-detail-copy{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:7px!important;width:100%!important;max-width:none!important;margin:0!important;padding:4px 0 6px!important;text-align:center!important}
+.genie-detail-copy h2{font-size:clamp(20px,3.2vw,30px)!important;line-height:1.1!important;margin:0!important;color:#f4fbff!important}
+.genie-detail-copy p,.genie-detail-copy label,.genie-rename-row,.genie-original-name,.genie-profile-note{display:none!important}
+.genie-identity-actions{display:flex!important;justify-content:center!important;align-items:center!important;gap:8px!important;margin:0!important}
+.genie-identity-actions button{height:30px!important;min-height:30px!important;padding:4px 10px!important;font-size:10px!important;font-weight:600!important;border-radius:8px!important;box-shadow:none!important}
+@media(max-width:700px){
+ .genie-profile-screen{padding:calc(env(safe-area-inset-top) + 5px) 8px calc(env(safe-area-inset-bottom) + 6px)!important;overflow:hidden!important}
+ .genie-profile-top.genie-profile-minimal{height:28px!important;min-height:28px!important;flex-basis:28px!important}
+ .genie-profile-top.genie-profile-minimal>button{width:28px!important;height:28px!important;flex-basis:28px!important;font-size:19px!important}
+ .genie-profile-layout.genie-gallery-layout{gap:5px!important;padding-top:3px!important}
+ .genie-robot-gallery{flex:0 0 64px!important;height:64px!important;min-height:64px!important;max-height:64px!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:2px!important}
+ .genie-gallery-card{height:64px!important;min-height:64px!important;padding:2px 0!important}
+ .genie-gallery-art{height:43px!important;min-height:43px!important;flex-basis:43px!important}
+ .genie-robot-detail{display:flex!important;flex:1 1 auto!important;min-height:0!important;padding:0!important}
+ .genie-detail-robot-wrap{height:auto!important;min-height:0!important;flex:1 1 auto!important}
+ .genie-detail-robot-wrap .genie-character{width:min(100%,420px)!important;height:100%!important;min-height:0!important;max-height:none!important}
+ .genie-detail-copy{padding:2px 0 4px!important;gap:5px!important}
+ .genie-detail-copy h2{font-size:21px!important}
+ .genie-identity-actions button{height:28px!important;min-height:28px!important;padding:3px 8px!important;font-size:9px!important}
+}
