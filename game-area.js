@@ -498,29 +498,30 @@
         const details = shell.querySelector('[data-clock-setting="' + color + '"]');
         const input = shell.querySelector('[data-clock-minutes="' + color + '"]');
         const button = shell.querySelector('[data-clock-set="' + color + '"]');
-        const summary = shell.querySelector('[data-clock-summary="' + color + '"]');
         const status = shell.querySelector('[data-clock-setting-status="' + color + '"]');
-        if (!details || !input || !button || !summary || !status) return;
-        const ownerId = color === "w" ? context?.roomCreatorId
-          : context?.players?.find(player => player.userId !== context?.roomCreatorId && player.memberRole !== "spectator")?.userId;
-        const owner = context?.players?.find(player => player.userId === ownerId);
-        const currentPlayer = context?.players?.find(player => player.userId === context?.userId);
-        const isMine = Boolean(online && !onlineMatch && context?.userId && context?.roomCreatorId &&
-          currentPlayer?.memberRole !== "spectator" &&
-          (color === "w" ? context.userId === context.roomCreatorId : context.userId !== context.roomCreatorId));
-        const minutes = owner?.gameClockSeconds ? Math.round(Number(owner.gameClockSeconds) / 60) : null;
-        details.hidden = !online || Boolean(onlineMatch);
-        input.disabled = !isMine || clockSaveBusy[color];
-        button.hidden = !isMine;
-        button.disabled = !isMine || clockSaveBusy[color];
+        if (!input || !button || !status) return;
+        const userId = String(context?.userId ?? "");
+        const creatorId = String(context?.roomCreatorId ?? "");
+        const owner = color === "w"
+          ? context?.players?.find(player => String(player.userId ?? player.user_id ?? "") === creatorId)
+          : context?.players?.find(player => String(player.userId ?? player.user_id ?? "") !== creatorId && player.memberRole !== "spectator" && player.member_role !== "spectator");
+        const currentPlayer = context?.players?.find(player => String(player.userId ?? player.user_id ?? "") === userId);
+        const isMine = Boolean(online && !onlineMatch && userId && creatorId &&
+          currentPlayer?.memberRole !== "spectator" && currentPlayer?.member_role !== "spectator" &&
+          (color === "w" ? userId === creatorId : userId !== creatorId));
+        const minutes = owner?.gameClockSeconds || owner?.game_clock_seconds
+          ? Math.round(Number(owner.gameClockSeconds ?? owner.game_clock_seconds) / 60) : null;
+        if (details) details.hidden = !online || Boolean(onlineMatch);
+        input.disabled = !isMine || Boolean(clockSaveBusy[color]);
+        button.hidden = false;
+        button.disabled = !isMine || Boolean(clockSaveBusy[color]);
         if (!input.dataset.dirty && minutes) input.value = String(minutes);
-        summary.textContent = minutes ? minutes + " min set" : "Set time · example 10 min";
         status.textContent = minutes
           ? (isMine ? "Your time is set" : "This player's time is set")
-          : !ownerId
-            ? "Waiting for this player to join"
-            : isMine
-              ? "Choose your time, then tap Set"
+          : isMine
+            ? "Enter minutes and tap Set"
+            : !owner
+              ? "Waiting for this player to join"
               : "Waiting for this player to set a time";
       });
     }
@@ -1114,21 +1115,7 @@
     });
     shell.querySelectorAll("[data-clock-minutes]").forEach(input => {
       input.addEventListener("input", () => { input.dataset.dirty = "true"; });
-      input.addEventListener("focus", () => { input.select?.(); });
-    });
-    shell.querySelectorAll("[data-clock-setting]").forEach(details => {
-      details.addEventListener("toggle", () => {
-        if (!details.open) return;
-        const color = details.dataset.clockSetting;
-        const input = shell.querySelector('[data-clock-minutes="' + color + '"]');
-        if (!input || input.disabled) return;
-        window.setTimeout(() => {
-          if (details.open && !input.disabled) {
-            input.focus({ preventScroll: true });
-            input.select?.();
-          }
-        }, 80);
-      });
+      input.addEventListener("focus", () => { input.dataset.dirty = "true"; });
     });
     drawClockSettings();
     pendingChoices?.querySelectorAll("[data-pending-kind]").forEach(button => {
