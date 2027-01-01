@@ -217,3 +217,9 @@
 .cam-game-room-start .cam-chess-waiting-board{margin:0 auto}
 .cam-game-room-start .cam-game-lobby-title{margin:5px 0 8px}
 .cam-game-room-start [data-room-state]{text-align:center}
+
+.cam-chess-pending-setup{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px;padding:10px 12px;border:1px solid #8bcfff36;border-radius:12px;background:#0c2740;color:#dff3ff;font-size:12px}
+.cam-chess-pending-setup [data-pending-status]{line-height:1.4}
+.cam-chess-pending-setup .cam-game-choice-actions{display:flex;flex-wrap:wrap;gap:7px;margin:0}
+.cam-chess-pending-setup .cam-game-choice-actions button{min-height:34px;padding:7px 12px}
+@media(max-width:620px){.cam-chess-pending-setup{align-items:stretch;flex-direction:column}.cam-chess-pending-setup .cam-game-choice-actions button{flex:1}}
