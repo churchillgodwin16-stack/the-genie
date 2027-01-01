@@ -68,6 +68,8 @@
   }
   function restoreStage() {
     if (matchWaitTimer) clearInterval(matchWaitTimer);
+    if (setupPollTimer) clearInterval(setupPollTimer);
+    setupPollTimer = null; setupRefreshFn = null;
     matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false; activeMatchId = null; joiningMatchId = null;
     workspace.classList.remove("chess-active");
     library.hidden = false;
@@ -199,6 +201,8 @@
     startButton.addEventListener("click", async () => {
       if (starting || !invitedPlayer?.gamePlayerKind) return;
       starting = true;
+      if (setupPollTimer) clearInterval(setupPollTimer);
+      setupPollTimer = null; setupRefreshFn = null;
       startButton.disabled = true;
       startButton.textContent = "Starting Chess…";
       try {
@@ -845,6 +849,8 @@
   if (status) status.textContent = "Choose a game to display it on the shared board.";
   async function joinOnlineMatch(matchId) {
     if (!matchId || activeMatchId === matchId || activeGame === "chess" || joiningMatchId === matchId) return;
+    if (matchWaitTimer) clearInterval(matchWaitTimer);
+    matchWaitTimer = null;
     if (!window.CamEraOnlineChess?.getContext || !window.CamEraOnlineChess?.loadMatch) throw new Error("Online Chess is still loading.");
     joiningMatchId = matchId;
     try {
