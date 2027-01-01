@@ -2525,7 +2525,7 @@ window.CamEraOnlineChess = {
     if (authError || !user) throw new Error("Sign in to open an online Chess room.");
     if (activeCreateShareRoomId) {
       const { data: currentRoom } = await genieDb.from("conversations").select("title").eq("id", activeCreateShareRoomId).maybeSingle();
-      if (/^(?:Games|Chess)\s*[·:]/i.test(currentRoom?.title || "")) return activeCreateShareRoomId;
+      if (isCreateShareGamesRoom(currentRoom?.title)) return activeCreateShareRoomId;
     }
     const visibility = $("createShareRoomVisibility")?.value === "public" ? "public" : "invite_only";
     const { data: roomId, error } = await genieDb.rpc("create_genie_group_room", {
@@ -3031,7 +3031,7 @@ async function refreshCreateShareInviteCount(user){
 function createShareRoomStorageKey(userId){return "cam-era-active-shared-room:"+String(userId||"");}
 function rememberCreateShareRoom(userId,roomId){if(!userId||!roomId)return;try{localStorage.setItem(createShareRoomStorageKey(userId),String(roomId));}catch(error){console.warn("Could not remember the active shared room:",error);}}
 function isCreateShareGamesRoom(title){
- return /^(?:Games|Chess)\s*[·:]/i.test(String(title||"").trim());
+ return /^(?:Games|Chess)\s*[·:]|(?:·\s*)(?:Games|Chess)\s*[·:]/i.test(String(title||"").trim());
 }
 function getCreateShareRoomViewCategory(){
  const workspace=$("createShareWorkspace");
@@ -3314,7 +3314,7 @@ async function loadCreateShareRoomHistory(category="media"){
  if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" conversations yet.";list.append(note);return;}
  const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at,room_visibility,room_status").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false});
  if(roomError)throw roomError;
- const isGameRoom=room=>/^(?:Games|Chess)\s*[·:]/i.test(String(room.title||""));
+ const isGameRoom=room=>isCreateShareGamesRoom(room.title);
  const historyRooms=(rooms||[]).filter(room=>isGames?isGameRoom(room):!isGameRoom(room));
  if(!historyRooms.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" conversations yet.";list.append(note);return;}
  const presenceChecks=[];
@@ -3372,7 +3372,7 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- if(!options?.skipGameStart && /^(?:Games|Chess)\s*[·:]/i.test(selectedRoom.title||"")){
+ if(!options?.skipGameStart && isCreateShareGamesRoom(selectedRoom.title)){
   if(selectedRoom.created_by!==user.id){
    await window.CamEraGames?.waitForOnlineMatch?.();
   }else{
@@ -3412,7 +3412,7 @@ async function renderCreateShareOpenRooms(user){
   if(!visible.length){const note=document.createElement("p");note.className="empty-note";note.textContent=category==="games"?"No open game rooms are available right now.":category==="media"?"No open Create & Share rooms are available right now.":"No open rooms match that search.";list.append(note);return;}
   visible.slice(0,40).forEach((room,roomIndex)=>{
    const card=document.createElement("article");card.className="create-share-open-room-card";
-   const title=document.createElement("strong");title.textContent=createShareRoomCategoryLabel(room.title);const roomName=document.createElement("small");roomName.className="create-share-invite-room-name";roomName.textContent=String(room.title||"Open room").replace(/^(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"")||"Open room";
+   const title=document.createElement("strong");title.textContent=createShareRoomCategoryLabel(room.title);const roomName=document.createElement("small");roomName.className="create-share-invite-room-name";roomName.textContent=String(room.title||"Open room").replace(/^(?:Create & Share\s*[·:]\s*)?(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"")||"Open room";
    const meta=document.createElement("span");meta.className="create-share-open-room-meta";meta.textContent=(Number(room.member_count)||0)+" in room · "+(isCreateShareGamesRoom(room.title)?"Games":"Create & Share")+" · Open to everyone";
    const status=document.createElement("span");status.className="create-share-history-status is-inactive";status.textContent=roomIndex<10?"CHECKING":"OPEN";
    const join=document.createElement("button");join.type="button";join.className="room-primary-action";join.textContent=isCreateShareGamesRoom(room.title)?"Watch game":"Join room";
@@ -3468,7 +3468,7 @@ async function loadPendingCreateShareInvites(preferredInviteId=null){
   const room=(rooms||[]).find(item=>item.id===invite.conversation_id),person=(people||[]).find(item=>item.user_id===invite.inviter_id);
   const card=document.createElement("article");card.className="create-share-invite-card"+(invite.id===preferredInviteId?" is-priority-invite":"");
   const title=document.createElement("strong");title.textContent=createShareRoomCategoryLabel(room?.title);
-  const roomName=document.createElement("small");roomName.className="create-share-invite-room-name";roomName.textContent=String(room?.title||"Shared room").replace(/^(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"")||"Shared room";
+  const roomName=document.createElement("small");roomName.className="create-share-invite-room-name";roomName.textContent=String(room?.title||"Shared room").replace(/^(?:Create & Share\s*[·:]\s*)?(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"")||"Shared room";
   const gameInvite=isCreateShareGamesRoom(room?.title);
   const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · "+(invite.invite_role==="spectator"?"Invited to watch":gameInvite?"Invited to play":"Invited to participate");
   const actions=document.createElement("div");actions.className="create-share-invite-actions";
