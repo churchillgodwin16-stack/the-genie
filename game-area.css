@@ -312,3 +312,48 @@
   .cam-chess-clock-heading .cam-chess-mode-arrow{min-width:88px;min-height:28px;padding:5px 7px;font-size:8px}
   .cam-chess-clock-row>[data-restart]{min-width:104px!important;min-height:36px;padding:7px 9px;font-size:9px}
 }
+
+
+
+/* One compact Human / Genie selector for the current chess player. */
+.cam-chess-mode-picker{
+  display:flex;align-items:center;gap:6px;flex:0 0 auto;
+  padding:5px 7px;border:1px solid #70d9ac;border-radius:9px;
+  background:#14543f;color:#edfff6;font-size:9px;font-weight:850;
+}
+.cam-chess-mode-picker[hidden]{display:none!important}
+.cam-chess-mode-picker>span{white-space:nowrap}
+.cam-chess-mode-picker select{
+  min-width:82px;min-height:31px;padding:5px 22px 5px 8px;
+  border:1px solid #70d9ac;border-radius:7px;background:#0e3b30;
+  color:#edfff6;font-size:10px;font-weight:900;
+}
+.cam-chess-mode-picker.is-genie{
+  border-color:#79caff;background:#153c5d;color:#e5f5ff;
+}
+.cam-chess-mode-picker.is-genie select{
+  border-color:#79caff;background:#102f4a;color:#e5f5ff;
+}
+.cam-chess-mode-picker select:disabled{opacity:.6}
+.cam-chess-mode-indicator{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  flex:0 0 auto!important;width:auto!important;min-width:48px;height:22px;
+  padding:3px 7px;border:1px solid #70d9ac66;border-radius:7px;
+  background:#123b35;color:#baf6d9;font-size:8px;font-weight:900;
+  letter-spacing:.04em;line-height:1;
+}
+.cam-chess-mode-indicator.is-human{
+  border-color:#70d9ac;background:#14543f;color:#edfff6;
+}
+.cam-chess-mode-indicator.is-genie{
+  border-color:#79caff;background:#153c5d;color:#e5f5ff;
+  box-shadow:0 0 8px #63caff33;
+}
+.cam-chess-mode-indicator[hidden]{display:none!important}
+.cam-chess-player.is-human{border-color:#70d9ac66}
+.cam-chess-player.is-genie{border-color:#79caff88}
+@media(max-width:600px){
+  .cam-chess-mode-picker{gap:4px;padding:4px 5px;font-size:8px}
+  .cam-chess-mode-picker select{min-width:72px;min-height:32px;font-size:10px}
+  .cam-chess-mode-indicator{min-width:43px;height:20px;padding:3px 5px;font-size:7px}
+}
