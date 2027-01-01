@@ -282,7 +282,7 @@
             </div>
           </div>
           <div class="cam-chess-captures" data-captures><strong>Captured pieces</strong><div data-captured="w">White: —</div><div data-captured="b">Black: —</div><small data-material-score>Material even</small></div>
-          <div class="cam-chess-history"><strong>Move history</strong><ol data-chess-history><li>Game started</li></ol></div>
+          <div class="cam-chess-history"><div class="cam-chess-history-head"><strong>Move history</strong><button type="button" data-copy-pgn disabled>Copy PGN</button></div><ol data-chess-history><li>Game started</li></ol></div>
           <div class="cam-chess-controls">
             <button type="button" data-undo>Undo move</button>
             <button type="button" data-offer-draw>Offer draw</button>
@@ -454,6 +454,8 @@
     }
     function drawHistory() {
       const moves = game.history();
+      const copyPgnButton = shell.querySelector("[data-copy-pgn]");
+      if (copyPgnButton) copyPgnButton.disabled = moves.length === 0;
       historyEl.replaceChildren();
       if (!moves.length) {
         const li = document.createElement("li"); li.textContent = "Game started"; historyEl.append(li); return;
@@ -1065,6 +1067,38 @@
       restoreStage();
     });
     shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
+    shell.querySelector("[data-copy-pgn]")?.addEventListener("click", async event => {
+      const pgn = game.pgn({ max_width: 80, newline_char: "\n" });
+      if (!pgn.trim()) {
+        showGameNotice("Make at least one move before copying the game record.");
+        return;
+      }
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(pgn);
+        } else {
+          const field = document.createElement("textarea");
+          field.value = pgn;
+          field.setAttribute("readonly", "");
+          field.style.position = "fixed";
+          field.style.opacity = "0";
+          document.body.append(field);
+          field.select();
+          const copied = document.execCommand("copy");
+          field.remove();
+          if (!copied) throw new Error("Clipboard access is unavailable on this device.");
+        }
+        showGameNotice("Game notation copied. You can paste and share it anywhere.");
+        button.textContent = "Copied";
+        setTimeout(() => { if (button.isConnected) button.textContent = "Copy PGN"; }, 1800);
+      } catch (error) {
+        showGameNotice(error?.message || "Could not copy the game notation.");
+      } finally {
+        button.disabled = game.history().length === 0;
+      }
+    });
     shell.querySelectorAll("[data-player-mode-choice]").forEach(button => {
       button.addEventListener("click", async () => {
         const nextKind = button.dataset.playerModeChoice === "genie" ? "genie" : "human";
