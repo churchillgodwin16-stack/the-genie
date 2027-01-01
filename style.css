@@ -5069,7 +5069,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 @media(max-width:520px){.global-join-room-button{min-height:30px;padding:5px 8px;font-size:10px}}
 
 /* Keep one back action visible at each collaboration navigation level. */
-.create-share-workspace.has-selected-mode .create-share-back{display:none!important}
+.create-share-workspace.has-selected-mode .create-share-back{display:inline-flex!important}
 .create-share-workspace:not(.has-selected-mode) .create-share-nav-back{display:none!important}
 
 .cam-game-choice-actions [data-start-match]:not([hidden]):not(:disabled){border:1px solid #39d98a;background:linear-gradient(120deg,#159b61,#087a4d);color:#fff;box-shadow:0 0 0 2px #39d98a24,0 5px 18px #0b9b5a35}
