@@ -238,3 +238,25 @@
 .cam-chess-clock-row>[data-player-mode].is-genie{border-color:#7bcaff;background:#153c5d;color:#e5f5ff}
 .cam-chess-clock-row>[data-restart]{border-color:#8acfff55;background:#102943;color:#d9efff}
 .cam-chess-clock-row>[data-player-mode]:disabled,.cam-chess-clock-row>[data-restart]:disabled{opacity:.55}
+
+
+/* Per-player editable clocks and compact Human / Genie switch arrows. */
+.cam-chess-clock-settings{margin-top:5px;color:#c7e4fa;font-size:8px}
+.cam-chess-clock-settings summary{width:max-content;max-width:100%;cursor:pointer;color:#8fd8ff;font-size:8px;font-weight:800;list-style:none}
+.cam-chess-clock-settings summary::-webkit-details-marker{display:none}
+.cam-chess-clock-settings summary:after{content:"⌄";margin-left:5px}
+.cam-chess-clock-editor{display:flex;align-items:center;gap:5px;margin-top:6px}
+.cam-chess-clock-editor input{width:66px;min-width:0;height:29px;padding:4px 6px;border:1px solid #8acfff55;border-radius:7px;background:#102943;color:#f5fbff;font-size:11px;font-weight:800}
+.cam-chess-clock-editor button{min-height:29px;padding:4px 9px;border:1px solid #70d9ac;border-radius:7px;background:#14543f;color:#edfff6;font-size:9px;font-weight:850}
+.cam-chess-clock-settings>small{display:block;margin-top:4px;color:#9db6ce;font-size:8px;line-height:1.3}
+.cam-chess-clock-settings[hidden]{display:none!important}
+.cam-chess-player{position:relative;min-width:0}
+.cam-chess-player-name{flex:1;min-width:0}
+.cam-chess-mode-arrow,.cam-chess-mode-indicator{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:1px solid #70d9ac66;border-radius:50%;background:#123b35;color:#baf6d9;font-size:18px;font-weight:900;line-height:1}
+.cam-chess-mode-arrow{cursor:pointer}
+.cam-chess-mode-arrow.is-genie,.cam-chess-mode-indicator.is-genie{border-color:#79caff;background:#153c5d;color:#bde8ff;box-shadow:0 0 10px #63caff44}
+.cam-chess-mode-arrow:disabled{opacity:.5;cursor:wait}
+.cam-chess-mode-indicator[hidden],.cam-chess-mode-arrow[hidden]{display:none!important}
+.cam-chess-player.is-mode-changed .cam-chess-mode-indicator,.cam-chess-player.is-mode-changed .cam-chess-mode-arrow{animation:camChessModeFlash .45s ease-in-out 3}
+@keyframes camChessModeFlash{50%{transform:scale(1.16);box-shadow:0 0 15px #74e3b5aa}}
+@media(max-width:600px){.cam-chess-clock-settings summary{font-size:7px}.cam-chess-clock-editor input{width:58px}.cam-chess-mode-arrow,.cam-chess-mode-indicator{flex-basis:25px;width:25px;height:25px;font-size:16px}}
