@@ -1420,7 +1420,7 @@
     if (online && onlineContext && queuePanel) {
       // Queue requests are only for non-playing spectators watching an actual match.
       // A fresh board with no match is a creator/player setup, never a spectator queue.
-      queuePanel.hidden = !(onlineMatch && !isRoomHost && !isOnlineParticipant);
+      queuePanel.hidden = !(isRoomHost || (onlineMatch && !isOnlineParticipant));
       if (queueButton) {
         // Bind directly to the button property so the request action cannot be
         // lost behind duplicate/stale listeners when the shared chess stage is rebuilt.
