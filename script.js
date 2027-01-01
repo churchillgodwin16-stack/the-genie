@@ -4761,6 +4761,11 @@ window.CamEraOnlineChess = {
     if (error) throw error;
     return await this.loadMatch(matchId);
   },
+  async claimTimeout(matchId) {
+    const { error } = await genieDb.rpc("claim_genie_chess_timeout", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
   subscribe(matchId, onUpdate) {
     const channel = genieDb.channel("genie-chess-match-" + matchId + "-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", {
