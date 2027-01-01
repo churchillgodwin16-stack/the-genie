@@ -99,3 +99,10 @@
  .cam-chess-side{grid-template-columns:minmax(0,1fr)}
  .cam-chess-players{grid-template-columns:1fr 1fr}
 }
+
+.cam-game-ai-settings{width:min(570px,100%);margin:10px auto 0;padding:11px;border:1px solid #76cfff45;border-radius:11px;background:#0d263e}
+.cam-game-ai-settings[hidden]{display:none!important}
+.cam-game-ai-settings label{display:block;margin-bottom:6px;color:#eaf6ff;font-size:10px;font-weight:800}
+.cam-game-ai-settings select{width:100%;min-height:37px;padding:7px 10px;border:1px solid #8acfff55;border-radius:8px;background:#153753;color:#f5fbff;font-size:11px}
+.cam-game-ai-settings small{display:block;margin-top:7px;color:#9db6ce;font-size:9px;line-height:1.45}
+.cam-game-mode:not(:disabled){cursor:pointer}
