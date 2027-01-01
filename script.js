@@ -1872,7 +1872,7 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activ
  setCreateShareAddressMode(false);
  const chess=window.CamEraChessActiveContext;
  const geniePrompt=chess
-  ? value+"\\n\\nLive Chess context: You are advising an active player. Current board FEN: "+chess.fen+". Move list: "+(chess.pgn||"Game just started")+". It is "+chess.turn+"'s turn. The player asking is "+chess.yourSide+". Legal moves now: "+(chess.legalMoves||[]).join(", ")+". Use this exact position when discussing strategy or recommending a move."
+  ? value+"\n\nLive Chess context: You are advising an active player. Current board FEN: "+chess.fen+". Move list: "+(chess.pgn||"Game just started")+". It is "+chess.turn+"'s turn. The player asking is "+chess.yourSide+". Legal moves now: "+(chess.legalMoves||[]).join(", ")+". Use this exact position when discussing strategy or recommending a move."
   : value;
  await requestGenieReply(geniePrompt,file);
 }else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
