@@ -3844,7 +3844,14 @@ body.create-share-mode #messageForm.composer-dock textarea{
 }
 
 
-/* Final compact Create & Share geometry: no decorative room sections. */
+/* A chosen game owns the shared display; hide the camera/upload welcome controls. */
+.create-share-workspace.chess-active #createShareStageWelcome{display:none!important}
+.create-share-workspace.chess-active #createShareGameLibrary{display:none!important}
+.create-share-workspace.chess-active #createShareStageContent{display:block!important;flex:1 1 auto!important;width:100%!important;min-height:0!important}
+.create-share-workspace.chess-active .create-share-stage{display:flex!important;align-items:stretch!important;justify-content:stretch!important}
+.create-share-workspace.chess-active .create-share-stage-column{overflow:hidden!important}
+
+
 .create-share-workspace{
   top:65px!important;
   bottom:0!important;
