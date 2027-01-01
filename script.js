@@ -1267,6 +1267,7 @@ function selectGenieIdentity(id,options={}){
  if(name)name.textContent=getGenieDisplayName(agent);
  const status=$("genieProfileStatus");if(status)status.textContent="● READY";
  renderGenieHeaderAvatar();
+ if(genieUser&&genieDb){genieDb.auth.updateUser({data:{selected_genie:agent.id}}).then(({error})=>{if(error)console.warn("Could not sync selected Genie to account:",error);}).catch(error=>console.warn("Could not sync selected Genie to account:",error));}
  const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
  const caption=$("genieProfileLiveCaption");if(caption&&!genieVoiceConnection){caption.hidden=true;caption.textContent="Your conversation will appear here.";}
  renderGenieAgentChoices();renderCreateShareActiveGenie();
@@ -3223,6 +3224,7 @@ if(camEraPushParams.get("camEraPush")==="1"){
  history.replaceState({}, "", cleanUrl);
  setTimeout(()=>handleCamEraPushOpen(pushData),900);
 }
+$("notificationBellButton")?.addEventListener("click",()=>{openInboxView();});
 $("messagesButton")?.addEventListener("click",openMessagesView);
 $("messagesBack").addEventListener("click",closeAppSubview);
 $("newMessageButton").addEventListener("click",()=>{const panel=$("newMessagePanel");panel.hidden=!panel.hidden;if(!panel.hidden)$("messagePeopleSearch").focus();});
@@ -3993,7 +3995,7 @@ async function refreshGenieAdminShortcut(){
 }
 async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
- const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;void refreshGenieAdminShortcut();
+ const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;const savedGenie=user?.user_metadata?.selected_genie;if(GENIE_IDENTITIES.some(agent=>agent.id===savedGenie)){try{localStorage.setItem("cam-era-selected-genie",savedGenie);}catch(error){}}renderGenieHeaderAvatar();void refreshGenieAdminShortcut();
  $("accountAuth").hidden=!!user;$("profileSetup").hidden=true;$("profileCard").hidden=true;
  if(!user){updateGenieHeaderAvatar(null);return;}
  let {data:profile,error}=await genieDb.from("profiles").select("*").eq("user_id",user.id).maybeSingle();
@@ -4202,7 +4204,7 @@ async function loadGenieInbox(){
 }
 async function loadNotifications(){
  if(!genieDb)return;
- const host=$("notificationFeed");const activePrompts=Array.from(host.querySelectorAll(".genie-notification-prompt"));host.replaceChildren(...activePrompts);
+ const host=$("notificationFeed");if(!host)return;const activePrompts=Array.from(host.querySelectorAll(".genie-notification-prompt"));host.replaceChildren(...activePrompts);
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
  if(!user){host.textContent="Sign in to receive notifications.";return;}
  const {data:roomInvites}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
@@ -4238,7 +4240,7 @@ async function loadNotifications(){
  let unreadMessages=0;
  (messages||[]).forEach(m=>{const member=(members||[]).find(x=>x.conversation_id===m.conversation_id);if(!member||m.created_at>(member.last_read_at||"1970-01-01")){unreadMessages++;const p=(friends||[]).find(x=>x.user_id===(others||[]).find(o=>o.conversation_id===m.conversation_id)?.user_id);if(!p)return;const row=document.createElement("button");row.type="button";row.className="notification-row";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt="";avatar.append(img)}else avatar.textContent=(p.username||"G")[0].toUpperCase();const copy=document.createElement("span");copy.className="search-person";const title=document.createElement("b");title.textContent="New message from @"+(p.username||p.genie_id);const sub=document.createElement("small");sub.textContent=m.body||"Open conversation";copy.append(title,sub);row.append(avatar,copy);row.onclick=async()=>{openAccountView();await loadGenieInbox();const conv=(members||[]).find(x=>x.conversation_id===m.conversation_id);const friend=(friends||[]).find(x=>x.user_id===p.user_id);if(conv&&friend)openDirectChat(conv.conversation_id,friend);};host.append(row);}});
  const total=(reqs||[]).filter(x=>!x.viewed_at).length+unreadMessages+(roomInvites||[]).length;
- $("notificationCount").textContent=total>99?"99+":total;$("notificationCount").hidden=total===0;$("inboxUnread").textContent=total?total+" unread":"";
+ const badge=$("notificationCount");if(badge){badge.textContent=total>99?"99+":String(total);badge.hidden=total===0;}const unreadLabel=$("inboxUnread");if(unreadLabel)unreadLabel.textContent=total?total+" unread":"";
  if(!host.children.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="You're all caught up. New friend requests and messages will appear here.";host.append(empty);}
 }
 async function openDirectChat(conversationId,person){
