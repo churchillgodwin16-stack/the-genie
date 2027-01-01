@@ -355,7 +355,7 @@
       return online && onlineMatch && sideKind(game.turn()) === "human" &&
         sideOwner(game.turn()) === onlineContext?.userId && onlineMatch.status === "active";
     }
-    async function refreshNextQueue() {
+    async function refreshNextQueue({ quiet = false } = {}) {
       const queueRoomId = onlineMatch?.conversation_id || onlineContext?.roomId;
       const isRoomHost = Boolean(online && onlineContext &&
         (onlineContext.userId === onlineContext.roomCreatorId || onlineContext.userId === onlineMatch?.created_by));
@@ -411,7 +411,7 @@
           queueList.append(item);
         });
       } catch (error) {
-        if (!queueBusy) queueStatus.textContent = error.message || "The next-player queue is unavailable.";
+        if (!queueBusy && !quiet) queueStatus.textContent = error.message || "The next-player queue is unavailable.";
       }
     }
     function isFinished() {
@@ -1406,7 +1406,7 @@
               queueButton.textContent = "Leave the queue";
             }
             // Refresh the queue in the background; confirmation is already visible.
-            void refreshNextQueue();
+            void refreshNextQueue({ quiet: true });
           } catch (error) {
             queueStatus.textContent = error?.message || "Could not send your request. Please try again.";
             queueButton.textContent = "Request to play next";
