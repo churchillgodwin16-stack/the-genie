@@ -121,7 +121,8 @@
       return;
     }
     try {
-      if (!window.CamEraOnlineChess?.getContext) throw new Error("Chess room is still loading.");
+      if (!window.CamEraOnlineChess?.ensureRoom || !window.CamEraOnlineChess?.getContext) throw new Error("Chess room is still loading.");
+      await window.CamEraOnlineChess.ensureRoom();
       const context = await window.CamEraOnlineChess.getContext();
       if (!context?.roomId || !context?.userId) throw new Error("Open or create a shared Games room first.");
       await startChess("online-human-human", "normal", { context, match: null }, {
