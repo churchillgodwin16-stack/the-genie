@@ -1368,53 +1368,59 @@
     const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
     if (online && onlineMatch && queuePanel) {
       queuePanel.hidden = false;
-      if (!isRoomHost && queueButton) queueButton.addEventListener("click", async () => {
-        if (queueBusy || queueButton.disabled) return;
-        queueBusy = true;
-        queueButton.disabled = true;
-        queueButton.textContent = "Sending request…";
-        queueStatus.textContent = "Sending your request to the room…";
-        try {
-          // The database RPC is the source of truth and is idempotent. Do not
-          // wait for a queue/profile read before confirming the user's tap.
-          const existing = queueRows.find(row => row.user_id === onlineContext.userId);
-          if (existing?.status === "called") {
-            queueStatus.textContent = "Request already approved. You will play after this match.";
-            queueButton.textContent = "Approved for next game";
-          } else if (existing) {
-            await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
-            queueRows = queueRows.filter(row => row.user_id !== onlineContext.userId);
-            queueStatus.textContent = "Your request has been withdrawn.";
+      if (queueButton) {
+        // Bind directly to the button property so the request action cannot be
+        // lost behind duplicate/stale listeners when the shared chess stage is rebuilt.
+        queueButton.onclick = async event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (isRoomHost || queueBusy || queueButton.disabled) return;
+          queueBusy = true;
+          queueButton.disabled = true;
+          queueButton.setAttribute("aria-busy", "true");
+          queueButton.textContent = "Sending request…";
+          queueStatus.textContent = "Sending your request to the room…";
+          try {
+            const existing = queueRows.find(row => row.user_id === onlineContext.userId);
+            if (existing?.status === "called") {
+              queueStatus.textContent = "Request approved. You will play after this match.";
+              queueButton.textContent = "Approved for next game";
+            } else if (existing) {
+              await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
+              queueRows = queueRows.filter(row => row.user_id !== onlineContext.userId);
+              queueStatus.textContent = "Your request has been withdrawn.";
+              queueButton.textContent = "Request to play next";
+            } else {
+              const request = await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
+              queueRows = [...queueRows.filter(row => row.user_id !== onlineContext.userId), {
+                id: request.id,
+                user_id: onlineContext.userId,
+                status: request.status || "queued",
+                requested_at: new Date().toISOString(),
+                name: "You"
+              }];
+              queueStatus.textContent = "Request sent. Your place is pending the room host's approval.";
+              queueButton.textContent = "Leave the queue";
+            }
+            // Refresh the queue in the background; confirmation is already visible.
+            void refreshNextQueue();
+          } catch (error) {
+            queueStatus.textContent = error?.message || "Could not send your request. Please try again.";
             queueButton.textContent = "Request to play next";
-          } else {
-            const request = await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
-            queueRows = [...queueRows.filter(row => row.user_id !== onlineContext.userId), {
-              id: request.id,
-              user_id: onlineContext.userId,
-              status: request.status || "queued",
-              requested_at: new Date().toISOString(),
-              name: "You"
-            }];
-            queueStatus.textContent = "Request sent. You are in line for the next game.";
-            queueButton.textContent = "Leave the queue";
+          } finally {
+            queueBusy = false;
+            queueButton.removeAttribute("aria-busy");
+            const approved = queueRows.some(row => row.user_id === onlineContext.userId && row.status === "called");
+            queueButton.disabled = approved;
+            if (!approved && queueRows.some(row => row.user_id === onlineContext.userId)) {
+              queueButton.textContent = "Leave the queue";
+            } else if (!approved) {
+              queueButton.textContent = "Request to play next";
+            }
           }
-          // Refresh names and position in the background. A slow profile lookup
-          // must never make the request button appear frozen.
-          refreshNextQueue();
-        } catch (error) {
-          queueStatus.textContent = error?.message || "Could not send your request. Please try again.";
-          queueButton.textContent = "Request to play next";
-        } finally {
-          queueBusy = false;
-          const approved = queueRows.some(row => row.user_id === onlineContext.userId && row.status === "called");
-          queueButton.disabled = approved;
-          if (!approved && queueRows.some(row => row.user_id === onlineContext.userId)) {
-            queueButton.textContent = "Leave the queue";
-          } else if (!approved) {
-            queueButton.textContent = "Request to play next";
-          }
-        }
-      });
+        };
+      }
+;
       refreshNextQueue();
       if (isRoomHost && onlineMatch.status !== "active") advanceIfFinished();
       unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch.conversation_id, () => {
