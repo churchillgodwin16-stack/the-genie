@@ -572,3 +572,15 @@
 .cam-chess-next-queue li{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
 .cam-chess-next-queue li button{flex:0 0 auto;min-height:28px;padding:5px 10px;border:1px solid #70b9ee;border-radius:9px;background:#174766;color:#f2f9ff;font:600 11px system-ui,sans-serif}
 .cam-chess-next-queue li button:disabled{opacity:.55;cursor:wait}
+
+
+/* Make the spectator's request action a clear, tappable primary button. */
+.cam-chess-next-queue [data-next-queue-button]{
+  display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;min-width:190px;padding:11px 18px!important;
+  border:1px solid #65c7ff!important;border-radius:12px!important;background:linear-gradient(135deg,#087fc5,#0752a2)!important;
+  color:#fff!important;font:700 14px/1.2 system-ui,sans-serif!important;letter-spacing:.01em;box-shadow:0 5px 18px rgba(0,112,190,.28)!important;
+  cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(104,202,255,.28);transition:filter .15s ease,transform .15s ease,opacity .15s ease;
+}
+.cam-chess-next-queue [data-next-queue-button]:active{filter:brightness(1.15)!important;transform:translateY(1px)}
+.cam-chess-next-queue [data-next-queue-button]:disabled{opacity:.65!important;cursor:wait}
+.cam-chess-next-queue [data-next-queue-status]{min-height:1.3em}
