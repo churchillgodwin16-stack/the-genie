@@ -249,11 +249,11 @@
         <button type="button" data-genie-retry hidden>Ask Genie again</button>
       </section>
       <div class="cam-chess-clock-row">
-        <div class="cam-chess-clock" data-clock-panel="b"><div class="cam-chess-clock-heading"><span>BLACK</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="b" hidden aria-label="Switch Black between Human and Genie" title="Switch Human / Genie">⇄</button></div><strong data-clock="b">10:00</strong>
+        <div class="cam-chess-clock" data-clock-panel="b"><div class="cam-chess-clock-heading"><span>BLACK</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="b" hidden aria-label="Switch Black between Human and Genie" title="Switch Human / Genie">Play as Genie</button></div><strong data-clock="b">10:00</strong>
           <div class="cam-chess-clock-settings" data-clock-setting="b">
             <div class="cam-chess-clock-editor"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="10 min" value="10" data-clock-minutes="b" aria-label="Black time in minutes"><button type="button" data-clock-set="b">Set</button></div>
             <small data-clock-setting-status="b">Enter minutes and tap Set</small></div></div>
-        <div class="cam-chess-clock" data-clock-panel="w"><div class="cam-chess-clock-heading"><span>WHITE</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="w" hidden aria-label="Switch White between Human and Genie" title="Switch Human / Genie">⇄</button></div><strong data-clock="w">10:00</strong>
+        <div class="cam-chess-clock" data-clock-panel="w"><div class="cam-chess-clock-heading"><span>WHITE</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="w" hidden aria-label="Switch White between Human and Genie" title="Switch Human / Genie">Play as Genie</button></div><strong data-clock="w">10:00</strong>
           <div class="cam-chess-clock-settings" data-clock-setting="w">
             <div class="cam-chess-clock-editor"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="10 min" value="10" data-clock-minutes="w" aria-label="White time in minutes"><button type="button" data-clock-set="w">Set</button></div>
             <small data-clock-setting-status="w">Enter minutes and tap Set</small></div></div>
@@ -479,6 +479,7 @@
           control.hidden = !(canSwitch && onlineColor === color);
           control.disabled = modeChangeBusy || restartBusy || onlineSaving || isFinished();
           control.classList.toggle("is-genie", kind === "genie");
+          control.textContent = kind === "genie" ? "Play as Human" : "Play as Genie";
           control.setAttribute("aria-label", "Switch your " + (color === "w" ? "White" : "Black") + " side to " + (kind === "genie" ? "Human" : "Genie"));
           control.title = "Switch to " + (kind === "genie" ? "Human" : "Genie");
         }
@@ -540,7 +541,7 @@
       if (restart) {
         restart.hidden = online && (!onlineMatch || !isOnlineParticipant);
         restart.disabled = restartBusy || (online && (!onlineMatch || !isOnlineParticipant));
-        restart.textContent = "↻ Restart";
+        restart.textContent = "↻ Restart Game";
         restart.setAttribute("aria-label", "Restart this Chess match for both players");
       }
       const canActOnline = online && isOnlineParticipant;
