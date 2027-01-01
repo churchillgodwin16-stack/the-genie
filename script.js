@@ -3215,6 +3215,16 @@ async function handleCamEraPushOpen(data){
   if(isGenieNotificationVoiceEnabled())speakGenieNotification("You have a friend request from "+senderName+". Would you like me to review it?");
   return;
  }
+ if(kind==="room_invite"){
+  openCreateShareView();setCreateShareRoomMode("join");
+  if(isGenieNotificationVoiceEnabled())speakGenieNotification("You have been invited to a shared Genie room by "+senderName+".");
+  return;
+ }
+ if(kind==="ai_complete"){
+  openInboxView();
+  if(isGenieNotificationVoiceEnabled())speakGenieNotification("Your AI creation is ready.");
+  return;
+ }
  try{
   if(data?.conversationId&&data?.senderId&&genieUser){
    const {data:person}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("user_id",data.senderId).maybeSingle();
