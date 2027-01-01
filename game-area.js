@@ -1360,7 +1360,7 @@
           await refreshNextQueue();
         } catch (error) {
           queueStatus.textContent = error.message || "Could not update your place in line.";
-        } finally { queueBusy = false; queueButton.disabled = false; }
+        } finally { queueBusy = false; queueButton.disabled = queueRows.some(row => row.user_id === onlineContext.userId && row.status === "called"); }
       });
       refreshNextQueue();
       if (isRoomHost && onlineMatch.status !== "active") advanceIfFinished();
