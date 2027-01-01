@@ -75,9 +75,19 @@ function makeRobot(id,headOnly){
    const wrist=new THREE.Group();wrist.position.set(side*.025,-.5,.02);elbow.add(wrist);
    sphere(wrist,"wrist",V(0,0,0),[.095,.09,.1],trim,16);
    const palm=sphere(wrist,"palm",V(0,-.13,.025),[.12,.16,.075],metal,18);
-   for(let f=0;f<4;f++){const x=(f-1.5)*.052;capsule(wrist,"finger-"+f,[x,-.23,.05],[x+(f-1.5)*.012,-.39,.06],.027,.019,metal);}
-   capsule(wrist,"thumb",[side*.09,-.1,.05],[side*.17,-.23,.1],.04,.026,metal);
-   arms.push({shoulder,elbow,wrist,side});
+   const fingers=[];
+   for(let f=0;f<4;f++){
+    const x=(f-1.5)*.052, finger=new THREE.Group();finger.position.set(x,-.21,.055);wrist.add(finger);
+    capsule(finger,"finger-base",[0,0,0],[0,-.105,.012],.026,.022,metal);
+    const tip=new THREE.Group();tip.position.set(0,-.105,.012);finger.add(tip);
+    capsule(tip,"finger-tip",[0,0,0],[0,-.085,.012],.022,.014,metal);
+    fingers.push({base:finger,tip,index:f});
+   }
+   const thumb=new THREE.Group();thumb.position.set(side*.09,-.1,.05);wrist.add(thumb);
+   capsule(thumb,"thumb-base",[0,0,0],[side*.075,-.09,.045],.04,.03,metal);
+   const thumbTip=new THREE.Group();thumbTip.position.set(side*.075,-.09,.045);thumb.add(thumbTip);
+   capsule(thumbTip,"thumb-tip",[0,0,0],[side*.04,-.07,.025],.03,.018,metal);
+   arms.push({shoulder,elbow,wrist,side,fingers,thumb,thumbTip});
   }
   joints.arms=arms;
   // Pelvis and two independent legs with knees, ankles and feet.
@@ -100,44 +110,63 @@ function makeRobot(id,headOnly){
   for(let n=0;n<3;n++)capsule(group,"back-fin-"+n,[-.12+n*.12,1.25,-.31],[-.12+n*.12,1.75,-.34],.035,.025,trim);
  }
  const floor=new THREE.Mesh(new THREE.CircleGeometry(headOnly?1.1:1.7,48),new THREE.MeshBasicMaterial({color:p.trim,transparent:true,opacity:.075,side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.position.y=headOnly?-.9:0;scene.add(floor);
- return {scene,camera,group,head,joints,eyes,mouth,id,headOnly,clock:new THREE.Clock(),renderer:null,canvas:null,blink:0,nextBlink:1.8,gesture:0};
+ return {scene,camera,group,head,joints,eyes,mouth,id,headOnly,clock:new THREE.Clock(),renderer:null,canvas:null,blink:0,nextBlink:1.8,gesture:0,action:"idle",actionUntil:0,visible:true,raf:0};
 }
 function mount(host){
  if(instances.has(host))return;
  const id=host.dataset.agent||"churchill",headOnly=host.dataset.mode==="head";
  const canvas=document.createElement("canvas");canvas.className="genie-3d-canvas";canvas.setAttribute("aria-hidden","true");host.replaceChildren(canvas);
  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));renderer.outputColorSpace=THREE.SRGBColorSpace;
  const robot=makeRobot(id,headOnly);robot.renderer=renderer;robot.canvas=canvas;instances.set(host,robot);
  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);robot.camera.aspect=w/h;robot.camera.updateProjectionMatrix();};
  const ro=new ResizeObserver(resize);ro.observe(host);resize();
+ const io=new IntersectionObserver(entries=>{robot.visible=entries[0]?.isIntersecting??true;});io.observe(host);
  function frame(){
-  if(!host.isConnected){ro.disconnect();renderer.dispose();instances.delete(host);return;}
+  if(!host.isConnected){ro.disconnect();io.disconnect();robot.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});renderer.dispose();instances.delete(host);return;}
+  robot.raf=requestAnimationFrame(frame);
+  if(document.hidden||!robot.visible)return;
   const t=robot.clock.getElapsedTime(),speaking=document.body.classList.contains("genie-speaking"),thinking=document.body.classList.contains("genie-thinking"),listening=document.body.classList.contains("genie-listening");
-  const a=robot.joints;
-  robot.group.position.y=robot.headOnly?0:Math.sin(t*1.25)*.018;
-  robot.group.rotation.y=Math.sin(t*.42)*.055;
-  robot.head.rotation.y=Math.sin(t*.8)*.09+(listening?.07:0);
-  robot.head.rotation.x=Math.sin(t*.63)*.025+(thinking?-.1:0);
-  robot.head.rotation.z=Math.sin(t*.55)*.018;
-  robot.eyes.forEach((e,i)=>{e.pupil.position.x=e.side*.205+Math.sin(t*.7)*.018;e.pupil.position.y=.09+Math.sin(t*.9+i)*.012;});
+  const active=performance.now()<robot.actionUntil?robot.action:"idle",a=robot.joints;
+  const walk=active==="walk"||active==="approach",wave=active==="wave",turn=active==="turn",shake=active==="shake",nod=active==="nod",celebrate=active==="celebrate";
+  robot.group.position.y=robot.headOnly?0:Math.sin(t*1.25)*.018+(walk?Math.abs(Math.sin(t*7))*.075:0);
+  robot.group.rotation.y=Math.sin(t*.42)*.055+(turn?Math.sin(t*4)*.42:0);
+  robot.head.rotation.y=Math.sin(t*.8)*.09+(listening?.07:0)+(turn?Math.sin(t*4)*.18:0);
+  robot.head.rotation.x=Math.sin(t*.63)*.025+(thinking?-.1:0)+(nod?Math.sin(t*8)*.16:0);
+  robot.head.rotation.z=Math.sin(t*.55)*.018+(shake?Math.sin(t*12)*.14:0);
+  robot.eyes.forEach((e,i)=>{e.pupil.position.x=e.side*.205+Math.sin(t*.7)*.018+(turn?Math.sin(t*4)*.025:0);e.pupil.position.y=.09+Math.sin(t*.9+i)*.012;});
   if(speaking){robot.mouth.scale.y=.012+(.035*(.5+.5*Math.sin(t*11)));}else robot.mouth.scale.y=.012;
   if(!robot.headOnly){
-   a.torso.rotation.z=Math.sin(t*.8)*.018;
+   a.torso.rotation.z=Math.sin(t*.8)*.018+(walk?Math.sin(t*7)*.035:0);
    a.torso.rotation.x=speaking?Math.sin(t*2.4)*.035:0;
-   a.arms.forEach((arm,i)=>{const s=arm.side;arm.shoulder.rotation.z=s*(.04+Math.sin(t*.9+i)*.035);arm.shoulder.rotation.x=speaking?-.16+Math.sin(t*3+i)*.12:Math.sin(t*.7+i)*.025;arm.elbow.rotation.z=speaking?-.35+Math.sin(t*2.8+i)*.16:-.12;arm.wrist.rotation.x=speaking?Math.sin(t*4+i)*.17:0;});
-   a.legs.forEach((leg,i)=>{leg.hip.rotation.x=Math.sin(t*.8+i)*.012;});
-   if(speaking){a.arms[0].shoulder.rotation.x=-.35+Math.sin(t*3)*.2;a.arms[1].shoulder.rotation.x=-.25+Math.sin(t*3+1)*.2;}
+   a.arms.forEach((arm,i)=>{
+    const s=arm.side,opposite=i===0;
+    arm.shoulder.rotation.z=s*(.04+Math.sin(t*.9+i)*.035);
+    arm.shoulder.rotation.x=wave&&opposite?-1.55+Math.sin(t*8)*.16:(speaking?-.16+Math.sin(t*3+i)*.12:Math.sin(t*.7+i)*.025);
+    if(walk)arm.shoulder.rotation.x+=Math.sin(t*7+(i*Math.PI))*-.38;
+    if(celebrate)arm.shoulder.rotation.x=-1.15+Math.sin(t*6+i)*.18;
+    arm.elbow.rotation.z=wave&&opposite?-.7:(speaking?-.35+Math.sin(t*2.8+i)*.16:-.12);
+    arm.wrist.rotation.x=(speaking||wave)?Math.sin(t*4+i)*.17:0;
+    arm.fingers.forEach((f,n)=>{f.base.rotation.x=(speaking||wave||celebrate)?Math.sin(t*5+n+i)*.12:0;f.tip.rotation.x=(wave||celebrate)?-.12:0;});
+    arm.thumb.rotation.z=wave?-.18:0;
+   });
+   a.legs.forEach((leg,i)=>{
+    const phase=t*7+(i*Math.PI),stride=walk?Math.sin(phase)*.48:Math.sin(t*.8+i)*.012;
+    leg.hip.rotation.x=stride;
+    leg.knee.rotation.x=walk?Math.max(0,Math.sin(phase+1)*.75):0;
+    leg.ankle.rotation.x=walk?-stride*.35:0;
+   });
+   if(speaking&&!wave&&!celebrate){a.arms[0].shoulder.rotation.x=-.35+Math.sin(t*3)*.2;a.arms[1].shoulder.rotation.x=-.25+Math.sin(t*3+1)*.2;}
   }
   if(t>robot.nextBlink){robot.blink=.16;robot.nextBlink=t+3.2+Math.random()*3.8;}
   if(robot.blink>0){robot.blink=Math.max(0,robot.blink-.025);robot.eyes.forEach(e=>e.eyeball.scale.y=.087*(1-robot.blink/.16*.92));}else robot.eyes.forEach(e=>e.eyeball.scale.y=.087);
-  renderer.render(robot.scene,robot.camera);requestAnimationFrame(frame);
+  renderer.render(robot.scene,robot.camera);
  }
- requestAnimationFrame(frame);
+ robot.raf=requestAnimationFrame(frame);
 }
 function scan(root){(root||document).querySelectorAll(".genie-3d-host").forEach(mount);}
 const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.(".genie-3d-host"))mount(n);scan(n);}})));
 function start(){scan(document);observer.observe(document.body,{childList:true,subtree:true});}
-window.Genie3D={mount,scan};
+window.Genie3D={mount,scan,playAction(id,action,duration=1800){let count=0;document.querySelectorAll(".genie-3d-host").forEach(host=>{const robot=instances.get(host);if(robot&&(!id||robot.id===id)&&!robot.headOnly){robot.action=action;robot.actionUntil=performance.now()+duration;count++;}});return count;},stopActions(){document.querySelectorAll(".genie-3d-host").forEach(host=>{const robot=instances.get(host);if(robot){robot.action="idle";robot.actionUntil=0;}});}};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 })();
