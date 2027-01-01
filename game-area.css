@@ -428,3 +428,19 @@
   .cam-chess-players .cam-chess-mode-picker{gap:6px;margin-top:6px}
   .cam-chess-players .cam-chess-mode-switch button{min-width:42px;min-height:23px;padding:3px 6px;font-size:7px}
 }
+
+
+/* Always-present mode selector in online chess; unavailable actions stay visible but disabled. */
+.cam-chess-players .cam-chess-mode-picker[hidden]{display:none!important}
+.cam-chess-players .cam-chess-mode-picker:not([hidden]){
+  display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start;
+  gap:7px;margin:7px 0 0;padding:0;background:transparent;border:0;
+}
+.cam-chess-players .cam-chess-mode-switch button:disabled{opacity:1;cursor:default}
+.cam-chess-controls [data-restart]{
+  display:inline-flex;align-items:center;justify-content:center;min-height:32px;
+  padding:6px 9px;border:1px solid #63c7a0;border-radius:8px;
+  background:#123b35;color:#d8ffed;font-size:9px;font-weight:850;white-space:nowrap;
+}
+.cam-chess-controls [data-restart][hidden]{display:none!important}
+.cam-chess-controls [data-restart]:disabled{opacity:.55;cursor:not-allowed}
