@@ -1410,6 +1410,25 @@ function speakGenieNotification(message,force=false){
  if((!force&&!isGenieNotificationVoiceEnabled())||!window.speechSynthesis||!message)return;
  try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(message);utterance.rate=0.96;utterance.pitch=1;window.speechSynthesis.speak(utterance);}catch(error){console.warn("Notification speech unavailable:",error);}
 }
+function isGenieNotificationSoundEnabled(){try{return localStorage.getItem("genie-notification-sound")!=="off";}catch(error){return true;}}
+function renderGenieNotificationSoundToggle(){
+ const button=$("notificationSoundToggle");if(!button)return;
+ const enabled=isGenieNotificationSoundEnabled();button.textContent=enabled?"Sound on":"Sound off";button.setAttribute("aria-pressed",String(enabled));
+}
+function playGenieNotificationBeep(){
+ if(!isGenieNotificationSoundEnabled()||document.hidden)return;
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
+  const context=new AudioContextClass();const now=context.currentTime;
+  [0,0.16].forEach((offset,index)=>{const oscillator=context.createOscillator(),gain=context.createGain();oscillator.type="sine";oscillator.frequency.value=index?1046:784;gain.gain.setValueAtTime(0.0001,now+offset);gain.gain.exponentialRampToValueAtTime(0.11,now+offset+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.105);oscillator.connect(gain);gain.connect(context.destination);oscillator.start(now+offset);oscillator.stop(now+offset+0.12);});
+  setTimeout(()=>context.close().catch(()=>{}),600);
+ }catch(error){console.debug("Notification sound unavailable until audio is enabled:",error);}
+}
+$("notificationSoundToggle")?.addEventListener("click",()=>{
+ const enabled=!isGenieNotificationSoundEnabled();try{localStorage.setItem("genie-notification-sound",enabled?"on":"off");}catch(error){}
+ renderGenieNotificationSoundToggle();if(enabled)playGenieNotificationBeep();
+});
+renderGenieNotificationSoundToggle();
 function addGenieNotificationPrompt({id,kind,sender,message,conversationId,requestId,senderUserIdFromNotice}){
  const host=$("notificationFeed");if(!host||Array.from(host.querySelectorAll(".genie-notification-prompt")).some(card=>card.dataset.genieNotice===String(id)))return;
  const card=document.createElement("section");card.className="genie-notification-prompt";card.dataset.genieNotice=String(id);
@@ -1437,6 +1456,7 @@ async function openIncomingGenieConversation(conversationId,senderUserId){
 }
 async function handleIncomingGenieMessage(messageRow){
  if(!messageRow?.id||messageRow.sender_id===genieUser?.id)return;
+ playGenieNotificationBeep();
  const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",messageRow.sender_id).maybeSingle();
  const sender=person?.username||person?.genie_id||"a CAM ERA member";
  if(isGenieNotificationVoiceEnabled()){
@@ -1446,6 +1466,7 @@ async function handleIncomingGenieMessage(messageRow){
 }
 async function handleIncomingGenieFriendRequest(requestRow){
  if(!requestRow?.id||requestRow.recipient_id!==genieUser?.id||requestRow.status!=="pending")return;
+ playGenieNotificationBeep();
  const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",requestRow.sender_id).maybeSingle();
  const sender=person?.username||person?.genie_id||"a CAM ERA member";
  if(isGenieNotificationVoiceEnabled()){
@@ -4150,7 +4171,7 @@ async function loadGenieInbox(){
   genieInboxChannel=genieDb.channel("genie-inbox")
    .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.recipient_id===genieUser?.id&&payload.new?.status==="pending")handleIncomingGenieFriendRequest(payload.new);}})
    .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadGenieInbox())
-   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites"},payload=>{if(payload.new?.invitee_id===genieUser?.id)queueNotificationRefresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites"},payload=>{if(payload.new?.invitee_id===genieUser?.id){if(payload.eventType==="INSERT"&&payload.new?.status==="pending")playGenieNotificationBeep();queueNotificationRefresh();}})
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.conversation_id!==activeDirectConversationId){toast("You have a new message.");handleIncomingGenieMessage(payload.new);}}})
    .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("CAM ERA inbox realtime status:",status);});
  }
@@ -4206,7 +4227,7 @@ async function loadNotifications(){
  if(!genieDb)return;
  const host=$("notificationFeed");if(!host)return;const activePrompts=Array.from(host.querySelectorAll(".genie-notification-prompt"));host.replaceChildren(...activePrompts);
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
- if(!user){host.textContent="Sign in to receive notifications.";return;}
+ if(!user){host.textContent="Sign in to receive notifications.";const badge=$("notificationCount");if(badge){badge.textContent="";badge.hidden=true;}const unread=$("inboxUnread");if(unread)unread.textContent="";return;}
  const {data:roomInvites}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  const roomInviteIds=[...new Set((roomInvites||[]).map(invite=>invite.conversation_id))];
  const roomInviterIds=[...new Set((roomInvites||[]).map(invite=>invite.inviter_id))];
