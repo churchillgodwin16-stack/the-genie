@@ -259,7 +259,7 @@
             <small data-clock-setting-status="w">Enter minutes and tap Set</small></div></div>
         
         <button type="button" class="cam-chess-sound-toggle" data-sound-toggle aria-label="Mute chess sounds" title="Mute chess sounds" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"></path><path d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"></path></svg></button>
-        <button type="button" data-restart>Restart</button>
+        
       </div>
       <div class="cam-chess-main">
         <div class="cam-chess-board-wrap"><div class="cam-chess-board" data-chess-board role="group" aria-label="Interactive chessboard"></div>
@@ -274,6 +274,7 @@
           <div class="cam-chess-captures" data-captures><strong>Captured pieces</strong><div data-captured="w">White: —</div><div data-captured="b">Black: —</div><small data-material-score>Material even</small></div>
           <div class="cam-chess-history"><strong>Move history</strong><ol data-chess-history><li>Game started</li></ol></div>
           <div class="cam-chess-controls">
+            <button type="button" data-restart>↻ Restart Game</button>
             <button type="button" data-undo>Undo move</button>
             <button type="button" data-offer-draw>Offer draw</button>
             <button type="button" data-decline-draw hidden>Decline draw</button>
@@ -471,10 +472,12 @@
       }, 2300);
     }
     function drawPlayerModeControl() {
-      const canSwitch = online && isOnlineParticipant && Boolean(onlineMatch);
+      const canSwitch = online && isOnlineParticipant && Boolean(onlineMatch) && onlineMatch.status === "active";
       const pickerWrap = shell.querySelector("[data-mode-picker-wrap]");
-      const currentKind = canSwitch ? sideKind(onlineColor) : "human";
-      if (pickerWrap) pickerWrap.hidden = !canSwitch;
+      const currentKind = isOnlineParticipant && onlineMatch ? sideKind(onlineColor) : "human";
+      // Keep the switch visible in the online chess interface; disable it only until
+      // the current player/match is ready to accept a mode change.
+      if (pickerWrap) pickerWrap.hidden = !online;
       shell.querySelectorAll("[data-player-mode-choice]").forEach(button => {
         const selected = button.dataset.playerModeChoice === currentKind;
         button.classList.toggle("is-selected", selected);
