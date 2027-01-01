@@ -231,3 +231,10 @@
 .cam-chess-clock-row>[data-player-mode]{align-self:center;min-height:32px;padding:6px 10px;border:1px solid #55d9a0;border-radius:8px;background:#14543f;color:#e8fff4;font-size:9px;font-weight:800;white-space:nowrap}
 .cam-chess-clock-row>[data-player-mode].is-genie{border-color:#7bcaff;background:#153c5d;color:#e5f5ff}
 .cam-chess-clock-row>[data-player-mode]:disabled{opacity:.55}
+
+/* Keep Chess actions visible above the board without changing board geometry. */
+.cam-chess-clock-row{flex-wrap:wrap}
+.cam-chess-clock-row>[data-player-mode],.cam-chess-clock-row>[data-restart]{flex:1 1 25%;min-width:0;min-height:34px;padding:6px 9px;border:1px solid #55d9a0;border-radius:8px;background:#14543f;color:#e8fff4;font-size:9px;font-weight:850;white-space:nowrap}
+.cam-chess-clock-row>[data-player-mode].is-genie{border-color:#7bcaff;background:#153c5d;color:#e5f5ff}
+.cam-chess-clock-row>[data-restart]{border-color:#8acfff55;background:#102943;color:#d9efff}
+.cam-chess-clock-row>[data-player-mode]:disabled,.cam-chess-clock-row>[data-restart]:disabled{opacity:.55}
