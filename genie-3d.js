@@ -195,7 +195,7 @@ async function mount(host) {
  const fill=new THREE.PointLight(p.glow,.65,5);fill.position.set(0,1.5,2);scene.add(fill);
  const floor=new THREE.Mesh(new THREE.CircleGeometry(headOnly?.62:1.12,48),new THREE.MeshBasicMaterial({color:p.light,transparent:true,opacity:.09,side:THREE.DoubleSide}));
  floor.rotation.x=-Math.PI/2;floor.position.y=.005;scene.add(floor);
- const state={scene,camera,renderer,id,headOnly,action:"idle",actionUntil:0,visible:true,raf:0,clock:new THREE.Clock(),bones:{},rest:{},root:null,ro:null,io:null};
+ const state={scene,camera,renderer,id,headOnly,action:"idle",actionUntil:0,pose:"neutral",poseStarted:0,visible:true,raf:0,clock:new THREE.Clock(),bones:{},rest:{},root:null,ro:null,io:null};
  live.set(host,state);
  try {
   const gltf=await loader.loadAsync(MODELS[p.gender]);
@@ -230,6 +230,8 @@ async function mount(host) {
   const t=state.clock.getElapsedTime(),active=performance.now()<state.actionUntil?state.action:"idle";
   const speaking=document.body.classList.contains("genie-speaking"),thinking=document.body.classList.contains("genie-thinking"),listening=document.body.classList.contains("genie-listening");
   const walk=active==="walk"||active==="approach",wave=active==="wave",turn=active==="turn",nod=active==="nod",shake=active==="shake",celebrate=active==="celebrate";
+  const leftRaised=state.pose==="left-up"||state.pose==="both-up",rightRaised=state.pose==="right-up"||state.pose==="both-up";
+  const poseBlend=THREE.MathUtils.smoothstep(Math.min(1,(performance.now()-state.poseStarted)/420),0,1);
   const b=state.bones,r=state.rest;
   const set=(name,x=0,y=0,z=0)=>{const bone=b[name],base=r[name];if(!bone||!base)return;bone.rotation.set(base.x+x,base.y+y,base.z+z);};
   set("head",Math.sin(t*.6)*.025+(thinking?-.08:0)+(nod?Math.sin(t*8)*.13:0),Math.sin(t*.8)*.07+(listening?.06:0)+(turn?Math.sin(t*3.5)*.24:0),shake?Math.sin(t*11)*.12:Math.sin(t*.5)*.018);
@@ -238,10 +240,10 @@ async function mount(host) {
   set("spine03",Math.sin(t*.7)*.018,0,Math.sin(t*.8)*.014);
   set("spine02",Math.sin(t*.65)*.009,0,0);
   set("neck03",Math.sin(t*.9)*.018,0,0);
-  set("upperarm01.L",wave?-.88:celebrate?-1.1:(speaking?-.14:0)+(walk?Math.sin(t*6)*.30:Math.sin(t*.8)*.025),0,0);
-  set("upperarm01.R",celebrate?1.1:(speaking?-.18:0)+(walk?Math.sin(t*6+Math.PI)*.30:Math.sin(t*.8+1)*.025),0,0);
-  set("lowerarm01.L",wave?-.68:walk?.12:speaking?-.24:.035,0,0);
-  set("lowerarm01.R",walk?.12:speaking?-.28:.025,0,0);
+  set("upperarm01.L",wave?-.88:celebrate?-1.1:(speaking?-.14:0)+(walk?Math.sin(t*6)*.30:Math.sin(t*.8)*.025),0,leftRaised?-1.28*poseBlend:0);
+  set("upperarm01.R",celebrate?1.1:(speaking?-.18:0)+(walk?Math.sin(t*6+Math.PI)*.30:Math.sin(t*.8+1)*.025),0,rightRaised?1.28*poseBlend:0);
+  set("lowerarm01.L",wave?-.68:leftRaised?-.22:walk?.12:speaking?-.24:.035,0,0);
+  set("lowerarm01.R",rightRaised?-.22:walk?.12:speaking?-.28:.025,0,0);
   set("wrist.L",wave?Math.sin(t*8)*.22:0,0,0);
   set("wrist.R",celebrate?Math.sin(t*5)*.08:0,0,0);
   for(let finger=1;finger<=5;finger++)for(let segment=1;segment<=3;segment++){
@@ -265,11 +267,31 @@ function scan(root=document){root.querySelectorAll?.(".genie-3d-host").forEach(m
 const observer=new MutationObserver(records=>records.forEach(rec=>rec.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.(".genie-3d-host"))mount(n);scan(n);}})));
 function start(){scan();observer.observe(document.body,{childList:true,subtree:true});}
 function playAction(id,action,duration=1800){
- const allowed=["idle","walk","approach","wave","turn","shake","nod","celebrate"];if(!allowed.includes(action))return 0;
- let count=0;document.querySelectorAll(".genie-3d-host").forEach(host=>{const s=live.get(host);if(s&&(!id||s.id===id)&&!s.headOnly){s.action=action;s.actionUntil=performance.now()+Math.max(250,Math.min(duration,10000));count++;}});return count;
+ const allowed=["idle","walk","approach","wave","turn","shake","nod","celebrate","raise-left","raise-right","raise-both","lower-hands"];if(!allowed.includes(action))return 0;
+ let count=0;document.querySelectorAll(".genie-3d-host").forEach(host=>{const s=live.get(host);if(!s|| (id&&s.id!==id)||s.headOnly)return;
+  if(["raise-left","raise-right","raise-both","lower-hands"].includes(action)){s.pose=action==="raise-left"?"left-up":action==="raise-right"?"right-up":action==="raise-both"?"both-up":"neutral";s.poseStarted=performance.now();}
+  else if(action==="idle"){s.action="idle";s.actionUntil=0;}else{s.action=action;s.actionUntil=performance.now()+Math.max(250,Math.min(duration,10000));}
+  count++;
+ });return count;
 }
-function stopActions(id){document.querySelectorAll(".genie-3d-host").forEach(host=>{const s=live.get(host);if(s&&(!id||s.id===id)){s.action="idle";s.actionUntil=0;}});}
+function command(text,id=null){
+ const q=String(text||"").toLowerCase().replace(/[^a-z\\s'-]/g," ").replace(/\\s+/g," ").trim();let action=null;
+ if(/\\b(raise|lift|put|hold)\\b.*\\b(left|your left)\\b.*\\b(hand|arm)\\b|\\bleft\\b.*\\b(hand|arm)\\b.*\\b(up|raise|lift)\\b/.test(q))action="raise-left";
+ else if(/\\b(raise|lift|put|hold)\\b.*\\b(right|your right)\\b.*\\b(hand|arm)\\b|\\bright\\b.*\\b(hand|arm)\\b.*\\b(up|raise|lift)\\b/.test(q))action="raise-right";
+ else if(/\\b(raise|lift)\\b.*\\b(both|two)\\b|\\bboth\\b.*\\b(hands|arms)\\b.*\\b(up|raise)\\b/.test(q))action="raise-both";
+ else if(/\\b(lower|drop|put down)\\b.*\\b(hands|arms|hand|arm)\\b|\\bbring\\b.*\\bdown\\b/.test(q))action="lower-hands";
+ else if(/\\b(stop|stand still|stay still)\\b/.test(q))action="idle";
+ else if(/\\b(walk|take a walk|start walking)\\b/.test(q))action="walk";
+ else if(/\\b(wave|say hello|greet)\\b/.test(q))action="wave";
+ else if(/\\b(turn around|turn)\\b/.test(q))action="turn";
+ else if(/\\b(nod|yes)\\b/.test(q))action="nod";
+ else if(/\\b(shake your head|shake head)\\b/.test(q))action="shake";
+ else if(/\\b(celebrate|cheer)\\b/.test(q))action="celebrate";
+ if(!action)return {ok:false,reason:"I could not match that movement yet."};
+ return {ok:playAction(id,action,action==="walk"?6500:2200)>0,action};
+}
+function stopActions(id){document.querySelectorAll(".genie-3d-host").forEach(host=>{const s=live.get(host);if(s&&(!id||s.id===id)){s.action="idle";s.actionUntil=0;s.pose="neutral";s.poseStarted=performance.now();}});}
 window.addEventListener("genie:action",e=>{const d=e.detail||{};playAction(d.agentId||null,d.action||"idle",d.duration||1800);});
-window.Genie3D={mount,scan,playAction,stopActions};
+window.Genie3D={mount,scan,playAction,command,stopActions};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 })();
