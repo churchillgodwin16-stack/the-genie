@@ -1367,7 +1367,8 @@
     activeGame = "chess";
     activeMatchId = onlineMatch?.id || null;
     window.CamEraSetGameChatRole?.(isOnlineParticipant);
-    const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
+    const isRoomHost = Boolean(online && onlineContext &&
+      (onlineContext.userId === onlineContext.roomCreatorId || onlineContext.userId === onlineMatch?.created_by));
     if (online && onlineContext && queuePanel) {
       queuePanel.hidden = false;
       if (queueButton) {
