@@ -1191,16 +1191,16 @@
         const latestContext = await window.CamEraOnlineChess.getContext();
         if (!latestContext?.roomId || latestContext.roomId !== onlineContext?.roomId) return;
         const match = await window.CamEraOnlineChess.findMatch(latestContext.roomId);
-        if (match?.id) {
+        const members = Array.isArray(latestContext.players) ? latestContext.players : [];
+        onlineContext.players = members;
+        const self = members.find(person => person.userId === latestContext.userId);
+        if (match?.id && (self?.memberRole === "spectator" || self?.gamePlayerKind)) {
           if (pendingSetupTimer) clearInterval(pendingSetupTimer);
           pendingSetupTimer = null;
           await window.CamEraGames?.joinOnlineMatch?.(match.id);
           return;
         }
-        const members = Array.isArray(latestContext.players) ? latestContext.players : [];
-        onlineContext.players = members;
         drawClockSettings(latestContext);
-        const self = members.find(person => person.userId === latestContext.userId);
         const isCreator = latestContext.roomCreatorId === latestContext.userId;
         const opponents = members.filter(person => person.userId !== latestContext.userId && person.memberRole !== "spectator");
         if (self?.memberRole === "spectator") {
@@ -1413,7 +1413,10 @@
       const isSpectator = !whiteIsMe && !blackIsMe && self?.memberRole === "spectator";
       if (!whiteIsMe && !blackIsMe && !isSpectator) return;
       if ((whiteIsMe || blackIsMe) && !self?.gamePlayerKind) {
-        if (activeGame !== "chess-waiting") await waitForOnlineMatch();
+        // Keep the room's Chess board open while this player chooses Human or Genie.
+        if (activeGame !== "chess" || activeMatchId) {
+          return await startChess("online-human-human", "normal", { context, match: null }, { myColor: whiteIsMe ? "white" : "black" });
+        }
         return;
       }
       const myKind = isSpectator ? "human" : (whiteIsMe ? match.player_white_kind : match.player_black_kind) === "genie" ? "genie" : "human";
@@ -1430,7 +1433,6 @@
     if (!context?.roomId || !context?.userId) throw new Error("The game room could not be opened.");
     const match = await window.CamEraOnlineChess.findMatch(context.roomId);
     if (match?.id) return joinOnlineMatch(match.id);
-    if (activeGame === "chess" && !activeMatchId) return;
     const self = (context.players || []).find(player => player.userId === context.userId);
     const mode = self?.memberRole === "spectator" ? "online-spectator" : "online-human-human";
     return startChess(mode, "normal", { context, match: null }, {
