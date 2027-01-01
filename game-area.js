@@ -1,7 +1,5 @@
-/* CAM ERA Game Area — first playable game: Chess.
-   The shared stage remains the display surface; the catalogue stays below it.
-   This first milestone is local pass-and-play. Network and AI seats are deliberately
-   labelled as upcoming until their realtime and provider connections are implemented. */
+/* CAM ERA Game Area — Chess: local, built-in AI, and room-based online play.
+   The shared stage remains the display surface; the catalogue stays below it. */
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -109,8 +107,8 @@
         <button type="button" class="cam-game-mode" data-game-mode="human-ai" aria-pressed="false">
           <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus chess AI</strong><small>Play against a built-in opponent. No external AI credits needed.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
-        <button type="button" class="cam-game-mode is-upcoming" data-game-mode="online-human" disabled>
-          <span class="cam-game-mode-icon">♟♙</span><span><strong>Two human players online</strong><small>Invite another person to play from their own device.</small></span><span class="cam-game-mode-state">Next stage</span>
+        <button type="button" class="cam-game-mode" data-game-mode="online-human" aria-pressed="false">
+          <span class="cam-game-mode-icon">♟♙</span><span><strong>Two human players online</strong><small>Play from separate devices in your active shared room.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
         <button type="button" class="cam-game-mode is-upcoming" data-game-mode="ai-ai" disabled>
           <span class="cam-game-mode-icon">✦✦</span><span><strong>Genie versus Genie</strong><small>Invite another person's AI to play your AI.</small></span><span class="cam-game-mode-state">Next stage</span>
@@ -121,7 +119,7 @@
         <select id="camChessDifficulty"><option value="easy">Easy</option><option value="normal" selected>Standard</option><option value="strong">Challenging</option></select>
         <small>You play White. The built-in chess engine plays Black. This is a local game opponent, not yet your talking Genie.</small>
       </div>
-      <div class="cam-game-lobby-note">Online invitations and owner-connected Genie opponents will be added after this local AI match is tested.</div>
+      <div class="cam-game-lobby-note" data-game-note>Online play uses your active shared room. Invite one other CAM ERA account, then have them accept and join.</div>
       <button type="button" class="cam-game-start" data-start-chess>Start chess match <span>→</span></button>
     `;
     panel.querySelector("[data-game-back]").addEventListener("click", restoreStage);
@@ -135,24 +133,61 @@
           item.setAttribute("aria-pressed", active ? "true" : "false");
         });
         aiSettings.hidden = selectedMode !== "human-ai";
+        const note = panel.querySelector("[data-game-note]");
+        if (note) note.textContent = selectedMode === "online-human"
+          ? "Both accounts must be signed in and members of the same shared room. The room must contain exactly two people."
+          : "Online invitations and owner-connected Genie opponents will be added after this local AI match is tested.";
       });
     });
     selectedMode = "local-human";
-    panel.querySelector("[data-start-chess]").addEventListener("click", () => startChess(selectedMode, panel.querySelector("#camChessDifficulty")?.value || "normal"));
+    panel.querySelector("[data-start-chess]").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.textContent = "Preparing match…";
+      try { await startChess(selectedMode, panel.querySelector("#camChessDifficulty")?.value || "normal"); }
+      catch (error) { showLibraryMessage(error.message || "The chess match could not start."); }
+      finally { button.disabled = false; button.innerHTML = 'Start chess match <span>→</span>'; }
+    });
     showStage(panel, "Chess match setup", "Choose the players before starting.");
     activeGame = "chess-setup";
   }
 
-  function startChess(mode, difficulty) {
+  async function startChess(mode, difficulty, onlineSetup = null) {
     if (typeof window.Chess !== "function") return;
+    if (mode === "online-human" && !onlineSetup) {
+      if (!window.CamEraOnlineChess) throw new Error("Online Chess is still loading. Refresh and try again.");
+      const context = await window.CamEraOnlineChess.getContext();
+      let match = await window.CamEraOnlineChess.findMatch(context.roomId);
+      if (!match) match = await window.CamEraOnlineChess.createMatch(context.roomId);
+      return startChess("online-human", difficulty, { context, match });
+    }
     if (mode === "human-ai" && !window.CamEraChessAI) {
       showLibraryMessage("The chess opponent is still loading. Please try again.");
       return;
     }
     const versusAI = mode === "human-ai";
+    const online = mode === "online-human";
     const humanColor = "w";
     const aiColor = "b";
+    const onlineContext = onlineSetup?.context || null;
+    let onlineMatch = onlineSetup?.match || null;
+    const onlineColor = online && onlineMatch
+      ? (onlineMatch.player_white_id === onlineContext.userId ? "w" : "b")
+      : null;
+    const opponentId = online && onlineMatch
+      ? (onlineMatch.player_white_id === onlineContext.userId ? onlineMatch.player_black_id : onlineMatch.player_white_id)
+      : null;
+    const opponentName = online
+      ? (onlineContext.players.find(player => player.userId === opponentId)?.name || "the other player")
+      : "";
     const game = new window.Chess();
+    if (online && onlineMatch) {
+      game.reset();
+      for (const move of (onlineMatch.move_history || [])) {
+        if (!game.move(move.san)) break;
+      }
+      if (game.history().length !== Number(onlineMatch.ply || 0)) game.load(onlineMatch.fen);
+    }
     const shell = document.createElement("section");
     shell.className = "cam-chess-game";
     shell.setAttribute("aria-label", "Playable chess game");
@@ -186,11 +221,15 @@
     let pendingPromotion = null;
     let aiTimer = null;
     let aiThinking = false;
+    let onlineSaving = false;
+    let unsubscribeOnline = null;
 
     const squareName = (row, col) => String.fromCharCode(97 + col) + (8 - row);
     const pieceGlyph = piece => piece ? glyphs[(piece.color === "w" ? "w" : "b") + piece.type] : "";
     function currentStatus() {
       if (aiThinking) return "Chess AI is thinking…";
+      if (onlineSaving) return "Sending your move to the other player…";
+      if (online && game.turn() !== onlineColor && !game.game_over()) return "Waiting for " + opponentName + " to move…";
       if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
       if (game.in_stalemate()) return "Draw — stalemate.";
       if (game.in_draw()) return "Draw — the game is drawn.";
@@ -223,6 +262,7 @@
         button.type = "button";
         button.className = "cam-chess-square " + ((row + col) % 2 === 0 ? "is-light" : "is-dark");
         button.dataset.square = square;
+        button.disabled = online && (onlineSaving || game.turn() !== onlineColor || game.game_over());
         button.setAttribute("aria-label", square + (piece ? " " + (piece.color === "w" ? "white " : "black ") + piece.type : " empty"));
         if (selected === square) button.classList.add("is-selected");
         if (targets.has(square)) button.classList.add(piece ? "is-capture-target" : "is-legal-target");
@@ -247,17 +287,90 @@
         if (black) { black.querySelector("strong").textContent = "Chess AI"; black.querySelector("small").textContent = "Computer opponent"; }
         if (white) { white.querySelector("strong").textContent = "You"; white.querySelector("small").textContent = "White pieces"; }
       }
+      if (online && onlineMatch) {
+        for (const color of ["w", "b"]) {
+          const player = shell.querySelector('[data-player="' + color + '"]');
+          const playerId = color === "w" ? onlineMatch.player_white_id : onlineMatch.player_black_id;
+          const label = onlineContext.players.find(item => item.userId === playerId)?.name || "Player";
+          if (player) {
+            player.querySelector("strong").textContent = playerId === onlineContext.userId ? "You" : label;
+            player.querySelector("small").textContent = (color === "w" ? "White" : "Black") + (playerId === onlineContext.userId ? " · Your pieces" : "");
+          }
+        }
+        const undo = shell.querySelector("[data-undo]");
+        if (undo) undo.disabled = true;
+        const restart = shell.querySelector("[data-restart]");
+        if (restart) {
+          restart.textContent = game.game_over() ? "New match" : "Match in progress";
+          restart.disabled = !game.game_over();
+        }
+      }
       drawHistory();
     }
     function clearSelection() { selected = null; legalTargets = []; }
-    function finishMove(from, to, promotion) {
+    async function finishMove(from, to, promotion) {
       const result = game.move({ from, to, ...(promotion ? { promotion } : {}) });
       if (!result) return;
       pendingPromotion = null;
       promotionEl.hidden = true;
       clearSelection();
+      if (online) {
+        onlineSaving = true;
+        drawBoard();
+        let nextStatus = "active", resultText = null;
+        if (game.in_checkmate()) {
+          nextStatus = "completed";
+          resultText = result.color === "w" ? "1-0" : "0-1";
+        } else if (game.in_draw() || game.in_stalemate()) {
+          nextStatus = "draw";
+          resultText = "1/2-1/2";
+        }
+        try {
+          onlineMatch = await window.CamEraOnlineChess.submitMove({
+            matchId: onlineMatch.id,
+            expectedPly: Number(onlineMatch.ply || 0),
+            san: result.san,
+            fen: game.fen(),
+            pgn: game.pgn(),
+            status: nextStatus,
+            result: resultText
+          });
+        } catch (error) {
+          await restoreConfirmedPosition();
+          statusEl.textContent = error.message || "Your move could not be synchronised. Please try again.";
+        } finally {
+          onlineSaving = false;
+          drawBoard();
+        }
+        return;
+      }
       drawBoard();
       if (versusAI) scheduleAiMove();
+    }
+    async function restoreConfirmedPosition() {
+      const latest = await window.CamEraOnlineChess.loadMatch(onlineMatch.id);
+      onlineMatch = latest;
+      game.reset();
+      for (const move of (latest.move_history || [])) {
+        if (!game.move(move.san)) break;
+      }
+      if (game.history().length !== Number(latest.ply || 0)) game.load(latest.fen);
+      clearSelection();
+      pendingPromotion = null;
+      promotionEl.hidden = true;
+    }
+    function applyRemoteMatch(latest) {
+      if (!online || !latest || Number(latest.ply || 0) <= Number(onlineMatch.ply || 0)) return;
+      onlineMatch = latest;
+      game.reset();
+      for (const move of (latest.move_history || [])) {
+        if (!game.move(move.san)) break;
+      }
+      if (game.history().length !== Number(latest.ply || 0)) game.load(latest.fen);
+      clearSelection();
+      pendingPromotion = null;
+      promotionEl.hidden = true;
+      drawBoard();
     }
     function scheduleAiMove() {
       if (!versusAI || game.game_over() || game.turn() !== aiColor || aiThinking) return;
@@ -292,7 +405,8 @@
       promotionEl.hidden = false;
     }
     function clickSquare(square) {
-      if (game.game_over() || pendingPromotion || aiThinking || (versusAI && game.turn() !== humanColor)) return;
+      if (game.game_over() || pendingPromotion || aiThinking || onlineSaving ||
+          (versusAI && game.turn() !== humanColor) || (online && game.turn() !== onlineColor)) return;
       if (selected) {
         const matching = legalTargets.filter(move => move.to === square);
         if (matching.length) {
@@ -311,10 +425,13 @@
     shell.querySelector("[data-chess-back]").addEventListener("click", () => {
       if (aiTimer) clearTimeout(aiTimer);
       aiTimer = null; aiThinking = false;
+      if (unsubscribeOnline) unsubscribeOnline();
+      unsubscribeOnline = null;
       restoreStage();
     });
     shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
     shell.querySelector("[data-undo]").addEventListener("click", () => {
+      if (online) return;
       if (aiTimer) clearTimeout(aiTimer);
       aiTimer = null; aiThinking = false;
       if (versusAI) {
@@ -325,14 +442,26 @@
       } else game.undo();
       clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
     });
-    shell.querySelector("[data-restart]").addEventListener("click", () => {
+    shell.querySelector("[data-restart]").addEventListener("click", async () => {
+      if (online) {
+        if (!game.game_over()) return;
+        try { await startChess("online-human", difficulty); }
+        catch (error) { statusEl.textContent = error.message || "A new match could not start."; }
+        return;
+      }
       if (aiTimer) clearTimeout(aiTimer);
       aiTimer = null; aiThinking = false;
       game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
     });
-    showStage(shell, "Chess is on the shared board", versusAI ? "You are White · Local chess AI is Black · No external AI credits." : "Local two-player match · online and owner-connected AI are the next stage.");
+    showStage(shell, "Chess is on the shared board",
+      online ? "Live two-account match · Moves sync through your shared room."
+      : versusAI ? "You are White · Local chess AI is Black · No external AI credits."
+      : "Local two-player match.");
     activeGame = "chess";
     drawBoard();
+    if (online && onlineMatch) {
+      unsubscribeOnline = window.CamEraOnlineChess.subscribe(onlineMatch.id, applyRemoteMatch);
+    }
   }
 
   // Keep the game shelf below the shared display. The existing Genie conversation,
