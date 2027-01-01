@@ -235,20 +235,26 @@ async function mount(host) {
   set("head",Math.sin(t*.6)*.025+(thinking?-.08:0)+(nod?Math.sin(t*8)*.13:0),Math.sin(t*.8)*.07+(listening?.06:0)+(turn?Math.sin(t*3.5)*.24:0),shake?Math.sin(t*11)*.12:Math.sin(t*.5)*.018);
   set("eye.L",0,Math.sin(t*.7)*.06,0);set("eye.R",0,Math.sin(t*.7)*.06,0);
   set("jaw",speaking?.18+.18*(.5+.5*Math.sin(t*13)):0,0,0);
-  set("spine03",Math.sin(t*.7)*.015,0,Math.sin(t*.8)*.012);
-  set("upperarm01.L",wave?-.85:celebrate?-1.1:(speaking?-.12:0)+(walk?Math.sin(t*6)*.32:Math.sin(t*.8)*.025),0,0);
-  set("upperarm01.R",celebrate?1.1:(speaking?-.16:0)+(walk?Math.sin(t*6+Math.PI)*.32:Math.sin(t*.8+1)*.025),0,0);
-  set("lowerarm01.L",wave?-.65:speaking?-.24:0,0,0);
-  set("lowerarm01.R",speaking?-.3:0,0,0);
+  set("spine03",Math.sin(t*.7)*.018,0,Math.sin(t*.8)*.014);
+  set("spine02",Math.sin(t*.65)*.009,0,0);
+  set("neck03",Math.sin(t*.9)*.018,0,0);
+  set("upperarm01.L",wave?-.88:celebrate?-1.1:(speaking?-.14:0)+(walk?Math.sin(t*6)*.30:Math.sin(t*.8)*.025),0,0);
+  set("upperarm01.R",celebrate?1.1:(speaking?-.18:0)+(walk?Math.sin(t*6+Math.PI)*.30:Math.sin(t*.8+1)*.025),0,0);
+  set("lowerarm01.L",wave?-.68:walk?.12:speaking?-.24:.035,0,0);
+  set("lowerarm01.R",walk?.12:speaking?-.28:.025,0,0);
+  set("wrist.L",wave?Math.sin(t*8)*.22:0,0,0);
+  set("wrist.R",celebrate?Math.sin(t*5)*.08:0,0,0);
   for(let finger=1;finger<=5;finger++)for(let segment=1;segment<=3;segment++){
-   const curl=wave?.12:celebrate?.08:speaking?.035:0;
+   const curl=wave?.10+.10*Math.sin(t*8):celebrate?.08:speaking?.035:0;
    set(`finger${finger}-${segment}.L`,curl,0,0);
-   set(`finger${finger}-${segment}.R`,curl,0,0);
+   set(`finger${finger}-${segment}.R`,curl*.75,0,0);
   }
   set("upperleg01.L",walk?Math.sin(t*6)*.34:Math.sin(t*.8)*.008,0,0);
   set("upperleg01.R",walk?Math.sin(t*6+Math.PI)*.34:Math.sin(t*.8+1)*.008,0,0);
   set("lowerleg01.L",walk?Math.max(0,Math.sin(t*6+1)*.52):0,0,0);
   set("lowerleg01.R",walk?Math.max(0,Math.sin(t*6+Math.PI+1)*.52):0,0,0);
+  set("foot.L",walk?-Math.max(0,Math.sin(t*6+1))*.18:0,0,0);
+  set("foot.R",walk?-Math.max(0,Math.sin(t*6+Math.PI+1))*.18:0,0,0);
   state.root.position.y=walk?Math.abs(Math.sin(t*6))*.035:Math.sin(t*1.1)*.008;
   state.root.rotation.y=Math.sin(t*.32)*.025+(turn?Math.sin(t*3.5)*.32:0);
   renderer.render(scene,camera);
