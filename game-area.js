@@ -105,7 +105,10 @@
           <span class="cam-game-mode-icon">♙</span><span><strong>Two human players</strong><small>Take turns on this device. White and Black share the board.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
         <button type="button" class="cam-game-mode" data-game-mode="human-ai" aria-pressed="false">
-          <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus chess AI</strong><small>Play against a built-in opponent. No external AI credits needed.</small></span><span class="cam-game-mode-state">Ready</span>
+          <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus chess AI</strong><small>Play against the built-in chess engine offline.</small></span><span class="cam-game-mode-state">Ready</span>
+        </button>
+        <button type="button" class="cam-game-mode" data-game-mode="human-genie" aria-pressed="false">
+          <span class="cam-game-mode-icon">♙🤖</span><span><strong>Play against your Genie</strong><small>Your signed-in Genie studies the board, makes a move and explains its thinking.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
         <button type="button" class="cam-game-mode" data-game-mode="online-human" aria-pressed="false">
           <span class="cam-game-mode-icon">♟♙</span><span><strong>Two human players online</strong><small>Play from separate devices in your active shared room.</small></span><span class="cam-game-mode-state">Ready</span>
@@ -117,7 +120,7 @@
       <div class="cam-game-ai-settings" data-ai-settings hidden>
         <label for="camChessDifficulty">Opponent strength</label>
         <select id="camChessDifficulty"><option value="easy">Easy</option><option value="normal" selected>Standard</option><option value="strong">Challenging</option></select>
-        <small>You play White. The built-in chess engine plays Black. This is a local game opponent, not yet your talking Genie.</small>
+        <small>You play White. The built-in chess engine plays Black. This mode works separately from your conversational Genie.</small>
       </div>
       <div class="cam-game-lobby-note" data-game-note>Online play uses your active shared room. Invite one other CAM ERA account, then have them accept and join.</div>
       <button type="button" class="cam-game-start" data-start-chess>Start chess match <span>→</span></button>
@@ -134,9 +137,12 @@
         });
         aiSettings.hidden = selectedMode !== "human-ai";
         const note = panel.querySelector("[data-game-note]");
-        if (note) note.textContent = selectedMode === "online-human"
-          ? "Both accounts must be signed in and members of the same shared room. The room must contain exactly two people."
-          : "Online invitations and owner-connected Genie opponents will be added after this local AI match is tested.";
+        if (note) {
+          if (selectedMode === "online-human") note.textContent = "Both accounts must be signed in and members of the same shared room. The room must contain exactly two people.";
+          else if (selectedMode === "human-genie") note.textContent = "Your CAM ERA account must be signed in. Genie receives the current board, move history and legal moves, then returns a move that the chess rules engine verifies.";
+          else if (selectedMode === "human-ai") note.textContent = "This built-in opponent runs locally on your device and does not use external AI credits.";
+          else note.textContent = "Choose two players on this device and take turns using the same board.";
+        }
       });
     });
     selectedMode = "local-human";
@@ -165,7 +171,12 @@
       showLibraryMessage("The chess opponent is still loading. Please try again.");
       return;
     }
+    if (mode === "human-genie" && !window.CamEraChessGenie) {
+      throw new Error("Your Genie connection is still loading. Refresh and try again.");
+    }
     const versusAI = mode === "human-ai";
+    const versusGenie = mode === "human-genie";
+    const versusComputer = versusAI || versusGenie;
     const online = mode === "online-human";
     const humanColor = "w";
     const aiColor = "b";
@@ -198,6 +209,10 @@
         <button type="button" class="cam-chess-flip" data-flip-board aria-label="Flip board">⇅</button>
       </div>
       <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
+      <section class="cam-chess-genie-commentary" data-genie-commentary hidden aria-live="polite">
+        <div><strong>Genie's move</strong><p data-genie-explanation>Genie is studying the position.</p></div>
+        <button type="button" data-genie-retry hidden>Ask Genie again</button>
+      </section>
       <div class="cam-chess-main">
         <div class="cam-chess-board-wrap"><div class="cam-chess-board" data-chess-board role="group" aria-label="Chessboard"></div>
           <div class="cam-chess-promotion" data-promotion hidden><div class="cam-chess-promotion-card"><strong>Choose promotion</strong><div class="cam-chess-promotion-options"></div></div></div>
@@ -227,7 +242,7 @@
     const squareName = (row, col) => String.fromCharCode(97 + col) + (8 - row);
     const pieceGlyph = piece => piece ? glyphs[(piece.color === "w" ? "w" : "b") + piece.type] : "";
     function currentStatus() {
-      if (aiThinking) return "Chess AI is thinking…";
+      if (aiThinking) return versusGenie ? "Your Genie is thinking…" : "Chess AI is thinking…";
       if (onlineSaving) return "Sending your move to the other player…";
       if (online && game.turn() !== onlineColor && !game.game_over()) return "Waiting for " + opponentName + " to move…";
       if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
@@ -262,7 +277,8 @@
         button.type = "button";
         button.className = "cam-chess-square " + ((row + col) % 2 === 0 ? "is-light" : "is-dark");
         button.dataset.square = square;
-        button.disabled = online && (onlineSaving || game.turn() !== onlineColor || game.game_over());
+        button.disabled = (online && (onlineSaving || game.turn() !== onlineColor || game.game_over())) ||
+          (versusComputer && (aiThinking || game.turn() !== humanColor || game.game_over()));
         button.setAttribute("aria-label", square + (piece ? " " + (piece.color === "w" ? "white " : "black ") + piece.type : " empty"));
         if (selected === square) button.classList.add("is-selected");
         if (targets.has(square)) button.classList.add(piece ? "is-capture-target" : "is-legal-target");
@@ -281,10 +297,13 @@
       }));
       statusEl.textContent = currentStatus();
       shell.querySelectorAll("[data-player]").forEach(el => el.classList.toggle("is-active", el.dataset.player === game.turn() && !game.game_over()));
-      if (versusAI) {
+      if (versusComputer) {
         const black = shell.querySelector('[data-player="b"]');
         const white = shell.querySelector('[data-player="w"]');
-        if (black) { black.querySelector("strong").textContent = "Chess AI"; black.querySelector("small").textContent = "Computer opponent"; }
+        if (black) {
+          black.querySelector("strong").textContent = versusGenie ? "Your Genie" : "Chess AI";
+          black.querySelector("small").textContent = versusGenie ? "CAM ERA opponent" : "Computer opponent";
+        }
         if (white) { white.querySelector("strong").textContent = "You"; white.querySelector("small").textContent = "White pieces"; }
       }
       if (online && onlineMatch) {
@@ -346,7 +365,7 @@
         return;
       }
       drawBoard();
-      if (versusAI) scheduleAiMove();
+      if (versusComputer) scheduleAiMove();
     }
     async function restoreConfirmedPosition() {
       const latest = await window.CamEraOnlineChess.loadMatch(onlineMatch.id);
@@ -373,26 +392,56 @@
       promotionEl.hidden = true;
       drawBoard();
     }
-    function scheduleAiMove() {
-      if (!versusAI || game.game_over() || game.turn() !== aiColor || aiThinking) return;
+    async function scheduleAiMove() {
+      if (!versusComputer || game.game_over() || game.turn() !== aiColor || aiThinking) return;
       aiThinking = true;
-      statusEl.textContent = "Chess AI is thinking…";
+      const commentary = shell.querySelector("[data-genie-commentary]");
+      const explanation = shell.querySelector("[data-genie-explanation]");
+      const retry = shell.querySelector("[data-genie-retry]");
+      if (versusGenie) {
+        commentary.hidden = false;
+        explanation.textContent = "Genie is reviewing the board and legal moves…";
+        retry.hidden = true;
+      }
+      statusEl.textContent = versusGenie ? "Your Genie is thinking…" : "Chess AI is thinking…";
       boardEl.querySelectorAll("button").forEach(button => { button.disabled = true; });
-      aiTimer = setTimeout(() => {
+      aiTimer = setTimeout(async () => {
         try {
-          const choice = window.CamEraChessAI.chooseMove(game.fen(), difficulty);
-          if (choice && !game.game_over() && game.turn() === aiColor) game.move(choice.san);
+          let choice;
+          if (versusGenie) {
+            const legalMoves = game.moves({ verbose: true });
+            const answer = await window.CamEraChessGenie.chooseMove({
+              fen: game.fen(),
+              turn: game.turn(),
+              moveNumber: Math.floor(game.history().length / 2) + 1,
+              history: game.history(),
+              legalMoves
+            });
+            choice = legalMoves.find(move => move.san === answer.san);
+            if (!choice) throw new Error("Genie's move was not in the legal move list. Please retry.");
+            if (!game.game_over() && game.turn() === aiColor) game.move(choice.san);
+            if (explanation) explanation.textContent = answer.explanation || "I chose this move to improve my position.";
+          } else {
+            choice = window.CamEraChessAI.chooseMove(game.fen(), difficulty);
+            if (choice && !game.game_over() && game.turn() === aiColor) game.move(choice.san);
+          }
         } catch (error) {
           console.error("CAM ERA chess opponent:", error);
-          const legalFallbacks = game.moves();
-          if (legalFallbacks.length && !game.game_over() && game.turn() === aiColor) {
-            game.move(legalFallbacks[Math.floor(Math.random() * legalFallbacks.length)]);
+          if (versusGenie) {
+            if (explanation) explanation.textContent = error.message || "Genie could not respond. Please try again.";
+            if (retry) retry.hidden = false;
+          } else {
+            const legalFallbacks = game.moves();
+            if (legalFallbacks.length && !game.game_over() && game.turn() === aiColor) {
+              game.move(legalFallbacks[Math.floor(Math.random() * legalFallbacks.length)]);
+            }
           }
         } finally {
           aiThinking = false;
+          aiTimer = null;
           drawBoard();
         }
-      }, 120);
+      }, versusGenie ? 80 : 120);
     }
     function choosePromotion(from, to) {
       pendingPromotion = { from, to };
@@ -431,15 +480,26 @@
       restoreStage();
     });
     shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
+    shell.querySelector("[data-genie-retry]")?.addEventListener("click", () => {
+      const retry = shell.querySelector("[data-genie-retry]");
+      if (retry) retry.hidden = true;
+      scheduleAiMove();
+    });
     shell.querySelector("[data-undo]").addEventListener("click", () => {
       if (online) return;
       if (aiTimer) clearTimeout(aiTimer);
       aiTimer = null; aiThinking = false;
-      if (versusAI) {
+      if (versusComputer) {
         if (game.turn() === humanColor) {
           game.undo();
           if (game.history().length) game.undo();
         } else game.undo();
+        const commentary = shell.querySelector("[data-genie-commentary]");
+        if (commentary) commentary.hidden = !versusGenie;
+        const explanation = shell.querySelector("[data-genie-explanation]");
+        if (explanation && versusGenie) explanation.textContent = "Your Genie is ready for the next move.";
+        const retry = shell.querySelector("[data-genie-retry]");
+        if (retry) retry.hidden = true;
       } else game.undo();
       clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
     });
@@ -453,10 +513,18 @@
       }
       if (aiTimer) clearTimeout(aiTimer);
       aiTimer = null; aiThinking = false;
-      game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
+      game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true;
+      const commentary = shell.querySelector("[data-genie-commentary]");
+      if (commentary) commentary.hidden = !versusGenie;
+      const explanation = shell.querySelector("[data-genie-explanation]");
+      if (explanation && versusGenie) explanation.textContent = "A new match. Your Genie is ready.";
+      const retry = shell.querySelector("[data-genie-retry]");
+      if (retry) retry.hidden = true;
+      drawBoard();
     });
     showStage(shell, "Chess is on the shared board",
       online ? "Live two-account match · Moves sync through your shared room."
+      : versusGenie ? "You are White · Your signed-in CAM ERA Genie is Black · Moves are checked by the chess rules engine."
       : versusAI ? "You are White · Local chess AI is Black · No external AI credits."
       : "Local two-player match.");
     activeGame = "chess";
