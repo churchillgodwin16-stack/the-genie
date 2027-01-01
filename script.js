@@ -3409,7 +3409,7 @@ async function renderCreateShareOpenRooms(user){
   if(subheading)subheading.textContent=category==="games"?"Join an open game as a watcher":category==="media"?"Join an open creative room":"Games and Create & Share rooms, clearly labelled";
   const query=String(search?.value||"").trim().toLowerCase();list.replaceChildren();
   const visible=rooms.filter(room=>createShareRoomMatchesCategory(room.title,category)&&(String(room.title||"")+" "+createShareRoomCategoryLabel(room.title)).toLowerCase().includes(query));
-  if(!visible.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No open rooms match that search.";list.append(note);return;}
+  if(!visible.length){const note=document.createElement("p");note.className="empty-note";note.textContent=category==="games"?"No open game rooms are available right now.":category==="media"?"No open Create & Share rooms are available right now.":"No open rooms match that search.";list.append(note);return;}
   visible.slice(0,40).forEach((room,roomIndex)=>{
    const card=document.createElement("article");card.className="create-share-open-room-card";
    const title=document.createElement("strong");title.textContent=createShareRoomCategoryLabel(room.title);const roomName=document.createElement("small");roomName.className="create-share-invite-room-name";roomName.textContent=String(room.title||"Open room").replace(/^(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"")||"Open room";
@@ -3487,7 +3487,7 @@ async function sendCreateShareRoomInvite(event){
   setCreateShareRoomStatus("Add a username, or choose Open to everyone to create an open room.",true);target?.focus();return;
  }
  if(!genieDb){setCreateShareRoomStatus("Please sign in first.",true);return;}
- send.disabled=true;setCreateShareRoomStatus("Finding that CAM ERA account…");
+ send.disabled=true;setCreateShareRoomStatus(!identifier&&visibilityChoice==="public"?"Creating your open room…":"Finding that CAM ERA account…");
  try{
   const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in before inviting someone.");
   genieUser=user;
@@ -3622,7 +3622,7 @@ document.addEventListener("click",event=>{
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
 $("createShareJoinButton")?.addEventListener("click",()=>setCreateShareRoomMode("join"));
 $("createShareJoinChoiceButton")?.addEventListener("click",()=>{
- $("createShareWorkspace")?.classList.add("join-all-categories");
+ $("createShareWorkspace")?.classList.add("has-selected-mode","join-all-categories");
  setCreateShareRoomMode("join");
 });
 $("globalJoinRoomButton")?.addEventListener("click",()=>{
