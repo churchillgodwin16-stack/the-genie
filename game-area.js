@@ -1,0 +1,273 @@
+/* CAM ERA Game Area — first playable game: Chess.
+   The shared stage remains the display surface; the catalogue stays below it.
+   This first milestone is local pass-and-play. Network and AI seats are deliberately
+   labelled as upcoming until their realtime and provider connections are implemented. */
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const workspace = $("createShareWorkspace");
+  const gamesChoice = $("createShareGamesChoice");
+  const mediaChoice = $("createShareMediaChoice");
+  const library = $("createShareGameLibrary");
+  const note = $("createShareGamesNote");
+  const stage = $("createShareStage");
+  const stageHost = $("createShareStageContent");
+  const welcome = $("createShareStageWelcome");
+  const footer = $("createShareStageFooter");
+  if (!workspace || !gamesChoice || !library || !stageHost || !welcome) return;
+
+  let savedStage = null;
+  let activeGame = null;
+  let selectedMode = "local-human";
+  const glyphs = {
+    wk:"♔", wq:"♕", wr:"♖", wb:"♗", wn:"♘", wp:"♙",
+    bk:"♚", bq:"♛", br:"♜", bb:"♝", bn:"♞", bp:"♟︎"
+  };
+
+  function setGamesArea() {
+    workspace.classList.add("has-selected-mode", "games-mode");
+    if (note) note.hidden = true;
+    library.hidden = false;
+    library.setAttribute("aria-hidden", "false");
+  }
+  function setMediaArea() {
+    workspace.classList.remove("games-mode");
+    library.hidden = true;
+    library.setAttribute("aria-hidden", "true");
+  }
+  gamesChoice.addEventListener("click", () => setTimeout(setGamesArea, 0));
+  mediaChoice?.addEventListener("click", () => setTimeout(setMediaArea, 0));
+  $("createShareMediaBack")?.addEventListener("click", () => setTimeout(setMediaArea, 0));
+  $("createShareChoiceBack")?.addEventListener("click", setMediaArea);
+  $("createShareGamesBack")?.addEventListener("click", () => { if (note) note.hidden = true; });
+
+  function rememberStage() {
+    if (savedStage) return;
+    const fragment = document.createDocumentFragment();
+    while (stageHost.firstChild) fragment.append(stageHost.firstChild);
+    savedStage = {
+      fragment,
+      hostHidden: stageHost.hidden,
+      welcomeHidden: welcome.hidden,
+      footerHidden: footer?.hidden ?? true,
+      footerTitle: footer?.querySelector("span")?.textContent || "",
+      footerText: footer?.querySelector("small")?.textContent || ""
+    };
+  }
+  function restoreStage() {
+    if (!savedStage) return;
+    stageHost.replaceChildren(savedStage.fragment);
+    stageHost.hidden = savedStage.hostHidden;
+    welcome.hidden = savedStage.welcomeHidden;
+    if (footer) {
+      footer.hidden = savedStage.footerHidden;
+      const title = footer.querySelector("span"), detail = footer.querySelector("small");
+      if (title) title.textContent = savedStage.footerTitle;
+      if (detail) detail.textContent = savedStage.footerText;
+    }
+    savedStage = null;
+    activeGame = null;
+  }
+  function showStage(node, label, detail) {
+    rememberStage();
+    stageHost.replaceChildren(node);
+    stageHost.hidden = false;
+    welcome.hidden = true;
+    if (footer) {
+      footer.hidden = false;
+      const title = footer.querySelector("span"), small = footer.querySelector("small");
+      if (title) title.textContent = label;
+      if (small) small.textContent = detail;
+    }
+  }
+  function showLibraryMessage(message) {
+    const existing = library.querySelector(".game-library-status");
+    if (existing) existing.textContent = message;
+  }
+
+  const chessCard = library.querySelector('[data-open-game="chess"]');
+  chessCard?.addEventListener("click", openChessSetup);
+
+  function openChessSetup() {
+    if (typeof window.Chess !== "function") {
+      showLibraryMessage("Chess is loading. Check your internet connection and try again.");
+      return;
+    }
+    const panel = document.createElement("section");
+    panel.className = "cam-game-lobby";
+    panel.setAttribute("aria-label", "Chess match setup");
+    panel.innerHTML = `
+      <div class="cam-game-lobby-top">
+        <button type="button" class="cam-game-back" data-game-back>← Games</button>
+        <span class="cam-game-kicker">MATCH SETUP</span>
+      </div>
+      <div class="cam-game-lobby-title"><span class="cam-game-piece">♟</span><h2>Chess</h2><p>Choose who will play this match.</p></div>
+      <div class="cam-game-mode-list" role="group" aria-label="Choose chess players">
+        <button type="button" class="cam-game-mode is-selected" data-game-mode="local-human" aria-pressed="true">
+          <span class="cam-game-mode-icon">♙</span><span><strong>Two human players</strong><small>Take turns on this device. White and Black share the board.</small></span><span class="cam-game-mode-state">Ready</span>
+        </button>
+        <button type="button" class="cam-game-mode is-upcoming" data-game-mode="online-human" disabled>
+          <span class="cam-game-mode-icon">♟♙</span><span><strong>Two human players online</strong><small>Invite another person to play from their own device.</small></span><span class="cam-game-mode-state">Next stage</span>
+        </button>
+        <button type="button" class="cam-game-mode is-upcoming" data-game-mode="human-ai" disabled>
+          <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus Genie</strong><small>Your AI joins the match as the opponent.</small></span><span class="cam-game-mode-state">Next stage</span>
+        </button>
+        <button type="button" class="cam-game-mode is-upcoming" data-game-mode="ai-ai" disabled>
+          <span class="cam-game-mode-icon">✦✦</span><span><strong>Genie versus Genie</strong><small>Invite another person's AI to play your AI.</small></span><span class="cam-game-mode-state">Next stage</span>
+        </button>
+      </div>
+      <div class="cam-game-lobby-note">This first playable version supports two people taking turns on the same screen. Online play and AI players will be connected in the next stages; they are not being presented as working before they are ready.</div>
+      <button type="button" class="cam-game-start" data-start-chess>Start chess match <span>→</span></button>
+    `;
+    panel.querySelector("[data-game-back]").addEventListener("click", restoreStage);
+    panel.querySelector("[data-start-chess]").addEventListener("click", startChess);
+    showStage(panel, "Chess match setup", "Choose the players before starting.");
+    activeGame = "chess-setup";
+  }
+
+  function startChess() {
+    if (typeof window.Chess !== "function") return;
+    const game = new window.Chess();
+    const shell = document.createElement("section");
+    shell.className = "cam-chess-game";
+    shell.setAttribute("aria-label", "Playable chess game");
+    shell.innerHTML = `
+      <div class="cam-chess-top">
+        <button type="button" class="cam-game-back" data-chess-back>← Games</button>
+        <div><span class="cam-game-kicker">CAM ERA GAMES</span><strong>Chess</strong></div>
+        <button type="button" class="cam-chess-flip" data-flip-board aria-label="Flip board">⇅</button>
+      </div>
+      <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
+      <div class="cam-chess-main">
+        <div class="cam-chess-board-wrap"><div class="cam-chess-board" data-chess-board role="group" aria-label="Chessboard"></div>
+          <div class="cam-chess-promotion" data-promotion hidden><div class="cam-chess-promotion-card"><strong>Choose promotion</strong><div class="cam-chess-promotion-options"></div></div></div>
+        </div>
+        <aside class="cam-chess-side">
+          <div class="cam-chess-players"><div class="cam-chess-player is-active" data-player="b"><span class="cam-chess-player-piece">♚</span><span><strong>Black</strong><small>Player 2</small></span></div><div class="cam-chess-player" data-player="w"><span class="cam-chess-player-piece">♔</span><span><strong>White</strong><small>Player 1</small></span></div></div>
+          <div class="cam-chess-history"><strong>Moves</strong><ol data-chess-history><li>Game started</li></ol></div>
+          <div class="cam-chess-controls"><button type="button" data-undo>Undo move</button><button type="button" data-restart>New game</button></div>
+        </aside>
+      </div>
+      <p class="cam-chess-footnote">Two-player pass-and-play · White moves first · Select a piece, then its highlighted destination.</p>
+    `;
+    const boardEl = shell.querySelector("[data-chess-board]");
+    const statusEl = shell.querySelector("[data-chess-status]");
+    const historyEl = shell.querySelector("[data-chess-history]");
+    const promotionEl = shell.querySelector("[data-promotion]");
+    const promotionOptions = shell.querySelector(".cam-chess-promotion-options");
+    let selected = null;
+    let legalTargets = [];
+    let flipped = false;
+    let pendingPromotion = null;
+
+    const squareName = (row, col) => String.fromCharCode(97 + col) + (8 - row);
+    const pieceGlyph = piece => piece ? glyphs[(piece.color === "w" ? "w" : "b") + piece.type] : "";
+    function currentStatus() {
+      if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
+      if (game.in_stalemate()) return "Draw — stalemate.";
+      if (game.in_draw()) return "Draw — the game is drawn.";
+      return (game.turn() === "w" ? "White" : "Black") + " to move" + (game.in_check() ? " · Check" : "");
+    }
+    function drawHistory() {
+      const moves = game.history();
+      historyEl.replaceChildren();
+      if (!moves.length) {
+        const li = document.createElement("li"); li.textContent = "Game started"; historyEl.append(li); return;
+      }
+      for (let i = 0; i < moves.length; i += 2) {
+        const li = document.createElement("li");
+        li.textContent = (Math.floor(i / 2) + 1) + ". " + moves[i] + (moves[i + 1] ? "   " + moves[i + 1] : "");
+        historyEl.append(li);
+      }
+      historyEl.scrollTop = historyEl.scrollHeight;
+    }
+    function drawBoard() {
+      const matrix = game.board();
+      boardEl.replaceChildren();
+      const rows = [...Array(8).keys()];
+      const cols = [...Array(8).keys()];
+      if (flipped) { rows.reverse(); cols.reverse(); }
+      const targets = new Set(legalTargets.map(move => move.to));
+      rows.forEach(row => cols.forEach(col => {
+        const square = squareName(row, col);
+        const piece = matrix[row][col];
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "cam-chess-square " + ((row + col) % 2 === 0 ? "is-light" : "is-dark");
+        button.dataset.square = square;
+        button.setAttribute("aria-label", square + (piece ? " " + (piece.color === "w" ? "white " : "black ") + piece.type : " empty"));
+        if (selected === square) button.classList.add("is-selected");
+        if (targets.has(square)) button.classList.add(piece ? "is-capture-target" : "is-legal-target");
+        const glyph = document.createElement("span");
+        glyph.className = "cam-chess-piece " + (piece?.color === "w" ? "is-white" : "is-black");
+        glyph.textContent = pieceGlyph(piece);
+        button.append(glyph);
+        if ((flipped ? row === 0 : row === 7)) {
+          const file = document.createElement("small"); file.className = "cam-chess-coordinate"; file.textContent = square[0]; button.append(file);
+        }
+        if ((flipped ? col === 7 : col === 0)) {
+          const rank = document.createElement("small"); rank.className = "cam-chess-rank"; rank.textContent = square[1]; button.append(rank);
+        }
+        button.addEventListener("click", () => clickSquare(square));
+        boardEl.append(button);
+      }));
+      statusEl.textContent = currentStatus();
+      shell.querySelectorAll("[data-player]").forEach(el => el.classList.toggle("is-active", el.dataset.player === game.turn() && !game.game_over()));
+      drawHistory();
+    }
+    function clearSelection() { selected = null; legalTargets = []; }
+    function finishMove(from, to, promotion) {
+      const result = game.move({ from, to, ...(promotion ? { promotion } : {}) });
+      if (!result) return;
+      pendingPromotion = null;
+      promotionEl.hidden = true;
+      clearSelection();
+      drawBoard();
+    }
+    function choosePromotion(from, to) {
+      pendingPromotion = { from, to };
+      promotionOptions.replaceChildren();
+      [["q","♕","Queen"],["r","♖","Rook"],["b","♗","Bishop"],["n","♘","Knight"]].forEach(([type,icon,label]) => {
+        const button = document.createElement("button");
+        button.type = "button"; button.textContent = icon; button.setAttribute("aria-label", label);
+        button.addEventListener("click", () => finishMove(from, to, type));
+        promotionOptions.append(button);
+      });
+      promotionEl.hidden = false;
+    }
+    function clickSquare(square) {
+      if (game.game_over() || pendingPromotion) return;
+      if (selected) {
+        const matching = legalTargets.filter(move => move.to === square);
+        if (matching.length) {
+          if (matching.some(move => move.flags.includes("p"))) choosePromotion(selected, square);
+          else finishMove(selected, square);
+          return;
+        }
+      }
+      const piece = game.get(square);
+      if (piece && piece.color === game.turn()) {
+        selected = square;
+        legalTargets = game.moves({ square, verbose: true });
+      } else clearSelection();
+      drawBoard();
+    }
+    shell.querySelector("[data-chess-back]").addEventListener("click", restoreStage);
+    shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
+    shell.querySelector("[data-undo]").addEventListener("click", () => { if (game.undo()) { clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard(); } });
+    shell.querySelector("[data-restart]").addEventListener("click", () => { game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard(); });
+    showStage(shell, "Chess is on the shared board", "Local two-player match · online and AI opponents are the next stage.");
+    activeGame = "chess";
+    drawBoard();
+  }
+
+  // Keep the game shelf below the shared display. The existing Genie conversation,
+  // room chat, invite controls and composer are not replaced by this module.
+  const status = library.querySelector(".game-library-status");
+  if (status) status.textContent = "Choose a game to display it on the shared board.";
+  window.CamEraGames = {
+    openChess: openChessSetup,
+    get activeGame() { return activeGame; },
+    closeGame: restoreStage
+  };
+})();
