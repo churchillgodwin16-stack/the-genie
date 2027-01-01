@@ -2923,7 +2923,7 @@ async function ensureCreateShareRoomRealtime(user,roomId){
 }
 async function renderCreateShareParticipants(roomId){
  const host=$("createShareParticipants");if(!host||!genieDb)return;
- const {data:members,error}=await genieDb.from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id",roomId);
+ const {data:members,error}=await genieDb.from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id",roomId).is("left_at",null);
  if(error){host.replaceChildren();const note=document.createElement("p");note.textContent="Participants could not load.";host.append(note);return;}
  const ids=(members||[]).map(m=>m.user_id);
  const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
@@ -4886,7 +4886,7 @@ window.CamEraOnlineChess = {
     if (!activeCreateShareRoomId) throw new Error("Open or join a shared room first, then start Online Chess.");
     const roomId = activeCreateShareRoomId;
     const { data: members, error: memberError } = await genieDb
-      .from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id", roomId);
+      .from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id", roomId).is("left_at",null);
     if (memberError) throw memberError;
     if (!roomId || !Array.isArray(members) || !members.some(member => member.user_id === user.id)) {
       throw new Error("Your account is not a member of this shared room.");
