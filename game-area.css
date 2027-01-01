@@ -213,3 +213,7 @@
 .cam-game-invite-choice{justify-content:flex-start;gap:10px;padding:12px}
 .cam-game-invite-choice [data-choice-heading]{font-size:17px}
 .cam-game-invite-choice [data-choice-detail]{min-height:16px}
+
+.cam-game-room-start .cam-chess-waiting-board{margin:0 auto}
+.cam-game-room-start .cam-game-lobby-title{margin:5px 0 8px}
+.cam-game-room-start [data-room-state]{text-align:center}
