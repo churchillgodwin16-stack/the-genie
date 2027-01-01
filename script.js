@@ -2587,6 +2587,7 @@ window.CamEraOnlineChess = {
         return {
           userId: id,
           name: profile?.username ? "@" + profile.username : (profile?.genie_id || "Player"),
+          avatarUrl: profile?.avatar_url || "",
           memberRole: member?.member_role || "participant",
           gamePlayerKind: member?.game_player_kind || null,
           gameClockSeconds: member?.game_clock_seconds || null
