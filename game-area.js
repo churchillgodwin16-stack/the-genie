@@ -112,24 +112,43 @@
     if (existing) existing.textContent = message;
   }
 
-  const chessCard = library.querySelector('[data-open-game="chess"]');
-  chessCard?.addEventListener("click", openChessSetup);
+  let chessLaunchBusy = false;
+  library.addEventListener("click", event => {
+    const card = event.target.closest?.('[data-open-game="chess"]');
+    if (!card) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openChessSetup();
+  });
 
   async function openChessSetup() {
-    if (typeof window.Chess !== "function") {
-      showLibraryMessage("Chess is loading. Please try again.");
-      return;
-    }
+    if (chessLaunchBusy || activeGame === "chess") return;
+    chessLaunchBusy = true;
+    const card = library.querySelector('[data-open-game="chess"]');
+    if (card) card.disabled = true;
+    showLibraryMessage("Opening Chess…");
     try {
-      if (!window.CamEraOnlineChess?.ensureRoom || !window.CamEraOnlineChess?.getContext) throw new Error("Chess room is still loading.");
-      await window.CamEraOnlineChess.ensureRoom();
+      setGamesArea();
+      if (typeof window.Chess !== "function") throw new Error("Chess is still loading. Please try again.");
+      if (!window.CamEraOnlineChess?.ensureRoom || !window.CamEraOnlineChess?.getContext) throw new Error("Chess room is still loading. Please refresh and try again.");
+      const roomId = await window.CamEraOnlineChess.ensureRoom();
       const context = await window.CamEraOnlineChess.getContext();
-      if (!context?.roomId || !context?.userId) throw new Error("Open or create a shared Games room first.");
-      await startChess("online-human-human", "normal", { context, match: null }, {
-        myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
-      });
+      if (!roomId || !context?.roomId || !context?.userId) throw new Error("The Games room could not be opened. Please try again.");
+      const match = await window.CamEraOnlineChess.findMatch?.(context.roomId);
+      if (match?.id) {
+        await joinOnlineMatch(match.id);
+      } else {
+        await startChess("online-human-human", "normal", { context, match: null }, {
+          myColor: "random", timeControlSeconds: 600, incrementSeconds: 0
+        });
+      }
     } catch (error) {
-      showLibraryMessage(error.message || "Chess could not open.");
+      showLibraryMessage(error?.message || "Chess could not open. Please try again.");
+      const status = workspace.querySelector(".game-library-status");
+      if (status) status.scrollIntoView?.({ block: "nearest" });
+    } finally {
+      chessLaunchBusy = false;
+      if (card) card.disabled = false;
     }
   }
 
