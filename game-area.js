@@ -106,27 +106,52 @@
         <button type="button" class="cam-game-mode is-selected" data-game-mode="local-human" aria-pressed="true">
           <span class="cam-game-mode-icon">♙</span><span><strong>Two human players</strong><small>Take turns on this device. White and Black share the board.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
+        <button type="button" class="cam-game-mode" data-game-mode="human-ai" aria-pressed="false">
+          <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus chess AI</strong><small>Play against a built-in opponent. No external AI credits needed.</small></span><span class="cam-game-mode-state">Ready</span>
+        </button>
         <button type="button" class="cam-game-mode is-upcoming" data-game-mode="online-human" disabled>
           <span class="cam-game-mode-icon">♟♙</span><span><strong>Two human players online</strong><small>Invite another person to play from their own device.</small></span><span class="cam-game-mode-state">Next stage</span>
-        </button>
-        <button type="button" class="cam-game-mode is-upcoming" data-game-mode="human-ai" disabled>
-          <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus Genie</strong><small>Your AI joins the match as the opponent.</small></span><span class="cam-game-mode-state">Next stage</span>
         </button>
         <button type="button" class="cam-game-mode is-upcoming" data-game-mode="ai-ai" disabled>
           <span class="cam-game-mode-icon">✦✦</span><span><strong>Genie versus Genie</strong><small>Invite another person's AI to play your AI.</small></span><span class="cam-game-mode-state">Next stage</span>
         </button>
       </div>
-      <div class="cam-game-lobby-note">This first playable version supports two people taking turns on the same screen. Online play and AI players will be connected in the next stages; they are not being presented as working before they are ready.</div>
+      <div class="cam-game-ai-settings" data-ai-settings hidden>
+        <label for="camChessDifficulty">Opponent strength</label>
+        <select id="camChessDifficulty"><option value="easy">Easy</option><option value="normal" selected>Standard</option><option value="strong">Challenging</option></select>
+        <small>You play White. The built-in chess engine plays Black. This is a local game opponent, not yet your talking Genie.</small>
+      </div>
+      <div class="cam-game-lobby-note">Online invitations and owner-connected Genie opponents will be added after this local AI match is tested.</div>
       <button type="button" class="cam-game-start" data-start-chess>Start chess match <span>→</span></button>
     `;
     panel.querySelector("[data-game-back]").addEventListener("click", restoreStage);
-    panel.querySelector("[data-start-chess]").addEventListener("click", startChess);
+    const aiSettings = panel.querySelector("[data-ai-settings]");
+    panel.querySelectorAll("[data-game-mode]:not(:disabled)").forEach(button => {
+      button.addEventListener("click", () => {
+        selectedMode = button.dataset.gameMode;
+        panel.querySelectorAll("[data-game-mode]").forEach(item => {
+          const active = item === button;
+          item.classList.toggle("is-selected", active);
+          item.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        aiSettings.hidden = selectedMode !== "human-ai";
+      });
+    });
+    selectedMode = "local-human";
+    panel.querySelector("[data-start-chess]").addEventListener("click", () => startChess(selectedMode, panel.querySelector("#camChessDifficulty")?.value || "normal"));
     showStage(panel, "Chess match setup", "Choose the players before starting.");
     activeGame = "chess-setup";
   }
 
-  function startChess() {
+  function startChess(mode, difficulty) {
     if (typeof window.Chess !== "function") return;
+    if (mode === "human-ai" && !window.CamEraChessAI) {
+      showLibraryMessage("The chess opponent is still loading. Please try again.");
+      return;
+    }
+    const versusAI = mode === "human-ai";
+    const humanColor = "w";
+    const aiColor = "b";
     const game = new window.Chess();
     const shell = document.createElement("section");
     shell.className = "cam-chess-game";
@@ -159,10 +184,13 @@
     let legalTargets = [];
     let flipped = false;
     let pendingPromotion = null;
+    let aiTimer = null;
+    let aiThinking = false;
 
     const squareName = (row, col) => String.fromCharCode(97 + col) + (8 - row);
     const pieceGlyph = piece => piece ? glyphs[(piece.color === "w" ? "w" : "b") + piece.type] : "";
     function currentStatus() {
+      if (aiThinking) return "Chess AI is thinking…";
       if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
       if (game.in_stalemate()) return "Draw — stalemate.";
       if (game.in_draw()) return "Draw — the game is drawn.";
@@ -213,6 +241,12 @@
       }));
       statusEl.textContent = currentStatus();
       shell.querySelectorAll("[data-player]").forEach(el => el.classList.toggle("is-active", el.dataset.player === game.turn() && !game.game_over()));
+      if (versusAI) {
+        const black = shell.querySelector('[data-player="b"]');
+        const white = shell.querySelector('[data-player="w"]');
+        if (black) { black.querySelector("strong").textContent = "Chess AI"; black.querySelector("small").textContent = "Computer opponent"; }
+        if (white) { white.querySelector("strong").textContent = "You"; white.querySelector("small").textContent = "White pieces"; }
+      }
       drawHistory();
     }
     function clearSelection() { selected = null; legalTargets = []; }
@@ -223,6 +257,25 @@
       promotionEl.hidden = true;
       clearSelection();
       drawBoard();
+      if (versusAI) scheduleAiMove();
+    }
+    function scheduleAiMove() {
+      if (!versusAI || game.game_over() || game.turn() !== aiColor || aiThinking) return;
+      aiThinking = true;
+      statusEl.textContent = "Chess AI is thinking…";
+      boardEl.querySelectorAll("button").forEach(button => { button.disabled = true; });
+      aiTimer = setTimeout(() => {
+        try {
+          const choice = window.CamEraChessAI.chooseMove(game.fen(), difficulty);
+          if (choice && !game.game_over() && game.turn() === aiColor) game.move(choice.san);
+        } catch (error) {
+          console.error("CAM ERA chess opponent:", error);
+          statusEl.textContent = "The chess opponent could not calculate a move. You can restart or continue with two players.";
+        } finally {
+          aiThinking = false;
+          drawBoard();
+        }
+      }, 120);
     }
     function choosePromotion(from, to) {
       pendingPromotion = { from, to };
@@ -236,7 +289,7 @@
       promotionEl.hidden = false;
     }
     function clickSquare(square) {
-      if (game.game_over() || pendingPromotion) return;
+      if (game.game_over() || pendingPromotion || aiThinking || (versusAI && game.turn() !== humanColor)) return;
       if (selected) {
         const matching = legalTargets.filter(move => move.to === square);
         if (matching.length) {
@@ -252,11 +305,27 @@
       } else clearSelection();
       drawBoard();
     }
-    shell.querySelector("[data-chess-back]").addEventListener("click", restoreStage);
+    shell.querySelector("[data-chess-back]").addEventListener("click", () => {
+      if (aiTimer) clearTimeout(aiTimer);
+      aiTimer = null; aiThinking = false;
+      restoreStage();
+    });
     shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
-    shell.querySelector("[data-undo]").addEventListener("click", () => { if (game.undo()) { clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard(); } });
-    shell.querySelector("[data-restart]").addEventListener("click", () => { game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard(); });
-    showStage(shell, "Chess is on the shared board", "Local two-player match · online and AI opponents are the next stage.");
+    shell.querySelector("[data-undo]").addEventListener("click", () => {
+      if (aiTimer) clearTimeout(aiTimer);
+      aiTimer = null; aiThinking = false;
+      if (versusAI) {
+        while (game.history().length && game.turn() !== humanColor) game.undo();
+        if (game.history().length && game.turn() === humanColor) game.undo();
+      } else game.undo();
+      clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
+    });
+    shell.querySelector("[data-restart]").addEventListener("click", () => {
+      if (aiTimer) clearTimeout(aiTimer);
+      aiTimer = null; aiThinking = false;
+      game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
+    });
+    showStage(shell, "Chess is on the shared board", versusAI ? "You are White · Local chess AI is Black · No external AI credits." : "Local two-player match · online and owner-connected AI are the next stage.");
     activeGame = "chess";
     drawBoard();
   }
