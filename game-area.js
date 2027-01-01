@@ -484,8 +484,9 @@
       const offer = shell.querySelector("[data-offer-draw]");
       const decline = shell.querySelector("[data-decline-draw]");
       const resign = shell.querySelector("[data-resign]");
-      if (undo) undo.disabled = online || game.history().length === 0;
+      if (undo) { undo.disabled = online || game.history().length === 0; undo.hidden = online; }
       if (restart) {
+        restart.hidden = online;
         const canStartRematch = online && onlineMatch?.created_by === onlineContext?.userId;
         restart.disabled = online && (!isFinished() || !canStartRematch);
         restart.textContent = online ? (isFinished() ? (canStartRematch ? "New match" : "Waiting for rematch") : "Match in progress") : "New game";
