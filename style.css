@@ -4999,3 +4999,5 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .create-share-room-message{overflow-wrap:anywhere}
 
 .create-share-reply-preview[hidden]{display:none!important}
+
+#composerCameraButton[hidden],#uploadButton[hidden],#attachmentMenu[hidden],#mediaInput[hidden],#cameraInput[hidden]{display:none!important}
