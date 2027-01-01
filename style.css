@@ -5061,3 +5061,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 
 .create-share-join-choice{justify-self:center;margin:6px auto 0;min-height:40px;padding:8px 16px}
 .create-share-invite-room-name{display:block;color:#9ab9d2;font-size:11px;line-height:1.35;margin-top:3px}
+
+.global-join-room-button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 11px;border:1px solid #83caff70;border-radius:10px;background:#102d49;color:#e9f6ff;font-size:11px;font-weight:800;white-space:nowrap}
+.global-join-room-button:active{transform:translateY(1px)}
+@media(max-width:520px){.global-join-room-button{min-height:30px;padding:5px 8px;font-size:10px}}
