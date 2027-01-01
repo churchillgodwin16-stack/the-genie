@@ -257,7 +257,7 @@
           <div class="cam-chess-clock-settings" data-clock-setting="w">
             <div class="cam-chess-clock-editor"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="10 min" value="10" data-clock-minutes="w" aria-label="White time in minutes"><button type="button" data-clock-set="w">Set</button></div>
             <small data-clock-setting-status="w">Enter minutes and tap Set</small></div></div>
-        <div class="cam-chess-mode-picker" data-mode-picker-wrap hidden><span>You play as</span><div class="cam-chess-mode-switch" role="group" aria-label="Choose player mode"><button type="button" data-player-mode-choice="human">HUMAN</button><button type="button" data-player-mode-choice="genie">GENIE</button></div></div>
+        
         <button type="button" class="cam-chess-sound-toggle" data-sound-toggle aria-label="Mute chess sounds" title="Mute chess sounds" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"></path><path d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"></path></svg></button>
         <button type="button" data-restart>Restart</button>
       </div>
@@ -269,6 +269,7 @@
           <div class="cam-chess-players">
             <div class="cam-chess-player is-active" data-player="b"><span class="cam-chess-player-piece">♚</span><span class="cam-chess-player-name"><strong>Black</strong><small>Player 2</small></span><span class="cam-chess-mode-indicator" data-mode-indicator="b" hidden>HUMAN</span></div>
             <div class="cam-chess-player" data-player="w"><span class="cam-chess-player-piece">♔</span><span class="cam-chess-player-name"><strong>White</strong><small>Player 1</small></span><span class="cam-chess-mode-indicator" data-mode-indicator="w" hidden>HUMAN</span></div>
+            <div class="cam-chess-mode-picker" data-mode-picker-wrap hidden><span>You play as</span><div class="cam-chess-mode-switch" role="group" aria-label="Choose player mode"><button type="button" data-player-mode-choice="human">HUMAN</button><button type="button" data-player-mode-choice="genie">GENIE</button></div></div>
           </div>
           <div class="cam-chess-captures" data-captures><strong>Captured pieces</strong><div data-captured="w">White: —</div><div data-captured="b">Black: —</div><small data-material-score>Material even</small></div>
           <div class="cam-chess-history"><strong>Move history</strong><ol data-chess-history><li>Game started</li></ol></div>
@@ -470,7 +471,7 @@
       }, 2300);
     }
     function drawPlayerModeControl() {
-      const canSwitch = online && isOnlineParticipant && Boolean(onlineMatch) && onlineMatch.status === "active";
+      const canSwitch = online && isOnlineParticipant && Boolean(onlineMatch);
       const pickerWrap = shell.querySelector("[data-mode-picker-wrap]");
       const currentKind = canSwitch ? sideKind(onlineColor) : "human";
       if (pickerWrap) pickerWrap.hidden = !canSwitch;
