@@ -4853,3 +4853,10 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
  .genie-detail-copy h2{font-size:21px!important}
  .genie-identity-actions button{height:28px!important;min-height:28px!important;padding:3px 8px!important;font-size:9px!important}
 }
+
+/* Compact global notification bell. The unread count is driven by the existing inbox. */
+.notification-bell-button{position:relative;display:grid;place-items:center;width:39px;height:39px;flex:0 0 39px;border:1px solid var(--line);border-radius:50%;background:#19386080;color:#f4f9ff;padding:0;cursor:pointer}
+.notification-bell-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.notification-bell-button span{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;padding:0 4px;border:2px solid #071629;border-radius:99px;background:#f05d71;color:white;font:700 9px/13px system-ui;text-align:center}
+.notification-bell-button span[hidden]{display:none}
+@media(max-width:700px){.top-actions{gap:7px}.notification-bell-button{width:35px;height:35px;flex-basis:35px}.notification-bell-button svg{width:18px;height:18px}}
