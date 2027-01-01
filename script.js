@@ -3048,7 +3048,7 @@ function syncCreateShareInviteForm(){
  const workspace=$("createShareWorkspace");
  const gamesMode=Boolean(workspace?.classList.contains("games-mode"));
  const visibility=$("createShareRoomVisibility"),target=$("createShareInviteTarget"),role=$("createShareInviteRole"),title=$("createShareRoomTitle"),send=$("createShareSendInvite");
- const publicRoom=!hasRoom&&visibility?.value==="public";
+ const publicRoom=visibility?.value==="public";
  const hasTarget=Boolean(String(target?.value||"").trim());
  const titleLabel=document.querySelector('label[for="createShareRoomTitle"]');
  const visibilityLabel=document.querySelector('label[for="createShareRoomVisibility"]');
@@ -3060,12 +3060,26 @@ function syncCreateShareInviteForm(){
  if(visibility)visibility.hidden=hasRoom;
  if(targetLabel){targetLabel.hidden=false;targetLabel.textContent=publicRoom?"Invite someone too (optional)":"Invite by username or Genie ID";}
  if(target){target.hidden=false;target.required=!publicRoom;target.placeholder=publicRoom?"Optional · @username or Genie ID":"@username or GENIE-00000001";}
- if(roleLabel)roleLabel.hidden=publicRoom&&!hasTarget;
- if(role)role.hidden=publicRoom&&!hasTarget;
+ if(roleLabel)roleLabel.hidden=false;
+ if(role)role.hidden=false;
  if(visibility)visibility.disabled=hasRoom;
- if(send)send.textContent=hasRoom?"Send invitation":publicRoom?(hasTarget?"Create open room & invite":"Create open room"):"Create room & invite";
+ if(send)send.textContent=publicRoom?(hasRoom?"Share open room":(hasTarget?"Create open room & invite":"Send open-room invitation")):(hasRoom?"Send invitation":"Create room & invite");
 }
 
+async function shareCreateShareRoomLink(roomTitle){
+ const appUrl="https://churchillgodwin16-stack.github.io/the-genie/";
+ const gameRoom=isCreateShareGamesRoom(roomTitle);
+ const message="Join my open "+(gameRoom?"CAM ERA game room":"CAM ERA Create & Share room")+". Open CAM ERA, choose Join a room, and find the room marked Open to everyone.";
+ try{
+  if(navigator.share){await navigator.share({title:"Join my CAM ERA room",text:message,url:appUrl});return "Invitation link shared.";}
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(appUrl);return "CAM ERA link copied. Send it to your friends; they can find your open room under Join a room.";}
+  return "Your room is open. Open Join a room to find it and share CAM ERA with your friends.";
+ }catch(error){
+  if(error?.name==="AbortError")return "Your room is open. You can share it from Join a room whenever you're ready.";
+  console.warn("Could not share the open room link:",error);
+  return "Your room is open. People can find it under Join a room.";
+ }
+}
 function createShareRoomCategoryLabel(title){
  return isCreateShareGamesRoom(title)?"Share & Play Games":"Create & Share Media";
 }
@@ -3169,7 +3183,15 @@ async function ensureCreateShareRoomRealtime(user,roomId){
  createShareRoomChannel=roomChannel;
  roomChannel
   .on("presence",{event:"sync"},()=>{})
-  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},()=>{renderCreateShareParticipants(roomId);window.CamEraGames?.refreshRoomState?.();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},payload=>{
+   renderCreateShareParticipants(roomId);window.CamEraGames?.refreshRoomState?.();
+   if(payload.eventType==="INSERT"&&activeCreateShareRoomId===roomId&&activeCreateShareRoomOwner&&payload.new?.user_id&&payload.new.user_id!==user.id){
+    genieDb.from("profiles").select("username,genie_id").eq("user_id",payload.new.user_id).maybeSingle().then(({data})=>{
+     const joinedName=data?.username?"@"+data.username:data?.genie_id||"Someone";
+     toast(joinedName+" joined your room.");
+    }).catch(error=>console.warn("Room join notification:",error));
+   }
+  })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},payload=>appendCreateShareRoomMessage(payload.new,roomId).catch(error=>console.warn("Room message display:",error)))
   .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"genie_chess_matches",filter:"conversation_id=eq."+roomId},payload=>{
@@ -3525,13 +3547,17 @@ async function sendCreateShareRoomInvite(event){
   genieUser=user;
   if(!identifier){
    if(activeCreateShareRoomId){
-    if(!activeCreateShareRoomOwner)throw new Error("Only the room creator can open this room to everyone.");
-    setCreateShareRoomStatus("Opening this room to everyone…");
-    const {error:visibilityError}=await genieDb.rpc("set_genie_room_visibility",{p_conversation_id:activeCreateShareRoomId,p_visibility:"public"});
-    if(visibilityError)throw visibilityError;
-    await loadCreateShareRoom(activeCreateShareRoomId);
-    setCreateShareRoomStatus("This room is now open to everyone. People can find it under Join a room.");
-    toast("This room is open to everyone.");
+    if(!activeCreateShareRoomOwner)throw new Error("Only the room creator can share this room.");
+    if(visibilityChoice!=="public")throw new Error("Choose Open to everyone to share a room link.");
+    const {data:roomMeta,error:roomMetaError}=await genieDb.from("conversations").select("title,room_visibility").eq("id",activeCreateShareRoomId).maybeSingle();
+    if(roomMetaError)throw roomMetaError;
+    if(roomMeta?.room_visibility!=="public"){
+     const {error:visibilityError}=await genieDb.rpc("set_genie_room_visibility",{p_conversation_id:activeCreateShareRoomId,p_visibility:"public"});
+     if(visibilityError)throw visibilityError;
+    }
+    const shareMessage=await shareCreateShareRoomLink(roomMeta?.title||"");
+    setCreateShareRoomStatus(shareMessage);
+    toast("Your room is open to everyone.");
     return;
    }
    setCreateShareRoomStatus("Opening your public room…");
@@ -3544,10 +3570,10 @@ async function sendCreateShareRoomInvite(event){
    rememberCreateShareRoom(user.id,roomId);
    await loadCreateShareRoom(roomId,{skipGameStart:true});
    if(gamesMode)await window.CamEraGames?.openChess?.();
-   setCreateShareRoomMode("closed");
    syncCreateShareInviteForm();
    if(title)title.value="";
-   setCreateShareRoomStatus("Your room is open to everyone. People can find it under Join a room.");
+   const shareMessage=await shareCreateShareRoomLink(roomTitle);
+   setCreateShareRoomStatus("Your room is open to everyone. "+shareMessage);
    toast("Your public room is open.");
    return;
   }
@@ -3670,14 +3696,6 @@ $("createShareJoinButton")?.addEventListener("click",()=>{
 });
 $("createShareJoinChoiceButton")?.addEventListener("click",()=>{
  $("createShareWorkspace")?.classList.add("has-selected-mode","join-all-categories");
- setCreateShareRoomMode("join");
-});
-$("globalJoinRoomButton")?.addEventListener("click",()=>{
- const workspace=$("createShareWorkspace");
- if(workspace?.hidden){
-  openCreateShareView(false);
-  workspace.classList.add("has-selected-mode","join-all-categories");
- }else workspace?.classList.add("join-all-categories");
  setCreateShareRoomMode("join");
 });
 $("createShareRoomVisibility")?.addEventListener("change",syncCreateShareInviteForm);
