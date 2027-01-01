@@ -620,3 +620,19 @@
 .room-play-request-action.pending{background:#284d70;border-color:#73b9ed}
 .room-play-request-action.decline,.room-play-request-action.delete{background:#5a2934;border-color:#d87988}
 .room-play-request-action:disabled{opacity:.55}
+
+
+/* Clear match-ending presentation: hold the final board, then announce winner/draw. */
+.cam-chess-result{width:100%;max-width:700px;padding:13px 15px;border:1px solid #f4cf7a88;border-radius:13px;background:linear-gradient(120deg,#342b19,#142c42);box-shadow:0 8px 24px #0005;text-align:center;color:#fff7df}
+.cam-chess-result[hidden]{display:none!important}
+.cam-chess-result-heading{display:block;font-size:13px;font-weight:950;letter-spacing:.09em;color:#ffe2a0}
+.cam-chess-result-players{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
+.cam-chess-result-player{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border:1px solid #9fc8e344;border-radius:11px;background:#0c2035;text-align:left}
+.cam-chess-result-player.is-winner{border-color:#f5d27d;background:#3a301d;box-shadow:0 0 18px #f5d27d22}
+.cam-chess-result-avatar{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;overflow:hidden;border-radius:50%;background:#1b4668;color:#eaf7ff;font-size:20px;font-weight:900}
+.cam-chess-result-avatar img{width:100%;height:100%;object-fit:cover}
+.cam-chess-result-player strong,.cam-chess-result-player small{display:block;overflow-wrap:anywhere}
+.cam-chess-result-player strong{font-size:10px;color:#fff}
+.cam-chess-result-player small{margin-top:3px;font-size:8px;color:#a8c7df;letter-spacing:.08em}
+.cam-chess-result-vs{font-size:9px;font-weight:900;color:#f7d98d;letter-spacing:.1em}
+@media(max-width:420px){.cam-chess-result-players{gap:7px}.cam-chess-result-player{gap:6px;padding:6px}.cam-chess-result-avatar{flex-basis:34px;width:34px;height:34px}.cam-chess-result-player strong{font-size:9px}}
