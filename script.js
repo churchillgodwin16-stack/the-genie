@@ -3071,7 +3071,7 @@ function createShareRoomCategoryLabel(title){
 }
 function createShareRoomDisplayName(title){
  const raw=String(title||"").trim();
- return raw.replace(/^(?:Create & Share\\s*[·:]\\s*)?(?:Games|Chess|Create & Share Media|Media)\\s*[·:]\\s*/i,"").trim()||"Shared room";
+ return raw.replace(/^(?:Create & Share\s*[·:]\s*)?(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"").trim()||"Shared room";
 }
 function selectCreateShareRoomCategory(roomTitle){
  const workspace=$("createShareWorkspace"),library=$("createShareGameLibrary");
