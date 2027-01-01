@@ -249,11 +249,11 @@
         <button type="button" data-genie-retry hidden>Ask Genie again</button>
       </section>
       <div class="cam-chess-clock-row">
-        <div class="cam-chess-clock" data-clock-panel="b"><span>BLACK</span><strong data-clock="b">10:00</strong>
+        <div class="cam-chess-clock" data-clock-panel="b"><div class="cam-chess-clock-heading"><span>BLACK</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="b" hidden aria-label="Switch Black between Human and Genie" title="Switch Human / Genie">⇄</button></div><strong data-clock="b">10:00</strong>
           <details class="cam-chess-clock-settings" data-clock-setting="b"><summary data-clock-summary="b">Set time · example 10 min</summary>
             <div class="cam-chess-clock-editor"><input type="number" min="1" max="180" step="1" inputmode="numeric" placeholder="10" value="10" data-clock-minutes="b" aria-label="Black time in minutes"><button type="button" data-clock-set="b">Set</button></div>
             <small data-clock-setting-status="b">Set your own time</small></details></div>
-        <div class="cam-chess-clock" data-clock-panel="w"><span>WHITE</span><strong data-clock="w">10:00</strong>
+        <div class="cam-chess-clock" data-clock-panel="w"><div class="cam-chess-clock-heading"><span>WHITE</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="w" hidden aria-label="Switch White between Human and Genie" title="Switch Human / Genie">⇄</button></div><strong data-clock="w">10:00</strong>
           <details class="cam-chess-clock-settings" data-clock-setting="w"><summary data-clock-summary="w">Set time · example 10 min</summary>
             <div class="cam-chess-clock-editor"><input type="number" min="1" max="180" step="1" inputmode="numeric" placeholder="10" value="10" data-clock-minutes="w" aria-label="White time in minutes"><button type="button" data-clock-set="w">Set</button></div>
             <small data-clock-setting-status="w">Set your own time</small></details></div>
@@ -266,8 +266,8 @@
         </div>
         <aside class="cam-chess-side">
           <div class="cam-chess-players">
-            <div class="cam-chess-player is-active" data-player="b"><span class="cam-chess-player-piece">♚</span><span class="cam-chess-player-name"><strong>Black</strong><small>Player 2</small></span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="b" hidden aria-label="Switch Black between Human and Genie" title="Switch Human / Genie">⇄</button><span class="cam-chess-mode-indicator" data-mode-indicator="b" hidden aria-hidden="true">⇄</span></div>
-            <div class="cam-chess-player" data-player="w"><span class="cam-chess-player-piece">♔</span><span class="cam-chess-player-name"><strong>White</strong><small>Player 1</small></span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="w" hidden aria-label="Switch White between Human and Genie" title="Switch Human / Genie">⇄</button><span class="cam-chess-mode-indicator" data-mode-indicator="w" hidden aria-hidden="true">⇄</span></div>
+            <div class="cam-chess-player is-active" data-player="b"><span class="cam-chess-player-piece">♚</span><span class="cam-chess-player-name"><strong>Black</strong><small>Player 2</small></span><span class="cam-chess-mode-indicator" data-mode-indicator="b" hidden aria-hidden="true">⇄</span></div>
+            <div class="cam-chess-player" data-player="w"><span class="cam-chess-player-piece">♔</span><span class="cam-chess-player-name"><strong>White</strong><small>Player 1</small></span><span class="cam-chess-mode-indicator" data-mode-indicator="w" hidden aria-hidden="true">⇄</span></div>
           </div>
           <div class="cam-chess-captures" data-captures><strong>Captured pieces</strong><div data-captured="w">White: —</div><div data-captured="b">Black: —</div><small data-material-score>Material even</small></div>
           <div class="cam-chess-history"><strong>Move history</strong><ol data-chess-history><li>Game started</li></ol></div>
@@ -504,7 +504,9 @@
         const ownerId = color === "w" ? context?.roomCreatorId
           : context?.players?.find(player => player.userId !== context?.roomCreatorId && player.memberRole !== "spectator")?.userId;
         const owner = context?.players?.find(player => player.userId === ownerId);
-        const isMine = Boolean(online && !onlineMatch && ownerId && ownerId === context?.userId && owner?.memberRole !== "spectator");
+        const currentPlayer = context?.players?.find(player => player.userId === context?.userId);
+        const isMine = Boolean(online && !onlineMatch && currentPlayer && currentPlayer.memberRole !== "spectator" &&
+          (color === "w" ? context?.userId === context?.roomCreatorId : context?.userId !== context?.roomCreatorId));
         const minutes = owner?.gameClockSeconds ? Math.round(Number(owner.gameClockSeconds) / 60) : null;
         details.hidden = !online || Boolean(onlineMatch);
         input.disabled = !isMine || clockSaveBusy[color];
@@ -529,9 +531,10 @@
       const resign = shell.querySelector("[data-resign]");
       if (undo) { undo.disabled = online || game.history().length === 0; undo.hidden = online; }
       if (restart) {
-        restart.hidden = online && !isOnlineParticipant;
-        restart.disabled = restartBusy || (online && !isOnlineParticipant);
-        restart.textContent = "Restart";
+        restart.hidden = online && (!onlineMatch || !isOnlineParticipant || onlineMatch.status !== "active");
+        restart.disabled = restartBusy || (online && (!onlineMatch || !isOnlineParticipant || onlineMatch.status !== "active"));
+        restart.textContent = "↻ Restart";
+        restart.setAttribute("aria-label", "Restart this Chess match for both players");
       }
       const canActOnline = online && isOnlineParticipant;
       const incomingOffer = canActOnline && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext?.userId && !isFinished();
