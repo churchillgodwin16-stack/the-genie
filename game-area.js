@@ -296,6 +296,7 @@
             <button type="button" data-undo>Undo move</button>
             <button type="button" data-offer-draw>Offer draw</button>
             <button type="button" data-decline-draw hidden>Decline draw</button>
+            <button type="button" data-claim-time hidden>Claim win on time</button>
             <button type="button" data-resign>Resign</button>
             <button type="button" data-restart>New game</button>
           </div>
@@ -446,16 +447,19 @@
         restart.disabled = online && onlineMatch?.status === "active";
         restart.textContent = online ? (isFinished() ? "New match" : "Match in progress") : "New game";
       }
+      const incomingOffer = online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext?.userId && !isFinished();
       if (offer) {
         offer.hidden = !online;
-        offer.disabled = !online || isFinished() || onlineMatch?.draw_offer_by === onlineContext.userId;
-        offer.textContent = onlineMatch?.draw_offer_by === onlineContext?.userId ? "Draw offered" : "Offer draw";
+        offer.disabled = !online || isFinished() || (onlineMatch?.draw_offer_by === onlineContext?.userId);
+        offer.textContent = incomingOffer ? "Accept draw" : (onlineMatch?.draw_offer_by === onlineContext?.userId ? "Draw offered" : "Offer draw");
       }
       if (decline) {
-        const incoming = online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext.userId && !isFinished();
-        decline.hidden = !incoming;
+        decline.hidden = !incomingOffer;
         decline.textContent = "Decline draw";
       }
+      const claimTime = shell.querySelector("[data-claim-time]");
+      const timeExpired = online && !isFinished() && game.turn() !== onlineColor && timeControlSeconds > 0 && remainingClock(game.turn()) <= 0;
+      if (claimTime) { claimTime.hidden = !timeExpired; claimTime.disabled = !timeExpired; }
       if (resign) { resign.hidden = !online; resign.disabled = !online || isFinished(); }
     }
     function drawBoard() {
@@ -702,18 +706,23 @@
     shell.querySelector("[data-offer-draw]")?.addEventListener("click", async () => {
       if (!online || isFinished()) return;
       const button = shell.querySelector("[data-offer-draw]"); button.disabled = true;
-      try { onlineMatch = await window.CamEraOnlineChess.offerDraw(onlineMatch.id); drawBoard(); }
-      catch (error) { statusEl.textContent = error.message || "The draw offer could not be sent."; }
+      try {
+        onlineMatch = onlineMatch.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext.userId
+          ? await window.CamEraOnlineChess.respondDraw(onlineMatch.id, true)
+          : await window.CamEraOnlineChess.offerDraw(onlineMatch.id);
+        drawBoard();
+      } catch (error) { statusEl.textContent = error.message || "The draw action could not be completed."; drawBoard(); }
     });
     shell.querySelector("[data-decline-draw]")?.addEventListener("click", async () => {
       if (!online || isFinished()) return;
       try { onlineMatch = await window.CamEraOnlineChess.respondDraw(onlineMatch.id, false); drawBoard(); }
       catch (error) { statusEl.textContent = error.message || "The draw response could not be sent."; }
     });
-    shell.querySelector("[data-offer-draw]")?.addEventListener("dblclick", async () => {
-      if (!online || !onlineMatch?.draw_offer_by || onlineMatch.draw_offer_by === onlineContext.userId) return;
-      try { onlineMatch = await window.CamEraOnlineChess.respondDraw(onlineMatch.id, true); drawBoard(); }
-      catch (error) { statusEl.textContent = error.message || "The draw could not be accepted."; }
+    shell.querySelector("[data-claim-time]")?.addEventListener("click", async () => {
+      if (!online || isFinished()) return;
+      const button = shell.querySelector("[data-claim-time]"); button.disabled = true;
+      try { onlineMatch = await window.CamEraOnlineChess.claimTimeout(onlineMatch.id); drawBoard(); }
+      catch (error) { button.disabled = false; statusEl.textContent = error.message || "A timeout could not be claimed."; drawBoard(); }
     });
     shell.querySelector("[data-resign]")?.addEventListener("click", async () => {
       if (!online || isFinished() || !window.confirm("Resign this chess match?")) return;
@@ -779,6 +788,7 @@
         if (localClocks[game.turn()] <= 0) { clockFlagged = game.turn(); drawBoard(); }
       }
       drawClocks();
+      drawMatchControls();
     }, 250);
   }
 
