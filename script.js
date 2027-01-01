@@ -2602,6 +2602,15 @@ window.CamEraOnlineChess = {
     if (error) throw error;
     return data || null;
   },
+  async approveNextQueue(matchId, queueId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("approve_genie_chess_next_queue", {
+      p_match_id: matchId,
+      p_queue_id: queueId
+    });
+    if (error) throw error;
+    return data === true;
+  },
   async leaveNextQueue(roomId) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
