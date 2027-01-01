@@ -3050,6 +3050,7 @@ function syncCreateShareInviteForm(){
  const isPublic=visibility?.value==="public";
  const hasTarget=Boolean(String(target?.value||"").trim());
  const publicNoTarget=canEditVisibility&&isPublic&&!hasTarget;
+ const hideOptionalTarget=publicNoTarget&&!hasRoom;
  const hideRoomSetup=hasRoom;
  const titleLabel=document.querySelector('label[for="createShareRoomTitle"]');
  const visibilityLabel=document.querySelector('label[for="createShareRoomVisibility"]');
@@ -3059,8 +3060,8 @@ function syncCreateShareInviteForm(){
  if(title)title.hidden=hideRoomSetup;
  if(visibilityLabel)visibilityLabel.hidden=!canEditVisibility;
  if(visibility)visibility.hidden=!canEditVisibility;
- if(targetLabel)targetLabel.hidden=publicNoTarget;
- if(target)target.hidden=publicNoTarget;
+ if(targetLabel)targetLabel.hidden=hideOptionalTarget;
+ if(target)target.hidden=hideOptionalTarget;
  if(roleLabel)roleLabel.hidden=publicNoTarget;
  if(role)role.hidden=publicNoTarget;
  if(target)target.required=!isPublic;
