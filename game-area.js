@@ -257,7 +257,7 @@
           <div class="cam-chess-clock-settings" data-clock-setting="w">
             <div class="cam-chess-clock-editor"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="10 min" value="10" data-clock-minutes="w" aria-label="White time in minutes"><button type="button" data-clock-set="w">Set</button></div>
             <small data-clock-setting-status="w">Enter minutes and tap Set</small></div></div>
-        <label class="cam-chess-mode-picker" data-mode-picker-wrap hidden><span>You play as</span><select data-player-mode-picker aria-label="Choose whether you play as Human or Genie"><option value="human" selected>Human</option><option value="genie">Genie</option></select></label>
+        <div class="cam-chess-mode-picker" data-mode-picker-wrap hidden><span>You play as</span><div class="cam-chess-mode-switch" role="group" aria-label="Choose player mode"><button type="button" data-player-mode-choice="human">HUMAN</button><button type="button" data-player-mode-choice="genie">GENIE</button></div></div>
         <button type="button" class="cam-chess-sound-toggle" data-sound-toggle aria-label="Mute chess sounds" title="Mute chess sounds" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"></path><path d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"></path></svg></button>
         <button type="button" data-restart>Restart</button>
       </div>
@@ -472,15 +472,16 @@
     function drawPlayerModeControl() {
       const canSwitch = online && isOnlineParticipant && Boolean(onlineMatch) && onlineMatch.status === "active";
       const pickerWrap = shell.querySelector("[data-mode-picker-wrap]");
-      const picker = shell.querySelector("[data-player-mode-picker]");
-      if (pickerWrap) {
-        pickerWrap.hidden = !canSwitch;
-        pickerWrap.classList.toggle("is-genie", canSwitch && sideKind(onlineColor) === "genie");
-      }
-      if (picker) {
-        picker.value = canSwitch ? sideKind(onlineColor) : "human";
-        picker.disabled = !canSwitch || modeChangeBusy || restartBusy || onlineSaving;
-      }
+      const currentKind = canSwitch ? sideKind(onlineColor) : "human";
+      if (pickerWrap) pickerWrap.hidden = !canSwitch;
+      shell.querySelectorAll("[data-player-mode-choice]").forEach(button => {
+        const selected = button.dataset.playerModeChoice === currentKind;
+        button.classList.toggle("is-selected", selected);
+        button.classList.toggle("is-human", button.dataset.playerModeChoice === "human");
+        button.classList.toggle("is-genie", button.dataset.playerModeChoice === "genie");
+        button.disabled = !canSwitch || modeChangeBusy || restartBusy || onlineSaving || selected;
+        button.setAttribute("aria-pressed", selected ? "true" : "false");
+      });
       ["b","w"].forEach(color => {
         const kind = sideKind(color);
         const indicator = shell.querySelector('[data-mode-indicator="' + color + '"]');
@@ -879,35 +880,33 @@
       restoreStage();
     });
     shell.querySelector("[data-flip-board]").addEventListener("click", () => { flipped = !flipped; drawBoard(); });
-    shell.querySelector("[data-player-mode-picker]")?.addEventListener("change", async event => {
-      const picker = event.currentTarget;
-      const nextKind = picker.value === "genie" ? "genie" : "human";
-      if (!online || !isOnlineParticipant || modeChangeBusy || !onlineMatch || onlineMatch.status !== "active") {
-        picker.value = onlineMatch ? sideKind(onlineColor) : "human";
-        return;
-      }
-      const previousKind = sideKind(onlineColor);
-      if (nextKind === previousKind) return;
-      modeChangeBusy = true;
-      drawMatchControls();
-      try {
-        if (nextKind === "genie") lastGenieAttemptPly = -1;
-        if (nextKind === "human") {
-          aiRunToken++;
-          if (aiTimer) clearTimeout(aiTimer);
-          aiTimer = null;
-          aiThinking = false;
+    shell.querySelectorAll("[data-player-mode-choice]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const nextKind = button.dataset.playerModeChoice === "genie" ? "genie" : "human";
+        if (!online || !isOnlineParticipant || modeChangeBusy || !onlineMatch || onlineMatch.status !== "active") return;
+        const previousKind = sideKind(onlineColor);
+        if (nextKind === previousKind) return;
+        modeChangeBusy = true;
+        drawMatchControls();
+        try {
+          if (nextKind === "genie") lastGenieAttemptPly = -1;
+          if (nextKind === "human") {
+            aiRunToken++;
+            if (aiTimer) clearTimeout(aiTimer);
+            aiTimer = null;
+            aiThinking = false;
+          }
+          onlineMatch = await window.CamEraOnlineChess.setPlayerMode(onlineMatch.id, nextKind);
+          showGameNotice("Your side changed from " + (previousKind === "genie" ? "Genie" : "Human") + " to " + (nextKind === "genie" ? "Genie" : "Human") + ".");
+          drawBoard();
+          if (nextKind === "genie") maybeRunOnlineGenieMove();
+        } catch (error) {
+          showGameNotice(error.message || "Your player mode could not be changed.");
+        } finally {
+          modeChangeBusy = false;
+          drawBoard();
         }
-        onlineMatch = await window.CamEraOnlineChess.setPlayerMode(onlineMatch.id, nextKind);
-        showGameNotice("Your side changed from " + (previousKind === "genie" ? "Genie" : "Human") + " to " + (nextKind === "genie" ? "Genie" : "Human") + ".");
-        drawBoard();
-        if (nextKind === "genie") maybeRunOnlineGenieMove();
-      } catch (error) {
-        showGameNotice(error.message || "Your player mode could not be changed.");
-      } finally {
-        modeChangeBusy = false;
-        drawBoard();
-      }
+      });
     });
     shell.querySelector("[data-genie-retry]")?.addEventListener("click", () => {
       const retry = shell.querySelector("[data-genie-retry]");
