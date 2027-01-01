@@ -1,0 +1,143 @@
+/* CAM ERA — procedural 3D humanoid Genie prototype.
+   Each character is built from independent Three.js meshes and pivot joints.
+   No sprite sheets or character photographs are used. */
+(function(){
+"use strict";
+const THREE=window.THREE;
+if(!THREE){console.error("Three.js did not load; 3D Genies are unavailable.");return;}
+const palette={
+ churchill:{metal:0x9db5c8,trim:0x4db9d8,dark:0x172b3d,eye:0x62e4ff,skin:0x9bb4c4},
+ jennifer:{metal:0xd4c2d7,trim:0xe58acb,dark:0x33253d,eye:0xffa9e7,skin:0xcab4ce},
+ marin:{metal:0x91b7a9,trim:0x5bd0a5,dark:0x183a34,eye:0x83ffd1,skin:0x91b9a8},
+ echo:{metal:0xc0c7d6,trim:0x9aabff,dark:0x252c49,eye:0xb2c2ff,skin:0xbac5d6},
+ ash:{metal:0xb4a18d,trim:0xe5a45f,dark:0x38291f,eye:0xffc078,skin:0xb6a28d},
+ shimmer:{metal:0xd5c5a2,trim:0xe9cf77,dark:0x39311e,eye:0xffe9a0,skin:0xd5c8a6},
+ alloy:{metal:0xb8c6d2,trim:0x70c8ff,dark:0x1e3041,eye:0x9be5ff,skin:0xb9c8d4}
+};
+const instances=new WeakMap();
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function mat(color,metalness=.72,roughness=.3){return new THREE.MeshStandardMaterial({color,metalness,roughness});}
+function sphere(parent,name,pos,scale,material,seg=24){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,seg>>1)),material);
+ m.name=name;m.position.copy(pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function capsule(parent,name,a,b,r1,r2,material){
+ const start=V(...a),end=V(...b),d=end.clone().sub(start),mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),18,1),material);
+ mesh.name=name;mesh.position.copy(start.add(end).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());mesh.castShadow=true;parent.add(mesh);
+ sphere(parent,name+"-joint-a",V(...a),[r1,r1,r1],material,18);sphere(parent,name+"-joint-b",V(...b),[r2,r2,r2],material,18);return mesh;
+}
+function makeRobot(id,headOnly){
+ const p=palette[id]||palette.churchill,scene=new THREE.Scene();scene.background=null;
+ const camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(0,headOnly?1.9:2.6,headOnly?6.5:8.7);camera.lookAt(0,headOnly?1.8:1.65,0);
+ scene.add(new THREE.HemisphereLight(0xc9e9ff,0x14243a,2.0));
+ const key=new THREE.DirectionalLight(0xffffff,3.1);key.position.set(-4,7,7);scene.add(key);
+ const rim=new THREE.DirectionalLight(p.trim,2.2);rim.position.set(4,4,-4);scene.add(rim);
+ const group=new THREE.Group();scene.add(group);
+ const metal=mat(p.metal,.82,.25),trim=mat(p.trim,.78,.22),dark=mat(p.dark,.68,.34),eye= new THREE.MeshStandardMaterial({color:p.eye,emissive:p.eye,emissiveIntensity:1.8,metalness:.25,roughness:.18}),black=mat(0x07111d,.35,.18),rubber=mat(0x273b4e,.25,.55);
+ const joints={};
+ const head=new THREE.Group();head.position.set(0,headOnly?0:2.48,0);group.add(head);joints.head=head;
+ // Anatomical human-shaped skull, jaw, neck and faceplate.
+ sphere(head,"cranium",V(0,.18,0),[.55,.68,.48],metal,32);
+ sphere(head,"face-shell",V(0,-.02,.355),[.47,.48,.17],dark,32);
+ sphere(head,"forehead-plate",V(0,.36,.39),[.43,.22,.08],trim,24);
+ sphere(head,"jaw",V(0,-.36,.22),[.39,.22,.22],metal,24);
+ capsule(head,"neck-collar",[0,-.58,0],[0,-.86,0],.23,.2,trim);
+ // Eye sockets, eyeballs and independently movable pupils.
+ const eyes=[];
+ for(const side of [-1,1]){
+  const socket=sphere(head,"eye-socket",V(side*.205,.09,.49),[.155,.13,.075],black,24);
+  const eyeball=sphere(head,"eyeball",V(side*.205,.09,.545),[.105,.087,.055],eye,24);
+  const pupil=sphere(head,"pupil",V(side*.205,.09,.59),[.039,.055,.022],black,16);
+  sphere(head,"eye-glint",V(side*.185,.12,.612),[.018,.018,.009],mat(0xffffff,.1,.08),12);
+  eyes.push({socket,eyeball,pupil,side});
+ }
+ capsule(head,"nose-bridge",[0,.03,.47],[0,-.16,.58],.075,.055,metal);
+ sphere(head,"mouth-panel",V(0,-.27,.425),[.2,.055,.035],black,20);
+ const mouth=sphere(head,"mouth-light",V(0,-.27,.46),[.11,.012,.012],trim,16);
+ const ears=[];
+ for(const side of [-1,1]){sphere(head,"ear",V(side*.54,.08,0),[.12,.22,.18],metal,20);sphere(head,"ear-light",V(side*.62,.08,.03),[.035,.11,.08],trim,16);}
+ if(!headOnly){
+  // Torso and waist are separate articulated sections.
+  const torso=new THREE.Group();torso.position.set(0,1.47,0);group.add(torso);joints.torso=torso;
+  sphere(torso,"chest",V(0,.12,0),[.62,.67,.34],metal,32);
+  sphere(torso,"chest-core",V(0,.16,.315),[.28,.32,.065],dark,24);
+  sphere(torso,"core-light",V(0,.16,.375),[.12,.14,.025],trim,20);
+  sphere(torso,"abdomen",V(0,-.54,0),[.4,.32,.3],dark,24);
+  capsule(torso,"spine",[0,.55,-.04],[0,-.62,-.04],.12,.12,trim);
+  const arms=[];
+  for(const side of [-1,1]){
+   const shoulder=new THREE.Group();shoulder.position.set(side*.62,.48,0);torso.add(shoulder);
+   sphere(shoulder,"shoulder-cap",V(0,0,0),[.24,.25,.25],trim,22);
+   capsule(shoulder,"upper-arm",[0,-.08,0],[side*.04,-.58,0],.16,.125,metal);
+   const elbow=new THREE.Group();elbow.position.set(side*.04,-.58,0);shoulder.add(elbow);
+   sphere(elbow,"elbow",V(0,0,0),[.14,.14,.14],trim,18);
+   capsule(elbow,"forearm",[0,-.04,0],[side*.025,-.5,.02],.125,.085,metal);
+   const wrist=new THREE.Group();wrist.position.set(side*.025,-.5,.02);elbow.add(wrist);
+   sphere(wrist,"wrist",V(0,0,0),[.095,.09,.1],trim,16);
+   const palm=sphere(wrist,"palm",V(0,-.13,.025),[.12,.16,.075],metal,18);
+   for(let f=0;f<4;f++){const x=(f-1.5)*.052;capsule(wrist,"finger-"+f,[x,-.23,.05],[x+(f-1.5)*.012,-.39,.06],.027,.019,metal);}
+   capsule(wrist,"thumb",[side*.09,-.1,.05],[side*.17,-.23,.1],.04,.026,metal);
+   arms.push({shoulder,elbow,wrist,side});
+  }
+  joints.arms=arms;
+  // Pelvis and two independent legs with knees, ankles and feet.
+  const pelvis=new THREE.Group();pelvis.position.set(0,.83,0);group.add(pelvis);joints.pelvis=pelvis;
+  sphere(pelvis,"pelvis-shell",V(0,0,0),[.43,.28,.3],metal,24);
+  const legs=[];
+  for(const side of [-1,1]){
+   const hip=new THREE.Group();hip.position.set(side*.25,-.12,0);pelvis.add(hip);
+   capsule(hip,"thigh",[0,0,0],[0,-.64,0],.19,.145,metal);
+   const knee=new THREE.Group();knee.position.set(0,-.64,0);hip.add(knee);
+   sphere(knee,"knee-cap",V(0,0,.05),[.16,.17,.16],trim,20);
+   capsule(knee,"shin",[0,-.08,0],[0,-.65,0],.13,.09,metal);
+   const ankle=new THREE.Group();ankle.position.set(0,-.65,0);knee.add(ankle);
+   sphere(ankle,"ankle",V(0,0,0),[.11,.12,.12],trim,16);
+   sphere(ankle,"foot",V(0,-.09,.18),[.16,.12,.31],dark,20);
+   legs.push({hip,knee,ankle,side});
+  }
+  joints.legs=legs;
+  // Rear spine fins and shoulder detailing.
+  for(let n=0;n<3;n++)capsule(group,"back-fin-"+n,[-.12+n*.12,1.25,-.31],[-.12+n*.12,1.75,-.34],.035,.025,trim);
+ }
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(headOnly?1.1:1.7,48),new THREE.MeshBasicMaterial({color:p.trim,transparent:true,opacity:.075,side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.position.y=headOnly?-.9:0;scene.add(floor);
+ return {scene,camera,group,head,joints,eyes,mouth,id,headOnly,clock:new THREE.Clock(),renderer:null,canvas:null,blink:0,nextBlink:1.8,gesture:0};
+}
+function mount(host){
+ if(instances.has(host))return;
+ const id=host.dataset.agent||"churchill",headOnly=host.dataset.mode==="head";
+ const canvas=document.createElement("canvas");canvas.className="genie-3d-canvas";canvas.setAttribute("aria-hidden","true");host.replaceChildren(canvas);
+ const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;
+ const robot=makeRobot(id,headOnly);robot.renderer=renderer;robot.canvas=canvas;instances.set(host,robot);
+ const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);robot.camera.aspect=w/h;robot.camera.updateProjectionMatrix();};
+ const ro=new ResizeObserver(resize);ro.observe(host);resize();
+ function frame(){
+  if(!host.isConnected){ro.disconnect();renderer.dispose();instances.delete(host);return;}
+  const t=robot.clock.getElapsedTime(),speaking=document.body.classList.contains("genie-speaking"),thinking=document.body.classList.contains("genie-thinking"),listening=document.body.classList.contains("genie-listening");
+  const a=robot.joints;
+  robot.group.position.y=robot.headOnly?0:Math.sin(t*1.25)*.018;
+  robot.group.rotation.y=Math.sin(t*.42)*.055;
+  robot.head.rotation.y=Math.sin(t*.8)*.09+(listening?.07:0);
+  robot.head.rotation.x=Math.sin(t*.63)*.025+(thinking?-.1:0);
+  robot.head.rotation.z=Math.sin(t*.55)*.018;
+  robot.eyes.forEach((e,i)=>{e.pupil.position.x=e.side*.205+Math.sin(t*.7)*.018;e.pupil.position.y=.09+Math.sin(t*.9+i)*.012;});
+  if(speaking){robot.mouth.scale.y=.012+(.035*(.5+.5*Math.sin(t*11)));}else robot.mouth.scale.y=.012;
+  if(!robot.headOnly){
+   a.torso.rotation.z=Math.sin(t*.8)*.018;
+   a.torso.rotation.x=speaking?Math.sin(t*2.4)*.035:0;
+   a.arms.forEach((arm,i)=>{const s=arm.side;arm.shoulder.rotation.z=s*(.04+Math.sin(t*.9+i)*.035);arm.shoulder.rotation.x=speaking?-.16+Math.sin(t*3+i)*.12:Math.sin(t*.7+i)*.025;arm.elbow.rotation.z=speaking?-.35+Math.sin(t*2.8+i)*.16:-.12;arm.wrist.rotation.x=speaking?Math.sin(t*4+i)*.17:0;});
+   a.legs.forEach((leg,i)=>{leg.hip.rotation.x=Math.sin(t*.8+i)*.012;});
+   if(speaking){a.arms[0].shoulder.rotation.x=-.35+Math.sin(t*3)*.2;a.arms[1].shoulder.rotation.x=-.25+Math.sin(t*3+1)*.2;}
+  }
+  if(t>robot.nextBlink){robot.blink=.16;robot.nextBlink=t+3.2+Math.random()*3.8;}
+  if(robot.blink>0){robot.blink=Math.max(0,robot.blink-.025);robot.eyes.forEach(e=>e.eyeball.scale.y=.087*(1-robot.blink/.16*.92));}else robot.eyes.forEach(e=>e.eyeball.scale.y=.087);
+  renderer.render(robot.scene,robot.camera);requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+function scan(root){(root||document).querySelectorAll(".genie-3d-host").forEach(mount);}
+const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.(".genie-3d-host"))mount(n);scan(n);}})));
+function start(){scan(document);observer.observe(document.body,{childList:true,subtree:true});}
+window.Genie3D={mount,scan};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
+})();
