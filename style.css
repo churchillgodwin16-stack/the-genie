@@ -4938,3 +4938,43 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
  .create-share-workspace #createShareRoomChat .create-share-room-chat-heading strong{font-size:9px!important}
  .create-share-workspace #createShareRoomChat .create-share-room-chat-heading span{font-size:9px!important}
 }
+
+
+/* Games is a dedicated game lobby: no camera/upload welcome screen or media controls. */
+.create-share-workspace.games-mode .create-share-stage-welcome,
+.create-share-workspace.games-mode #createShareCameraButton,
+.create-share-workspace.games-mode #createShareUploadButton,
+.create-share-workspace.games-mode #createShareFileInput,
+.create-share-workspace.games-mode #createShareStageCamera,
+.create-share-workspace.games-mode #createShareCameraAddMedia,
+.create-share-workspace.games-mode #createShareCameraSnapshot{display:none!important}
+.create-share-workspace.games-mode .create-share-stage{display:none!important}
+.create-share-workspace.games-mode .create-share-stage-column{display:flex!important;flex-direction:column!important;overflow:hidden!important}
+.create-share-workspace.games-mode .create-share-game-library{
+ display:block!important;flex:1 1 auto!important;width:100%!important;min-height:0!important;
+ height:100%!important;overflow:auto!important;margin:0!important;padding:clamp(14px,3vw,26px)!important;
+ border:0!important;border-radius:14px!important;
+}
+.create-share-workspace.games-mode.chess-active .create-share-stage{display:flex!important;flex:1 1 auto!important;height:100%!important;min-height:0!important}
+.create-share-workspace.games-mode.chess-active .create-share-stage-column{overflow:hidden!important}
+.create-share-workspace.games-mode.chess-active .create-share-game-library{display:none!important}
+.create-share-workspace .create-share-topline{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;min-height:42px!important;height:42px!important;flex:0 0 42px!important;gap:8px!important}
+.create-share-workspace .create-share-back{display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-height:30px!important;height:30px!important;padding:5px 9px!important;font-size:10px!important}
+.create-share-workspace .create-share-title{display:none!important}
+.create-share-workspace .create-share-top-actions{display:flex!important;flex:1 1 auto!important;min-width:0!important;width:auto!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:nowrap!important;gap:6px!important;margin:0!important}
+.create-share-workspace .create-share-top-actions .room-primary-action,
+.create-share-workspace .create-share-top-actions .room-secondary-action{width:auto!important;min-width:0!important;flex:0 0 auto!important;min-height:30px!important;height:30px!important;padding:5px 9px!important;font-size:10px!important;white-space:nowrap!important}
+.create-share-workspace .create-share-history-wrap{display:flex!important;flex:0 0 auto!important;margin:0!important}
+.create-share-workspace .create-share-history-button{min-width:34px!important;min-height:30px!important;height:30px!important;padding:4px 7px!important;font-size:17px!important}
+.create-share-workspace .create-share-live-state{display:none!important}
+.create-share-workspace .create-share-right{top:43px!important;right:6px!important}
+#createShareInviteForm select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #8acfff44;border-radius:9px;background:#102943;color:#f2f8ff;font:inherit}
+@media(max-width:760px){
+ .create-share-workspace .create-share-topline{gap:5px!important;min-height:38px!important;height:38px!important;flex-basis:38px!important}
+ .create-share-workspace .create-share-back{min-height:28px!important;height:28px!important;padding:4px 7px!important;font-size:9px!important}
+ .create-share-workspace .create-share-top-actions{gap:4px!important}
+ .create-share-workspace .create-share-top-actions .room-primary-action,
+ .create-share-workspace .create-share-top-actions .room-secondary-action{min-height:27px!important;height:27px!important;padding:4px 6px!important;font-size:9px!important}
+ .create-share-workspace .create-share-history-button{min-width:29px!important;min-height:27px!important;height:27px!important;padding:3px 5px!important;font-size:15px!important}
+ .create-share-workspace.games-mode .create-share-layout{grid-template-rows:minmax(0,1fr) minmax(135px,31vh)!important}
+}
