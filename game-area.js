@@ -315,8 +315,10 @@
       if (aiTimer) clearTimeout(aiTimer);
       aiTimer = null; aiThinking = false;
       if (versusAI) {
-        while (game.history().length && game.turn() !== humanColor) game.undo();
-        if (game.history().length && game.turn() === humanColor) game.undo();
+        if (game.turn() === humanColor) {
+          game.undo();
+          if (game.history().length) game.undo();
+        } else game.undo();
       } else game.undo();
       clearSelection(); pendingPromotion = null; promotionEl.hidden = true; drawBoard();
     });
