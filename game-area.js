@@ -1382,13 +1382,25 @@
           const latestRows = await window.CamEraOnlineChess.getNextQueue(onlineMatch.conversation_id);
           const existing = latestRows.find(row => row.user_id === onlineContext.userId);
           if (existing?.status === "called") {
+            queueRows = latestRows;
             queueStatus.textContent = "The room owner has already approved you for the next game.";
+            queueButton.textContent = "Approved for next game";
           } else if (existing) {
             await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
+            queueRows = latestRows.filter(row => row.user_id !== onlineContext.userId);
             queueStatus.textContent = "Your request has been withdrawn.";
+            queueButton.textContent = "Request to play next";
           } else {
-            await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
-            queueStatus.textContent = "Your request has been sent to the room owner.";
+            const request = await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
+            queueRows = [...latestRows.filter(row => row.user_id !== onlineContext.userId), {
+              id: request.id,
+              user_id: onlineContext.userId,
+              status: request.status || "queued",
+              requested_at: new Date().toISOString(),
+              name: "You"
+            }];
+            queueStatus.textContent = "Your request is in the queue. The room owner can approve you for the next game.";
+            queueButton.textContent = request.status === "called" ? "Approved for next game" : "Leave the queue";
           }
           await refreshNextQueue();
         } catch (error) {
