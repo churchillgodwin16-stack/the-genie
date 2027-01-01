@@ -444,3 +444,13 @@
 }
 .cam-chess-controls [data-restart][hidden]{display:none!important}
 .cam-chess-controls [data-restart]:disabled{opacity:.55;cursor:not-allowed}
+
+
+/* Player mode and restart actions share one compact row beneath the player names. */
+.cam-chess-player-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:7px}
+.cam-chess-players .cam-chess-mode-picker{margin:0;flex:1 1 auto;min-width:0}
+.cam-chess-player-actions .cam-chess-mode-switch button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cam-chess-restart-inline{display:inline-flex;align-items:center;justify-content:center;flex:0 0 31px;width:31px;height:31px;min-height:31px;padding:0;border:1px solid #8acfff88;border-radius:8px;background:#153b59;color:#e5f5ff;font-size:21px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cam-chess-restart-inline:disabled{opacity:.45;cursor:not-allowed}
+.cam-chess-restart-inline[hidden]{display:none!important}
+@media(max-width:600px){.cam-chess-player-actions{gap:6px}.cam-chess-restart-inline{flex-basis:29px;width:29px;height:29px;min-height:29px}}
