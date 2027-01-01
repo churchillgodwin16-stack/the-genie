@@ -44,6 +44,7 @@ function addArmour(model,bones,id,p) {
  const metal=material(p.metal,.92,.22),edge=material(p.light,.86,.2,p.glow,.18),
        dark=material(p.dark,.72,.32),glow=material(p.glow,.42,.16,p.glow,1.15);
  const glass=new THREE.MeshPhysicalMaterial({color:0x061522,metalness:.45,roughness:.1,clearcoat:1,clearcoatRoughness:.08});
+ const limb=p.gender==="female"?.88:1;
  // The underlying rigged body is given a continuous metallic robotic finish, never a bare skin material.
  model.traverse(o=>{
   if(!o.isSkinnedMesh)return;
@@ -66,9 +67,10 @@ function addArmour(model,bones,id,p) {
    sphere(shoulder,"shoulder-shell",metal,[0,0,0],[.135,.115,.13]);
    sphere(shoulder,"shoulder-inlay",edge,[0,.018,.104],[.072,.065,.025]);
    sphere(shoulder,"shoulder-bearing",dark,[0,-.08,0],[.075,.075,.075]);
+   shield(shoulder,"shoulder-cap",edge,[0,.015,.095],.19,.18,.035);
   }
   const upper=findBone(bones,s<0?"upperarm01.L":"upperarm01.R");
-  if(upper){capsule(upper,"upper-arm-gauntlet",metal,[0,.065,0],[.115,.23,.12]);}
+  if(upper){capsule(upper,"upper-arm-gauntlet",metal,[0,.065*limb,0],[.095,.205*limb,.10]);shield(upper,"upper-arm-outer-panel",edge,[0,.065*limb,.09],.115,.19*limb,.025);}
   const upper2=findBone(bones,s<0?"upperarm02.L":"upperarm02.R");if(upper2)capsule(upper2,"upper-arm-inner-shell",dark,[0,.035,0],[.073,.15,.078]);
   const fore=findBone(bones,s<0?"lowerarm01.L":"lowerarm01.R");
   if(fore){capsule(fore,"forearm-gauntlet",metal,[0,.055,0],[.082,.19,.088]);shield(fore,"forearm-outer-plate",edge,[0,.055,.074],.105,.20,.025);sphere(fore,"forearm-light",glow,[0,.07,.092],[.018,.075,.012]);}
@@ -92,19 +94,23 @@ function addArmour(model,bones,id,p) {
   }
   const thigh=findBone(bones,s<0?"upperleg01.L":"upperleg01.R");
   if(thigh){
-   capsule(thigh,"thigh-armour",metal,[0,.035,0],[.145,.24,.14]);
-   sphere(thigh,"thigh-inset",edge,[0,.04,.112],[.065,.14,.025]);
+   capsule(thigh,"thigh-armour",metal,[0,.035*limb,0],[.125,.205*limb,.125]);
+   shield(thigh,"thigh-front-cuirass",edge,[0,.035*limb,.108],.17,.20*limb,.028);
+   sphere(thigh,"thigh-inset",glow,[0,.04,.13],[.018,.085*limb,.012]);
   }
   const shin=findBone(bones,s<0?"lowerleg01.L":"lowerleg01.R");
   if(shin){
-   capsule(shin,"shin-armour",metal,[0,.035,0],[.115,.23,.12]);
-   sphere(shin,"knee-cap",edge,[0,.02,.105],[.105,.105,.045]);
+   capsule(shin,"shin-armour",metal,[0,.035*limb,0],[.10,.195*limb,.105]);
+   shield(shin,"knee-hinge-cover",edge,[0,.045*limb,.105],.15,.13,.035);
+   shield(shin,"shin-front-plate",metal,[0,-.055*limb,.095],.13,.18*limb,.028);
   }
   const foot=findBone(bones,s<0?"foot.L":"foot.R");
   if(foot){
-   sphere(foot,"ankle-bearing",dark,[0,0,0],[.085,.075,.09]);
-   sphere(foot,"toe-shell",metal,[0,-.025,.045],[.105,.055,.17]);
-   sphere(foot,"toe-light",edge,[0,-.005,.17],[.055,.018,.018]);
+   sphere(foot,"ankle-bearing",dark,[0,0,0],[.075,.065,.08]);
+   shield(foot,"boot-upper-shell",metal,[0,-.005,.035],.19,.12,.07);
+   sphere(foot,"toe-shell",metal,[0,-.035,.065],[.095,.045,.15]);
+   shield(foot,"boot-toe-guard",edge,[0,-.03,.15],.16,.065,.025);
+   for(let vent=0;vent<3;vent++)shield(foot,"boot-vent-"+vent,dark,[(vent-1)*.045,-.008,.09],.018,.07,.012);
    for(let toe=1;toe<=5;toe++)for(let segment=1;segment<=3;segment++){
     const toeBone=findBone(bones,`toe${toe}-${segment}.${s<0?"L":"R"}`);
     if(toeBone)capsule(toeBone,"toe-joint-armour-"+toe+"-"+segment,metal,[0,-.012,0],[.018,.032,.019]);
@@ -139,13 +145,13 @@ function addArmour(model,bones,id,p) {
    sphere(head,"optic-socket",dark,[s*.058,.012,.16],[.047,.036,.022]);
    sphere(head,"optic-lens",glow,[s*.058,.012,.18],[.026,.023,.014]);
   }
-  if(p.helmet===1||p.helmet===2){
-   capsule(head,"crown-fin",edge,[0,.19,-.015],[.045,.13,.055]);
-  } else if(p.helmet===3||p.helmet===5){
-   for(const s of [-1,1]) capsule(head,"crown-sweep",edge,[s*.105,.12,-.015],[.035,.14,.045],[0,0,s*-.42]);
-  } else if(p.helmet===4||p.helmet===6){
-   for(const s of [-1,1]) sphere(head,"side-crown",edge,[s*.13,.09,-.015],[.035,.105,.055]);
-  }
+  if(id==="churchill")shield(head,"command-crest",edge,[0,.19,-.055],.10,.16,.045);
+  if(id==="marin")for(const side of [-1,1])shield(head,"aero-fin",edge,[side*.105,.13,-.035],.055,.17,.035).rotation.z=side*-.24;
+  if(id==="ash")shield(head,"blade-crest",edge,[0,.205,-.02],.07,.21,.045);
+  if(id==="jennifer")for(const side of [-1,1])shield(head,"swept-crown",edge,[side*.105,.13,-.025],.05,.18,.035).rotation.z=side*-.38;
+  if(id==="echo")for(const side of [-1,1]){sphere(head,"sensor-pod",dark,[side*.16,.065,-.015],[.045,.065,.055]);sphere(head,"sensor-light",glow,[side*.18,.065,.015],[.018,.025,.018]);}
+  if(id==="shimmer")for(const side of [-1,1])plate(head,"crown-arc",new THREE.TorusGeometry(.10,.018,8,28,Math.PI*.72),edge,[side*.045,.13,-.02],[1,1,1],[0,0,side*-.4]);
+  if(id==="alloy"){shield(head,"crown-crest",edge,[0,.17,-.025],.20,.09,.045);for(const side of [-1,1])sphere(head,"temple-sensor",glow,[side*.16,.09,-.015],[.025,.035,.025]);}
  }
  // Distinct identity crest and chest insignia.
  if(id==="churchill") shield(torso,"identity-insignia",glow,[0,1.22,.405],.085,.09,.025);
