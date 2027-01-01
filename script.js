@@ -2583,18 +2583,15 @@ window.CamEraOnlineChess = {
   },
   async joinNextQueue(roomId) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
-    const { data: { user }, error: authError } = await genieDb.auth.getUser();
-    if (authError || !user) throw new Error("Sign in to request the next game.");
-    const { data: existing, error: existingError } = await genieDb.from("genie_chess_next_queue")
-      .select("id,status").eq("conversation_id", roomId).eq("user_id", user.id).maybeSingle();
-    if (existingError) throw existingError;
-    if (existing?.status === "queued" || existing?.status === "called") return existing;
-    const { data: queueId, error: queueError } = await genieDb.rpc("request_genie_chess_next", { p_conversation_id: roomId });
-    if (queueError) throw queueError;
-    const { data, error } = await genieDb.from("genie_chess_next_queue").select("id,status")
-      .eq("id", queueId).single();
+    // This RPC validates membership and handles duplicate requests atomically.
+    // Return immediately after it confirms the insert; a separate SELECT can
+    // be delayed by RLS/profile lookups and should not block the button feedback.
+    const { data: queueId, error } = await genieDb.rpc("request_genie_chess_next", {
+      p_conversation_id: roomId
+    });
     if (error) throw error;
-    return data;
+    if (!queueId) throw new Error("The room did not confirm your request. Please try again.");
+    return { id: queueId, status: "queued" };
   },
   async advanceNextQueue(matchId) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
