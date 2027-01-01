@@ -31,6 +31,7 @@
 
   function setGamesArea() {
     workspace.classList.add("has-selected-mode", "games-mode");
+    workspace.classList.remove("join-all-categories");
     if (note) note.hidden = true;
     library.hidden = false;
     library.setAttribute("aria-hidden", "false");
@@ -42,7 +43,7 @@
     if (cameraPreview) cameraPreview.hidden = true;
   }
   function setMediaArea() {
-    workspace.classList.remove("games-mode", "chess-active");
+    workspace.classList.remove("games-mode", "chess-active", "join-all-categories");
     library.hidden = true;
     library.setAttribute("aria-hidden", "true");
     const genieComposer = $("messageForm");
