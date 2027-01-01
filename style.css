@@ -5024,3 +5024,30 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .room-member-menu-popover button{width:100%;padding:8px;border:0;border-radius:6px;background:transparent;color:#ffd6d6;text-align:left;font-size:11px}
 .room-member-menu-popover button:hover{background:#522630}
 @media(max-width:760px){.create-share-room-chat-heading>.room-participants{width:min(240px,82vw)}}
+
+/* Worldwide public game directory */
+.create-share-open-rooms{display:flex;flex-direction:column;gap:9px;margin:14px 0 4px;padding-top:13px;border-top:1px solid rgba(139,207,255,.16)}
+.create-share-open-rooms-heading{display:flex;flex-direction:column;gap:3px}
+.create-share-open-rooms-heading strong{color:#e4f4ff;font-size:13px}
+.create-share-open-rooms-heading span{color:#91abc2;font-size:10px}
+#createShareOpenRoomsSearch{width:100%;min-height:38px;padding:8px 11px;border:1px solid rgba(139,207,255,.22);border-radius:9px;background:#0b2035;color:#e8f5ff;font-size:12px}
+.create-share-open-rooms-list{display:flex;flex-direction:column;gap:8px;max-height:310px;overflow:auto}
+.create-share-open-room-card{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid rgba(139,207,255,.18);border-radius:11px;background:rgba(12,39,64,.68)}
+.create-share-open-room-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.create-share-open-room-top strong{min-width:0;color:#e6f5ff;font-size:12px;overflow-wrap:anywhere}
+.create-share-open-room-meta{color:#91abc2;font-size:10px}
+.create-share-open-room-card .room-primary-action{align-self:flex-start;min-height:31px;padding:6px 12px;font-size:11px}
+/* A watcher gets a focused board-and-conversation view. */
+#createShareWorkspace.is-room-spectator .create-share-right{display:none!important}
+#createShareWorkspace.is-room-spectator .create-share-layout{grid-template-columns:minmax(0,1fr)!important}
+#createShareWorkspace.is-room-spectator .create-share-stage-heading,
+#createShareWorkspace.is-room-spectator #createShareStageFooter{display:none!important}
+#createShareWorkspace.is-room-spectator .create-share-stage-column{width:100%;max-width:none}
+#createShareWorkspace.is-room-spectator .create-share-stage{width:100%;min-height:0}
+#createShareWorkspace.is-room-spectator #createShareInviteButton,
+#createShareWorkspace.is-room-spectator #createSharePeopleButton{display:none!important}
+#createShareWorkspace.is-room-spectator #createShareRoomChat{width:100%;max-width:none}
+@media(max-width:760px){
+ .create-share-open-rooms-list{max-height:260px}
+ .create-share-open-room-card{padding:9px}
+}
