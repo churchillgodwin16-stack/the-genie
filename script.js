@@ -4670,9 +4670,44 @@ window.CamEraOnlineChess = {
       })
     };
   },
+  async searchPlayers(query) {
+    const term = String(query || "").trim().replace(/^@/, "").replace(/[^a-z0-9_-]/gi, "").slice(0, 24);
+    if (term.length < 2) return [];
+    if (!genieDb) throw new Error("Sign in to find a chess opponent.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to find a chess opponent.");
+    const { data, error } = await genieDb.from("profiles")
+      .select("user_id,username,genie_id,avatar_url")
+      .neq("user_id", user.id)
+      .or("username.ilike.%"+term+"%,genie_id.ilike.%"+term+"%")
+      .limit(8);
+    if (error) throw error;
+    return data || [];
+  },
+  async invitePlayer(targetUserId) {
+    if (!genieDb) throw new Error("Sign in before inviting a chess opponent.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in before inviting a chess opponent.");
+    if (!targetUserId || targetUserId === user.id) throw new Error("Choose another CAM ERA account.");
+    const { data: person, error: profileError } = await genieDb.from("profiles")
+      .select("user_id,username,genie_id").eq("user_id", targetUserId).single();
+    if (profileError || !person) throw new Error("That CAM ERA account could not be found.");
+    const displayName = person.username ? "@"+person.username : (person.genie_id || "CAM ERA player");
+    const { data: roomId, error: roomError } = await genieDb.rpc("create_genie_group_room", {
+      p_title: "Chess challenge · "+displayName
+    });
+    if (roomError) throw roomError;
+    if (!roomId) throw new Error("The chess room could not be created.");
+    const { error: inviteError } = await genieDb.from("conversation_invites").insert({
+      conversation_id: roomId, inviter_id: user.id, invitee_id: targetUserId
+    });
+    if (inviteError) throw inviteError;
+    await loadCreateShareRoom(roomId);
+    return { roomId, name: displayName };
+  },
   async loadMatch(matchId) {
     const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,next_player_id,status,fen,pgn,ply,move_history,result,updated_at")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
       .eq("id", matchId).single();
     if (error) throw error;
     return data;
@@ -4685,13 +4720,20 @@ window.CamEraOnlineChess = {
     if (error) throw error;
     return data || null;
   },
-  async createMatch(roomId) {
-    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match", { p_conversation_id: roomId });
+  async createMatch(roomId, config = {}) {
+    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match_v2", {
+      p_conversation_id: roomId,
+      p_my_kind: config.myKind || "human",
+      p_opponent_kind: config.opponentKind || "human",
+      p_my_color: config.myColor || "random",
+      p_time_control_seconds: Number(config.timeControlSeconds ?? 600),
+      p_increment_seconds: Number(config.incrementSeconds ?? 0)
+    });
     if (error) throw error;
     return await this.loadMatch(matchId);
   },
   async submitMove(move) {
-    const { error } = await genieDb.rpc("make_genie_chess_move", {
+    const { error } = await genieDb.rpc("make_genie_chess_move_v2", {
       p_match_id: move.matchId,
       p_expected_ply: move.expectedPly,
       p_san: move.san,
@@ -4702,6 +4744,21 @@ window.CamEraOnlineChess = {
     });
     if (error) throw error;
     return await this.loadMatch(move.matchId);
+  },
+  async resign(matchId) {
+    const { error } = await genieDb.rpc("resign_genie_chess_match", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async offerDraw(matchId) {
+    const { error } = await genieDb.rpc("offer_genie_chess_draw", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async respondDraw(matchId, accept) {
+    const { error } = await genieDb.rpc("respond_genie_chess_draw", { p_match_id: matchId, p_accept: Boolean(accept) });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
   },
   subscribe(matchId, onUpdate) {
     const channel = genieDb.channel("genie-chess-match-" + matchId + "-" + Math.random().toString(36).slice(2))
