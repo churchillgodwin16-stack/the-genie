@@ -1,9 +1,6 @@
 name: Deploy Genie Workspace Preview
 
 on:
-  push:
-    branches:
-      - genie-live-camera-workspace
   workflow_dispatch:
 
 permissions:
