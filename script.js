@@ -1200,7 +1200,7 @@ function saveGenieDisplayName(agent,name){
 }
 function genieHumanPortraitMarkup(agent,mode="full"){
   const label=getGenieDisplayName(agent).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
-  return '<span class="genie-3d-host genie-3d-'+mode+' agent-'+agent.id+' agent-gender-'+agent.gender+'" data-agent="'+agent.id+'" data-mode="'+mode+'" role="img" aria-label="'+label+'"></span>';
+  return '<span class="genie-3d-host genie-3d-'+mode+' agent-'+agent.id+' agent-gender-'+agent.gender+'" data-agent="'+agent.id+'" data-mode="'+mode+'" role="img" aria-label="'+label+'"><span class="genie-fallback" aria-hidden="true"><span class="genie-fallback-aura"></span><span class="genie-fallback-antenna"></span><span class="genie-fallback-head"><i class="genie-fallback-eye left"></i><i class="genie-fallback-eye right"></i><b class="genie-fallback-mouth"></b><em class="genie-fallback-jaw"></em></span><span class="genie-fallback-neck"></span><span class="genie-fallback-body"><i></i><b></b><em></em></span><span class="genie-fallback-arm left"></span><span class="genie-fallback-arm right"></span></span></span>';
  }
  function genieRobotPartsMarkup(agent){return genieHumanPortraitMarkup(agent,"full");}
  function genieRobotMarkup(agent){return genieHumanPortraitMarkup(agent,"full");}
