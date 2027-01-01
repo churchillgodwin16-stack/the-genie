@@ -2894,7 +2894,9 @@ async function syncCreateShareRoomGenie(genieId){
 async function ensureCreateShareRoomRealtime(user,roomId){
  if(!genieDb||!user||!roomId)return;
  if(createShareRoomChannel)await genieDb.removeChannel(createShareRoomChannel);
- createShareRoomChannel=genieDb.channel("create-share-room-"+roomId,{config:{presence:{key:user.id}}})
+ const roomChannel=genieDb.channel("create-share-room-"+roomId,{config:{presence:{key:user.id}}});
+ createShareRoomChannel=roomChannel;
+ roomChannel
   .on("presence",{event:"sync"},()=>{})
   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},()=>{renderCreateShareParticipants(roomId);window.CamEraGames?.refreshRoomState?.();})
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},payload=>appendCreateShareRoomMessage(payload.new,roomId).catch(error=>console.warn("Room message display:",error)))
@@ -2911,7 +2913,7 @@ async function ensureCreateShareRoomRealtime(user,roomId){
   })
   .subscribe(async status=>{
    if(status==="SUBSCRIBED"){
-    try{await createShareRoomChannel.track({user_id:user.id,active_room:true,online_at:new Date().toISOString()});}
+    try{await roomChannel.track({user_id:user.id,active_room:true,online_at:new Date().toISOString()});}
     catch(error){console.warn("Room presence could not be published:",error);}
    }
    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);
