@@ -3394,7 +3394,7 @@ async function loadCreateShareRoomHistory(category="media"){
   item.addEventListener("click",async()=>{
    if(menu)menu.hidden=true;
    const historyButton=$(buttonId);historyButton?.setAttribute("aria-expanded","false");
-   try{await loadCreateShareRoom(room.id);}catch(error){setCreateShareRoomStatus(error.message||"Room conversation could not open.",true);}
+   try{await loadCreateShareRoom(room.id,{openGameHistory:true});}catch(error){setCreateShareRoomStatus(error.message||"Room conversation could not open.",true);}
   });
   list.append(item);
   if(!isActive)presenceChecks.push(probeCreateShareRoomPresence(room.id,user.id).then(online=>{
@@ -3441,27 +3441,22 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- if(!options?.skipGameStart && isCreateShareGamesRoom(selectedRoom.title)){
-  if(selectedRoom.created_by!==user.id){
-   await window.CamEraGames?.waitForOnlineMatch?.();
-  }else{
-   const currentMatch=await window.CamEraOnlineChess?.findMatch?.(activeCreateShareRoomId);
-   if(currentMatch?.id){
-    await window.CamEraGames?.joinOnlineMatch?.(currentMatch.id);
-   }else{
-    const {data:lastFinished,error:lastError}=await genieDb.from("genie_chess_matches")
-     .select("id,status,next_match_id").eq("conversation_id",activeCreateShareRoomId)
-     .in("status",["completed","draw"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
-    if(lastError)throw lastError;
-    if(lastFinished){
-     const waitingQueue=await window.CamEraOnlineChess?.getNextQueue?.(activeCreateShareRoomId)||[];
-     if(waitingQueue.length){
-      const nextMatchId=await window.CamEraOnlineChess?.advanceNextQueue?.(lastFinished.id);
-      if(nextMatchId)await window.CamEraGames?.joinOnlineMatch?.(nextMatchId);
-     }
-    }
-   }
+ // Opening or creating a room never starts a game. A game opens only
+ // after the user chooses it, or explicitly reopens a game from history.
+ if(options?.openGameHistory && isCreateShareGamesRoom(selectedRoom.title)){
+  const {data:activeMatch,error:activeMatchError}=await genieDb.from("genie_chess_matches")
+   .select("id").eq("conversation_id",activeCreateShareRoomId).eq("status","active")
+   .order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(activeMatchError)throw activeMatchError;
+  let historyMatchId=activeMatch?.id||null;
+  if(!historyMatchId){
+   const {data:lastMatch,error:lastMatchError}=await genieDb.from("genie_chess_matches")
+    .select("id").eq("conversation_id",activeCreateShareRoomId)
+    .in("status",["completed","draw"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(lastMatchError)throw lastMatchError;
+   historyMatchId=lastMatch?.id||null;
   }
+  if(historyMatchId)await window.CamEraGames?.joinOnlineMatch?.(historyMatchId);
  }
 }
 async function renderCreateShareOpenRooms(user){
@@ -3593,7 +3588,7 @@ async function sendCreateShareRoomInvite(event){
    if(!roomId)throw new Error("The open room could not be created.");
    rememberCreateShareRoom(user.id,roomId);
    await loadCreateShareRoom(roomId,{skipGameStart:true});
-   if(gamesMode)await window.CamEraGames?.openChess?.();
+   // Keep newly-created Games rooms empty until a game is explicitly chosen.
    syncCreateShareInviteForm();
    if(title)title.value="";
    const shareMessage=await shareCreateShareRoomLink(roomTitle);
