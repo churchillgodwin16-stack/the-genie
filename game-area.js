@@ -32,11 +32,19 @@
     if (note) note.hidden = true;
     library.hidden = false;
     library.setAttribute("aria-hidden", "false");
+    const genieComposer = $("messageForm");
+    if (genieComposer) genieComposer.hidden = true;
+    const cameraPanel = $("createShareCameraPanel");
+    if (cameraPanel) cameraPanel.hidden = true;
+    const cameraPreview = $("liveCameraPanel");
+    if (cameraPreview) cameraPreview.hidden = true;
   }
   function setMediaArea() {
-    workspace.classList.remove("games-mode");
+    workspace.classList.remove("games-mode", "chess-active");
     library.hidden = true;
     library.setAttribute("aria-hidden", "true");
+    const genieComposer = $("messageForm");
+    if (genieComposer) genieComposer.hidden = false;
   }
   gamesChoice.addEventListener("click", () => setTimeout(setGamesArea, 0));
   mediaChoice?.addEventListener("click", () => setTimeout(setMediaArea, 0));
