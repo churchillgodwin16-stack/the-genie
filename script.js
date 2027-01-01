@@ -3387,7 +3387,7 @@ function closeCreateShareInlineCamera(){
  liveCameraPanel.style.cssText="";
 }
 function openCreateShareView(restoreLastRoom=false){
-  previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");$("createShareWorkspace")?.classList.remove("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");
+  previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");$("createShareWorkspace")?.classList.remove("has-selected-mode","games-mode","chess-active");$("createShareGamesNote")?.setAttribute("hidden","");
   createShareConversationParent=conversation.parentNode;createShareConversationNextSibling=conversation.nextSibling;createShareConversationWasHidden=conversation.hidden;
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
   const currentChat=chatHistory.find(chat=>String(chat.id)===String(activeChatId));
@@ -3408,7 +3408,7 @@ function openCreateShareView(restoreLastRoom=false){
  function closeCreateShareView(){
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
   teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
-  $("createShareWorkspace").hidden=true;document.body.classList.remove("create-share-mode");
+  $("createShareWorkspace").hidden=true;$("createShareWorkspace")?.classList.remove("games-mode","chess-active");document.body.classList.remove("create-share-mode");
   if(createShareConversationParent){
    if(createShareConversationNextSibling?.parentNode===createShareConversationParent)createShareConversationParent.insertBefore(conversation,createShareConversationNextSibling);
    else createShareConversationParent.append(conversation);
