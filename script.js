@@ -3474,8 +3474,8 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- // Opening or creating a room never starts a game. A game opens only
- // after the user chooses it, or explicitly reopens a game from history.
+ // The room type determines the opening screen. Existing Games rooms
+ // restore their live or most recent Chess match without another game selection.
  if(!options?.skipGameStart && isCreateShareGamesRoom(selectedRoom.title)){
   const {data:activeMatch,error:activeMatchError}=await genieDb.from("genie_chess_matches")
    .select("id").eq("conversation_id",activeCreateShareRoomId).eq("status","active")
