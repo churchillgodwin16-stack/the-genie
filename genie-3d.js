@@ -37,6 +37,8 @@ function sphere(parent,name,mat,pos,scale) {
 function capsule(parent,name,mat,pos,scale) {
  return plate(parent,name,new THREE.CapsuleGeometry(.5,1,6,12),mat,pos,scale);
 }
+function shield(parent,name,mat,pos,width,height,depth=.035){const q=new THREE.Shape();q.moveTo(-width*.5,-height*.34);q.lineTo(-width*.39,height*.36);q.lineTo(-width*.18,height*.5);q.lineTo(width*.18,height*.5);q.lineTo(width*.39,height*.36);q.lineTo(width*.5,-height*.34);q.lineTo(width*.24,-height*.5);q.lineTo(-width*.24,-height*.5);q.closePath();const g=new THREE.ExtrudeGeometry(q,{depth,steps:1,bevelEnabled:true,bevelSegments:3,bevelSize:Math.min(width,height)*.045,bevelThickness:.012});const m=new THREE.Mesh(g,mat);m.name=name;m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function ring(parent,name,mat,pos,radius,tube){const m=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,10,36),mat);m.name=name;m.position.set(...pos);parent.add(m);return m;}
 function findBone(bones,...names){for(const n of names)if(bones[n])return bones[n];return null;}
 function addArmour(model,bones,id,p) {
  const metal=material(p.metal,.92,.22),edge=material(p.light,.86,.2,p.glow,.18),
@@ -49,13 +51,15 @@ function addArmour(model,bones,id,p) {
   o.material.side=THREE.DoubleSide;
   o.castShadow=true;o.receiveShadow=true;
  });
- // Layered chest reactor and overlapping breastplate.
- sphere(model,"reactor-underlay",dark,[0,1.055,.295],[.205,.235,.055]);
- sphere(model,"reactor-core",glow,[0,1.06,.351],[.105,.13,.025]);
- const chest=sphere(model,"armoured-sternum",metal,[0,1.18,.27],[.355,.31,.105]);
- chest.rotation.x=-.12;
- const clavicle=sphere(model,"clavicle-guard",edge,[0,1.365,.22],[.36,.095,.09]);
- clavicle.rotation.z=Math.PI;
+ const torso=new THREE.Group();torso.name="precision-torso-armour";torso.scale.y=p.gender==="female"?.892:1;model.add(torso);
+ shield(torso,"upper-chest-breastplate",metal,[0,1.205,.255],.59,.37,.055);
+ shield(torso,"left-pectoral-shell",edge,[-.155,1.205,.315],.255,.255,.035);
+ shield(torso,"right-pectoral-shell",edge,[.155,1.205,.315],.255,.255,.035);
+ shield(torso,"sternum-keel",dark,[0,1.105,.36],.115,.34,.045);
+ shield(torso,"clavicle-bridge",metal,[0,1.39,.22],.61,.105,.045);
+ ring(torso,"reactor-outer-ring",edge,[0,1.17,.405],.105,.014);
+ const reactor=new THREE.Mesh(new THREE.CylinderGeometry(.082,.082,.028,40),glow);reactor.name="reactor-core";reactor.rotation.x=Math.PI/2;reactor.position.set(0,1.17,.405);torso.add(reactor);
+ for(const side of [-1,1]){shield(torso,"rib-side-guard",dark,[side*.255,1.02,.19],.105,.28,.035).rotation.z=side*.12;shield(torso,"waist-flank-plate",edge,[side*.18,.86,.19],.13,.16,.035).rotation.z=side*-.18;}
  for(const s of [-1,1]){
   const shoulder=findBone(bones,s<0?"shoulder01.L":"shoulder01.R");
   if(shoulder){
@@ -65,16 +69,16 @@ function addArmour(model,bones,id,p) {
   }
   const upper=findBone(bones,s<0?"upperarm01.L":"upperarm01.R");
   if(upper){capsule(upper,"upper-arm-gauntlet",metal,[0,.065,0],[.115,.23,.12]);}
+  const upper2=findBone(bones,s<0?"upperarm02.L":"upperarm02.R");if(upper2)capsule(upper2,"upper-arm-inner-shell",dark,[0,.035,0],[.073,.15,.078]);
   const fore=findBone(bones,s<0?"lowerarm01.L":"lowerarm01.R");
-  if(fore){
-   capsule(fore,"forearm-gauntlet",metal,[0,.065,0],[.105,.235,.115]);
-   sphere(fore,"forearm-light",edge,[0,.07,.09],[.055,.13,.025]);
-  }
+  if(fore){capsule(fore,"forearm-gauntlet",metal,[0,.055,0],[.082,.19,.088]);shield(fore,"forearm-outer-plate",edge,[0,.055,.074],.105,.20,.025);sphere(fore,"forearm-light",glow,[0,.07,.092],[.018,.075,.012]);}
+  const fore2=findBone(bones,s<0?"lowerarm02.L":"lowerarm02.R");if(fore2)capsule(fore2,"elbow-flexure-guard",dark,[0,.025,0],[.07,.105,.075]);
   const wrist=findBone(bones,s<0?"wrist.L":"wrist.R");
   if(wrist){
-   sphere(wrist,"wrist-ring",edge,[0,0,0],[.075,.065,.075]);
-   sphere(wrist,"hand-back-plate",metal,[0,-.035,.035],[.085,.105,.035]);
-   sphere(wrist,"knuckle-guard",edge,[0,-.105,.045],[.075,.035,.025]);
+   sphere(wrist,"wrist-bearing",dark,[0,0,0],[.058,.052,.058]);
+   sphere(wrist,"wrist-cuff",edge,[0,.012,0],[.066,.035,.066]);
+   shield(wrist,"dorsal-hand-armour",metal,[0,-.045,.026],.115,.125,.018);
+   shield(wrist,"knuckle-bridge",edge,[0,-.105,.035],.105,.035,.018);
   }
   // Each hand receives articulated metallic finger caps and knuckle rings.
   for(let finger=1;finger<=5;finger++){
@@ -82,8 +86,8 @@ function addArmour(model,bones,id,p) {
     const bone=findBone(bones,`finger${finger}-${segment}.${s<0?"L":"R"}`);
     if(!bone)continue;
     const length=segment===1?.055:.043;
-    capsule(bone,"finger-armour-"+finger+"-"+segment,metal,[0,-length*.25,0],[.021,length,.022]);
-    sphere(bone,"finger-joint-ring-"+finger+"-"+segment,edge,[0,-length*.72,.008],[.022,.013,.023]);
+    capsule(bone,"finger-armour-"+finger+"-"+segment,metal,[0,-length*.2,0],[.013,length*.82,.014]);
+    sphere(bone,"finger-joint-ring-"+finger+"-"+segment,edge,[0,-length*.68,.006],[.014,.009,.014]);
    }
   }
   const thigh=findBone(bones,s<0?"upperleg01.L":"upperleg01.R");
@@ -108,20 +112,20 @@ function addArmour(model,bones,id,p) {
   }
  }
  // Waist, pelvis and segmented spine armour.
- sphere(model,"pelvis-shell",metal,[0,.79,.015],[.255,.15,.205]);
- for(let i=0;i<3;i++){
-  const y=.88+i*.075;
-  sphere(model,"abdominal-segment-"+i, i===1?edge:metal,[0,y,.205],[.19-i*.012,.048,.045]);
- }
+ shield(torso,"pelvic-cuirass",metal,[0,.785,.045],.49,.23,.06);
+ for(let i=0;i<4;i++){const y=.91+i*.065;shield(torso,"abdominal-flex-plate-"+i,i%2?edge:metal,[0,y,.245],.255-i*.012,.062,.035);}
+ shield(torso,"lower-abdominal-keel",dark,[0,.78,.105],.16,.12,.035);
  const spine=findBone(bones,"spine03","spine02");
- if(spine)sphere(spine,"rear-spinal-shield",metal,[0,.015,-.11],[.20,.25,.07]);
+ if(spine){shield(spine,"rear-spinal-shield",metal,[0,.02,-.115],.28,.36,.055);sphere(spine,"back-reactor",glow,[0,.04,-.17],[.075,.11,.025]);for(let i=0;i<3;i++)capsule(spine,"spine-vent-"+i,dark,[0,-.08+i*.075,-.174],[.12,.018,.012]);}
+ const neck=findBone(bones,"neck03","neck02");if(neck){sphere(neck,"neck-core",dark,[0,.015,0],[.075,.10,.075]);for(const side of [-1,1])sphere(neck,"neck-actuator",edge,[side*.065,.015,0],[.025,.075,.03]);}
  // Robotic head enclosure: crown, cheek guards, optical eyes and jaw actuator.
  const head=findBone(bones,"head");
  if(head){
-  sphere(head,"cranial-shell",metal,[0,.035,0],[.145,.17,.14]);
-  sphere(head,"face-visor",glass,[0,-.012,.112],[.126,.095,.045]);
-  sphere(head,"brow-rail",edge,[0,.065,.143],[.13,.025,.035]);
-  sphere(head,"chin-guard",metal,[0,-.115,.09],[.095,.055,.055]);
+  sphere(head,"cranial-shell",metal,[0,.035,0],[.155,.18,.145]);
+  shield(head,"face-visor",glass,[0,-.008,.119],.235,.112,.035);
+  shield(head,"brow-rail",edge,[0,.075,.145],.25,.042,.025);
+  shield(head,"chin-guard",metal,[0,-.115,.105],.17,.075,.04);
+  for(const side of [-1,1]){shield(head,"cheek-guard",metal,[side*.105,-.055,.065],.07,.14,.035).rotation.z=side*.16;sphere(head,"temple-pivot",dark,[side*.145,.015,0],[.045,.065,.065]);ring(head,"temple-bearing-ring",edge,[side*.16,.015,0],.033,.009);}
   const jaw=findBone(bones,"jaw");
   if(jaw){
    sphere(jaw,"jaw-actuator",dark,[0,0,-.015],[.075,.028,.035]);
@@ -132,9 +136,8 @@ function addArmour(model,bones,id,p) {
    if(eye)sphere(eye,"eye-gimbal",edge,[0,0,0],[.028,.028,.028]);
   }
   for(const s of [-1,1]){
-   sphere(head,"optic-socket",dark,[s*.055,.012,.151],[.044,.034,.018]);
-   sphere(head,"optic-lens",glow,[s*.055,.012,.168],[.027,.021,.012]);
-   sphere(head,"temple-bearing",edge,[s*.145,.015,0],[.035,.055,.055]);
+   sphere(head,"optic-socket",dark,[s*.058,.012,.16],[.047,.036,.022]);
+   sphere(head,"optic-lens",glow,[s*.058,.012,.18],[.026,.023,.014]);
   }
   if(p.helmet===1||p.helmet===2){
    capsule(head,"crown-fin",edge,[0,.19,-.015],[.045,.13,.055]);
@@ -145,11 +148,11 @@ function addArmour(model,bones,id,p) {
   }
  }
  // Distinct identity crest and chest insignia.
- if(id==="churchill") sphere(model,"identity-emblem",glow,[0,1.20,.39],[.045,.045,.018]);
- if(id==="marin") sphere(model,"identity-emblem",edge,[0,1.20,.39],[.07,.035,.02]);
- if(id==="ash") plate(model,"identity-emblem",new THREE.OctahedronGeometry(.06,0),edge,[0,1.20,.39],[1,1,1]);
- if(id==="jennifer"||id==="shimmer") sphere(model,"identity-emblem",glow,[0,1.20,.39],[.055,.055,.02]);
- if(id==="echo"||id==="alloy") plate(model,"identity-emblem",new THREE.OctahedronGeometry(.055,1),glow,[0,1.20,.39],[1,1,1]);
+ if(id==="churchill") shield(torso,"identity-insignia",glow,[0,1.22,.405],.085,.09,.025);
+ if(id==="marin") ring(torso,"identity-insignia",edge,[0,1.22,.405],.045,.012);
+ if(id==="ash") plate(torso,"identity-insignia",new THREE.OctahedronGeometry(.06,0),edge,[0,1.22,.405],[1,1,1]);
+ if(id==="jennifer"||id==="shimmer") sphere(torso,"identity-insignia",glow,[0,1.22,.405],[.045,.065,.02]);
+ if(id==="echo"||id==="alloy") plate(torso,"identity-insignia",new THREE.OctahedronGeometry(.055,1),glow,[0,1.22,.405],[1,1,1]);
  return {metal,edge,dark,glow};
 }
 function makeScene(host,id,headOnly) {
