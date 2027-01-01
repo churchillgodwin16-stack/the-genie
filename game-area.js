@@ -685,12 +685,17 @@
       aiTimer = setTimeout(async () => {
         try {
           const legalMoves = game.moves({ verbose: true });
-          const answer = await window.CamEraChessGenie.chooseMove({
-            fen: game.fen(),
-            turn: game.turn(),
-            moveNumber: Math.floor(game.history().length / 2) + 1,
-            history: game.history(),
-            legalMoves
+          const request = window.CamEraChessGenie?.chooseMove;
+          if (typeof request !== "function") throw new Error("Online Genie chess service is unavailable; switching to the built-in engine.");
+          const answer = await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error("Genie chess service did not respond in time; switching to the built-in engine.")), 6500);
+            Promise.resolve(request.call(window.CamEraChessGenie, {
+              fen: game.fen(),
+              turn: game.turn(),
+              moveNumber: Math.floor(game.history().length / 2) + 1,
+              history: game.history(),
+              legalMoves
+            })).then(value => { clearTimeout(timeout); resolve(value); }, error => { clearTimeout(timeout); reject(error); });
           });
           const choice = legalMoves.find(move => move.san === answer.san);
           if (!choice) throw new Error("Genie's move was not in the legal move list. Please retry.");
