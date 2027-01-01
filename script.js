@@ -3067,7 +3067,21 @@ async function loadCreateShareRoom(preferredRoomId=null){
    await window.CamEraGames?.waitForOnlineMatch?.();
   }else{
    const currentMatch=await window.CamEraOnlineChess?.findMatch?.(activeCreateShareRoomId);
-   if(currentMatch?.id)await window.CamEraGames?.joinOnlineMatch?.(currentMatch.id);
+   if(currentMatch?.id){
+    await window.CamEraGames?.joinOnlineMatch?.(currentMatch.id);
+   }else{
+    const {data:lastFinished,error:lastError}=await genieDb.from("genie_chess_matches")
+     .select("id,status,next_match_id").eq("conversation_id",activeCreateShareRoomId)
+     .in("status",["completed","draw"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(lastError)throw lastError;
+    if(lastFinished){
+     const waitingQueue=await window.CamEraOnlineChess?.getNextQueue?.(activeCreateShareRoomId)||[];
+     if(waitingQueue.length){
+      const nextMatchId=await window.CamEraOnlineChess?.advanceNextQueue?.(lastFinished.id);
+      if(nextMatchId)await window.CamEraGames?.joinOnlineMatch?.(nextMatchId);
+     }
+    }
+   }
   }
  }
 }
