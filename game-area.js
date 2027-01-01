@@ -153,17 +153,23 @@
       const loading = document.createElement("option"); loading.value = ""; loading.textContent = "Loading room players…"; roomOpponentSelect.append(loading);
       try {
         const context = await window.CamEraOnlineChess.getContext();
-        const opponents = context.players.filter(player => player.userId !== context.userId);
+        const roomPlayers = Array.isArray(context?.players) ? context.players : [];
+        const opponents = roomPlayers.filter(player => player?.userId && player.userId !== context.userId);
         roomOpponentSelect.replaceChildren();
         if (!opponents.length) {
           const waiting = document.createElement("option"); waiting.value = ""; waiting.textContent = "Waiting for another person to join"; roomOpponentSelect.append(waiting);
+          if (playerSearch) playerSearch.hidden = false;
+          if (playerResults) playerResults.hidden = false;
           if (inviteStatus) inviteStatus.textContent = "Invite someone or wait for your room invitation to be accepted.";
           return;
         }
         opponents.forEach(player => {
           const option = document.createElement("option"); option.value = player.userId; option.textContent = player.name; roomOpponentSelect.append(option);
         });
-        if (inviteStatus) inviteStatus.textContent = opponents.length + " possible opponent"+(opponents.length===1?"":"s")+" in this room.";
+        if (opponents.length === 1) roomOpponentSelect.value = opponents[0].userId;
+        if (playerSearch) playerSearch.hidden = opponents.length > 0;
+        if (playerResults) playerResults.hidden = opponents.length > 0;
+        if (inviteStatus) inviteStatus.textContent = opponents.length === 1 ? opponents[0].name + " is already in this room and ready to play. No second search is needed." : opponents.length + " possible opponents in this room. Choose one from the list.";
       } catch (error) {
         roomOpponentSelect.replaceChildren();
         const waiting = document.createElement("option"); waiting.value = ""; waiting.textContent = "Open a shared room first"; roomOpponentSelect.append(waiting);
@@ -258,8 +264,11 @@
     if (mode.startsWith("online-") && !onlineSetup) {
       if (!window.CamEraOnlineChess) throw new Error("Online Chess is still loading. Refresh and try again.");
       const context = await window.CamEraOnlineChess.getContext();
-      if (context.players.length < 2) throw new Error("Waiting for the other person to accept the chess invitation and join this room.");
-      if (context.players.length > 2 && !matchConfig.opponentUserId) throw new Error("Choose the opponent from the room members before starting.");
+      const roomPlayers = Array.isArray(context?.players) ? context.players : [];
+      if (roomPlayers.length < 2) throw new Error("Waiting for the other person to accept the room invitation and join this room.");
+      if (roomPlayers.length === 2 && !matchConfig.opponentUserId) matchConfig = { ...matchConfig, opponentUserId: roomPlayers.find(player => player.userId !== context.userId)?.userId || null };
+      if (roomPlayers.length > 2 && !matchConfig.opponentUserId) throw new Error("Choose one opponent from the people already in this room.");
+      if (matchConfig.opponentUserId && !roomPlayers.some(player => player.userId === matchConfig.opponentUserId)) throw new Error("That opponent is not a member of this room. Refresh the room members and try again.");
       let match = await window.CamEraOnlineChess.findMatch(context.roomId);
       if (!match && context.roomCreatorId !== context.userId) {
         throw new Error("The person who sent the chess invitation will start the match. Stay in this room and wait for them to begin.");
@@ -293,7 +302,7 @@
       ? (onlineMatch.player_white_id === onlineContext.userId ? onlineMatch.player_black_id : onlineMatch.player_white_id)
       : null;
     const opponentName = online
-      ? (onlineContext.players.find(player => player.userId === opponentId)?.name || "the other player")
+      ? ((Array.isArray(onlineContext?.players) ? onlineContext.players : []).find(player => player?.userId === opponentId)?.name || "the other player")
       : "";
     const game = new window.Chess();
     if (online && onlineMatch) {
@@ -379,11 +388,11 @@
     }
     function isOnlineGenieTurn() {
       return online && onlineMatch && sideKind(game.turn()) === "genie" &&
-        sideOwner(game.turn()) === onlineContext.userId && onlineMatch.status === "active";
+        sideOwner(game.turn()) === onlineContext?.userId && onlineMatch.status === "active";
     }
     function isOnlineHumanTurn() {
       return online && onlineMatch && sideKind(game.turn()) === "human" &&
-        sideOwner(game.turn()) === onlineContext.userId && onlineMatch.status === "active";
+        sideOwner(game.turn()) === onlineContext?.userId && onlineMatch.status === "active";
     }
     function isFinished() {
       return game.game_over() || Boolean(clockFlagged) || (online && onlineMatch && onlineMatch.status !== "active");
@@ -564,7 +573,7 @@
         for (const color of ["w", "b"]) {
           const player = shell.querySelector('[data-player="' + color + '"]');
           const playerId = color === "w" ? onlineMatch.player_white_id : onlineMatch.player_black_id;
-          const label = onlineContext.players.find(item => item.userId === playerId)?.name || "Player";
+          const label = (Array.isArray(onlineContext?.players) ? onlineContext.players : []).find(item => item?.userId === playerId)?.name || "Player";
           const kind = sideKind(color);
           if (player) {
             player.querySelector("strong").textContent = kind === "genie" ? (playerId === onlineContext.userId ? "Your Genie" : label + "'s Genie") : (playerId === onlineContext.userId ? "You" : label);
@@ -688,8 +697,18 @@
           await finishMove(choice.from, choice.to, choice.promotion);
         } catch (error) {
           console.error("CAM ERA chess Genie:", error);
-          if (explanation) explanation.textContent = error.message || "Genie could not respond. Please try again.";
-          if (retry) retry.hidden = false;
+          // Keep Chess playable if the online Genie service is unavailable or out of credits.
+          // This local search engine runs in the browser and does not call a paid AI API.
+          try {
+            const fallback = window.CamEraChessAI?.chooseMove(game.fen(), "normal");
+            const fallbackMove = legalMoves.find(move => move.san === fallback?.san);
+            if (!fallbackMove) throw error;
+            if (explanation) explanation.textContent = "The online Genie service could not respond. The built-in chess engine has chosen a legal move so your game can continue. This fallback uses no AI API credits.";
+            await finishMove(fallbackMove.from, fallbackMove.to, fallbackMove.promotion);
+          } catch (fallbackError) {
+            if (explanation) explanation.textContent = (fallbackError?.message || error?.message || "Genie could not respond.") + " You can ask Genie to try again.";
+            if (retry) retry.hidden = false;
+          }
         } finally {
           aiThinking = false;
           aiTimer = null;
