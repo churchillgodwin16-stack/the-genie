@@ -5065,3 +5065,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .global-join-room-button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 11px;border:1px solid #83caff70;border-radius:10px;background:#102d49;color:#e9f6ff;font-size:11px;font-weight:800;white-space:nowrap}
 .global-join-room-button:active{transform:translateY(1px)}
 @media(max-width:520px){.global-join-room-button{min-height:30px;padding:5px 8px;font-size:10px}}
+
+/* Keep one back action visible at each collaboration navigation level. */
+.create-share-workspace.has-selected-mode .create-share-back{display:none!important}
+.create-share-workspace:not(.has-selected-mode) .create-share-nav-back{display:none!important}
