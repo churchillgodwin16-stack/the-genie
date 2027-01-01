@@ -3047,7 +3047,7 @@ function syncCreateShareInviteForm(){
  const hasRoom=Boolean(activeCreateShareRoomId);
  const visibility=$("createShareRoomVisibility"),target=$("createShareInviteTarget"),role=$("createShareInviteRole"),title=$("createShareRoomTitle"),send=$("createShareSendInvite");
  const canEditVisibility=!hasRoom||activeCreateShareRoomOwner;
- const isPublic=visibility?.value==="public";
+ const isPublic=canEditVisibility&&visibility?.value==="public";
  const hasTarget=Boolean(String(target?.value||"").trim());
  const publicNoTarget=canEditVisibility&&isPublic&&!hasTarget;
  const hideOptionalTarget=publicNoTarget&&!hasRoom;
