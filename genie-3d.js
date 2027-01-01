@@ -167,6 +167,26 @@ function mount(host){
 function scan(root){(root||document).querySelectorAll(".genie-3d-host").forEach(mount);}
 const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.(".genie-3d-host"))mount(n);scan(n);}})));
 function start(){scan(document);observer.observe(document.body,{childList:true,subtree:true});}
-window.Genie3D={mount,scan,playAction(id,action,duration=1800){let count=0;document.querySelectorAll(".genie-3d-host").forEach(host=>{const robot=instances.get(host);if(robot&&(!id||robot.id===id)&&!robot.headOnly){robot.action=action;robot.actionUntil=performance.now()+duration;count++;}});return count;},stopActions(){document.querySelectorAll(".genie-3d-host").forEach(host=>{const robot=instances.get(host);if(robot){robot.action="idle";robot.actionUntil=0;}});}};
+function playAction(id,action,duration=1800){
+ const allowed=["idle","walk","approach","wave","turn","shake","nod","celebrate"];
+ if(!allowed.includes(action))return 0;
+ let count=0;
+ document.querySelectorAll(".genie-3d-host").forEach(host=>{
+  const robot=instances.get(host);
+  if(robot&&(!id||robot.id===id)&&!robot.headOnly){robot.action=action;robot.actionUntil=performance.now()+Math.max(250,Math.min(duration,10000));count++;}
+ });
+ return count;
+}
+function stopActions(id){
+ document.querySelectorAll(".genie-3d-host").forEach(host=>{
+  const robot=instances.get(host);
+  if(robot&&(!id||robot.id===id)){robot.action="idle";robot.actionUntil=0;}
+ });
+}
+window.addEventListener("genie:action",event=>{
+ const detail=event.detail||{};
+ playAction(detail.agentId||null,detail.action||"idle",detail.duration||1800);
+});
+window.Genie3D={mount,scan,playAction,stopActions};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 })();
