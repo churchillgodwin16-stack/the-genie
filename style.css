@@ -5046,8 +5046,7 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 #createShareWorkspace.is-room-spectator #createShareStageFooter{display:none!important}
 #createShareWorkspace.is-room-spectator .create-share-stage-column{width:100%;max-width:none}
 #createShareWorkspace.is-room-spectator .create-share-stage{width:100%;min-height:0}
-#createShareWorkspace.is-room-spectator #createShareInviteButton,
-#createShareWorkspace.is-room-spectator #createSharePeopleButton{display:none!important}
+#createShareWorkspace.is-room-spectator #createShareInviteButton{display:none!important}
 #createShareWorkspace.is-room-spectator #createShareRoomChat{width:100%;max-width:none}
 @media(max-width:760px){
  .create-share-open-rooms-list{max-height:260px}
