@@ -17,6 +17,7 @@
   let savedStage = null;
   let activeGame = null;
   let activeMatchId = null;
+  let joiningMatchId = null;
   let matchWaitTimer = null;
   let matchWaitRoomId = null;
   let matchWaitChecking = false;
@@ -889,19 +890,22 @@
   const status = library.querySelector(".game-library-status");
   if (status) status.textContent = "Choose a game to display it on the shared board.";
   async function joinOnlineMatch(matchId) {
-    if (!matchId || activeMatchId === matchId || activeGame === "chess") return;
+    if (!matchId || activeMatchId === matchId || activeGame === "chess" || joiningMatchId === matchId) return;
     if (!window.CamEraOnlineChess?.getContext || !window.CamEraOnlineChess?.loadMatch) throw new Error("Online Chess is still loading.");
-    const context = await window.CamEraOnlineChess.getContext();
-    const match = await window.CamEraOnlineChess.loadMatch(matchId);
-    if (!context?.userId || !context?.roomId || match.conversation_id !== context.roomId) return;
-    const whiteIsMe = match.player_white_id === context.userId;
-    const blackIsMe = match.player_black_id === context.userId;
-    if (!whiteIsMe && !blackIsMe) return;
-    const myKind = (whiteIsMe ? match.player_white_kind : match.player_black_kind) === "genie" ? "genie" : "human";
-    const opponentKind = (whiteIsMe ? match.player_black_kind : match.player_white_kind) === "genie" ? "genie" : "human";
-    const mode = "online-" + myKind + "-" + opponentKind;
-    const myColor = whiteIsMe ? "white" : "black";
-    return startChess(mode, "normal", { context, match }, { myColor });
+    joiningMatchId = matchId;
+    try {
+      const context = await window.CamEraOnlineChess.getContext();
+      const match = await window.CamEraOnlineChess.loadMatch(matchId);
+      if (!context?.userId || !context?.roomId || match.conversation_id !== context.roomId) return;
+      const whiteIsMe = match.player_white_id === context.userId;
+      const blackIsMe = match.player_black_id === context.userId;
+      if (!whiteIsMe && !blackIsMe) return;
+      const myKind = (whiteIsMe ? match.player_white_kind : match.player_black_kind) === "genie" ? "genie" : "human";
+      const opponentKind = (whiteIsMe ? match.player_black_kind : match.player_white_kind) === "genie" ? "genie" : "human";
+      const mode = "online-" + myKind + "-" + opponentKind;
+      const myColor = whiteIsMe ? "white" : "black";
+      return await startChess(mode, "normal", { context, match }, { myColor });
+    } finally { if (joiningMatchId === matchId) joiningMatchId = null; }
   }
   async function waitForOnlineMatch() {
     if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading.");
