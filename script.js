@@ -4607,3 +4607,81 @@ function rememberAndBrowseTown(value){
 }
 loadLocationCatalog().then(()=>{wireOnboardingGeography();wireGeographyInputs("profile");});
 document.addEventListener("click",event=>{const tile=event.target.closest?.("#spaceCategoryGrid [data-space-kind]");if(!tile)return;event.preventDefault();event.stopPropagation();try{openSpaceCategory(tile.getAttribute("data-space-kind"));}catch(error){console.error("My Space tile navigation:",error);toast("This section could not open. Please try again.");}},true);
+
+
+/* Online Chess bridge: reuses the authenticated shared-room membership. */
+window.CamEraOnlineChess = {
+  async getContext() {
+    if (!genieDb) throw new Error("The online game service is unavailable. Refresh and sign in again.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to play Chess online.");
+    if (!activeCreateShareRoomId) throw new Error("Open or join a shared room first, then start Online Chess.");
+    const roomId = activeCreateShareRoomId;
+    const { data: members, error: memberError } = await genieDb
+      .from("conversation_members").select("user_id").eq("conversation_id", roomId);
+    if (memberError) throw memberError;
+    if (!members || members.length !== 2) {
+      throw new Error("Online Chess needs exactly two people in this room. Invite one other account and ask them to accept the invitation.");
+    }
+    if (!members.some(member => member.user_id === user.id)) {
+      throw new Error("Your account is not a member of this room.");
+    }
+    const ids = members.map(member => member.user_id);
+    const { data: profiles, error: profileError } = await genieDb
+      .from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id", ids);
+    if (profileError) throw profileError;
+    return {
+      roomId,
+      userId: user.id,
+      players: ids.map(id => {
+        const profile = (profiles || []).find(item => item.user_id === id);
+        return { userId: id, name: profile?.username ? "@" + profile.username : (profile?.genie_id || "Player") };
+      })
+    };
+  },
+  async loadMatch(matchId) {
+    const { data, error } = await genieDb.from("genie_chess_matches")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,next_player_id,status,fen,pgn,ply,move_history,result,updated_at")
+      .eq("id", matchId).single();
+    if (error) throw error;
+    return data;
+  },
+  async findMatch(roomId) {
+    const { data, error } = await genieDb.from("genie_chess_matches")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,next_player_id,status,fen,pgn,ply,move_history,result,updated_at")
+      .eq("conversation_id", roomId).eq("status", "active")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data || null;
+  },
+  async createMatch(roomId) {
+    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match", { p_conversation_id: roomId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async submitMove(move) {
+    const { error } = await genieDb.rpc("make_genie_chess_move", {
+      p_match_id: move.matchId,
+      p_expected_ply: move.expectedPly,
+      p_san: move.san,
+      p_fen: move.fen,
+      p_pgn: move.pgn,
+      p_status: move.status,
+      p_result: move.result || null
+    });
+    if (error) throw error;
+    return await this.loadMatch(move.matchId);
+  },
+  subscribe(matchId, onUpdate) {
+    const channel = genieDb.channel("genie-chess-match-" + matchId + "-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "genie_chess_matches", filter: "id=eq." + matchId
+      }, payload => { if (payload.new) onUpdate(payload.new); })
+      .subscribe(status => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Online Chess realtime status:", status);
+        }
+      });
+    return () => { genieDb.removeChannel(channel); };
+  }
+};
