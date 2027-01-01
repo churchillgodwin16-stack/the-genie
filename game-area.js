@@ -258,7 +258,7 @@
             <div class="cam-chess-clock-editor"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="10 min" value="10" data-clock-minutes="w" aria-label="White time in minutes"><button type="button" data-clock-set="w">Set</button></div>
             <small data-clock-setting-status="w">Enter minutes and tap Set</small></div></div>
         <label class="cam-chess-mode-picker" data-mode-picker-wrap hidden><span>You play as</span><select data-player-mode-picker aria-label="Choose whether you play as Human or Genie"><option value="human" selected>Human</option><option value="genie">Genie</option></select></label>
-        <button type="button" data-sound-toggle aria-pressed="true">Sound on</button>
+        <button type="button" class="cam-chess-sound-toggle" data-sound-toggle aria-label="Mute chess sounds" title="Mute chess sounds" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"></path><path d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"></path></svg></button>
         <button type="button" data-restart>Restart</button>
       </div>
       <div class="cam-chess-main">
@@ -917,8 +917,13 @@
     });
     shell.querySelector("[data-sound-toggle]")?.addEventListener("click", event => {
       soundEnabled = !soundEnabled;
-      event.currentTarget.textContent = soundEnabled ? "Sound on" : "Sound off";
-      event.currentTarget.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+      const button = event.currentTarget;
+      button.innerHTML = soundEnabled
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"></path><path d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"></path></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"></path><path d="m16 9 5 6m0-6-5 6"></path></svg>';
+      button.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+      button.setAttribute("aria-label", soundEnabled ? "Mute chess sounds" : "Turn on chess sounds");
+      button.title = soundEnabled ? "Mute chess sounds" : "Turn on chess sounds";
       if (soundEnabled) playChessSound("move");
     });
     shell.querySelector("[data-offer-draw]")?.addEventListener("click", async () => {
