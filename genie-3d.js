@@ -74,6 +74,17 @@ function addArmour(model,bones,id,p) {
   if(wrist){
    sphere(wrist,"wrist-ring",edge,[0,0,0],[.075,.065,.075]);
    sphere(wrist,"hand-back-plate",metal,[0,-.035,.035],[.085,.105,.035]);
+   sphere(wrist,"knuckle-guard",edge,[0,-.105,.045],[.075,.035,.025]);
+  }
+  // Each hand receives articulated metallic finger caps and knuckle rings.
+  for(let finger=1;finger<=5;finger++){
+   for(let segment=1;segment<=3;segment++){
+    const bone=findBone(bones,`finger${finger}-${segment}.${s<0?"L":"R"}`);
+    if(!bone)continue;
+    const length=segment===1?.055:.043;
+    capsule(bone,"finger-armour-"+finger+"-"+segment,metal,[0,-length*.25,0],[.021,length,.022]);
+    sphere(bone,"finger-joint-ring-"+finger+"-"+segment,edge,[0,-length*.72,.008],[.022,.013,.023]);
+   }
   }
   const thigh=findBone(bones,s<0?"upperleg01.L":"upperleg01.R");
   if(thigh){
@@ -204,6 +215,11 @@ async function mount(host) {
   set("upperarm01.R",celebrate?1.1:(speaking?-.16:0)+(walk?Math.sin(t*6+Math.PI)*.32:Math.sin(t*.8+1)*.025),0,0);
   set("lowerarm01.L",wave?-.65:speaking?-.24:0,0,0);
   set("lowerarm01.R",speaking?-.3:0,0,0);
+  for(let finger=1;finger<=5;finger++)for(let segment=1;segment<=3;segment++){
+   const curl=wave?.12:celebrate?.08:speaking?.035:0;
+   set(`finger${finger}-${segment}.L`,curl,0,0);
+   set(`finger${finger}-${segment}.R`,curl,0,0);
+  }
   set("upperleg01.L",walk?Math.sin(t*6)*.34:Math.sin(t*.8)*.008,0,0);
   set("upperleg01.R",walk?Math.sin(t*6+Math.PI)*.34:Math.sin(t*.8+1)*.008,0,0);
   set("lowerleg01.L",walk?Math.max(0,Math.sin(t*6+1)*.52):0,0,0);
