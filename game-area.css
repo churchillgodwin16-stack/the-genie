@@ -194,3 +194,11 @@
  #createShareRoomMessageInput{font-size:16px}
  #createShareRoomMessageForm{gap:6px}
 }
+
+/* Spectator queue */
+.cam-chess-next-queue{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 16px;padding:12px 14px;border:1px solid rgba(113,177,230,.24);border-radius:14px;background:rgba(12,35,56,.72)}
+.cam-chess-next-queue [data-next-queue-button]{border:1px solid #70b9ee;border-radius:999px;padding:9px 15px;background:#123d5b;color:#f5fbff;font:600 13px system-ui,sans-serif}
+.cam-chess-next-queue p{margin:0;color:#c4d8e8;font-size:12px}
+.cam-chess-next-queue ol{display:flex;gap:12px;flex-wrap:wrap;list-style:none;padding:0;margin:0;width:100%;color:#d8e7f3;font-size:12px}
+.cam-chess-next-queue li.is-you{font-weight:700;color:#8fe1bb}
+.cam-game-choice-actions button{font:600 14px system-ui,sans-serif}
