@@ -1824,7 +1824,7 @@ function clearCreateShareReplyTarget(){
 }
 function setCreateShareReplyTarget(message){
  if(!message?.id)return;
- const body=String(message.body||"").replace(/^\\[\\[GENIE_DIRECT\\]\\]/,"").replace(/^\\[\\[GENIE_REPLY:[^\\]]+\\]\\]/,"");
+ const body=String(message.body||"").replace(/^\[\[GENIE_DIRECT\]\]/,"").replace(/^\[\[GENIE_REPLY:[^\]]+\]\]/,"");
  createShareReplyTarget={id:message.id,body};
  const preview=$("createShareReplyPreview");
  if(preview){const text=preview.querySelector("[data-reply-preview-text]");if(text)text.textContent="Replying to: "+body.slice(0,120);preview.hidden=false;}
