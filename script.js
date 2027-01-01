@@ -3312,7 +3312,12 @@ async function endCreateShareActiveRoom(){
   const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=false;
   const joinButton=$("createShareJoinButton");if(joinButton)joinButton.hidden=false;
   const status=$("createShareRoomStatus");if(status)status.textContent="";
-  const menu=$("createShareHistoryMenu");if(menu){menu.hidden=true;$("createShareHistoryButton")?.setAttribute("aria-expanded","false");}
+  ["Media","Games"].forEach(kind=>{
+   const key=kind==="Media"?"Media":"Games";
+   const menu=$(kind==="Media"?"createShareMediaHistoryMenu":"createShareGamesHistoryMenu");
+   const button=$(kind==="Media"?"createShareMediaHistoryButton":"createShareGamesHistoryButton");
+   if(menu)menu.hidden=true;button?.setAttribute("aria-expanded","false");
+  });
   setCreateShareRoomStatus("You exited. The room remains in your history.");
  }catch(error){setCreateShareRoomStatus(error.message||"You could not exit this room.",true);}
 }
