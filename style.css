@@ -5051,3 +5051,10 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
  .create-share-open-rooms-list{max-height:260px}
  .create-share-open-room-card{padding:9px}
 }
+
+/* Keep game and media conversation histories separate at the header. */
+.create-share-top-actions .games-history-wrap,.create-share-top-actions .media-history-wrap{position:relative;flex:0 0 auto}
+.create-share-workspace.games-mode .media-history-wrap{display:none!important}
+.create-share-workspace:not(.games-mode) .games-history-wrap{display:none!important}
+.create-share-workspace.games-mode .games-history-wrap{display:block!important}
+.create-share-workspace:not(.games-mode) .media-history-wrap{display:block!important}
