@@ -4684,7 +4684,7 @@ window.CamEraOnlineChess = {
     if (error) throw error;
     return data || [];
   },
-  async invitePlayer(targetUserId) {
+  async invitePlayer(targetUserId, matchMode = "online-human-human") {
     if (!genieDb) throw new Error("Sign in before inviting a chess opponent.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
     if (authError || !user) throw new Error("Sign in before inviting a chess opponent.");
@@ -4693,8 +4693,15 @@ window.CamEraOnlineChess = {
       .select("user_id,username,genie_id").eq("user_id", targetUserId).single();
     if (profileError || !person) throw new Error("That CAM ERA account could not be found.");
     const displayName = person.username ? "@"+person.username : (person.genie_id || "CAM ERA player");
+    const modeLabels = {
+      "online-human-human":"Human vs Human",
+      "online-human-genie":"Human vs Genie",
+      "online-genie-human":"Genie vs Human",
+      "online-genie-genie":"Genie vs Genie"
+    };
+    const modeLabel = modeLabels[matchMode] || "Chess challenge";
     const { data: roomId, error: roomError } = await genieDb.rpc("create_genie_group_room", {
-      p_title: "Chess challenge · "+displayName
+      p_title: "Chess · "+modeLabel+" · "+displayName
     });
     if (roomError) throw roomError;
     if (!roomId) throw new Error("The chess room could not be created.");
@@ -4703,7 +4710,7 @@ window.CamEraOnlineChess = {
     });
     if (inviteError) throw inviteError;
     await loadCreateShareRoom(roomId);
-    window.CamEraGames?.openChess?.();
+    window.CamEraGames?.openChess?.(matchMode);
     return { roomId, name: displayName };
   },
   async loadMatch(matchId) {
