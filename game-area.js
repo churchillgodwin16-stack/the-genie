@@ -530,8 +530,12 @@
     }
     function clearSelection() { selected = null; legalTargets = []; }
     async function finishMove(from, to, promotion) {
+      if (isFinished() || clockFlagged) return;
       const result = game.move({ from, to, ...(promotion ? { promotion } : {}) });
       if (!result) return;
+      clockTickAt = Date.now();
+      if (!online && timeControlSeconds > 0) localClocks[result.color] = Math.max(0, localClocks[result.color]) + incrementSeconds * 1000;
+      playChessSound(game.in_checkmate() ? "mate" : game.in_check() ? "check" : result.captured ? "capture" : "move");
       pendingPromotion = null;
       promotionEl.hidden = true;
       clearSelection();
@@ -547,15 +551,17 @@
           resultText = "1/2-1/2";
         }
         try {
+          const expectedPly = Number(onlineMatch.ply || 0);
           onlineMatch = await window.CamEraOnlineChess.submitMove({
             matchId: onlineMatch.id,
-            expectedPly: Number(onlineMatch.ply || 0),
+            expectedPly,
             san: result.san,
             fen: game.fen(),
             pgn: game.pgn(),
             status: nextStatus,
             result: resultText
           });
+          if (Number(onlineMatch.ply || 0) === expectedPly) await restoreConfirmedPosition();
         } catch (error) {
           try { await restoreConfirmedPosition(); }
           catch (restoreError) { console.warn("Online Chess recovery:", restoreError); }
@@ -563,6 +569,7 @@
         } finally {
           onlineSaving = false;
           drawBoard();
+          maybeRunOnlineGenieMove();
         }
         return;
       }
@@ -582,7 +589,9 @@
       promotionEl.hidden = true;
     }
     function applyRemoteMatch(latest) {
-      if (!online || !latest || Number(latest.ply || 0) <= Number(onlineMatch.ply || 0)) return;
+      if (!online || !latest) return;
+      if (Number(latest.ply || 0) < Number(onlineMatch.ply || 0)) return;
+      if (Number(latest.ply || 0) === Number(onlineMatch.ply || 0) && latest.updated_at === onlineMatch.updated_at) return;
       onlineMatch = latest;
       game.reset();
       for (const move of (latest.move_history || [])) {
@@ -593,57 +602,52 @@
       pendingPromotion = null;
       promotionEl.hidden = true;
       drawBoard();
+      maybeRunOnlineGenieMove();
+    }
+    function maybeRunOnlineGenieMove() {
+      if (isOnlineGenieTurn() && !aiThinking && lastGenieAttemptPly !== Number(onlineMatch.ply || 0)) scheduleAiMove();
     }
     async function scheduleAiMove() {
-      if (!versusComputer || game.game_over() || game.turn() !== aiColor || aiThinking) return;
+      const localGenieTurn = versusGenie && game.turn() === aiColor;
+      const onlineGenieTurn = isOnlineGenieTurn();
+      if ((!localGenieTurn && !onlineGenieTurn) || isFinished() || aiThinking) return;
+      const currentPly = Number(onlineMatch?.ply ?? game.history().length);
+      if (onlineGenieTurn && lastGenieAttemptPly === currentPly) return;
+      lastGenieAttemptPly = currentPly;
       aiThinking = true;
       const commentary = shell.querySelector("[data-genie-commentary]");
       const explanation = shell.querySelector("[data-genie-explanation]");
       const retry = shell.querySelector("[data-genie-retry]");
-      if (versusGenie) {
-        commentary.hidden = false;
-        explanation.textContent = "Genie is reviewing the board and legal moves…";
-        retry.hidden = true;
-      }
-      statusEl.textContent = versusGenie ? "Your Genie is thinking…" : "Chess AI is thinking…";
+      if (commentary) commentary.hidden = false;
+      if (explanation) explanation.textContent = "Genie is reviewing the board and legal moves…";
+      if (retry) retry.hidden = true;
+      statusEl.textContent = "Your Genie is thinking…";
       boardEl.querySelectorAll("button").forEach(button => { button.disabled = true; });
       aiTimer = setTimeout(async () => {
         try {
-          let choice;
-          if (versusGenie) {
-            const legalMoves = game.moves({ verbose: true });
-            const answer = await window.CamEraChessGenie.chooseMove({
-              fen: game.fen(),
-              turn: game.turn(),
-              moveNumber: Math.floor(game.history().length / 2) + 1,
-              history: game.history(),
-              legalMoves
-            });
-            choice = legalMoves.find(move => move.san === answer.san);
-            if (!choice) throw new Error("Genie's move was not in the legal move list. Please retry.");
-            if (!game.game_over() && game.turn() === aiColor) game.move(choice.san);
-            if (explanation) explanation.textContent = answer.explanation || "I chose this move to improve my position.";
-          } else {
-            choice = window.CamEraChessAI.chooseMove(game.fen(), difficulty);
-            if (choice && !game.game_over() && game.turn() === aiColor) game.move(choice.san);
-          }
+          const legalMoves = game.moves({ verbose: true });
+          const answer = await window.CamEraChessGenie.chooseMove({
+            fen: game.fen(),
+            turn: game.turn(),
+            moveNumber: Math.floor(game.history().length / 2) + 1,
+            history: game.history(),
+            legalMoves
+          });
+          const choice = legalMoves.find(move => move.san === answer.san);
+          if (!choice) throw new Error("Genie's move was not in the legal move list. Please retry.");
+          if (explanation) explanation.textContent = answer.explanation || "I chose this move to improve my position.";
+          await finishMove(choice.from, choice.to, choice.promotion);
         } catch (error) {
-          console.error("CAM ERA chess opponent:", error);
-          if (versusGenie) {
-            if (explanation) explanation.textContent = error.message || "Genie could not respond. Please try again.";
-            if (retry) retry.hidden = false;
-          } else {
-            const legalFallbacks = game.moves();
-            if (legalFallbacks.length && !game.game_over() && game.turn() === aiColor) {
-              game.move(legalFallbacks[Math.floor(Math.random() * legalFallbacks.length)]);
-            }
-          }
+          console.error("CAM ERA chess Genie:", error);
+          if (explanation) explanation.textContent = error.message || "Genie could not respond. Please try again.";
+          if (retry) retry.hidden = false;
         } finally {
           aiThinking = false;
           aiTimer = null;
           drawBoard();
+          maybeRunOnlineGenieMove();
         }
-      }, versusGenie ? 80 : 120);
+      }, 120);
     }
     function choosePromotion(from, to) {
       pendingPromotion = { from, to };
@@ -657,8 +661,8 @@
       promotionEl.hidden = false;
     }
     function clickSquare(square) {
-      if (game.game_over() || pendingPromotion || aiThinking || onlineSaving ||
-          (versusAI && game.turn() !== humanColor) || (online && game.turn() !== onlineColor)) return;
+      if (isFinished() || pendingPromotion || aiThinking || onlineSaving ||
+          (versusComputer && game.turn() !== humanColor) || (online && !isOnlineHumanTurn())) return;
       if (selected) {
         const matching = legalTargets.filter(move => move.to === square);
         if (matching.length) {
@@ -676,7 +680,8 @@
     }
     shell.querySelector("[data-chess-back]").addEventListener("click", () => {
       if (aiTimer) clearTimeout(aiTimer);
-      aiTimer = null; aiThinking = false;
+      if (clockTimer) clearInterval(clockTimer);
+      aiTimer = null; clockTimer = null; aiThinking = false;
       if (unsubscribeOnline) unsubscribeOnline();
       unsubscribeOnline = null;
       restoreStage();
@@ -685,7 +690,36 @@
     shell.querySelector("[data-genie-retry]")?.addEventListener("click", () => {
       const retry = shell.querySelector("[data-genie-retry]");
       if (retry) retry.hidden = true;
+      lastGenieAttemptPly = -1;
       scheduleAiMove();
+    });
+    shell.querySelector("[data-sound-toggle]")?.addEventListener("click", event => {
+      soundEnabled = !soundEnabled;
+      event.currentTarget.textContent = soundEnabled ? "Sound on" : "Sound off";
+      event.currentTarget.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+      if (soundEnabled) playChessSound("move");
+    });
+    shell.querySelector("[data-offer-draw]")?.addEventListener("click", async () => {
+      if (!online || isFinished()) return;
+      const button = shell.querySelector("[data-offer-draw]"); button.disabled = true;
+      try { onlineMatch = await window.CamEraOnlineChess.offerDraw(onlineMatch.id); drawBoard(); }
+      catch (error) { statusEl.textContent = error.message || "The draw offer could not be sent."; }
+    });
+    shell.querySelector("[data-decline-draw]")?.addEventListener("click", async () => {
+      if (!online || isFinished()) return;
+      try { onlineMatch = await window.CamEraOnlineChess.respondDraw(onlineMatch.id, false); drawBoard(); }
+      catch (error) { statusEl.textContent = error.message || "The draw response could not be sent."; }
+    });
+    shell.querySelector("[data-offer-draw]")?.addEventListener("dblclick", async () => {
+      if (!online || !onlineMatch?.draw_offer_by || onlineMatch.draw_offer_by === onlineContext.userId) return;
+      try { onlineMatch = await window.CamEraOnlineChess.respondDraw(onlineMatch.id, true); drawBoard(); }
+      catch (error) { statusEl.textContent = error.message || "The draw could not be accepted."; }
+    });
+    shell.querySelector("[data-resign]")?.addEventListener("click", async () => {
+      if (!online || isFinished() || !window.confirm("Resign this chess match?")) return;
+      const button = shell.querySelector("[data-resign]"); button.disabled = true;
+      try { onlineMatch = await window.CamEraOnlineChess.resign(onlineMatch.id); drawBoard(); }
+      catch (error) { button.disabled = false; statusEl.textContent = error.message || "You could not resign."; }
     });
     shell.querySelector("[data-undo]").addEventListener("click", () => {
       if (online) return;
@@ -707,15 +741,16 @@
     });
     shell.querySelector("[data-restart]").addEventListener("click", async () => {
       if (online) {
-        if (!game.game_over()) return;
+        if (!isFinished()) return;
         if (unsubscribeOnline) { unsubscribeOnline(); unsubscribeOnline = null; }
-        try { await startChess("online-human", difficulty); }
+        try { await startChess(mode, difficulty, null, matchConfig); }
         catch (error) { statusEl.textContent = error.message || "A new match could not start."; }
         return;
       }
       if (aiTimer) clearTimeout(aiTimer);
       aiTimer = null; aiThinking = false;
       game.reset(); clearSelection(); pendingPromotion = null; promotionEl.hidden = true;
+      clockFlagged = null; localClocks = { w: timeControlSeconds * 1000, b: timeControlSeconds * 1000 }; clockTickAt = Date.now();
       const commentary = shell.querySelector("[data-genie-commentary]");
       if (commentary) commentary.hidden = !versusGenie;
       const explanation = shell.querySelector("[data-genie-explanation]");
@@ -733,7 +768,18 @@
     drawBoard();
     if (online && onlineMatch) {
       unsubscribeOnline = window.CamEraOnlineChess.subscribe(onlineMatch.id, applyRemoteMatch);
+      maybeRunOnlineGenieMove();
     }
+    if (versusGenie && game.turn() === aiColor) scheduleAiMove();
+    clockTimer = setInterval(() => {
+      if (!online && timeControlSeconds > 0 && !isFinished()) {
+        const now = Date.now(), elapsed = Math.max(0, now - clockTickAt);
+        clockTickAt = now;
+        localClocks[game.turn()] = Math.max(0, localClocks[game.turn()] - elapsed);
+        if (localClocks[game.turn()] <= 0) { clockFlagged = game.turn(); drawBoard(); }
+      }
+      drawClocks();
+    }, 250);
   }
 
   // Keep the game shelf below the shared display. The existing Genie conversation,
