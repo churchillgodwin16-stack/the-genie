@@ -273,20 +273,34 @@
       </div>
       <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
       <section class="cam-chess-genie-commentary" data-genie-commentary hidden aria-live="polite">
-        <div><strong>Genie's move</strong><p data-genie-explanation>Genie is studying the position.</p></div>
+        <div><strong data-genie-title>Genie's move</strong><p data-genie-explanation>Genie is studying the position.</p></div>
         <button type="button" data-genie-retry hidden>Ask Genie again</button>
       </section>
+      <div class="cam-chess-clock-row">
+        <div class="cam-chess-clock" data-clock-panel="b"><span>BLACK</span><strong data-clock="b">10:00</strong></div>
+        <div class="cam-chess-clock" data-clock-panel="w"><span>WHITE</span><strong data-clock="w">10:00</strong></div>
+        <button type="button" data-sound-toggle aria-pressed="true">Sound on</button>
+      </div>
       <div class="cam-chess-main">
-        <div class="cam-chess-board-wrap"><div class="cam-chess-board" data-chess-board role="group" aria-label="Chessboard"></div>
+        <div class="cam-chess-board-wrap"><div class="cam-chess-board" data-chess-board role="group" aria-label="Interactive chessboard"></div>
           <div class="cam-chess-promotion" data-promotion hidden><div class="cam-chess-promotion-card"><strong>Choose promotion</strong><div class="cam-chess-promotion-options"></div></div></div>
         </div>
         <aside class="cam-chess-side">
-          <div class="cam-chess-players"><div class="cam-chess-player is-active" data-player="b"><span class="cam-chess-player-piece">♚</span><span><strong>Black</strong><small>Player 2</small></span></div><div class="cam-chess-player" data-player="w"><span class="cam-chess-player-piece">♔</span><span><strong>White</strong><small>Player 1</small></span></div></div>
-          <div class="cam-chess-history"><strong>Moves</strong><ol data-chess-history><li>Game started</li></ol></div>
-          <div class="cam-chess-controls"><button type="button" data-undo>Undo move</button><button type="button" data-restart>New game</button></div>
+          <div class="cam-chess-players">
+            <div class="cam-chess-player is-active" data-player="b"><span class="cam-chess-player-piece">♚</span><span><strong>Black</strong><small>Player 2</small></span></div>
+            <div class="cam-chess-player" data-player="w"><span class="cam-chess-player-piece">♔</span><span><strong>White</strong><small>Player 1</small></span></div>
+          </div>
+          <div class="cam-chess-captures" data-captures><strong>Captured pieces</strong><div data-captured="w">White: —</div><div data-captured="b">Black: —</div><small data-material-score>Material even</small></div>
+          <div class="cam-chess-history"><strong>Move history</strong><ol data-chess-history><li>Game started</li></ol></div>
+          <div class="cam-chess-controls">
+            <button type="button" data-undo>Undo move</button>
+            <button type="button" data-offer-draw>Offer draw</button>
+            <button type="button" data-resign>Resign</button>
+            <button type="button" data-restart>New game</button>
+          </div>
         </aside>
       </div>
-      <p class="cam-chess-footnote">Two-player pass-and-play · White moves first · Select a piece, then its highlighted destination.</p>
+      <p class="cam-chess-footnote">Legal moves, castling, en passant and promotion are enforced by the chess rules engine. Select a piece, then a highlighted square.</p>
     `;
     const boardEl = shell.querySelector("[data-chess-board]");
     const statusEl = shell.querySelector("[data-chess-status]");
@@ -301,16 +315,47 @@
     let aiThinking = false;
     let onlineSaving = false;
     let unsubscribeOnline = null;
+    let clockTimer = null;
+    let clockTickAt = Date.now();
+    let clockFlagged = null;
+    let localClocks = { w: timeControlSeconds * 1000, b: timeControlSeconds * 1000 };
+    let lastGenieAttemptPly = -1;
+    let lastSoundPly = -1;
+    let soundEnabled = true;
+    let audioContext = null;
 
     const squareName = (row, col) => String.fromCharCode(97 + col) + (8 - row);
     const pieceGlyph = piece => piece ? glyphs[(piece.color === "w" ? "w" : "b") + piece.type] : "";
+    function sideKind(color) {
+      if (!online || !onlineMatch) return color === aiColor && versusGenie ? "genie" : "human";
+      return onlineMatch[color === "w" ? "player_white_kind" : "player_black_kind"] || "human";
+    }
+    function sideOwner(color) {
+      if (!online || !onlineMatch) return null;
+      return color === "w" ? onlineMatch.player_white_id : onlineMatch.player_black_id;
+    }
+    function isOnlineGenieTurn() {
+      return online && onlineMatch && sideKind(game.turn()) === "genie" &&
+        sideOwner(game.turn()) === onlineContext.userId && onlineMatch.status === "active";
+    }
+    function isOnlineHumanTurn() {
+      return online && onlineMatch && sideKind(game.turn()) === "human" &&
+        sideOwner(game.turn()) === onlineContext.userId && onlineMatch.status === "active";
+    }
+    function isFinished() {
+      return game.game_over() || Boolean(clockFlagged) || (online && onlineMatch && onlineMatch.status !== "active");
+    }
     function currentStatus() {
-      if (aiThinking) return versusGenie ? "Your Genie is thinking…" : "Chess AI is thinking…";
-      if (onlineSaving) return "Sending your move to the other player…";
-      if (online && game.turn() !== onlineColor && !game.game_over()) return "Waiting for " + opponentName + " to move…";
+      if (aiThinking) return "Genie is thinking through the position…";
+      if (onlineSaving) return "Confirming your move…";
+      if (online && onlineMatch?.status === "draw") return "Draw agreed — the match is over.";
+      if (online && onlineMatch?.status === "completed" && onlineMatch.result) return "Match finished · " + onlineMatch.result + (onlineMatch.result === "1-0" ? " White wins." : onlineMatch.result === "0-1" ? " Black wins." : "");
+      if (clockFlagged) return (clockFlagged === "w" ? "White" : "Black") + " ran out of time.";
       if (game.in_checkmate()) return "Checkmate — " + (game.turn() === "w" ? "Black" : "White") + " wins.";
       if (game.in_stalemate()) return "Draw — stalemate.";
       if (game.in_draw()) return "Draw — the game is drawn.";
+      if (online && game.turn() !== onlineColor) return "Waiting for " + opponentName + " to move…";
+      if (isOnlineGenieTurn()) return "Your Genie is preparing its move…";
       return (game.turn() === "w" ? "White" : "Black") + " to move" + (game.in_check() ? " · Check" : "");
     }
     function drawHistory() {
