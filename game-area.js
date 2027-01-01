@@ -153,18 +153,18 @@
         const players = (context.players || []).filter(p => p?.userId && p.userId !== context.userId && p.memberRole !== "spectator");
         if (!players.length) {
           opponent = null;
-          state.textContent = "Invite one person to play using the Invite people button above. Everyone else can be invited to watch.";
+          state.textContent = "Invite one player first.";
           choices.hidden = true;
           return;
         }
         if (players.length !== 1) {
           opponent = null;
-          state.textContent = "Chess has one opponent seat. Keep one person invited to play; invite everyone else to watch.";
+          state.textContent = "One player only. Invite everyone else to watch.";
           choices.hidden = true;
           return;
         }
         opponent = players[0];
-        state.textContent = "Who are you playing with?";
+        state.textContent = "Your opponent: " + (opponent.name || "Invited player");
         choices.hidden = false;
         const self = players.find(p => p.userId === context.userId);
         if (self?.gamePlayerKind) {
@@ -967,13 +967,13 @@
           detail.textContent = "Open Chess from the Games area to start the match. Your invited player's choice will already be connected.";
           actions.hidden = true;
         } else if (self?.memberRole === "spectator") {
-          heading.textContent = "You're watching this Chess game";
-          detail.textContent = "You joined as a spectator. The shared board will appear as soon as the room owner starts the game.";
+          heading.textContent = "You're watching the game";
+          detail.textContent = "You can chat and request to play next.";
           actions.hidden = true;
           status.textContent = "Watch-only access";
         } else {
-          heading.textContent = "How would you like to play?";
-          detail.textContent = "Choose whether you will control your side or let your Genie play for you.";
+          heading.textContent = "Are you playing or your Genie?";
+          detail.textContent = "";
           actions.hidden = false;
           const chosen = self?.gamePlayerKind;
           actions.querySelectorAll("button").forEach(button => {
