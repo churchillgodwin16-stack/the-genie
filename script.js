@@ -3529,6 +3529,9 @@ async function sendCreateShareRoomInvite(event){
    rememberCreateShareRoom(user.id,roomId);
    await loadCreateShareRoom(roomId,{skipGameStart:true});
    if(gamesMode)await window.CamEraGames?.openChess?.();
+   setCreateShareRoomMode("closed");
+   syncCreateShareInviteForm();
+   if(title)title.value="";
    setCreateShareRoomStatus("Your room is open to everyone. People can find it under Join a room.");
    toast("Your public room is open.");
    return;
