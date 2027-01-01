@@ -481,8 +481,9 @@
       const resign = shell.querySelector("[data-resign]");
       if (undo) undo.disabled = online || game.history().length === 0;
       if (restart) {
-        restart.disabled = online && onlineMatch?.status === "active";
-        restart.textContent = online ? (isFinished() ? "New match" : "Match in progress") : "New game";
+        const canStartRematch = online && onlineMatch?.created_by === onlineContext?.userId;
+        restart.disabled = online && (!isFinished() || !canStartRematch);
+        restart.textContent = online ? (isFinished() ? (canStartRematch ? "New match" : "Waiting for rematch") : "Match in progress") : "New game";
       }
       const incomingOffer = online && onlineMatch?.draw_offer_by && onlineMatch.draw_offer_by !== onlineContext?.userId && !isFinished();
       if (offer) {
