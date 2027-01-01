@@ -2943,7 +2943,7 @@ async function renderCreateShareParticipants(roomId){
     if(!window.confirm("Remove this person from the room? They will lose access to this room."))return;
     remove.disabled=true;
     try{
-     const {error:removeError}=await genieDb.rpc("remove_genie_room_member",{p_conversation_id:roomId,p_member_user_id:person.user_id});
+     const {error:removeError}=await genieDb.from("conversation_members").delete().eq("conversation_id",roomId).eq("user_id",person.user_id);
      if(removeError)throw removeError;
      await renderCreateShareParticipants(roomId);
      setCreateShareRoomStatus("Member removed from the room.");
