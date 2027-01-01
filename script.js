@@ -3011,7 +3011,7 @@ async function loadPendingCreateShareInvites(preferredInviteId=null){
  const {data:{user},error:authError}=await genieDb.auth.getUser();
  if(authError||!user){setCreateShareRoomStatus("Sign in to see invitations sent to this account.",true);return;}
  genieUser=user;await ensureCreateShareInviteRealtime(user);
- const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
+ const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,invite_role,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  if(error){setCreateShareRoomStatus("Invitations could not load: "+error.message,true);return;}
  await refreshCreateShareInviteCount(user);
  if(!invites?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="There are no pending room invitations for this account yet. New invitations will appear here automatically.";host.append(empty);return;}
@@ -3025,9 +3025,9 @@ async function loadPendingCreateShareInvites(preferredInviteId=null){
   const room=(rooms||[]).find(item=>item.id===invite.conversation_id),person=(people||[]).find(item=>item.user_id===invite.inviter_id);
   const card=document.createElement("article");card.className="create-share-invite-card"+(invite.id===preferredInviteId?" is-priority-invite":"");
   const title=document.createElement("strong");title.textContent=room?.title||"Shared Genie room";
-  const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"));
+  const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · "+(invite.invite_role==="spectator"?"Watch only":"Participate");
   const actions=document.createElement("div");actions.className="create-share-invite-actions";
-  const accept=document.createElement("button");accept.type="button";accept.textContent="Accept & join";accept.className="room-primary-action";
+  const accept=document.createElement("button");accept.type="button";accept.textContent=invite.invite_role==="spectator"?"Accept & watch":"Accept & participate";accept.className="room-primary-action";
   const decline=document.createElement("button");decline.type="button";decline.textContent="Decline";decline.className="room-secondary-action";
   accept.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {data,error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"accepted"});if(error)throw error;activeCreateShareRoomId=data||invite.conversation_id;setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadCreateShareRoom(invite.conversation_id);setCreateShareRoomMode("closed");setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not accept this invitation.",true);}};
   decline.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"declined"});if(error)throw error;card.remove();setCreateShareRoomStatus("Invitation declined.");if(!host.children.length)loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not decline this invitation.",true);}};
@@ -3064,7 +3064,8 @@ async function sendCreateShareRoomInvite(event){
   if(memberCheckError)throw memberCheckError;
   if(existingMember)throw new Error("That person is already in this room.");
   setCreateShareRoomStatus("Sending invitation to @"+(person.username||person.genie_id)+"…");
-  const {error:inviteError}=await genieDb.from("conversation_invites").insert({conversation_id:roomId,inviter_id:user.id,invitee_id:person.user_id});
+  const inviteRole=$("createShareInviteRole")?.value==="spectator"?"spectator":"participant";
+  const {error:inviteError}=await genieDb.from("conversation_invites").insert({conversation_id:roomId,inviter_id:user.id,invitee_id:person.user_id,invite_role:inviteRole});
   if(inviteError){if(inviteError.code==="23505")throw new Error("That account already has an invitation to this room.");throw inviteError;}
   rememberCreateShareRoom(user.id,roomId);
   if(target)target.value="";
@@ -3072,7 +3073,7 @@ async function sendCreateShareRoomInvite(event){
   const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
   await Promise.all([renderCreateShareParticipants(roomId),loadCreateShareRoomMessages(roomId)]);
   await ensureCreateShareRoomRealtime(user,roomId);
-  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+". They can find it under Join a room.");
+  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+" · "+(inviteRole==="spectator"?"invited to watch":"invited to participate")+". They can find it under Join a room.");
   toast("Room invitation sent.");
  }catch(error){setCreateShareRoomStatus(error.message||"Could not send invitation.",true);}
  finally{send.disabled=false;}
@@ -3153,7 +3154,7 @@ function closeCreateShareInlineCamera(){
  $("createShareCameraAddMedia").hidden=true;$("createShareCameraSnapshot").hidden=true;
  liveCameraPanel.style.cssText="";
 }
-function openCreateShareView(restoreLastRoom=true){
+function openCreateShareView(restoreLastRoom=false){
   previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");$("createShareWorkspace")?.classList.remove("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");
   createShareConversationParent=conversation.parentNode;createShareConversationNextSibling=conversation.nextSibling;createShareConversationWasHidden=conversation.hidden;
   hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
