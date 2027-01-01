@@ -86,7 +86,7 @@
   const chessCard = library.querySelector('[data-open-game="chess"]');
   chessCard?.addEventListener("click", openChessSetup);
 
-  function openChessSetup() {
+  function openChessSetup(initialMode = "local-human") {
     if (typeof window.Chess !== "function") {
       showLibraryMessage("Chess is loading. Check your internet connection and try again.");
       return;
@@ -164,7 +164,9 @@
         }
       });
     });
-    selectedMode = "local-human";
+    selectedMode = initialMode;
+    const initialModeButton = panel.querySelector('[data-game-mode="' + selectedMode + '"]') || panel.querySelector('[data-game-mode="local-human"]');
+    initialModeButton?.click();
     playerSearch?.addEventListener("input", () => {
       if (searchTimer) clearTimeout(searchTimer);
       const query = playerSearch.value.trim();
@@ -185,7 +187,7 @@
             invite.addEventListener("click", async () => {
               invite.disabled = true; invite.textContent = "Sending…";
               try {
-                const result = await window.CamEraOnlineChess.invitePlayer(person.user_id);
+                const result = await window.CamEraOnlineChess.invitePlayer(person.user_id, selectedMode);
                 if (inviteStatus) inviteStatus.textContent = "Chess invitation sent to "+result.name+". Waiting for them to accept and join.";
                 if (playerSearch) playerSearch.value = "";
                 playerResults.replaceChildren();
