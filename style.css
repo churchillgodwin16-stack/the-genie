@@ -4877,3 +4877,34 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .genie-choice-avatar.genie-3d-host{width:42px;height:48px}
 .genie-voice-robot-host .genie-3d-full{width:min(70vw,300px);height:300px;min-height:250px}
 @media(max-width:700px){.genie-3d-full{width:min(65vw,250px);min-height:240px}.genie-character.genie-3d-host{height:48vh;min-height:250px}.genie-detail-robot-wrap .genie-3d-full{height:46vh;min-height:260px}}
+
+/* Always-visible Genie safety artwork: remains visible if WebGL is blocked or unavailable. */
+.genie-3d-host{position:relative!important;isolation:isolate}
+.genie-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-start;flex-direction:column;pointer-events:none;overflow:hidden;--gf:#66dfff;--gm:#91aabd;--gd:#172d43}
+.genie-3d-host.agent-jennifer .genie-fallback{--gf:#ff9de2;--gm:#d5b5d0;--gd:#39283e}
+.genie-3d-host.agent-marin .genie-fallback{--gf:#72efbd;--gm:#91b9a8;--gd:#183c34}
+.genie-3d-host.agent-echo .genie-fallback{--gf:#a7baff;--gm:#bbc5d9;--gd:#242c49}
+.genie-3d-host.agent-ash .genie-fallback{--gf:#ffc078;--gm:#b6a28d;--gd:#38291f}
+.genie-3d-host.agent-shimmer .genie-fallback{--gf:#ffe69a;--gm:#d5c8a6;--gd:#39311e}
+.genie-3d-host.agent-alloy .genie-fallback{--gf:#83ddff;--gm:#b9c8d4;--gd:#1e3041}
+.genie-fallback-aura{position:absolute;top:15%;width:72%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--gf) 0%,transparent 68%);opacity:.12;filter:blur(8px)}
+.genie-fallback-antenna{position:relative;z-index:2;width:5px;height:7%;min-height:12px;background:var(--gf);box-shadow:0 0 15px var(--gf)}
+.genie-fallback-antenna:before{content:"";position:absolute;top:-7px;left:-5px;width:15px;height:15px;border-radius:50%;background:var(--gf);box-shadow:0 0 18px var(--gf)}
+.genie-fallback-head{position:relative;z-index:1;width:57%;height:33%;min-height:86px;max-height:190px;margin-top:5px;border:4px solid var(--gf);border-radius:32% 32% 25% 25%;background:linear-gradient(145deg,var(--gm),var(--gd) 68%);box-shadow:0 0 22px color-mix(in srgb,var(--gf) 35%,transparent),inset 0 0 22px #0009;clip-path:polygon(8% 0,92% 0,100% 76%,78% 100%,22% 100%,0 76%)}
+.genie-fallback-head:before{content:"";position:absolute;left:12%;right:12%;top:12%;height:18%;border:2px solid var(--gf);border-radius:8px;background:linear-gradient(90deg,#071522,#25435b,#071522)}
+.genie-fallback-eye{position:absolute;top:42%;width:17%;height:13%;border-radius:40%;background:var(--gf);box-shadow:0 0 13px var(--gf)}
+.genie-fallback-eye.left{left:19%}.genie-fallback-eye.right{right:19%}
+.genie-fallback-mouth{position:absolute;left:37%;top:69%;width:26%;height:4px;border-radius:8px;background:var(--gf);box-shadow:0 0 8px var(--gf)}
+.genie-fallback-jaw{position:absolute;left:21%;right:21%;bottom:0;height:20%;border-top:2px solid var(--gf);background:linear-gradient(90deg,#344b5d,var(--gm),#344b5d);clip-path:polygon(0 0,100% 0,75% 100%,25% 100%)}
+.genie-fallback-neck{width:18%;height:5%;border-left:4px solid var(--gf);border-right:4px solid var(--gf);background:var(--gd)}
+.genie-fallback-body{position:relative;width:66%;height:39%;min-height:90px;max-height:240px;margin-top:1%;border:3px solid var(--gf);border-radius:24% 24% 12% 12%;background:linear-gradient(145deg,var(--gm),var(--gd) 72%);box-shadow:inset 0 0 20px #0009}
+.genie-fallback-body:before{content:"";position:absolute;left:30%;top:14%;width:40%;height:45%;border:3px solid var(--gf);border-radius:50%;background:radial-gradient(circle,var(--gf),#102235 62%);box-shadow:0 0 20px var(--gf)}
+.genie-fallback-body i{position:absolute;left:12%;right:12%;top:70%;height:3px;background:var(--gf);box-shadow:0 10px 0 var(--gf)}
+.genie-fallback-body b{position:absolute;left:0;right:0;top:-5%;height:20%;border-radius:50%;background:linear-gradient(90deg,var(--gd),var(--gm),var(--gd))}
+.genie-fallback-body em{position:absolute;left:40%;top:62%;width:20%;height:8%;border:2px solid var(--gf);border-radius:4px}
+.genie-fallback-arm{position:absolute;top:49%;width:12%;height:34%;border:3px solid var(--gf);border-radius:18px;background:linear-gradient(90deg,var(--gd),var(--gm),var(--gd))}
+.genie-fallback-arm.left{left:9%;transform:rotate(9deg)}.genie-fallback-arm.right{right:9%;transform:rotate(-9deg)}
+.genie-3d-head .genie-fallback-body,.genie-3d-head .genie-fallback-neck,.genie-3d-head .genie-fallback-arm{display:none}
+.genie-3d-head .genie-fallback-head{width:76%;height:72%;max-height:none;margin-top:10%;min-height:0}
+.genie-3d-canvas{position:absolute;inset:0;z-index:2}
+.genie-3d-host.genie-webgl-ready .genie-fallback{display:none}
