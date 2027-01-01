@@ -506,13 +506,19 @@
         const owner = context?.players?.find(player => player.userId === ownerId);
         const isMine = Boolean(online && !onlineMatch && ownerId && ownerId === context?.userId && owner?.memberRole !== "spectator");
         const minutes = owner?.gameClockSeconds ? Math.round(Number(owner.gameClockSeconds) / 60) : null;
-        details.hidden = !online || Boolean(onlineMatch) || !ownerId;
+        details.hidden = !online || Boolean(onlineMatch);
         input.disabled = !isMine || clockSaveBusy[color];
         button.hidden = !isMine;
         button.disabled = !isMine || clockSaveBusy[color];
         if (!input.dataset.dirty && minutes) input.value = String(minutes);
         summary.textContent = minutes ? minutes + " min set" : "Set time · example 10 min";
-        status.textContent = minutes ? (isMine ? "Your time is set" : "Opponent's time is set") : (isMine ? "Choose your time, then tap Set" : "Waiting for this player to set a time");
+        status.textContent = minutes
+          ? (isMine ? "Your time is set" : "This player's time is set")
+          : !ownerId
+            ? "Waiting for this player to join"
+            : isMine
+              ? "Choose your time, then tap Set"
+              : "Waiting for this player to set a time";
       });
     }
     function drawMatchControls() {
