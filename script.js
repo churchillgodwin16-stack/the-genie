@@ -4651,11 +4651,11 @@ window.CamEraOnlineChess = {
     const { data: members, error: memberError } = await genieDb
       .from("conversation_members").select("user_id").eq("conversation_id", roomId);
     if (memberError) throw memberError;
-    if (!members || members.length !== 2) {
-      throw new Error("Online Chess needs exactly two people in this room. Invite one other account and ask them to accept the invitation.");
+    if (!members || !members.some(member => member.user_id === user.id)) {
+      throw new Error("Your account is not a member of this shared room.");
     }
-    if (!members.some(member => member.user_id === user.id)) {
-      throw new Error("Your account is not a member of this room.");
+    if (!members.length) {
+      throw new Error("This room has no players yet.");
     }
     const ids = members.map(member => member.user_id);
     const { data: profiles, error: profileError } = await genieDb
@@ -4735,7 +4735,8 @@ window.CamEraOnlineChess = {
       p_opponent_kind: config.opponentKind || "human",
       p_my_color: config.myColor || "random",
       p_time_control_seconds: Number(config.timeControlSeconds ?? 600),
-      p_increment_seconds: Number(config.incrementSeconds ?? 0)
+      p_increment_seconds: Number(config.incrementSeconds ?? 0),
+      p_opponent_user_id: config.opponentUserId || null
     });
     if (error) throw error;
     return await this.loadMatch(matchId);
