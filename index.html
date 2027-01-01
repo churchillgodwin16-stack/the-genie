@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./cam-era-icon.svg">
   <meta name="description" content="CAM ERA — See, understand, create and organize.">
   <title>CAM ERA</title>
-  <link rel="stylesheet" href="style.css?v=genie-robot-detail-66">
+  <link rel="stylesheet" href="style.css?v=genie-human-robot-clean-67">
 </head>
 <body>
   <header class="topbar">
@@ -268,19 +268,16 @@
   </section>
   <section class="media-viewer" id="mediaViewer" hidden><div class="media-viewer-top"><button type="button" id="closeMediaViewer">← Back</button><span>Your attachment</span><button type="button" id="editMediaButton">✎ Edit with Genie</button></div><div class="media-viewer-stage" id="mediaViewerStage"></div></section><footer>CAM ERA</footer><div class="toast" id="toast" role="status"></div>
   <section class="genie-profile-screen" id="genieProfileScreen" hidden aria-label="Your Genie">
-    <header class="genie-profile-top"><button type="button" id="genieProfileBack" aria-label="Close Genie profile">←</button><div><span class="eyebrow">YOUR PERSONAL COMPANION</span><h1>Meet your Genie</h1></div><span class="genie-profile-status" id="genieProfileStatus">● READY</span></header>
+    <header class="genie-profile-top genie-profile-minimal"><button type="button" id="genieProfileBack" aria-label="Close Genie profile">←</button></header>
     <div class="genie-profile-layout genie-gallery-layout">
-      <section class="genie-gallery-intro"><span class="eyebrow">MEET YOUR GENIE</span><h2>Your current Genie</h2><p>Your active companion is shown below. Tap any robot head above to preview another one. Your current Genie changes only when you save.</p></section>
+      
       <div id="genieRobotGallery" class="genie-robot-gallery" aria-label="Choose one of seven Genies"></div>
       <section id="genieRobotDetail" class="genie-robot-detail" aria-label="Personalise your selected Genie">
         
         <div class="genie-detail-robot-wrap"><div id="genieProfileRobot" class="genie-character agent-churchill agent-gender-male" role="img" aria-label="Your selected Genie"></div></div>
-        <div class="genie-detail-copy"><span class="eyebrow">YOUR CURRENT GENIE</span><h2 id="genieProfileName">Churchill</h2><p id="genieProfileDescription">Your personal magical companion.</p>
-          <label for="geniePersonalName">Give your Genie a personal name</label><div class="genie-rename-row"><input id="geniePersonalName" maxlength="32" autocomplete="off" placeholder="Keep the original name or enter a new one"></div><div class="genie-identity-actions"><button type="button" id="saveGeniePersonalName" class="genie-identity-save">Save & use this Genie</button><button type="button" id="genieIdentityCancel" class="genie-identity-cancel">Cancel preview</button></div><small class="genie-original-name" id="genieOriginalNameNote">Original identity: Churchill. Only your personal name changes.</small>
-          <small class="genie-profile-note">Your chosen Genie stays active until you choose another one.</small>
-        </div>
+        <div class="genie-detail-copy"><h2 id="genieProfileName">Churchill</h2><div class="genie-identity-actions"><button type="button" id="saveGeniePersonalName" class="genie-identity-save">Save & use this Genie</button><button type="button" id="genieIdentityCancel" class="genie-identity-cancel">Cancel preview</button></div></div>
       </section>
     </div>
   </section>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-robot-detail-66"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="script.js?v=genie-human-robot-clean-67"></script>
 </body></html>
