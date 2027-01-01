@@ -235,6 +235,7 @@
           <button type="button" data-pending-kind="human">I'll play</button>
           <button type="button" data-pending-kind="genie">My Genie will play</button>
         </div>
+        <div class="cam-game-choice-actions"><button type="button" data-start-match hidden>Start</button></div>
       </section>
       <div class="cam-chess-status" data-chess-status aria-live="polite">White to move</div>
       <section class="cam-chess-next-queue" data-next-queue hidden aria-label="Request to play next">
@@ -279,6 +280,7 @@
     const pendingPanel = shell.querySelector("[data-pending-match]");
     const pendingStatus = shell.querySelector("[data-pending-status]");
     const pendingChoices = shell.querySelector("[data-pending-choices]");
+    const startMatchButton = shell.querySelector("[data-start-match]");
     let pendingSetupBusy = false;
     const queuePanel = shell.querySelector("[data-next-queue]");
     const queueButton = shell.querySelector("[data-next-queue-button]");
@@ -848,47 +850,73 @@
         if (self?.memberRole === "spectator") {
           pendingStatus.textContent = "You're watching. The Chess board will start when both players are ready.";
           pendingChoices.hidden = true;
+          if (startMatchButton) startMatchButton.hidden = true;
           return;
         }
         if (isCreator && !opponents.length) {
           pendingStatus.textContent = "Your Chess board is ready. Invite one person to play.";
           pendingChoices.hidden = true;
+          if (startMatchButton) startMatchButton.hidden = true;
           return;
         }
         if (opponents.length !== 1) {
           pendingStatus.textContent = "Invite one player to start this game.";
           pendingChoices.hidden = true;
+          if (startMatchButton) startMatchButton.hidden = true;
           return;
         }
         pendingPanel.hidden = false;
         pendingChoices.hidden = false;
-        pendingStatus.textContent = isCreator
-          ? "Choose how you'll play. Your invited player chooses on their screen."
-          : "Are you playing or your Genie?";
+        const bothReady = Boolean(self?.gamePlayerKind && opponents[0]?.gamePlayerKind);
+        pendingStatus.textContent = bothReady
+          ? (isCreator ? "Both players are set. Press Start when you are ready." : "Player Set. Waiting for the room creator to press Start.")
+          : (isCreator ? "Choose how you'll play. Your invited player chooses on their screen." : "Are you playing or your Genie?");
+        if (startMatchButton) {
+          startMatchButton.hidden = !isCreator || !bothReady;
+          startMatchButton.disabled = false;
+        }
         pendingChoices.querySelectorAll("button").forEach(button => {
           button.classList.toggle("is-selected", button.dataset.pendingKind === self?.gamePlayerKind);
         });
-        if (isCreator && self?.gamePlayerKind && opponents[0]?.gamePlayerKind) {
-          const created = await window.CamEraOnlineChess.createMatch(latestContext.roomId, {
-            myKind: self.gamePlayerKind,
-            opponentKind: opponents[0].gamePlayerKind,
-            opponentUserId: opponents[0].userId,
-            myColor: "random",
-            timeControlSeconds: 600,
-            incrementSeconds: 0
-          });
-          if (created?.id) {
-            if (pendingSetupTimer) clearInterval(pendingSetupTimer);
-            pendingSetupTimer = null;
-            await window.CamEraGames?.joinOnlineMatch?.(created.id);
-          }
-        }
+
       } catch (error) {
         pendingStatus.textContent = error.message || "Waiting for the other player.";
       } finally {
         pendingSetupBusy = false;
       }
     }
+    startMatchButton?.addEventListener("click", async () => {
+      if (pendingSetupBusy || startMatchButton.hidden || !onlineContext?.roomId) return;
+      pendingSetupBusy = true;
+      startMatchButton.disabled = true;
+      pendingStatus.textContent = "Starting Chess…";
+      try {
+        const latestContext = await window.CamEraOnlineChess.getContext();
+        if (latestContext.roomCreatorId !== latestContext.userId) throw new Error("Only the room creator can start this match.");
+        const players = (latestContext.players || []).filter(player => player.userId !== latestContext.userId && player.memberRole !== "spectator");
+        const self = (latestContext.players || []).find(player => player.userId === latestContext.userId);
+        if (players.length !== 1 || !self?.gamePlayerKind || !players[0]?.gamePlayerKind) {
+          throw new Error("Both players must choose whether they or their Genie will play before starting.");
+        }
+        const created = await window.CamEraOnlineChess.createMatch(latestContext.roomId, {
+          myKind: self.gamePlayerKind,
+          opponentKind: players[0].gamePlayerKind,
+          opponentUserId: players[0].userId,
+          myColor: "white",
+          timeControlSeconds: 600,
+          incrementSeconds: 0
+        });
+        if (!created?.id) throw new Error("The Chess match could not be started.");
+        if (pendingSetupTimer) clearInterval(pendingSetupTimer);
+        pendingSetupTimer = null;
+        await window.CamEraGames?.joinOnlineMatch?.(created.id);
+      } catch (error) {
+        pendingStatus.textContent = error.message || "Chess could not start. Please try again.";
+        startMatchButton.disabled = false;
+      } finally {
+        pendingSetupBusy = false;
+      }
+    });
     pendingChoices?.querySelectorAll("[data-pending-kind]").forEach(button => {
       button.addEventListener("click", async () => {
         if (pendingSetupBusy || !onlineContext?.roomId) return;
@@ -896,7 +924,7 @@
         pendingChoices.querySelectorAll("button").forEach(item => item.disabled = true);
         try {
           await window.CamEraOnlineChess.chooseRoomRole(onlineContext.roomId, button.dataset.pendingKind);
-          pendingStatus.textContent = "Choice saved. Starting Chess…";
+          pendingStatus.textContent = "Choice saved. Checking player readiness…";
           await refreshPendingSetup();
         } catch (error) {
           pendingStatus.textContent = error.message || "Your choice could not be saved.";
