@@ -3030,7 +3030,7 @@ async function loadPendingCreateShareInvites(preferredInviteId=null){
   const room=(rooms||[]).find(item=>item.id===invite.conversation_id),person=(people||[]).find(item=>item.user_id===invite.inviter_id);
   const card=document.createElement("article");card.className="create-share-invite-card"+(invite.id===preferredInviteId?" is-priority-invite":"");
   const title=document.createElement("strong");title.textContent=room?.title||"Shared Genie room";
-  const gameInvite=/^Games\\s*[·:]/i.test(String(room?.title||""));
+  const gameInvite=String(room?.title||"").trim().startsWith("Games");
   const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · "+(invite.invite_role==="spectator"?"Watch only":gameInvite?"Play":"Participate");
   const actions=document.createElement("div");actions.className="create-share-invite-actions";
   const accept=document.createElement("button");accept.type="button";accept.textContent=invite.invite_role==="spectator"?"Accept & watch":gameInvite?"Accept & play":"Accept & participate";accept.className="room-primary-action";
