@@ -1241,13 +1241,8 @@ function renderGenieAgentChoices(){
 }
 function renderGeniePreview(agent){
  const robot=$("genieProfileRobot");if(robot){robot.className="genie-character agent-"+agent.id+" agent-gender-"+agent.gender;robot.innerHTML=genieRobotCharacterMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
- const name=$("genieProfileName"),description=$("genieProfileDescription"),field=$("geniePersonalName"),note=$("genieOriginalNameNote");
- if(name)name.textContent=getGenieDisplayName(agent);
- if(description)description.textContent=agent.description;
- if(field)field.value=getGenieDisplayName(agent);
- if(note)note.textContent="Original identity: "+agent.name+". Save to make this your current Genie; cancel to keep "+getGenieDisplayName(getSelectedGenie())+".";
- const title=$("genieRobotDetail")?.querySelector(".genie-detail-copy .eyebrow");
- if(title)title.textContent=agent.id===getSelectedGenie().id?"YOUR CURRENT GENIE":"PREVIEWING GENIE";
+ const name=$("genieProfileName");if(name)name.textContent=getGenieDisplayName(agent);
+ const title=$("genieRobotDetail")?.querySelector(".genie-detail-copy .eyebrow");if(title)title.remove();
 }
 function openGenieRobotDetail(){
  const detail=$("genieRobotDetail");if(detail)detail.hidden=false;
@@ -1268,8 +1263,8 @@ function selectGenieIdentity(id,options={}){
  const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
  const robot=$("genieProfileRobot");if(robot){robot.className="genie-character agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");robot.innerHTML=genieRobotCharacterMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
  const voiceRobotHost=$("genieVoiceRobotHost");if(voiceRobotHost){voiceRobotHost.innerHTML=genieRobotMarkup(agent);voiceRobotHost.dataset.agent=agent.id;}
- const name=$("genieProfileName"),description=$("genieProfileDescription");
- if(name)name.textContent=getGenieDisplayName(agent);if(description)description.textContent=agent.description;
+ const name=$("genieProfileName");
+ if(name)name.textContent=getGenieDisplayName(agent);
  const status=$("genieProfileStatus");if(status)status.textContent="● READY";
  renderGenieHeaderAvatar();
  const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
@@ -1302,15 +1297,11 @@ function bindGenieProfileActions(){
  if(save&&!save.dataset.genieBound){save.dataset.genieBound="1";save.addEventListener("click",event=>{
   event.preventDefault();
   const agent=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||getSelectedGenie();
-  const field=$("geniePersonalName"),name=String(field?.value||"").trim();
-  if(!name||name.length>32){toast("Enter a name between 1 and 32 characters.");field?.focus();return;}
   try{
-   saveGenieDisplayName(agent,name);
    selectGenieIdentity(agent.id,{syncRoom:false});
    pendingGenieIdentityId=agent.id;
    renderGenieHeaderAvatar();renderGenieAgentChoices();renderGeniePreview(agent);
-   toast(getGenieDisplayName(agent)+" is now your current Genie.");
-  }catch(error){toast(error.message||"Could not save your Genie. Please try again.");}
+  }catch(error){toast(error.message||"Could not select this Genie. Please try again.");}
  });}
 }
 bindGenieProfileActions();
