@@ -907,6 +907,10 @@
       const self = (context.players || []).find(player => player.userId === context.userId);
       const isSpectator = !whiteIsMe && !blackIsMe && self?.memberRole === "spectator";
       if (!whiteIsMe && !blackIsMe && !isSpectator) return;
+      if ((whiteIsMe || blackIsMe) && !self?.gamePlayerKind) {
+        activeGame = null;
+        return await waitForOnlineMatch();
+      }
       const myKind = isSpectator ? "human" : (whiteIsMe ? match.player_white_kind : match.player_black_kind) === "genie" ? "genie" : "human";
       const opponentKind = (whiteIsMe ? match.player_black_kind : match.player_white_kind) === "genie" ? "genie" : "human";
       const mode = isSpectator ? "online-spectator" : "online-" + myKind + "-" + opponentKind;
@@ -915,7 +919,7 @@
     } finally { if (joiningMatchId === matchId) joiningMatchId = null; }
   }
   async function waitForOnlineMatch() {
-    if (activeGame === "chess" || activeGame === "chess-waiting") return;
+    if (activeGame === "chess-waiting") return;
     if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading.");
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     const waiting = document.createElement("section");
