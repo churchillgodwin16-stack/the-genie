@@ -16,6 +16,10 @@
 
   let savedStage = null;
   let activeGame = null;
+  let activeMatchId = null;
+  let matchWaitTimer = null;
+  let matchWaitRoomId = null;
+  let matchWaitChecking = false;
   let selectedMode = "local-human";
   const glyphs = {
     wk:"♔", wq:"♕", wr:"♖", wb:"♗", wn:"♘", wp:"♙",
@@ -53,6 +57,10 @@
     };
   }
   function restoreStage() {
+    if (matchWaitTimer) clearInterval(matchWaitTimer);
+    matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false; activeMatchId = null;
+    workspace.classList.remove("chess-active");
+    library.hidden = false;
     if (!savedStage) return;
     stageHost.replaceChildren(savedStage.fragment);
     stageHost.hidden = savedStage.hostHidden;
@@ -68,6 +76,9 @@
   }
   function showStage(node, label, detail) {
     rememberStage();
+    library.hidden = true;
+    library.setAttribute("aria-hidden", "true");
+    workspace.classList.add("has-selected-mode", "games-mode", "chess-active");
     stageHost.replaceChildren(node);
     stageHost.hidden = false;
     welcome.hidden = true;
@@ -92,6 +103,9 @@
       return;
     }
     const panel = document.createElement("section");
+    library.hidden = true;
+    library.setAttribute("aria-hidden", "true");
+    workspace.classList.add("has-selected-mode", "games-mode", "chess-active");
     panel.className = "cam-game-lobby";
     panel.setAttribute("aria-label", "Chess match setup");
     panel.innerHTML = `
@@ -254,7 +268,7 @@
         incrementSeconds: Number(panel.querySelector("[data-chess-increment]")?.value || 0)
       };
       try { await startChess(selectedMode, "normal", null, config); }
-      catch (error) { showLibraryMessage(error.message || "The chess match could not start."); }
+      catch (error) { const note=panel.querySelector("[data-game-note]"); if(note)note.textContent=error.message||"The chess match could not start."; }
       finally { button.disabled = false; button.innerHTML = 'Start chess match <span>→</span>'; }
     });
     showStage(panel, "Chess match setup", "Choose the players before starting.");
@@ -846,6 +860,12 @@
       : versusAI ? "You are White · Local chess AI is Black · No external AI credits."
       : "Local two-player match.");
     activeGame = "chess";
+    activeMatchId = onlineMatch?.id || null;
+    if (matchWaitTimer) clearInterval(matchWaitTimer);
+    matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false;
+    library.hidden = true;
+    library.setAttribute("aria-hidden", "true");
+    workspace.classList.add("has-selected-mode", "games-mode", "chess-active");
     drawBoard();
     if (online && onlineMatch) {
       unsubscribeOnline = window.CamEraOnlineChess.subscribe(onlineMatch.id, applyRemoteMatch);
@@ -868,8 +888,49 @@
   // room chat, invite controls and composer are not replaced by this module.
   const status = library.querySelector(".game-library-status");
   if (status) status.textContent = "Choose a game to display it on the shared board.";
+  async function joinOnlineMatch(matchId) {
+    if (!matchId || activeMatchId === matchId || activeGame === "chess") return;
+    if (!window.CamEraOnlineChess?.getContext || !window.CamEraOnlineChess?.loadMatch) throw new Error("Online Chess is still loading.");
+    const context = await window.CamEraOnlineChess.getContext();
+    const match = await window.CamEraOnlineChess.loadMatch(matchId);
+    if (!context?.userId || !context?.roomId || match.conversation_id !== context.roomId) return;
+    const whiteIsMe = match.player_white_id === context.userId;
+    const blackIsMe = match.player_black_id === context.userId;
+    if (!whiteIsMe && !blackIsMe) return;
+    const myKind = (whiteIsMe ? match.player_white_kind : match.player_black_kind) === "genie" ? "genie" : "human";
+    const opponentKind = (whiteIsMe ? match.player_black_kind : match.player_white_kind) === "genie" ? "genie" : "human";
+    const mode = "online-" + myKind + "-" + opponentKind;
+    const myColor = whiteIsMe ? "white" : "black";
+    return startChess(mode, "normal", { context, match }, { myColor });
+  }
+  async function waitForOnlineMatch() {
+    if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading.");
+    if (matchWaitTimer) clearInterval(matchWaitTimer);
+    const waiting = document.createElement("section");
+    waiting.className = "cam-game-waiting";
+    waiting.setAttribute("role", "status");
+    waiting.innerHTML = '<span class="cam-game-waiting-piece">♟</span><strong>Chess room ready</strong><p>Your invitation has been accepted. The person who invited you is preparing the match.</p><span class="cam-game-waiting-pulse">Waiting for the game to start…</span>';
+    showStage(waiting, "Chess", "Waiting for the room owner to start the match.");
+    activeGame = "chess-waiting";
+    const check = async () => {
+      if (matchWaitChecking || activeGame !== "chess-waiting") return;
+      matchWaitChecking = true;
+      try {
+        const context = await window.CamEraOnlineChess.getContext();
+        if (!context?.roomId) return;
+        matchWaitRoomId = context.roomId;
+        const match = await window.CamEraOnlineChess.findMatch(context.roomId);
+        if (match?.id) await joinOnlineMatch(match.id);
+      } catch (error) { console.warn("Waiting for Chess match:", error); }
+      finally { matchWaitChecking = false; }
+    };
+    await check();
+    if (activeGame === "chess-waiting") matchWaitTimer = setInterval(check, 2200);
+  }
   window.CamEraGames = {
     openChess: openChessSetup,
+    waitForOnlineMatch,
+    joinOnlineMatch,
     get activeGame() { return activeGame; },
     closeGame: restoreStage
   };
