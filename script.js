@@ -2644,14 +2644,14 @@ window.CamEraOnlineChess = {
   },
   async loadMatch(matchId) {
     const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by,restart_count")
       .eq("id", matchId).single();
     if (error) throw error;
     return data;
   },
   async findMatch(roomId) {
     const { data, error } = await genieDb.from("genie_chess_matches")
-      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,last_move_at,draw_offer_by,restart_count")
       .eq("conversation_id", roomId).eq("status", "active")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
@@ -2682,6 +2682,16 @@ window.CamEraOnlineChess = {
     });
     if (error) throw error;
     return await this.loadMatch(move.matchId);
+  },
+  async restartMatch(matchId) {
+    const { error } = await genieDb.rpc("restart_genie_chess_match", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async setPlayerMode(matchId, kind) {
+    const { error } = await genieDb.rpc("set_genie_chess_player_mode", { p_match_id: matchId, p_kind: kind });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
   },
   async resign(matchId) {
     const { error } = await genieDb.rpc("resign_genie_chess_match", { p_match_id: matchId });
