@@ -4908,3 +4908,11 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .genie-3d-head .genie-fallback-head{width:76%;height:72%;max-height:none;margin-top:10%;min-height:0}
 .genie-3d-canvas{position:absolute;inset:0;z-index:2}
 .genie-3d-host.genie-webgl-ready .genie-fallback{display:none}
+
+/* Shared room conversation composer and message area */
+.create-share-workspace #createShareRoomChat{display:flex!important;flex-direction:column!important;min-height:0!important}
+.create-share-workspace #createShareRoomMessages{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
+.create-share-workspace #createShareRoomMessageForm{display:flex!important;flex:0 0 auto!important;align-items:flex-end!important;gap:8px!important;margin-top:6px!important;padding-top:6px!important;border-top:1px solid #8bcfff24!important}
+.create-share-workspace #createShareRoomMessageInput{flex:1 1 auto!important;min-width:0!important;min-height:38px!important;max-height:88px!important;resize:none!important;overflow-y:auto!important;padding:8px 10px!important;border:1px solid #8bcfff45!important;border-radius:10px!important;background:#102943!important;color:#f4f8ff!important;font-size:13px!important}
+.create-share-workspace #createShareRoomMessageForm button{flex:0 0 36px!important;width:36px!important;height:36px!important;border:0!important;border-radius:50%!important;background:#72d4ff!important;color:#071a2a!important;font-size:21px!important;font-weight:800!important}
+#messageForm[hidden]{display:none!important}
