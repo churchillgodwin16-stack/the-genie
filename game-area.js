@@ -250,13 +250,13 @@
       </section>
       <div class="cam-chess-clock-row">
         <div class="cam-chess-clock" data-clock-panel="b"><div class="cam-chess-clock-heading"><span>BLACK</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="b" hidden aria-label="Switch Black between Human and Genie" title="Switch Human / Genie">⇄</button></div><strong data-clock="b">10:00</strong>
-          <details class="cam-chess-clock-settings" data-clock-setting="b"><summary data-clock-summary="b">Set time · example 10 min</summary>
-            <div class="cam-chess-clock-editor"><input type="number" min="1" max="180" step="1" inputmode="numeric" placeholder="10" value="10" data-clock-minutes="b" aria-label="Black time in minutes"><button type="button" data-clock-set="b">Set</button></div>
-            <small data-clock-setting-status="b">Set your own time</small></details></div>
+          <div class="cam-chess-clock-settings" data-clock-setting="b">
+            <div class="cam-chess-clock-editor"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="10 min" value="10" data-clock-minutes="b" aria-label="Black time in minutes"><button type="button" data-clock-set="b">Set</button></div>
+            <small data-clock-setting-status="b">Enter minutes and tap Set</small></div></div>
         <div class="cam-chess-clock" data-clock-panel="w"><div class="cam-chess-clock-heading"><span>WHITE</span><button type="button" class="cam-chess-mode-arrow" data-player-mode-control="w" hidden aria-label="Switch White between Human and Genie" title="Switch Human / Genie">⇄</button></div><strong data-clock="w">10:00</strong>
-          <details class="cam-chess-clock-settings" data-clock-setting="w"><summary data-clock-summary="w">Set time · example 10 min</summary>
-            <div class="cam-chess-clock-editor"><input type="number" min="1" max="180" step="1" inputmode="numeric" placeholder="10" value="10" data-clock-minutes="w" aria-label="White time in minutes"><button type="button" data-clock-set="w">Set</button></div>
-            <small data-clock-setting-status="w">Set your own time</small></details></div>
+          <div class="cam-chess-clock-settings" data-clock-setting="w">
+            <div class="cam-chess-clock-editor"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="10 min" value="10" data-clock-minutes="w" aria-label="White time in minutes"><button type="button" data-clock-set="w">Set</button></div>
+            <small data-clock-setting-status="w">Enter minutes and tap Set</small></div></div>
         <button type="button" data-sound-toggle aria-pressed="true">Sound on</button>
         <button type="button" data-restart>Restart</button>
       </div>
