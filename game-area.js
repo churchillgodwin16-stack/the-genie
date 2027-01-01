@@ -152,6 +152,7 @@
       roomOpponentSelect.replaceChildren();
       const loading = document.createElement("option"); loading.value = ""; loading.textContent = "Loading room players…"; roomOpponentSelect.append(loading);
       try {
+        if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading. Refresh and try again.");
         const context = await window.CamEraOnlineChess.getContext();
         const roomPlayers = Array.isArray(context?.players) ? context.players : [];
         const opponents = roomPlayers.filter(player => player?.userId && player.userId !== context.userId);
@@ -701,7 +702,7 @@
           // This local search engine runs in the browser and does not call a paid AI API.
           try {
             const fallback = window.CamEraChessAI?.chooseMove(game.fen(), "normal");
-            const fallbackMove = legalMoves.find(move => move.san === fallback?.san);
+            const fallbackMove = game.moves({ verbose: true }).find(move => move.san === fallback?.san);
             if (!fallbackMove) throw error;
             if (explanation) explanation.textContent = "The online Genie service could not respond. The built-in chess engine has chosen a legal move so your game can continue. This fallback uses no AI API credits.";
             await finishMove(fallbackMove.from, fallbackMove.to, fallbackMove.promotion);
