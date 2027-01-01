@@ -3001,7 +3001,7 @@ async function loadCreateShareRoom(preferredRoomId=null){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- if(/^Games\\s*[·:]/i.test(selectedRoom.title||"")&&selectedRoom.created_by!==user.id){
+ if(/^(?:Games|Chess)\s*[·:]/i.test(selectedRoom.title||"")&&selectedRoom.created_by!==user.id){
   await window.CamEraGames?.waitForOnlineMatch?.();
  }
 }
