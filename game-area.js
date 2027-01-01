@@ -742,13 +742,14 @@
         const changedColor = whiteChanged ? "w" : "b";
         const changedId = whiteChanged ? latest.player_white_id : latest.player_black_id;
         const changedKind = whiteChanged ? latest.player_white_kind : latest.player_black_kind;
+        const previousKind = whiteChanged ? previous.player_white_kind : previous.player_black_kind;
         const actor = changedId === onlineContext?.userId ? "You" : opponentName;
         const changedPlayer = shell.querySelector('[data-player="' + changedColor + '"]');
         if (changedPlayer) {
           changedPlayer.classList.add("is-mode-changed");
           setTimeout(() => changedPlayer.classList.remove("is-mode-changed"), 2600);
         }
-        showGameNotice(actor + " switched from " + (whiteChanged ? previous.player_white_kind : previous.player_black_kind) + " to " + (changedKind === "genie" ? "Genie" : "Human") + ".");
+        showGameNotice(actor + " switched from " + (previousKind === "genie" ? "Genie" : "Human") + " to " + (changedKind === "genie" ? "Genie" : "Human") + ".");
         if (changedId === onlineContext?.userId && changedKind === "human") {
           aiRunToken++;
           if (aiTimer) clearTimeout(aiTimer);
