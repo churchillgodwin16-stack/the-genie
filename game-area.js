@@ -128,7 +128,11 @@
       <section class="cam-game-online-finder" data-online-finder hidden>
         <strong>Find an opponent</strong>
         <p>Search any CAM ERA member by username or Genie ID, then send a chess invitation. They can accept it from Join a room.</p>
-        <input type="search" data-chess-player-search placeholder="Search username or GENIE-12345678" autocomplete="off">
+        <label class="cam-chess-room-opponent">Opponent in this room
+          <select data-chess-room-opponent><option value="">Loading room players…</option></select>
+          <button type="button" data-refresh-room-players>Refresh players</button>
+        </label>
+        <input type="search" data-chess-player-search placeholder="Search any username or GENIE-12345678" autocomplete="off">
         <div class="cam-chess-player-results" data-chess-player-results></div>
         <small data-chess-invite-status aria-live="polite"></small>
       </section>
@@ -140,7 +144,33 @@
     const playerSearch = panel.querySelector("[data-chess-player-search]");
     const playerResults = panel.querySelector("[data-chess-player-results]");
     const inviteStatus = panel.querySelector("[data-chess-invite-status]");
+    const roomOpponentSelect = panel.querySelector("[data-chess-room-opponent]");
+    const refreshRoomPlayersButton = panel.querySelector("[data-refresh-room-players]");
     let searchTimer = null;
+    async function refreshRoomPlayers() {
+      if (!roomOpponentSelect) return;
+      roomOpponentSelect.replaceChildren();
+      const loading = document.createElement("option"); loading.value = ""; loading.textContent = "Loading room players…"; roomOpponentSelect.append(loading);
+      try {
+        const context = await window.CamEraOnlineChess.getContext();
+        const opponents = context.players.filter(player => player.userId !== context.userId);
+        roomOpponentSelect.replaceChildren();
+        if (!opponents.length) {
+          const waiting = document.createElement("option"); waiting.value = ""; waiting.textContent = "Waiting for another person to join"; roomOpponentSelect.append(waiting);
+          if (inviteStatus) inviteStatus.textContent = "Invite someone or wait for your room invitation to be accepted.";
+          return;
+        }
+        opponents.forEach(player => {
+          const option = document.createElement("option"); option.value = player.userId; option.textContent = player.name; roomOpponentSelect.append(option);
+        });
+        if (inviteStatus) inviteStatus.textContent = opponents.length + " possible opponent"+(opponents.length===1?"":"s")+" in this room.";
+      } catch (error) {
+        roomOpponentSelect.replaceChildren();
+        const waiting = document.createElement("option"); waiting.value = ""; waiting.textContent = "Open a shared room first"; roomOpponentSelect.append(waiting);
+        if (inviteStatus) inviteStatus.textContent = error.message || "Room players could not load.";
+      }
+    }
+    refreshRoomPlayersButton?.addEventListener("click", refreshRoomPlayers);
     panel.querySelectorAll("[data-game-mode]:not(:disabled)").forEach(button => {
       button.addEventListener("click", () => {
         selectedMode = button.dataset.gameMode;
@@ -150,6 +180,7 @@
           item.setAttribute("aria-pressed", active ? "true" : "false");
         });
         onlineFinder.hidden = !selectedMode.startsWith("online-");
+        if (selectedMode.startsWith("online-")) refreshRoomPlayers();
         const note = panel.querySelector("[data-game-note]");
         if (note) {
           const notes = {
@@ -209,6 +240,7 @@
       const config = {
         myKind: selectedMode === "online-genie-human" || selectedMode === "online-genie-genie" ? "genie" : "human",
         opponentKind: selectedMode === "online-human-genie" || selectedMode === "online-genie-genie" ? "genie" : "human",
+        opponentUserId: roomOpponentSelect?.value || null,
         myColor: panel.querySelector("[data-chess-color]")?.value || "random",
         timeControlSeconds: Number(panel.querySelector("[data-chess-time]")?.value || 600),
         incrementSeconds: Number(panel.querySelector("[data-chess-increment]")?.value || 0)
@@ -226,6 +258,8 @@
     if (mode.startsWith("online-") && !onlineSetup) {
       if (!window.CamEraOnlineChess) throw new Error("Online Chess is still loading. Refresh and try again.");
       const context = await window.CamEraOnlineChess.getContext();
+      if (context.players.length < 2) throw new Error("Waiting for the other person to accept the chess invitation and join this room.");
+      if (context.players.length > 2 && !matchConfig.opponentUserId) throw new Error("Choose the opponent from the room members before starting.");
       let match = await window.CamEraOnlineChess.findMatch(context.roomId);
       if (!match) match = await window.CamEraOnlineChess.createMatch(context.roomId, matchConfig);
       return startChess(mode, difficulty, { context, match }, matchConfig);
