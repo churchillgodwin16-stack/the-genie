@@ -4865,10 +4865,10 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 
 
 /* Mature humanoid android artwork — one consistent identity portrait everywhere.
-   Add the seven-character image at assets/genie-seven-sprite.jpg. */
+   Add the seven-character image at assets/genie-seven-sprite.webp. */
 .genie-human-portrait{
  display:block;flex:0 0 auto;position:relative;overflow:hidden;
- background-image:url("./assets/genie-seven-sprite.jpg");
+ background-image:url("./assets/genie-seven-sprite.webp");
  background-repeat:no-repeat;background-size:700% 100%;
  background-position:var(--genie-x,0%) center;
  filter:drop-shadow(0 8px 18px #0008);
