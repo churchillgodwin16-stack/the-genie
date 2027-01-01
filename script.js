@@ -1836,6 +1836,16 @@ function addCreateShareRoomReplyControls(row,message,bodyElement){
   const quote=document.createElement("blockquote");quote.className="create-share-room-reply-quote";
   quote.textContent=String(message.reply_to_body).slice(0,180);row.insertBefore(quote,bodyElement);
  }
+ let swipeStart=null;
+ row.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="touch")swipeStart={x:event.clientX,y:event.clientY};
+ });
+ row.addEventListener("pointerup",event=>{
+  if(!swipeStart)return;
+  const dx=event.clientX-swipeStart.x,dy=event.clientY-swipeStart.y;
+  swipeStart=null;
+  if(dx>58&&Math.abs(dy)<42)setCreateShareReplyTarget({id:message.id,body:bodyElement.textContent});
+ });
  const reply=document.createElement("button");reply.type="button";reply.className="create-share-room-reply-action";reply.textContent="Reply";
  reply.addEventListener("click",()=>setCreateShareReplyTarget({id:message.id,body:bodyElement.textContent}));
  row.append(reply);
