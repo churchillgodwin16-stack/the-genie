@@ -4889,3 +4889,18 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .genie-choice-avatar.genie-human-portrait{width:42px;height:48px}
 .genie-human-portrait::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,#ffffff14,transparent 35%,transparent 70%,#9eeaff0b)}
 @media(max-width:700px){.genie-human-full{width:min(58vw,170px);min-height:220px}.genie-human-head{min-height:0}}
+
+
+/* Procedural 3D humanoid characters replace all sprite-based robot artwork. */
+.genie-3d-host{display:block;position:relative;overflow:hidden;flex:0 0 auto;isolation:isolate;background:radial-gradient(ellipse at 50% 45%,#183d59aa,transparent 70%);filter:drop-shadow(0 10px 18px #0008)}
+.genie-3d-canvas{display:block;width:100%;height:100%;outline:0}
+.genie-3d-full{width:min(42vw,300px);height:100%;min-height:290px;max-height:65vh;aspect-ratio:.58;margin:auto}
+.genie-character.genie-3d-host{width:min(100%,390px);height:min(65vh,560px);min-height:280px;margin:auto;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 45%,#173d5d88,transparent 70%);box-shadow:none}
+.genie-detail-robot-wrap .genie-3d-full{width:min(100%,390px);height:min(65vh,560px);min-height:280px}
+.genie-3d-head{width:100%;height:100%;min-height:0;background:radial-gradient(ellipse at 50% 55%,#1b466455,transparent 72%)}
+.genie-gallery-art .genie-3d-head{width:100%;height:100%;min-height:0}
+.genie-robot-mark .genie-3d-head{width:100%;height:100%;min-height:0}
+.genie-message-avatar.genie-3d-host,.genie-choice-avatar.genie-3d-host{width:38px;height:44px;min-height:0;border-radius:8px}
+.genie-choice-avatar.genie-3d-host{width:42px;height:48px}
+.genie-voice-robot-host .genie-3d-full{width:min(70vw,300px);height:300px;min-height:250px}
+@media(max-width:700px){.genie-3d-full{width:min(65vw,250px);min-height:240px}.genie-character.genie-3d-host{height:48vh;min-height:250px}.genie-detail-robot-wrap .genie-3d-full{height:46vh;min-height:260px}}
