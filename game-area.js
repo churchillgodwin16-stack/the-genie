@@ -951,6 +951,7 @@
   }
   async function waitForOnlineMatch() {
     if (activeGame === "chess-waiting") return;
+    if (typeof window.Chess !== "function") throw new Error("Chess is still loading. Please refresh the room.");
     if (!window.CamEraOnlineChess?.getContext) throw new Error("Online Chess is still loading.");
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     const waiting = document.createElement("section");
