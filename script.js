@@ -2336,7 +2336,7 @@ async function executeGenieAppAction(action){
   if(type==="read_recent_messages"){
    const {data:{user},error:authError}=await genieDb.auth.getUser();
    if(authError||!user)throw new Error("Sign in to read your private messages.");
-   const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
+   const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id,left_at").eq("user_id",user.id);
    if(memberError)throw memberError;
    const ids=(members||[]).map(item=>item.conversation_id);
    let messages=[];
@@ -3058,20 +3058,20 @@ async function loadCreateShareRoomHistory(){
  const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
  const historyIds=ids;
  if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
- const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at").eq("is_group",true).in("id",historyIds).order("updated_at",{ascending:false});
+ const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at,room_visibility,room_status").eq("is_group",true).in("id",historyIds).order("updated_at",{ascending:false});
  if(roomError)throw roomError;
  const candidateIds=(rooms||[]).map(room=>room.id);
  const [{data:activityMessages,error:activityMessageError},{data:activityMedia,error:activityMediaError}]=candidateIds.length?await Promise.all([genieDb.from("messages").select("conversation_id").in("conversation_id",candidateIds).limit(1000),genieDb.from("genie_room_stage_items").select("conversation_id").in("conversation_id",candidateIds).limit(1000)]):[{data:[],error:null},{data:[],error:null}];
  if(activityMessageError)throw activityMessageError;if(activityMediaError)throw activityMediaError;
  const activeIds=new Set([...(activityMessages||[]).map(row=>row.conversation_id),...(activityMedia||[]).map(row=>row.conversation_id)]);
- const roomsWithActivity=(rooms||[]).filter(room=>activeIds.has(room.id));
- if(!roomsWithActivity.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
+ const historyRooms=(rooms||[]);
+ if(!historyRooms.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No room conversations yet.";list.append(note);return;}
  const presenceChecks=[];
- roomsWithActivity.forEach(room=>{
+ historyRooms.forEach(room=>{
   const button=document.createElement("button");button.type="button";button.className="create-share-history-item";
   const name=document.createElement("strong");name.textContent=room.title||"Shared room";
   const status=document.createElement("span");const isActive=room.id===activeCreateShareRoomId;status.className="create-share-history-status"+(isActive?" is-active":" is-inactive");status.textContent=isActive?"ACTIVE":"INACTIVE";
-  const date=document.createElement("small");date.textContent=room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  const date=document.createElement("small");date.textContent=(room.room_visibility==="public"?"OPEN TO EVERYONE · ":"INVITE ONLY · ")+(room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"");
   button.append(name,status,date);button.addEventListener("click",async()=>{
    $("createShareHistoryMenu").hidden=true;$("createShareHistoryButton").setAttribute("aria-expanded","false");
    try{await loadCreateShareRoom(room.id);}catch(error){setCreateShareRoomStatus(error.message||"Room conversation could not open.",true);}
