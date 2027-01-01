@@ -3248,64 +3248,23 @@ async function ensureCreateShareRoomRealtime(user,roomId){
  ensureCreateShareCameraChannel(user,roomId).catch(error=>console.warn("Room camera setup will retry when needed:",error));
 }
 async function renderCreateShareParticipants(roomId){
- const host=$("createShareParticipants");if(!host||!genieDb)return;
- const {data:members,error}=await genieDb.from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id",roomId).is("left_at",null);
- if(error){host.replaceChildren();const note=document.createElement("p");note.textContent="Participants could not load.";host.append(note);return;}
- const ids=(members||[]).map(m=>m.user_id);
- const {data:people,error:peopleError}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[],error:null};if(peopleError)console.warn("Room member profiles could not load:",peopleError.message);const peopleById=new Map((people||[]).map(person=>[String(person.user_id),person]));
- const current=genieUser?.id;
- const {data:roomRecord}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle();
- const isRoomOwner=String(roomRecord?.created_by||"")===String(current||"");
- const peopleButton=$("createSharePeopleButton");
- const chat=$("createShareRoomChat");
- const chatHeading=chat?.querySelector(".create-share-room-chat-heading");
- // Keep the same live member list available to every room member. Only the
- // room creator receives management controls on individual rows.
- if(chatHeading&&host.parentElement!==chat)chatHeading.insertAdjacentElement("afterend",host);
- if(peopleButton){
-  peopleButton.hidden=false;
-  peopleButton.setAttribute("aria-expanded",String(!host.hidden));
- }
- host.hidden=peopleButton?.getAttribute("aria-expanded")!=="true";
- host.setAttribute("aria-hidden",String(host.hidden));
- const label=document.createElement("div");label.className="room-participants-label";
- const labelText=document.createElement("strong");labelText.textContent="PEOPLE IN THIS ROOM";
- const total=document.createElement("span");total.textContent=ids.length+" "+(ids.length===1?"person":"people");
- label.append(labelText,total);
- host.replaceChildren(label);
- (members||[]).forEach(membership=>{
-  const person=peopleById.get(String(membership.user_id))||{user_id:membership.user_id};
-  const row=document.createElement("div");row.className="room-participant-row";
-  const avatar=document.createElement("span");avatar.className="room-participant-avatar";
-  if(person.avatar_url){const img=document.createElement("img");img.src=person.avatar_url;img.alt="";avatar.append(img);}
-  else avatar.textContent=(person.username||person.genie_id||"G").charAt(0).toUpperCase();
-  const name=document.createElement("span");name.className="room-participant-name";name.textContent=(person.user_id===current?"You · ":"@")+(person.username||person.genie_id||"Member");
-  const role=document.createElement("small");role.className="room-participant-role";role.textContent=membership?.member_role==="spectator"?"Watching":(membership?.game_player_kind==="genie"?"Playing with Genie":"Player");
-  const identity=document.createElement("span");identity.className="room-participant-identity";identity.append(name,role);row.append(avatar,identity);
-  if(isRoomOwner&&person.user_id!==current){
-   const menuWrap=document.createElement("div");menuWrap.className="room-member-menu";
-   const menuButton=document.createElement("button");menuButton.type="button";menuButton.className="room-member-menu-trigger";menuButton.textContent="⋯";menuButton.setAttribute("aria-label","Manage "+(person.username||"member"));
-   const menu=document.createElement("div");menu.className="room-member-menu-popover";menu.hidden=true;
-   const remove=document.createElement("button");remove.type="button";remove.textContent="Remove from room";
-   menuButton.addEventListener("click",()=>{menu.hidden=!menu.hidden;menuButton.setAttribute("aria-expanded",String(!menu.hidden));});
-   remove.addEventListener("click",async()=>{
-    menu.hidden=true;
-    if(!window.confirm("Remove this person from the room? They will lose access to this room."))return;
-    remove.disabled=true;
-    try{
-     const {error:removeError}=await genieDb.from("conversation_members").delete().eq("conversation_id",roomId).eq("user_id",person.user_id);
-     if(removeError)throw removeError;
-     await renderCreateShareParticipants(roomId);
-     setCreateShareRoomStatus("Member removed from the room.");
-    }catch(error){remove.disabled=false;setCreateShareRoomStatus(error.message||"This member could not be removed.",true);}
-   });
-   menu.append(remove);menuWrap.append(menuButton,menu);row.append(menuWrap);
-  }
+ const host=$("createShareParticipants");if(!host||!genieDb||!roomId)return;
+ if(host.parentElement!==document.body)document.body.append(host);
+ const peopleButton=$("createSharePeopleButton");host.hidden=peopleButton?.getAttribute("aria-expanded")!=="true";host.setAttribute("aria-hidden",String(host.hidden));
+ const {data:members,error}=await genieDb.from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id",roomId).is("left_at",null).order("joined_at",{ascending:true}).range(0,999);
+ if(error){host.replaceChildren();const n=document.createElement("p");n.textContent="People could not load: "+error.message;host.append(n);return;}
+ const all=[...new Map((members||[]).map(m=>[String(m.user_id),m])).values()],ids=all.map(m=>m.user_id),profiles=new Map();
+ for(let i=0;i<ids.length;i+=100){const {data,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids.slice(i,i+100));if(error)console.warn("Room profiles:",error.message);(data||[]).forEach(p=>profiles.set(String(p.user_id),p));}
+ const current=String(genieUser?.id||""),{data:room}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle(),owner=String(room?.created_by||"")===current;
+ const head=document.createElement("div");head.className="room-participants-label";const title=document.createElement("strong");title.textContent="PEOPLE IN THIS ROOM";const total=document.createElement("span");total.textContent=ids.length+" "+(ids.length===1?"person":"people");head.append(title,total);host.replaceChildren(head);
+ all.forEach(m=>{
+  const p=profiles.get(String(m.user_id))||{user_id:m.user_id},row=document.createElement("div");row.className="room-participant-row";
+  const avatar=document.createElement("span");avatar.className="room-participant-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt=(p.username||"Member")+" profile";img.loading="lazy";avatar.append(img);}else avatar.textContent=(p.username||p.genie_id||"G").charAt(0).toUpperCase();
+  const identity=document.createElement("span");identity.className="room-participant-identity";const name=document.createElement("span");name.className="room-participant-name";name.textContent=String(p.user_id)===current?"You":(p.username?"@"+p.username:(p.genie_id||"Room member"));const role=document.createElement("small");role.className="room-participant-role";role.textContent=m.member_role==="spectator"?"Watching":(m.game_player_kind==="genie"?"Playing with Genie":"Room member");identity.append(name,role);row.append(avatar,identity);
+  if(owner&&String(p.user_id)!==current){const wrap=document.createElement("div");wrap.className="room-member-menu";const trigger=document.createElement("button");trigger.type="button";trigger.className="room-member-menu-trigger";trigger.textContent="⋯";trigger.setAttribute("aria-label","Manage "+(p.username||"member"));const menu=document.createElement("div");menu.className="room-member-menu-popover";menu.hidden=true;const remove=document.createElement("button");remove.type="button";remove.textContent="Remove from room";trigger.addEventListener("click",()=>{menu.hidden=!menu.hidden;trigger.setAttribute("aria-expanded",String(!menu.hidden));});remove.addEventListener("click",async()=>{menu.hidden=true;if(!window.confirm("Remove this person from the room? They will lose access to this room."))return;remove.disabled=true;try{const {error}=await genieDb.from("conversation_members").delete().eq("conversation_id",roomId).eq("user_id",m.user_id);if(error)throw error;await renderCreateShareParticipants(roomId);setCreateShareRoomStatus("Member removed from the room.");}catch(e){remove.disabled=false;setCreateShareRoomStatus(e.message||"This member could not be removed.",true);}});menu.append(remove);wrap.append(trigger,menu);row.append(wrap);}
   host.append(row);
  });
- const count=$("createSharePeopleCount");if(count)count.textContent=ids.length===1?"1 person":ids.length+" people";
- host.setAttribute("aria-label",ids.length+" room members");
- host.setAttribute("aria-hidden",String(host.hidden));
+ const count=$("createSharePeopleCount");if(count)count.textContent=ids.length+" "+(ids.length===1?"person":"people");host.setAttribute("aria-label",ids.length+" room members");host.setAttribute("aria-hidden",String(host.hidden));
 }
 async function loadCreateShareRoomMessages(roomId){
  const host=$("createShareRoomMessages");if(!host||!genieDb||!roomId)return;
@@ -3745,19 +3704,12 @@ $("createShareInviteTarget")?.addEventListener("input",syncCreateShareInviteForm
 $("createShareInviteForm")?.addEventListener("submit",sendCreateShareRoomInvite);
 $("createShareRoomMessageForm")?.addEventListener("submit",sendCreateShareRoomMessage);
  $("createShareRoomMessageInput")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("createShareRoomMessageForm")?.requestSubmit();}});
-$("createSharePeopleButton")?.addEventListener("click",()=>{
- const button=$("createSharePeopleButton"),panel=$("createShareParticipants");
- if(!button||!panel)return;
- panel.hidden=!panel.hidden;panel.setAttribute("aria-hidden",String(panel.hidden));
- button.setAttribute("aria-expanded",String(!panel.hidden));
- if(!panel.hidden&&activeCreateShareRoomId)renderCreateShareParticipants(activeCreateShareRoomId);
+$("createSharePeopleButton")?.addEventListener("click",event=>{
+ event.preventDefault();event.stopPropagation();const button=$("createSharePeopleButton"),panel=$("createShareParticipants");if(!button||!panel)return;
+ const opening=button.getAttribute("aria-expanded")!=="true";button.setAttribute("aria-expanded",String(opening));panel.hidden=!opening;panel.setAttribute("aria-hidden",String(!opening));
+ if(opening&&activeCreateShareRoomId)renderCreateShareParticipants(activeCreateShareRoomId);
 });
-document.addEventListener("click",event=>{
- const button=$("createSharePeopleButton"),panel=$("createShareParticipants");
- if(button&&panel&&!button.contains(event.target)&&!panel.contains(event.target)&&!panel.hidden){
-  panel.hidden=true;panel.setAttribute("aria-hidden","true");button.setAttribute("aria-expanded","false");
- }
-});
+document.addEventListener("click",event=>{const button=$("createSharePeopleButton"),panel=$("createShareParticipants");if(button&&panel&&!button.contains(event.target)&&!panel.contains(event.target)&&!panel.hidden){panel.hidden=true;panel.setAttribute("aria-hidden","true");button.setAttribute("aria-expanded","false");}},true);
 $("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
 $("createShareJoinButton")?.addEventListener("click",()=>{
  $("createShareWorkspace")?.classList.remove("join-all-categories");
