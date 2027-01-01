@@ -891,7 +891,10 @@
         } finally { queueBusy = false; queueButton.disabled = false; }
       });
       refreshNextQueue();
-      unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch.conversation_id, () => refreshNextQueue());
+      unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch.conversation_id, () => {
+        refreshNextQueue();
+        if (onlineContext?.userId === onlineMatch?.created_by && onlineMatch?.status !== "active") advanceIfFinished();
+      });
     }
     if (matchWaitTimer) clearInterval(matchWaitTimer);
     matchWaitTimer = null; matchWaitRoomId = null; matchWaitChecking = false;
