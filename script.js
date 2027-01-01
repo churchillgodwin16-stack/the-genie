@@ -4730,6 +4730,45 @@ window.CamEraOnlineChess = {
       })
     };
   },
+  async joinNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to request the next game.");
+    const { data: existing, error: existingError } = await genieDb.from("genie_chess_next_queue")
+      .select("id,status").eq("conversation_id", roomId).eq("user_id", user.id).maybeSingle();
+    if (existingError) throw existingError;
+    if (existing?.status === "queued" || existing?.status === "called") return existing;
+    const { data, error } = await genieDb.from("genie_chess_next_queue")
+      .insert({ conversation_id: roomId, user_id: user.id, status: "queued" })
+      .select("id,status").single();
+    if (error) throw error;
+    return data;
+  },
+  async leaveNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to update your queue request.");
+    const { error } = await genieDb.from("genie_chess_next_queue").delete()
+      .eq("conversation_id", roomId).eq("user_id", user.id).eq("status", "queued");
+    if (error) throw error;
+  },
+  async getNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: rows, error } = await genieDb.from("genie_chess_next_queue")
+      .select("id,user_id,requested_at,status").eq("conversation_id", roomId)
+      .in("status", ["queued","called"]).order("requested_at", { ascending: true }).order("id", { ascending: true });
+    if (error) throw error;
+    const ids = [...new Set((rows || []).map(row => row.user_id))];
+    const { data: people, error: peopleError } = ids.length
+      ? await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id", ids)
+      : { data: [], error: null };
+    if (peopleError) throw peopleError;
+    return (rows || []).map(row => {
+      const person = (people || []).find(item => item.user_id === row.user_id);
+      return { ...row, name: person?.username ? "@" + person.username : person?.genie_id || "Player" };
+    });
+  }
+  },
   async chooseRoomRole(roomId, kind) {
     if (!genieDb) throw new Error("The Chess room service is unavailable.");
     const { data: { user }, error: authError } = await genieDb.auth.getUser();
