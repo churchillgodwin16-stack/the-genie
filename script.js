@@ -3474,23 +3474,27 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
  await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
- // The room type determines the opening screen. Existing Games rooms
- // restore their live or most recent Chess match without another game selection.
- if(!options?.skipGameStart && isCreateShareGamesRoom(selectedRoom.title)){
+ // The room's saved activity is the source of truth. Restore Chess whenever
+ // this room has a live or previous match, even if its title/category was edited.
+ // A newly-created Games room with no match opens its ready board directly.
+ if(!options?.skipGameStart){
   const {data:activeMatch,error:activeMatchError}=await genieDb.from("genie_chess_matches")
    .select("id").eq("conversation_id",activeCreateShareRoomId).eq("status","active")
    .order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(activeMatchError)throw activeMatchError;
-  let historyMatchId=activeMatch?.id||null;
-  if(!historyMatchId){
+  let roomMatchId=activeMatch?.id||null;
+  if(!roomMatchId){
    const {data:lastMatch,error:lastMatchError}=await genieDb.from("genie_chess_matches")
     .select("id").eq("conversation_id",activeCreateShareRoomId)
     .in("status",["completed","draw"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
    if(lastMatchError)throw lastMatchError;
-   historyMatchId=lastMatch?.id||null;
+   roomMatchId=lastMatch?.id||null;
   }
-  if(historyMatchId)await window.CamEraGames?.joinOnlineMatch?.(historyMatchId);
-  else await window.CamEraGames?.openRoomChess?.();
+  if(roomMatchId){
+   await window.CamEraGames?.joinOnlineMatch?.(roomMatchId);
+  }else if(isCreateShareGamesRoom(selectedRoom.title)){
+   await window.CamEraGames?.openRoomChess?.();
+  }
  }
 }
 async function renderCreateShareOpenRooms(user){
