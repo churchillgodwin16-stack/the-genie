@@ -278,9 +278,9 @@ function playAction(id,action,duration=1800){
 }
 function command(text,id=null){
  const q=String(text||"").toLowerCase().replace(/[^a-z\s'-]/g," ").replace(/\s+/g," ").trim();let action=null;
- if(/\b(raise|lift|put|hold)\b.*\b(left|your left)\b.*\b(hand|arm)\b|\bleft\b.*\b(hand|arm)\b.*\b(up|raise|lift)\b/.test(q))action="raise-left";
- else if(/\b(raise|lift|put|hold)\b.*\b(right|your right)\b.*\b(hand|arm)\b|\bright\b.*\b(hand|arm)\b.*\b(up|raise|lift)\b/.test(q))action="raise-right";
- else if(/\b(raise|lift)\b.*\b(both|two)\b|\bboth\b.*\b(hands|arms)\b.*\b(up|raise)\b/.test(q))action="raise-both";
+ if(/\b(raise|lift|put|hold|move)\b.*\b(left|your left)\b.*\b(hand|arm)\b|\bleft\b.*\b(hand|arm)\b.*\b(up|raise|lift)\b/.test(q))action="raise-left";
+ else if(/\b(raise|lift|put|hold|move)\b.*\b(right|your right)\b.*\b(hand|arm)\b|\bright\b.*\b(hand|arm)\b.*\b(up|raise|lift)\b/.test(q))action="raise-right";
+ else if(/\b(raise|lift)\b.*\b(both|two)\b|\bboth\b.*\b(hands|arms)\b.*\b(up|raise)\b|\braise\b.*\b(your )?hands\b/.test(q))action="raise-both";
  else if(/\b(lower|drop|put down)\b.*\b(hands|arms|hand|arm)\b|\bbring\b.*\bdown\b/.test(q))action="lower-hands";
  else if(/\b(stop|stand still|stay still)\b/.test(q))action="idle";
  else if(/\b(walk|take a walk|start walking)\b/.test(q))action="walk";
