@@ -356,10 +356,12 @@
         sideOwner(game.turn()) === onlineContext?.userId && onlineMatch.status === "active";
     }
     async function refreshNextQueue() {
-      const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
-      if (!online || !queuePanel || !onlineMatch) return;
+      const queueRoomId = onlineMatch?.conversation_id || onlineContext?.roomId;
+      const isRoomHost = Boolean(online && onlineContext &&
+        (onlineContext.userId === onlineContext.roomCreatorId || onlineContext.userId === onlineMatch?.created_by));
+      if (!online || !queuePanel || !queueRoomId) return;
       try {
-        queueRows = await window.CamEraOnlineChess.getNextQueue(onlineMatch.conversation_id);
+        queueRows = await window.CamEraOnlineChess.getNextQueue(queueRoomId);
         const myRequest = queueRows.find(row => row.user_id === onlineContext.userId);
         queueList.replaceChildren();
         if (isRoomHost) {
@@ -367,7 +369,7 @@
           queueStatus.textContent = queueRows.some(row => row.status === "called")
             ? "The next player is approved. They will take the next game after this match."
             : queueRows.length
-              ? "Approve the first watcher in line to play after this match."
+              ? onlineMatch ? "Approve the first watcher in line to play after this match." : "Requests are saved. The host can approve the next player when the game is ready."
               : "No one has requested the next game yet.";
         } else {
           queueButton.hidden = false;
@@ -387,7 +389,7 @@
           item.append(name);
           const firstWaiting = queueRows.find(candidate => candidate.status === "queued");
           const hasApprovedRequest = queueRows.some(candidate => candidate.status === "called");
-          if (isRoomHost && !hasApprovedRequest && firstWaiting?.id === row.id) {
+          if (isRoomHost && onlineMatch?.id && !hasApprovedRequest && firstWaiting?.id === row.id) {
             const approve = document.createElement("button");
             approve.type = "button";
             approve.textContent = "Approve next";
@@ -1366,7 +1368,7 @@
     activeMatchId = onlineMatch?.id || null;
     window.CamEraSetGameChatRole?.(isOnlineParticipant);
     const isRoomHost = Boolean(online && onlineMatch && onlineContext?.userId === onlineMatch.created_by);
-    if (online && onlineMatch && queuePanel) {
+    if (online && onlineContext && queuePanel) {
       queuePanel.hidden = false;
       if (queueButton) {
         // Bind directly to the button property so the request action cannot be
@@ -1386,12 +1388,12 @@
               queueStatus.textContent = "Request approved. You will play after this match.";
               queueButton.textContent = "Approved for next game";
             } else if (existing) {
-              await window.CamEraOnlineChess.leaveNextQueue(onlineMatch.conversation_id);
+              await window.CamEraOnlineChess.leaveNextQueue(onlineMatch?.conversation_id || onlineContext.roomId);
               queueRows = queueRows.filter(row => row.user_id !== onlineContext.userId);
               queueStatus.textContent = "Your request has been withdrawn.";
               queueButton.textContent = "Request to play next";
             } else {
-              const request = await window.CamEraOnlineChess.joinNextQueue(onlineMatch.conversation_id);
+              const request = await window.CamEraOnlineChess.joinNextQueue(onlineMatch?.conversation_id || onlineContext.roomId);
               queueRows = [...queueRows.filter(row => row.user_id !== onlineContext.userId), {
                 id: request.id,
                 user_id: onlineContext.userId,
@@ -1423,7 +1425,7 @@
 ;
       refreshNextQueue();
       if (isRoomHost && onlineMatch.status !== "active") advanceIfFinished();
-      unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch.conversation_id, () => {
+      unsubscribeQueue = window.CamEraOnlineChess.subscribeNextQueue(onlineMatch?.conversation_id || onlineContext.roomId, () => {
         refreshNextQueue();
         if (isRoomHost && onlineMatch?.status !== "active") advanceIfFinished();
       });
