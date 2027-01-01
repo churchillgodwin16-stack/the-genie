@@ -366,47 +366,60 @@
         queueList.replaceChildren();
         if (isRoomHost) {
           queueButton.hidden = true;
-          queueStatus.textContent = queueRows.some(row => row.status === "called")
-            ? "The next player is approved. They will take the next game after this match."
-            : queueRows.length
-              ? onlineMatch ? "Approve the first watcher in line to play after this match." : "Requests are saved. The host can approve the next player when the game is ready."
-              : "No one has requested the next game yet.";
+          const pendingCount = queueRows.filter(row => row.status === "pending").length;
+          const queuedCount = queueRows.filter(row => row.status === "queued").length;
+          const approved = queueRows.some(row => row.status === "called");
+          queueStatus.textContent = pendingCount
+            ? pendingCount + (pendingCount === 1 ? " play request needs" : " play requests need") + " your decision."
+            : queuedCount
+              ? queuedCount + (queuedCount === 1 ? " person is" : " people are") + " waiting in your queue."
+              : approved ? "A player has been approved for the next game."
+              : "No new play requests.";
         } else {
           queueButton.hidden = false;
           queueStatus.textContent = myRequest?.status === "called"
-            ? "Request approved. You'll play after this match."
-            : myRequest
-              ? "Request sent — you're number " + (queueRows.findIndex(row => row.id === myRequest.id) + 1) + " in line."
-              : queueRows.length ? queueRows.length + (queueRows.length === 1 ? " person is" : " people are") + " waiting." : "Be first in line for the next game.";
-          queueButton.textContent = myRequest?.status === "called" ? "Approved for next game" : myRequest ? "Leave the queue" : "Request to play next";
-          queueButton.disabled = myRequest?.status === "called";
+            ? "Accepted! The room creator approved you for the next game."
+            : myRequest?.status === "queued"
+              ? "The room creator added you to the waiting queue."
+              : myRequest?.status === "denied"
+                ? "The room creator declined your request."
+                : myRequest?.status === "pending"
+                  ? "Request sent. Waiting for the room creator to accept, queue, or decline it."
+                  : "Request to play when you're ready.";
+          queueButton.textContent = myRequest?.status === "called" ? "Approved for next game" : myRequest ? "Cancel request" : "Request to play next";
+          queueButton.disabled = myRequest?.status === "called" || myRequest?.status === "denied";
         }
         queueRows.forEach((row,index) => {
           const item = document.createElement("li");
           const name = document.createElement("span");
-          name.textContent = (index + 1) + ". " + row.name + (row.status === "called" ? " · APPROVED" : "");
+          const statusLabel = row.status === "pending" ? " · PENDING" : row.status === "queued" ? " · IN QUEUE" : row.status === "called" ? " · ACCEPTED" : row.status === "denied" ? " · DECLINED" : "";
+          name.textContent = (index + 1) + ". " + row.name + statusLabel;
           if (row.user_id === onlineContext.userId) item.classList.add("is-you");
           item.append(name);
-          const firstWaiting = queueRows.find(candidate => candidate.status === "queued");
-          const hasApprovedRequest = queueRows.some(candidate => candidate.status === "called");
-          if (isRoomHost && onlineMatch?.id && !hasApprovedRequest && firstWaiting?.id === row.id) {
-            const approve = document.createElement("button");
-            approve.type = "button";
-            approve.textContent = "Approve next";
-            approve.addEventListener("click", async () => {
-              approve.disabled = true;
-              approve.textContent = "Approving…";
-              try {
-                await window.CamEraOnlineChess.approveNextQueue(onlineMatch.id, row.id);
-                await refreshNextQueue();
-                if (onlineMatch.status !== "active") await advanceIfFinished();
-              } catch (error) {
-                approve.disabled = false;
-                approve.textContent = "Approve next";
-                queueStatus.textContent = error.message || "Could not approve this watcher.";
-              }
-            });
-            item.append(approve);
+          if (isRoomHost && ["pending", "queued"].includes(row.status)) {
+            const addAction = (label, decision, className) => {
+              const action = document.createElement("button");
+              action.type = "button";
+              action.textContent = label;
+              if (className) action.className = className;
+              action.addEventListener("click", async () => {
+                action.disabled = true;
+                action.textContent = decision === "accept" ? "Accepting…" : decision === "queue" ? "Adding…" : "Declining…";
+                try {
+                  await window.CamEraOnlineChess.decideNextQueueRequest(queueRoomId, row.id, decision);
+                  await refreshNextQueue();
+                } catch (error) {
+                  action.disabled = false;
+                  action.textContent = label;
+                  queueStatus.textContent = error.message || "Could not update this play request.";
+                }
+              });
+              item.append(action);
+            };
+            if (row.status === "pending") addAction("Accept", "accept", "is-queue-accept");
+            if (row.status === "pending") addAction("Add to queue", "queue", "is-queue-hold");
+            if (row.status === "queued") addAction("Accept", "accept", "is-queue-accept");
+            addAction("Deny", "deny", "is-queue-deny");
           }
           queueList.append(item);
         });
@@ -1398,12 +1411,12 @@
               queueRows = [...queueRows.filter(row => row.user_id !== onlineContext.userId), {
                 id: request.id,
                 user_id: onlineContext.userId,
-                status: request.status || "queued",
+                status: request.status || "pending",
                 requested_at: new Date().toISOString(),
                 name: "You"
               }];
-              queueStatus.textContent = "Request sent. Your place is pending the room host's approval.";
-              queueButton.textContent = "Leave the queue";
+              queueStatus.textContent = "Request sent. Waiting for the room creator to accept, queue, or decline it.";
+              queueButton.textContent = "Cancel request";
             }
             // Refresh the queue in the background; confirmation is already visible.
             void refreshNextQueue({ quiet: true });
