@@ -86,8 +86,7 @@ function makeRobot(id,headOnly){
  capsule(head,"neck-collar",[0,-.58,0],[0,-.86,0],.23,.2,trim);
  // Eye sockets, eyeballs and independently movable pupils.
  const eyes=[];
- const jaw=jawHinge;
- for(const side of [-1,1]){
+  for(const side of [-1,1]){
   const socket=sphere(head,"eye-socket",V(side*.205,.09,.49),[.155,.13,.075],black,24);
   const eyeball=sphere(head,"eyeball",V(side*.205,.09,.545),[.105,.087,.055],eye,24);
   const pupil=sphere(head,"pupil",V(side*.205,.09,.59),[.039,.055,.022],black,16);
@@ -175,7 +174,7 @@ function makeRobot(id,headOnly){
   for(let n=0;n<3;n++)capsule(group,"back-fin-"+n,[-.12+n*.12,1.25,-.31],[-.12+n*.12,1.75,-.34],.035,.025,trim);
  }
  const floor=new THREE.Mesh(new THREE.CircleGeometry(headOnly?1.1:1.7,48),new THREE.MeshBasicMaterial({color:p.trim,transparent:true,opacity:.075,side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.position.y=headOnly?-.9:0;scene.add(floor);
- return {scene,camera,group,head,joints,eyes,mouth,jaw,id,headOnly,clock:new THREE.Clock(),renderer:null,canvas:null,blink:0,nextBlink:1.8,gesture:0,action:"idle",actionUntil:0,visible:true,raf:0};
+ return {scene,camera,group,head,joints,eyes,mouth,jaw:jawHinge,id,headOnly,clock:new THREE.Clock(),renderer:null,canvas:null,blink:0,nextBlink:1.8,gesture:0,action:"idle",actionUntil:0,visible:true,raf:0};
 }
 function mount(host){
  if(instances.has(host))return;
