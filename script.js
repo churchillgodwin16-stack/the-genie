@@ -2726,6 +2726,48 @@ window.CamEraOnlineChess = {
 };
 
 
+let camEraPushPublicKey=null,camEraPushConfigLoading=null;
+async function prepareCamEraPushConfig(){
+ if(!genieDb)return null;
+ if(camEraPushPublicKey)return {publicKey:camEraPushPublicKey};
+ if(camEraPushConfigLoading)return await camEraPushConfigLoading;
+ camEraPushConfigLoading=(async()=>{const config=await camEraPushRequest({action:"config"});camEraPushPublicKey=config.publicKey||null;return config;})();
+ try{return await camEraPushConfigLoading;}finally{camEraPushConfigLoading=null;}
+}
+if(genieDb){
+ genieDb.auth.onAuthStateChange((event,session)=>{if(session?.access_token)prepareCamEraPushConfig().catch(error=>console.warn("CAM ERA push setup preparation:",error));});
+ prepareCamEraPushConfig().catch(()=>{});
+}
+let genieUser=null,genieProfile=null,setupUsernameWasEdited=false,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
+function usernameBase(value){return String(value||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9_]+/g,"").replace(/^_+|_+$/g,"").slice(0,20);}
+async function suggestAvailableUsername(value,excludeUserId=null){const base=usernameBase(value)||"member";for(let n=0;n<30;n++){const candidate=(base+(n?String(n+1):"")).slice(0,24);if(candidate.length<3)continue;let q=genieDb.from("profiles").select("user_id").ilike("username",candidate).limit(1);if(excludeUserId)q=q.neq("user_id",excludeUserId);const {data,error}=await q;if(error)throw error;if(!data?.length)return candidate;}return base.slice(0,18)+String(Date.now()).slice(-5);}
+async function refreshUsernameSuggestion(){
+ const field=$("setupUsername"),hint=$("setupUsernameHint");
+ if(!field||setupUsernameWasEdited)return;
+ const email=genieUser?.email||"";
+ const source=email.split("@")[0]||"";
+ if(!source)return;
+ try{
+  field.value=await suggestAvailableUsername(source);
+  if(hint)hint.textContent="Suggested from your email. You can edit it.";
+ }catch(error){if(hint)hint.textContent="Choose any available username using 3–24 letters, numbers or underscores.";}
+}
+function validUsername(value){return /^[a-zA-Z0-9_]{3,24}$/.test(String(value||"").trim());}
+function updateGenieHeaderAvatar(profile){
+ const button=$("profileButton");if(!button)return;
+ button.replaceChildren();
+ if(profile?.avatar_url){
+  const img=document.createElement("img");img.src=profile.avatar_url;img.alt="Your profile";img.className="header-profile-photo";
+  img.onerror=()=>{button.textContent=(profile.username||"G").charAt(0).toUpperCase();};
+  button.append(img);
+ }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
+}
+
+let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null,createShareRoomStateApplying=false;
+
+
+
+
 
 let createShareCameraChannel=null,createShareCameraRoomId=null,createShareCameraClientId=null,createShareCameraRole="member",createShareCameraReady=false,createShareCameraReadyPromise=null,createShareCameraReadyResolve=null,createShareCameraPeers=new Map(),createShareCameraPendingIce=new Map(),createShareCameraRequestedHosts=new Set(),createShareRemotePeer=null,createShareRemoteStream=null,createShareRemoteVideo=null;
 function createShareCameraPeerId(){return window.crypto?.randomUUID?.()||("cam-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
@@ -5073,43 +5115,3 @@ function rememberAndBrowseTown(value){
 }
 loadLocationCatalog().then(()=>{wireOnboardingGeography();wireGeographyInputs("profile");});
 document.addEventListener("click",event=>{const tile=event.target.closest?.("#spaceCategoryGrid [data-space-kind]");if(!tile)return;event.preventDefault();event.stopPropagation();try{openSpaceCategory(tile.getAttribute("data-space-kind"));}catch(error){console.error("My Space tile navigation:",error);toast("This section could not open. Please try again.");}},true);
-
-
-let camEraPushPublicKey=null,camEraPushConfigLoading=null;
-async function prepareCamEraPushConfig(){
- if(!genieDb)return null;
- if(camEraPushPublicKey)return {publicKey:camEraPushPublicKey};
- if(camEraPushConfigLoading)return await camEraPushConfigLoading;
- camEraPushConfigLoading=(async()=>{const config=await camEraPushRequest({action:"config"});camEraPushPublicKey=config.publicKey||null;return config;})();
- try{return await camEraPushConfigLoading;}finally{camEraPushConfigLoading=null;}
-}
-if(genieDb){
- genieDb.auth.onAuthStateChange((event,session)=>{if(session?.access_token)prepareCamEraPushConfig().catch(error=>console.warn("CAM ERA push setup preparation:",error));});
- prepareCamEraPushConfig().catch(()=>{});
-}
-let genieUser=null,genieProfile=null,setupUsernameWasEdited=false,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
-function usernameBase(value){return String(value||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9_]+/g,"").replace(/^_+|_+$/g,"").slice(0,20);}
-async function suggestAvailableUsername(value,excludeUserId=null){const base=usernameBase(value)||"member";for(let n=0;n<30;n++){const candidate=(base+(n?String(n+1):"")).slice(0,24);if(candidate.length<3)continue;let q=genieDb.from("profiles").select("user_id").ilike("username",candidate).limit(1);if(excludeUserId)q=q.neq("user_id",excludeUserId);const {data,error}=await q;if(error)throw error;if(!data?.length)return candidate;}return base.slice(0,18)+String(Date.now()).slice(-5);}
-async function refreshUsernameSuggestion(){
- const field=$("setupUsername"),hint=$("setupUsernameHint");
- if(!field||setupUsernameWasEdited)return;
- const email=genieUser?.email||"";
- const source=email.split("@")[0]||"";
- if(!source)return;
- try{
-  field.value=await suggestAvailableUsername(source);
-  if(hint)hint.textContent="Suggested from your email. You can edit it.";
- }catch(error){if(hint)hint.textContent="Choose any available username using 3–24 letters, numbers or underscores.";}
-}
-function validUsername(value){return /^[a-zA-Z0-9_]{3,24}$/.test(String(value||"").trim());}
-function updateGenieHeaderAvatar(profile){
- const button=$("profileButton");if(!button)return;
- button.replaceChildren();
- if(profile?.avatar_url){
-  const img=document.createElement("img");img.src=profile.avatar_url;img.alt="Your profile";img.className="header-profile-photo";
-  img.onerror=()=>{button.textContent=(profile.username||"G").charAt(0).toUpperCase();};
-  button.append(img);
- }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
-}
-
-let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null,createShareRoomStateApplying=false;
