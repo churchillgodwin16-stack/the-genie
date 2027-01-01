@@ -3467,7 +3467,7 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
  await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
  // Opening or creating a room never starts a game. A game opens only
  // after the user chooses it, or explicitly reopens a game from history.
- if(options?.openGameHistory && isCreateShareGamesRoom(selectedRoom.title)){
+ if(!options?.skipGameStart && isCreateShareGamesRoom(selectedRoom.title)){
   const {data:activeMatch,error:activeMatchError}=await genieDb.from("genie_chess_matches")
    .select("id").eq("conversation_id",activeCreateShareRoomId).eq("status","active")
    .order("created_at",{ascending:false}).limit(1).maybeSingle();
@@ -3481,6 +3481,7 @@ async function loadCreateShareRoom(preferredRoomId=null,options={}){
    historyMatchId=lastMatch?.id||null;
   }
   if(historyMatchId)await window.CamEraGames?.joinOnlineMatch?.(historyMatchId);
+  else await window.CamEraGames?.openRoomChess?.();
  }
 }
 async function renderCreateShareOpenRooms(user){
@@ -3568,7 +3569,7 @@ async function loadPendingCreateShareInvites(preferredInviteId=null){
   const actions=document.createElement("div");actions.className="create-share-invite-actions";
   const accept=document.createElement("button");accept.type="button";accept.textContent=invite.invite_role==="spectator"?"Accept & watch":gameInvite?"Accept & play":"Accept & participate";accept.className="room-primary-action";
   const decline=document.createElement("button");decline.type="button";decline.textContent="Decline";decline.className="room-secondary-action";
-  accept.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {data,error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"accepted"});if(error)throw error;activeCreateShareRoomId=data||invite.conversation_id;setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadCreateShareRoom(invite.conversation_id,{openGameHistory:invite.invite_role==="spectator"&&gameInvite});setCreateShareRoomMode("closed");setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not accept this invitation.",true);}};
+  accept.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {data,error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"accepted"});if(error)throw error;activeCreateShareRoomId=data||invite.conversation_id;setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadCreateShareRoom(invite.conversation_id);setCreateShareRoomMode("closed");setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not accept this invitation.",true);}};
   decline.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"declined"});if(error)throw error;card.remove();setCreateShareRoomStatus("Invitation declined.");if(!host.children.length)loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not decline this invitation.",true);}};
   actions.append(accept,decline);card.append(title,roomName,from,actions);host.append(card);
  });
