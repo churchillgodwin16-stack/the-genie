@@ -2759,7 +2759,7 @@ async function refreshCreateShareInviteCount(user){
 }
 function selectCreateShareRoomCategory(roomTitle){
  const workspace=$("createShareWorkspace"),library=$("createShareGameLibrary");
- const games=/\bchess\b/i.test(String(roomTitle||""));
+ const games=/\b(?:chess|games?)\b/i.test(String(roomTitle||""));
  workspace?.classList.add("has-selected-mode");
  workspace?.classList.toggle("games-mode",games);
  if(library){library.hidden=!games;library.setAttribute("aria-hidden",String(!games));}
@@ -3039,7 +3039,10 @@ async function sendCreateShareRoomInvite(event){
   let roomId=activeCreateShareRoomId;
   if(!roomId){
    setCreateShareRoomStatus("Creating your shared room…");
-   const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:String(title?.value||"").trim()||null});
+   const rawRoomTitle=String(title?.value||"").trim();
+   const categoryPrefix=$("createShareWorkspace")?.classList.contains("games-mode")?"Games · ":"Create & Share · ";
+   const roomTitle=categoryPrefix+(rawRoomTitle||"Shared room");
+   const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:roomTitle});
    if(error)throw error;roomId=data;
    if(!roomId)throw new Error("The room was not created. Please try again.");
    activeCreateShareRoomId=roomId;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;
