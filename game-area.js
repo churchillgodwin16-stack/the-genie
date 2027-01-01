@@ -503,7 +503,7 @@
         const ownerId = color === "w" ? context?.roomCreatorId
           : context?.players?.find(player => player.userId !== context?.roomCreatorId && player.memberRole !== "spectator")?.userId;
         const owner = context?.players?.find(player => player.userId === ownerId);
-        const isMine = Boolean(online && !onlineMatch && ownerId && ownerId === context?.userId);
+        const isMine = Boolean(online && !onlineMatch && ownerId && ownerId === context?.userId && owner?.memberRole !== "spectator");
         const minutes = owner?.gameClockSeconds ? Math.round(Number(owner.gameClockSeconds) / 60) : null;
         details.hidden = !online || Boolean(onlineMatch) || !ownerId;
         input.disabled = !isMine || pendingSetupBusy;
