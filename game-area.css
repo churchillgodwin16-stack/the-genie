@@ -260,3 +260,14 @@
 .cam-chess-player.is-mode-changed .cam-chess-mode-indicator,.cam-chess-player.is-mode-changed .cam-chess-mode-arrow{animation:camChessModeFlash .45s ease-in-out 3}
 @keyframes camChessModeFlash{50%{transform:scale(1.16);box-shadow:0 0 15px #74e3b5aa}}
 @media(max-width:600px){.cam-chess-clock-settings summary{font-size:7px}.cam-chess-clock-editor input{width:58px}.cam-chess-mode-arrow,.cam-chess-mode-indicator{flex-basis:25px;width:25px;height:25px;font-size:16px}}
+
+/* Keep editable clock fields tappable and place each player's switch beside their clock. */
+.cam-chess-clock-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cam-chess-clock-heading>span{display:block}
+.cam-chess-clock-heading .cam-chess-mode-arrow{flex:0 0 26px;width:26px;height:26px}
+.cam-chess-clock-settings summary{display:block;min-height:24px;padding:5px 0;touch-action:manipulation}
+.cam-chess-clock-editor{position:relative;z-index:3}
+.cam-chess-clock-editor input{pointer-events:auto;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.cam-chess-clock-editor button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;visibility:visible;opacity:1}
+.cam-chess-clock-row>[data-restart]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:76px;min-height:36px;padding:7px 12px;border:1px solid #8acfff88;border-radius:9px;background:#153b59;color:#e5f5ff;font-size:10px;font-weight:900;white-space:nowrap}
+.cam-chess-clock-row>[data-restart][hidden]{display:none!important}
