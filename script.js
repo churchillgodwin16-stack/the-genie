@@ -3373,7 +3373,7 @@ async function renderCreateShareOpenRooms(user){
  if(!section||!list||!genieDb)return;
  section.hidden=false;const heading=section.querySelector(".create-share-open-rooms-heading strong");const subheading=section.querySelector(".create-share-open-rooms-heading span");if(heading)heading.textContent="Open rooms worldwide";if(subheading)subheading.textContent="Join an open Media or Games room";list.replaceChildren();
  const {data:rooms,error}=await genieDb.rpc("list_open_genie_rooms");
- if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Open games could not load: "+error.message;list.append(note);return;}
+ if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Open rooms could not load: "+error.message;list.append(note);return;}
  if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No public rooms are open right now.";list.append(note);return;}
  const search=$("createShareOpenRoomsSearch");
  const render=()=>{
@@ -3393,7 +3393,7 @@ async function renderCreateShareOpenRooms(user){
      if(joinError)throw joinError;
      setCreateShareRoomMode("closed");await loadCreateShareRoom(data||room.room_id);
      setCreateShareRoomStatus(isCreateShareGamesRoom(room.title)?"You're watching this open game.":"You've joined this open Media room.");
-    }catch(error){join.disabled=false;join.textContent="Watch game";setCreateShareRoomStatus(error.message||"Could not join this room.",true);}
+    }catch(error){join.disabled=false;join.textContent=isCreateShareGamesRoom(room.title)?"Watch game":"Join room";setCreateShareRoomStatus(error.message||"Could not join this room.",true);}
    });
    const top=document.createElement("div");top.className="create-share-open-room-top";top.append(title,status);
    card.append(top,roomName,meta,join);list.append(card);
@@ -3453,7 +3453,8 @@ async function sendCreateShareRoomInvite(event){
    if(activeCreateShareRoomId)throw new Error("This room is already open. Use Join a room to browse other rooms, or enter a username to invite someone here.");
    setCreateShareRoomStatus("Opening your public room…");
    const gamesMode=Boolean($("createShareWorkspace")?.classList.contains("games-mode"));
-   const roomTitle=gamesMode?"Games · Chess":"Create & Share Media · Shared room";
+   const rawRoomTitle=String(title?.value||"").trim();
+   const roomTitle=gamesMode?"Games · Chess":"Create & Share Media · "+(rawRoomTitle||"Shared room");
    const {data:roomId,error:createError}=await genieDb.rpc("create_genie_group_room",{p_title:roomTitle,p_visibility:"public"});
    if(createError)throw createError;
    if(!roomId)throw new Error("The open room could not be created.");
