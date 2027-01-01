@@ -100,33 +100,47 @@
         <span class="cam-game-kicker">MATCH SETUP</span>
       </div>
       <div class="cam-game-lobby-title"><span class="cam-game-piece">♟</span><h2>Chess</h2><p>Choose who will play this match.</p></div>
-      <div class="cam-game-mode-list" role="group" aria-label="Choose chess players">
+      <div class="cam-game-mode-list" role="group" aria-label="Choose the two chess players">
         <button type="button" class="cam-game-mode is-selected" data-game-mode="local-human" aria-pressed="true">
-          <span class="cam-game-mode-icon">♙</span><span><strong>Two human players</strong><small>Take turns on this device. White and Black share the board.</small></span><span class="cam-game-mode-state">Ready</span>
-        </button>
-        <button type="button" class="cam-game-mode" data-game-mode="human-ai" aria-pressed="false">
-          <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus chess AI</strong><small>Play against the built-in chess engine offline.</small></span><span class="cam-game-mode-state">Ready</span>
+          <span class="cam-game-mode-icon">♙♟</span><span><strong>Two people · Same device</strong><small>Two real people take turns on this board.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
         <button type="button" class="cam-game-mode" data-game-mode="human-genie" aria-pressed="false">
-          <span class="cam-game-mode-icon">♙🤖</span><span><strong>Play against your Genie</strong><small>Your signed-in Genie studies the board, makes a move and explains its thinking.</small></span><span class="cam-game-mode-state">Ready</span>
+          <span class="cam-game-mode-icon">♙✦</span><span><strong>You versus your Genie</strong><small>One person plays; their Genie takes the other side.</small></span><span class="cam-game-mode-state">Ready</span>
         </button>
-        <button type="button" class="cam-game-mode" data-game-mode="online-human" aria-pressed="false">
-          <span class="cam-game-mode-icon">♟♙</span><span><strong>Two human players online</strong><small>Play from separate devices in your active shared room.</small></span><span class="cam-game-mode-state">Ready</span>
+        <button type="button" class="cam-game-mode" data-game-mode="online-human-human" aria-pressed="false">
+          <span class="cam-game-mode-icon">♙♟</span><span><strong>Human versus Human</strong><small>Two real people, each on their own device.</small></span><span class="cam-game-mode-state">Online</span>
         </button>
-        <button type="button" class="cam-game-mode is-upcoming" data-game-mode="ai-ai" disabled>
-          <span class="cam-game-mode-icon">✦✦</span><span><strong>Genie versus Genie</strong><small>Invite another person's AI to play your AI.</small></span><span class="cam-game-mode-state">Next stage</span>
+        <button type="button" class="cam-game-mode" data-game-mode="online-human-genie" aria-pressed="false">
+          <span class="cam-game-mode-icon">♙✦</span><span><strong>Human versus Genie</strong><small>You play; the other person's Genie plays.</small></span><span class="cam-game-mode-state">Online</span>
+        </button>
+        <button type="button" class="cam-game-mode" data-game-mode="online-genie-human" aria-pressed="false">
+          <span class="cam-game-mode-icon">✦♟</span><span><strong>Genie versus Human</strong><small>Your Genie plays; the other person plays.</small></span><span class="cam-game-mode-state">Online</span>
+        </button>
+        <button type="button" class="cam-game-mode" data-game-mode="online-genie-genie" aria-pressed="false">
+          <span class="cam-game-mode-icon">✦✦</span><span><strong>Genie versus Genie</strong><small>Each person's Genie plays for its owner.</small></span><span class="cam-game-mode-state">Online</span>
         </button>
       </div>
-      <div class="cam-game-ai-settings" data-ai-settings hidden>
-        <label for="camChessDifficulty">Opponent strength</label>
-        <select id="camChessDifficulty"><option value="easy">Easy</option><option value="normal" selected>Standard</option><option value="strong">Challenging</option></select>
-        <small>You play White. The built-in chess engine plays Black. This mode works separately from your conversational Genie.</small>
+      <div class="cam-game-time-settings">
+        <label>Clock <select data-chess-time><option value="0">No clock</option><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600" selected>10 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option></select></label>
+        <label>Increment <select data-chess-increment><option value="0" selected>+0 seconds</option><option value="1">+1 second</option><option value="2">+2 seconds</option><option value="3">+3 seconds</option><option value="5">+5 seconds</option><option value="10">+10 seconds</option></select></label>
+        <label>Your colour <select data-chess-color><option value="random" selected>Random</option><option value="white">White</option><option value="black">Black</option></select></label>
       </div>
-      <div class="cam-game-lobby-note" data-game-note>Online play uses your active shared room. Invite one other CAM ERA account, then have them accept and join.</div>
+      <section class="cam-game-online-finder" data-online-finder hidden>
+        <strong>Find an opponent</strong>
+        <p>Search any CAM ERA member by username or Genie ID, then send a chess invitation. They can accept it from Join a room.</p>
+        <input type="search" data-chess-player-search placeholder="Search username or GENIE-12345678" autocomplete="off">
+        <div class="cam-chess-player-results" data-chess-player-results></div>
+        <small data-chess-invite-status aria-live="polite"></small>
+      </section>
+      <div class="cam-game-lobby-note" data-game-note>Choose the two sides. Online matches require two signed-in accounts in the same chess room.</div>
       <button type="button" class="cam-game-start" data-start-chess>Start chess match <span>→</span></button>
     `;
     panel.querySelector("[data-game-back]").addEventListener("click", restoreStage);
-    const aiSettings = panel.querySelector("[data-ai-settings]");
+    const onlineFinder = panel.querySelector("[data-online-finder]");
+    const playerSearch = panel.querySelector("[data-chess-player-search]");
+    const playerResults = panel.querySelector("[data-chess-player-results]");
+    const inviteStatus = panel.querySelector("[data-chess-invite-status]");
+    let searchTimer = null;
     panel.querySelectorAll("[data-game-mode]:not(:disabled)").forEach(button => {
       button.addEventListener("click", () => {
         selectedMode = button.dataset.gameMode;
@@ -135,22 +149,69 @@
           item.classList.toggle("is-selected", active);
           item.setAttribute("aria-pressed", active ? "true" : "false");
         });
-        aiSettings.hidden = selectedMode !== "human-ai";
+        onlineFinder.hidden = !selectedMode.startsWith("online-");
         const note = panel.querySelector("[data-game-note]");
         if (note) {
-          if (selectedMode === "online-human") note.textContent = "Both accounts must be signed in and members of the same shared room. The room must contain exactly two people.";
-          else if (selectedMode === "human-genie") note.textContent = "Your CAM ERA account must be signed in. Genie receives the current board, move history and legal moves, then returns a move that the chess rules engine verifies.";
-          else if (selectedMode === "human-ai") note.textContent = "This built-in opponent runs locally on your device and does not use external AI credits.";
-          else note.textContent = "Choose two players on this device and take turns using the same board.";
+          const notes = {
+            "local-human":"Two real people share this device and take turns.",
+            "human-genie":"You play one colour. Your signed-in Genie plays the other and explains its moves.",
+            "online-human-human":"Both people must accept the chess room invitation. The match then syncs live between their devices.",
+            "online-human-genie":"You play as a human. The invited opponent's Genie makes the other side's moves.",
+            "online-genie-human":"Your Genie plays your side. The invited person controls the other side.",
+            "online-genie-genie":"Both accounts must be in the room. Each owner's signed-in Genie plays its own side."
+          };
+          note.textContent = notes[selectedMode] || "Choose the two players for this match.";
         }
       });
     });
     selectedMode = "local-human";
+    playerSearch?.addEventListener("input", () => {
+      if (searchTimer) clearTimeout(searchTimer);
+      const query = playerSearch.value.trim();
+      if (query.length < 2) { playerResults.replaceChildren(); if (inviteStatus) inviteStatus.textContent = "Enter at least two characters to find a player."; return; }
+      if (inviteStatus) inviteStatus.textContent = "Searching CAM ERA members…";
+      searchTimer = setTimeout(async () => {
+        try {
+          const people = await window.CamEraOnlineChess.searchPlayers(query);
+          playerResults.replaceChildren();
+          if (!people.length) { if (inviteStatus) inviteStatus.textContent = "No matching CAM ERA member found."; return; }
+          people.forEach(person => {
+            const row = document.createElement("div"); row.className = "cam-chess-player-result";
+            const identity = document.createElement("span");
+            const name = document.createElement("strong"); name.textContent = person.username ? "@"+person.username : (person.genie_id || "CAM ERA player");
+            const id = document.createElement("small"); id.textContent = person.genie_id || "CAM ERA member";
+            identity.append(name,id);
+            const invite = document.createElement("button"); invite.type = "button"; invite.textContent = "Invite";
+            invite.addEventListener("click", async () => {
+              invite.disabled = true; invite.textContent = "Sending…";
+              try {
+                const result = await window.CamEraOnlineChess.invitePlayer(person.user_id);
+                if (inviteStatus) inviteStatus.textContent = "Chess invitation sent to "+result.name+". Waiting for them to accept and join.";
+                if (playerSearch) playerSearch.value = "";
+                playerResults.replaceChildren();
+              } catch (error) {
+                invite.disabled = false; invite.textContent = "Invite";
+                if (inviteStatus) inviteStatus.textContent = error.message || "The invitation could not be sent.";
+              }
+            });
+            row.append(identity,invite); playerResults.append(row);
+          });
+          if (inviteStatus) inviteStatus.textContent = "Found "+people.length+" CAM ERA member"+(people.length===1?"":"s")+".";
+        } catch (error) { if (inviteStatus) inviteStatus.textContent = error.message || "Player search is unavailable."; }
+      }, 280);
+    });
     panel.querySelector("[data-start-chess]").addEventListener("click", async event => {
       const button = event.currentTarget;
       button.disabled = true;
       button.textContent = "Preparing match…";
-      try { await startChess(selectedMode, panel.querySelector("#camChessDifficulty")?.value || "normal"); }
+      const config = {
+        myKind: selectedMode === "online-genie-human" || selectedMode === "online-genie-genie" ? "genie" : "human",
+        opponentKind: selectedMode === "online-human-genie" || selectedMode === "online-genie-genie" ? "genie" : "human",
+        myColor: panel.querySelector("[data-chess-color]")?.value || "random",
+        timeControlSeconds: Number(panel.querySelector("[data-chess-time]")?.value || 600),
+        incrementSeconds: Number(panel.querySelector("[data-chess-increment]")?.value || 0)
+      };
+      try { await startChess(selectedMode, "normal", null, config); }
       catch (error) { showLibraryMessage(error.message || "The chess match could not start."); }
       finally { button.disabled = false; button.innerHTML = 'Start chess match <span>→</span>'; }
     });
@@ -158,14 +219,14 @@
     activeGame = "chess-setup";
   }
 
-  async function startChess(mode, difficulty, onlineSetup = null) {
+  async function startChess(mode, difficulty, onlineSetup = null, matchConfig = {}) {
     if (typeof window.Chess !== "function") return;
-    if (mode === "online-human" && !onlineSetup) {
+    if (mode.startsWith("online-") && !onlineSetup) {
       if (!window.CamEraOnlineChess) throw new Error("Online Chess is still loading. Refresh and try again.");
       const context = await window.CamEraOnlineChess.getContext();
       let match = await window.CamEraOnlineChess.findMatch(context.roomId);
-      if (!match) match = await window.CamEraOnlineChess.createMatch(context.roomId);
-      return startChess("online-human", difficulty, { context, match });
+      if (!match) match = await window.CamEraOnlineChess.createMatch(context.roomId, matchConfig);
+      return startChess(mode, difficulty, { context, match }, matchConfig);
     }
     if (mode === "human-ai" && !window.CamEraChessAI) {
       showLibraryMessage("The chess opponent is still loading. Please try again.");
@@ -177,9 +238,11 @@
     const versusAI = mode === "human-ai";
     const versusGenie = mode === "human-genie";
     const versusComputer = versusAI || versusGenie;
-    const online = mode === "online-human";
-    const humanColor = "w";
-    const aiColor = "b";
+    const online = mode.startsWith("online-");
+    const humanColor = matchConfig.myColor === "black" ? "b" : "w";
+    const aiColor = humanColor === "w" ? "b" : "w";
+    const timeControlSeconds = Number(matchConfig.timeControlSeconds ?? 600);
+    const incrementSeconds = Number(matchConfig.incrementSeconds ?? 0);
     const onlineContext = onlineSetup?.context || null;
     let onlineMatch = onlineSetup?.match || null;
     const onlineColor = online && onlineMatch
