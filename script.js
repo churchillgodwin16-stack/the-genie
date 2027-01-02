@@ -3721,7 +3721,7 @@ async function sendCreateShareRoomMessage(event){
   const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in again.");
   const roomId=activeCreateShareRoomId;const {data:message,error}=await genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body,reply_to_message_id:createShareReplyTarget?.id||null,reply_to_body:createShareReplyTarget?.body||null}).select("id,sender_id,body,created_at,reply_to_message_id,reply_to_body").single();
   if(error)throw error;
-  input.value="";clearCreateShareReplyTarget();await appendCreateShareRoomMessage(message,roomId);
+  input.value="";clearCreateShareReplyTarget();await loadCreateShareRoomMessages(roomId);
  }catch(error){setCreateShareRoomStatus(error.message||"Message could not be sent.",true);toast("Room message not sent: "+(error.message||"Please try again."));}
  finally{button.disabled=false;}
 }
