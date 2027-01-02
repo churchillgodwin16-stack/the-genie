@@ -515,7 +515,7 @@ Deno.serve(async (req: Request) => {
       reservationId = null;
     }
     console.error("OpenAI request failed:", aiResponse.status, result?.error?.code || "unknown");
-    if (aiResponse.status === 401) return json({ error: "The OpenAI key was rejected. Check that OPENAI_API_KEY was saved correctly in Supabase." }, 502);
+    if (aiResponse.status === 401) return json({ error: "OpenAI rejected the owner's saved personal key. Reconnect the key and check its API project permissions." }, 502);
     if (aiResponse.status === 429) return json({ error: "The OpenAI account has reached a usage or billing limit. Check API billing and limits." }, 429);
     return json({ error: result?.error?.message || "The AI provider could not complete the request." }, 502);
   }
