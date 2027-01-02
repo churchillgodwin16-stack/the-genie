@@ -1976,7 +1976,7 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activ
   ? value+"\n\nLive Chess context: You are advising an active player. Current board FEN: "+chess.fen+". Move list: "+(chess.pgn||"Game just started")+". It is "+chess.turn+"'s turn. The player asking is "+chess.yourSide+". Legal moves now: "+(chess.legalMoves||[]).join(", ")+". Use this exact position when discussing strategy or recommending a move."
   : value;
  await requestGenieReply(geniePrompt,file);
-}else if(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&!document.body.classList.contains("create-share-mode")){appendGenieReply(getBuiltInLiveCameraReply(value,file));}else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
+}else if(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&!document.body.classList.contains("create-share-mode")){const openAiSwitchOn=$("openAiConnectionSwitch")?.getAttribute("aria-pressed")==="true";if(openAiSwitchOn){await requestGenieReply(value,file);}else{appendGenieReply(getBuiltInLiveCameraReply(value,file));}}else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
 let pendingGenieSpaceAction=null;
 async function renderPendingSpaceAction(action){
  const kinds=["people","family","children","documents","stories","memories","personal","other"];
