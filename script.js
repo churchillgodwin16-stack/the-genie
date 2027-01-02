@@ -45,6 +45,21 @@ const exploreCategoryGroups={
 };
 
 const $=id=>document.getElementById(id);
+function updateOpenAiConnectionIndicator(){
+ const button=$("openAiConnectionSwitch");if(!button)return;
+ // The personal OpenAI connection is not configured yet. Keep it safely OFF.
+ button.classList.remove("is-on");button.setAttribute("aria-pressed","false");
+ button.setAttribute("aria-label","OpenAI connection is off");button.title="OpenAI connection: OFF";
+ const label=button.querySelector(".openai-switch-label");if(label)label.textContent="AI OFF";
+}
+document.addEventListener("click",event=>{
+ const button=event.target.closest?.("#openAiConnectionSwitch");if(!button)return;
+ event.preventDefault();
+ toast("OpenAI connection setup is not ready yet. Your built-in Genie stays active and no OpenAI credits are used.");
+ updateOpenAiConnectionIndicator();
+});
+updateOpenAiConnectionIndicator();
+
 // Reliable early navigation handling: keep primary navigation responsive even if a later
 // optional feature fails to initialise.
 document.addEventListener("click",event=>{
@@ -1881,7 +1896,7 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activ
   ? value+"\n\nLive Chess context: You are advising an active player. Current board FEN: "+chess.fen+". Move list: "+(chess.pgn||"Game just started")+". It is "+chess.turn+"'s turn. The player asking is "+chess.yourSide+". Legal moves now: "+(chess.legalMoves||[]).join(", ")+". Use this exact position when discussing strategy or recommending a move."
   : value;
  await requestGenieReply(geniePrompt,file);
-}else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
+}else if(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&!document.body.classList.contains("create-share-mode")){appendGenieReply(getBuiltInLiveCameraReply(value,file));}else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
 let pendingGenieSpaceAction=null;
 async function renderPendingSpaceAction(action){
  const kinds=["people","family","children","documents","stories","memories","personal","other"];
@@ -2067,6 +2082,15 @@ async function appendGeneratedGenieImage(base64,caption="Here is the image you r
  try{const row=await persistAiAttachment(activeChatId,index,file);const {data:attachment,error}=await genieDb.from("genie_ai_attachments").select("id,conversation_id,storage_path,media_type,file_name,file_size,created_at").eq("id",row.id).single();if(error)throw error;await renderAiAttachmentCards(bubble,[attachment]);}
  catch(error){const image=document.createElement("img");image.className="sent-media";image.alt="Generated image";image.src="data:image/png;base64,"+clean;bubble.append(image);toast("Image created, but it could not be saved to your Genie Library: "+(error.message||"Please try again."));}
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+}
+
+function getBuiltInLiveCameraReply(text,file){
+ const message=String(text||"").trim(),lower=message.toLowerCase();
+ if(file)return "I’m here in built-in mode. I can continue basic text conversation, but analysing uploaded pictures or documents requires your OpenAI connection to be enabled.";
+ if(/^(hi|hello|hey|good morning|good afternoon|good evening|how are you)[!.? ]*$/i.test(message))return "Hello! I’m your built-in Genie. I’m here with you. I can chat with you, help you navigate CAM ERA, and use the free features already built into the app. What would you like to do?";
+ if(/\b(what can you do|your features|help|capabilities)\b/i.test(lower))return "I’m your built-in Genie. With OpenAI OFF, I can provide basic in-app conversation and use supported built-in features such as the Genie character and the existing chess engine. Advanced open-ended answers, image creation, and AI image understanding need your OpenAI connection switched ON.";
+ if(/\b(create|generate|make)\b.*\b(image|picture|photo|video|story)\b/i.test(lower))return "That request needs the advanced OpenAI service. Switch ON your OpenAI connection in the header when your personal connection has been configured. It is currently OFF, so no OpenAI request has been sent.";
+ return "I’m listening. I’m currently running in built-in mode, so I can handle basic conversation and supported CAM ERA features. This request may need the advanced OpenAI service; that connection is currently OFF and has not been used.";
 }
 async function requestGenieReply(value,file){
  const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
