@@ -368,7 +368,7 @@ async function loadChat(id){
  const messageNodes=[];
  (Array.isArray(chat.messages)?chat.messages:[]).forEach((item,index)=>{
   const p=document.createElement("p");p.className=(item.role==="user"?"user-message":"genie-message")+" message-entry";
-  if(item.role==="assistant")p.append(createGenieAvatar());if(item.text){const text=document.createElement("span");text.className="message-text";text.textContent=item.text;p.append(text);}
+  if(item.text){const text=document.createElement("span");text.className="message-text";text.textContent=item.text;p.append(text);}
   if(item.action?.type==="send_message"&&item.action.status==="pending"){
    const actions=document.createElement("div");actions.className="genie-action-controls";
    const confirm=document.createElement("button");confirm.type="button";confirm.className="primary-button";confirm.textContent="Confirm & send";
@@ -1182,7 +1182,7 @@ function addVoiceTranscript(text,role){
  if(role==="user"&&chat&&pendingGenieVoiceTranscriptMessages.length){pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));pendingGenieVoiceTranscriptMessages=[];}
  const liveCaption=$("genieProfileLiveCaption");
  if(liveCaption){liveCaption.textContent=(role==="user"?"You: ":"")+String(text).trim();liveCaption.dataset.role=role;liveCaption.hidden=false;}
- const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";if(role==="assistant")p.append(createGenieAvatar());const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":"")+String(text).trim();p.append(transcriptText);
+ const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":"")+String(text).trim();p.append(transcriptText);
  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
  if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
@@ -2540,7 +2540,7 @@ function isTransientGenieSystemNotice(message){
  return /credits? (?:have )?run out|usage or billing limit|billing limit reached|\\b429\\b|connection (?:failed|error|lost)|could not connect|couldn't connect|unable to connect|network error|load failed|service temporarily unavailable/i.test(String(message||""));
 }
 function appendGenieReply(reply){
- const p=document.createElement("p");p.className="genie-message message-entry";p.append(createGenieAvatar());const messageText=document.createElement("span");messageText.className="message-text";messageText.textContent=reply;p.append(messageText);
+ const p=document.createElement("p");p.className="genie-message message-entry";const messageText=document.createElement("span");messageText.className="message-text";messageText.textContent=reply;p.append(messageText);
  const chat=chatHistory.find(c=>c.id===activeChatId);
  // Technical connection/quota notices may be shown in the current screen,
  // but they are not part of the saved conversation transcript.
