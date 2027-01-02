@@ -5208,3 +5208,11 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
  }
  .create-share-workspace #createShareRoomMessages{min-height:120px!important}
 }
+
+.openai-connection-switch{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:66px;height:34px;padding:0 6px;border:0;background:transparent;color:#dce8f6;cursor:pointer;font:700 9px 'DM Sans',sans-serif;letter-spacing:.45px;white-space:nowrap}
+.openai-switch-track{position:relative;display:inline-block;width:29px;height:17px;flex:0 0 29px;border-radius:20px;background:#34445a;border:1px solid #64748b;transition:background .18s ease,border-color .18s ease}
+.openai-switch-dot{position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0008;transition:transform .18s ease}
+.openai-connection-switch.is-on .openai-switch-track{background:#a8f0c4;border-color:#a8f0c4}
+.openai-connection-switch.is-on .openai-switch-dot{transform:translateX(12px);background:#fff}
+.openai-connection-switch.is-on .openai-switch-label{color:#a8f0c4}
+@media(max-width:560px){.topbar{padding-left:10px;padding-right:10px}.top-actions{gap:5px}.openai-connection-switch{min-width:58px;padding:0 2px;font-size:8px}.openai-switch-track{width:27px;flex-basis:27px}}
