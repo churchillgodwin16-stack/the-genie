@@ -45,21 +45,83 @@ const exploreCategoryGroups={
 };
 
 const $=id=>document.getElementById(id);
+let geniePersonalOpenAiConnected=false;
+let geniePersonalOpenAiKeySuffix="";
+let geniePersonalOpenAiStatusLoaded=false;
 function updateOpenAiConnectionIndicator(){
  const button=$("openAiConnectionSwitch");if(!button)return;
- // The personal OpenAI connection is not configured yet. Keep it safely OFF.
+ // Keep activation OFF until the request router is explicitly switched to the
+ // user's encrypted credential. A saved key alone must never activate the switch.
  button.classList.remove("is-on");button.setAttribute("aria-pressed","false");
- button.setAttribute("aria-label","OpenAI connection is off");button.title="OpenAI connection: OFF";
- const label=button.querySelector(".openai-switch-label");if(label)label.textContent="AI OFF";
+ button.setAttribute("aria-label",geniePersonalOpenAiConnected?"OpenAI key saved; activation pending":"OpenAI connection is off");
+ button.title=geniePersonalOpenAiConnected?"OpenAI key saved · activation is not enabled yet":"OpenAI connection: OFF";
+ const label=button.querySelector(".openai-switch-label");
+ if(label)label.textContent=geniePersonalOpenAiConnected?"KEY SAVED":"AI OFF";
+}
+async function callGenieKeyManager(action,apiKey){
+ const {data:{session},error}=await genieDb.auth.getSession();
+ if(error||!session?.access_token)throw new Error("Please sign in to manage your OpenAI connection.");
+ const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-key-manager",{
+  method:"POST",
+  headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},
+  body:JSON.stringify({action,...(apiKey?{api_key:apiKey}:{})})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"The secure connection service is not available yet.");
+ return data;
+}
+async function refreshPersonalOpenAiConnection(){
+ try{
+  const data=await callGenieKeyManager("status");
+  geniePersonalOpenAiConnected=data.connected===true;
+  geniePersonalOpenAiKeySuffix=String(data.key_last_four||"");
+ }catch(error){
+  // A not-yet-deployed function is not evidence that a key is connected.
+  geniePersonalOpenAiConnected=false;geniePersonalOpenAiKeySuffix="";
+ }
+ geniePersonalOpenAiStatusLoaded=true;updateOpenAiConnectionIndicator();
+}
+function openOpenAiConnectionDialog(){
+ let dialog=$("openAiConnectionDialog");
+ if(!dialog){
+  dialog=document.createElement("div");dialog.id="openAiConnectionDialog";
+  dialog.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#07111dcc;display:flex;align-items:center;justify-content:center;padding:18px;";
+  dialog.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="openAiConnectionTitle" style="width:min(100%,420px);background:var(--card,#fff);color:var(--text,#17202a);border:1px solid var(--border,#dce3ea);border-radius:18px;padding:22px;box-shadow:0 24px 80px #0005"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="openAiConnectionTitle" style="margin:0;font-size:19px">Personal OpenAI connection</h2><button type="button" id="openAiConnectionClose" aria-label="Close" style="font-size:24px;border:0;background:transparent;color:inherit">×</button></div><p id="openAiConnectionDescription" style="font-size:13px;line-height:1.55;opacity:.8">Connect your own OpenAI project API key. This is separate from a ChatGPT subscription and may incur API usage charges.</p><label for="openAiPersonalKey" style="display:block;font-size:13px;font-weight:700;margin:14px 0 6px">OpenAI project API key</label><input id="openAiPersonalKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key here" style="box-sizing:border-box;width:100%;padding:13px;border:1px solid var(--border,#ccd5df);border-radius:10px;background:var(--input-bg,#fff);color:inherit;font:inherit"><p id="openAiConnectionStatus" role="status" style="font-size:12px;line-height:1.45;min-height:32px;opacity:.8">Your key is sent directly to the secure backend for verification and encrypted storage. It is never saved in browser storage.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" id="openAiConnectButton" style="flex:1;padding:12px;border:0;border-radius:10px;background:#1677d2;color:#fff;font-weight:700">Verify & save key</button><button type="button" id="openAiDisconnectButton" style="padding:12px;border:1px solid var(--border,#ccd5df);border-radius:10px;background:transparent;color:inherit">Disconnect</button></div><p style="font-size:11px;line-height:1.45;opacity:.65;margin:14px 0 0">The switch will remain OFF until the app's request routing has been safely connected and tested.</p></section>';
+  document.body.append(dialog);
+  $("openAiConnectionClose").addEventListener("click",()=>dialog.remove());
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.remove();});
+  $("openAiConnectButton").addEventListener("click",async()=>{
+   const input=$("openAiPersonalKey"),button=$("openAiConnectButton"),status=$("openAiConnectionStatus");
+   const key=String(input.value||"").trim();if(!key){status.textContent="Enter your OpenAI project API key first.";input.focus();return;}
+   button.disabled=true;button.textContent="Verifying…";status.textContent="Checking the key with OpenAI and saving it encrypted…";
+   try{
+    const result=await callGenieKeyManager("connect",key);
+    geniePersonalOpenAiConnected=result.connected===true;geniePersonalOpenAiKeySuffix=result.key_last_four||"";
+    input.value="";status.textContent="Key verified and saved securely (ending "+geniePersonalOpenAiKeySuffix+"). The switch remains OFF until request routing is completed.";
+    updateOpenAiConnectionIndicator();toast("Your OpenAI key is securely saved. Activation is not enabled yet.");
+   }catch(error){status.textContent=error.message||"Could not save the key."; }
+   finally{button.disabled=false;button.textContent="Verify & save key";}
+  });
+  $("openAiDisconnectButton").addEventListener("click",async()=>{
+   const button=$("openAiDisconnectButton"),status=$("openAiConnectionStatus");button.disabled=true;status.textContent="Disconnecting…";
+   try{await callGenieKeyManager("disconnect");geniePersonalOpenAiConnected=false;geniePersonalOpenAiKeySuffix="";$("openAiPersonalKey").value="";status.textContent="Your saved OpenAI key has been disconnected.";updateOpenAiConnectionIndicator();}
+   catch(error){status.textContent=error.message||"Could not disconnect the key.";}
+   finally{button.disabled=false;}
+  });
+ }
+ dialog.hidden=false;
+ if(geniePersonalOpenAiConnected){
+  $("openAiPersonalKey").placeholder="A key is already saved. Enter a new key to replace it.";
+  $("openAiConnectionStatus").textContent="A verified key is saved (ending "+geniePersonalOpenAiKeySuffix+"). The switch remains OFF until request routing is completed.";
+ }else{
+  $("openAiConnectionStatus").textContent="Your key is sent directly to the secure backend for verification and encrypted storage. It is never saved in browser storage.";
+ }
 }
 document.addEventListener("click",event=>{
  const button=event.target.closest?.("#openAiConnectionSwitch");if(!button)return;
- event.preventDefault();
- toast("OpenAI connection setup is not ready yet. Your built-in Genie stays active and no OpenAI credits are used.");
- updateOpenAiConnectionIndicator();
+ event.preventDefault();openOpenAiConnectionDialog();
 });
 updateOpenAiConnectionIndicator();
-
 // Reliable early navigation handling: keep primary navigation responsive even if a later
 // optional feature fails to initialise.
 document.addEventListener("click",event=>{
