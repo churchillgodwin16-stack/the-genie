@@ -5177,3 +5177,34 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
  .create-share-workspace #createShareRoomChat{min-height:230px!important;max-height:48vh!important}
  .create-share-workspace #createShareRoomMessages{min-height:120px!important}
 }
+
+
+/* Media room conversation: keep the message composer visible and usable. */
+.create-share-workspace #createShareRoomChat:not([hidden]){
+ display:flex!important;flex-direction:column!important;min-width:0!important;
+}
+.create-share-workspace #createShareRoomMessageForm:not([hidden]){
+ display:flex!important;flex:0 0 auto!important;align-items:flex-end!important;
+ width:100%!important;min-width:0!important;gap:8px!important;
+ margin:8px 0 0!important;padding:9px 0 max(8px,env(safe-area-inset-bottom))!important;
+ border-top:1px solid #8bcfff35!important;
+}
+.create-share-workspace #createShareRoomMessageInput{
+ display:block!important;flex:1 1 auto!important;width:0!important;min-width:0!important;
+ min-height:42px!important;max-height:110px!important;padding:10px 12px!important;
+ border:1px solid #8bcfff55!important;border-radius:12px!important;
+ background:#102943!important;color:#f4f8ff!important;font:500 14px/1.4 Manrope,sans-serif!important;
+ resize:none!important;
+}
+.create-share-workspace #createShareRoomMessageForm button[type="submit"]{
+ display:grid!important;place-items:center!important;flex:0 0 42px!important;
+ width:42px!important;height:42px!important;min-width:42px!important;
+ border:0!important;border-radius:50%!important;background:#72d4ff!important;
+ color:#071a2a!important;font-size:22px!important;font-weight:800!important;
+}
+@media(max-width:760px){
+ .create-share-workspace #createShareRoomChat:not([hidden]){
+  min-height:230px!important;max-height:48vh!important;
+ }
+ .create-share-workspace #createShareRoomMessages{min-height:120px!important}
+}
