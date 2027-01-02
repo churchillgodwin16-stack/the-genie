@@ -54,7 +54,7 @@ async function loadOwnerPersonalOpenAiKey(userId: string): Promise<string> {
   const secretBytes = decodeBase64(encodedSecret);
   if (secretBytes.byteLength !== 32) throw new Error("Personal provider encryption is not configured.");
   const encryptionKey = await crypto.subtle.importKey("raw", secretBytes, { name: "AES-GCM" }, false, ["decrypt"]);
-  const url = new URL(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/genie_user_api_connections");
+  const url = new URL(supabaseUrl.replace(/\/$/, "") + "/rest/v1/genie_user_api_connections");
   url.searchParams.set("select", "encrypted_api_key,encryption_iv,provider");
   // Both approved test accounts use the one key stored against the main owner.
   url.searchParams.set("user_id", "eq." + ownerId);
