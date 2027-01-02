@@ -5150,3 +5150,30 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 #createSharePeopleButton:active{filter:brightness(1.2)}
 #createSharePeopleButton[aria-expanded="true"]{border-color:#73d5ff;background:#15517a}
 .room-member-menu-trigger{display:grid;place-items:center;min-width:36px;min-height:36px;border:1px solid #8bcfff30;background:#102b45;color:#e8f7ff;font-size:22px;touch-action:manipulation}
+
+
+/* Media room messaging must remain available on mobile as well as desktop. */
+.create-share-workspace #createShareRoomChat #createShareRoomMessageForm{
+ display:flex!important;flex:0 0 auto!important;align-items:flex-end!important;gap:9px!important;
+ width:100%;padding:10px 0 max(4px,env(safe-area-inset-bottom))!important;
+ border-top:1px solid rgba(139,207,255,.2)!important;
+}
+.create-share-workspace #createShareRoomMessageForm textarea{
+ display:block!important;flex:1 1 auto!important;min-width:0!important;width:100%!important;
+ min-height:44px!important;max-height:120px!important;resize:vertical!important;
+ padding:11px 13px!important;border:1px solid rgba(139,207,255,.35)!important;
+ border-radius:13px!important;background:#071a2d!important;color:#f2f8ff!important;
+ font:500 14px/1.4 Manrope,sans-serif!important;outline:none!important;
+}
+.create-share-workspace #createShareRoomMessageForm textarea:focus{border-color:#70d8ff!important;box-shadow:0 0 0 2px #70d8ff22!important}
+.create-share-workspace #createShareRoomMessageForm button[type="submit"]{
+ display:inline-flex!important;flex:0 0 48px!important;align-items:center!important;justify-content:center!important;
+ min-width:48px!important;min-height:44px!important;border:1px solid #65caff!important;
+ border-radius:12px!important;background:#17608b!important;color:#fff!important;
+ font-size:19px!important;font-weight:800!important;
+}
+.create-share-workspace #createShareRoomMessageForm button:disabled{opacity:.55!important}
+@media(max-width:760px){
+ .create-share-workspace #createShareRoomChat{min-height:230px!important;max-height:48vh!important}
+ .create-share-workspace #createShareRoomMessages{min-height:120px!important}
+}
