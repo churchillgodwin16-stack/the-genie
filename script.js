@@ -439,7 +439,8 @@ async function startLiveCameraPreview(){
   liveCameraTorchOn=false;updateLiveCameraFlashControl();
   // The camera preview stays visible even if the paid live conversation cannot connect.
   // Reuse this already-open camera stream for vision frames; do not request camera twice.
-  openDirectVoiceMode({withCamera:true,keepCameraOnFailure:true});
+  // Shared-room camera is a media tool only. Do not start paid Genie/OpenAI voice here.
+  if(!createShareInlineCameraOpen)openDirectVoiceMode({withCamera:true,keepCameraOnFailure:true});
  }catch(error){
   const failedStream=liveCameraStream;liveCameraStream=null;
   failedStream?.getTracks().forEach(track=>track.stop());
@@ -2429,11 +2430,11 @@ async function persistAiAttachment(conversationId,messageIndex,file){
  const safeConversation=String(conversationId).replace(/[^a-zA-Z0-9_-]/g,"_");
  const safeName=String(file.name||("genie-"+mediaType)).replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
  const path="ai/"+user.id+"/"+safeConversation+"/"+Date.now()+"-"+safeName;
- const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+ const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:uploadMime});
  if(uploadError)throw uploadError;
  const {data,error:rowError}=await genieDb.from("genie_ai_attachments").insert({
   user_id:user.id,conversation_id:String(conversationId),message_index:messageIndex,
-  storage_path:path,media_type:mediaType,file_name:file.name||safeName,mime_type:file.type||null,file_size:file.size||null
+  storage_path:path,media_type:mediaType,file_name:file.name||safeName,mime_type:uploadMime,file_size:file.size||null
  }).select("id").single();
  if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
  const chat=chatHistory.find(item=>String(item.id)===String(conversationId));
@@ -3815,10 +3816,11 @@ function openCreateShareInlineCamera(){
  liveCameraPanel.hidden=false;liveCameraPanel.classList.remove("is-expanded");
  liveCameraPanel.style.cssText="position:relative;inset:auto;flex:1 1 auto;width:100%;height:100%;min-height:240px;max-height:none;margin:0;border-radius:12px;";
  $("createShareCameraAddMedia").hidden=false;$("createShareCameraSnapshot").hidden=false;
+ const snapButton=$("createShareCameraSnapshot");if(snapButton){snapButton.disabled=true;snapButton.textContent="Starting…";}
  host.append(liveCameraPanel);createShareInlineCameraOpen=true;
  $("liveCameraStatus").textContent="Starting camera…";
  const shareButton=$("liveCameraShareStart");if(shareButton){shareButton.hidden=!activeCreateShareRoomId;shareButton.textContent=createShareCameraRole==="host"?"Stop sharing":"Share with room";shareButton.classList.toggle("is-sharing",createShareCameraRole==="host");}const deleteLive=$("createShareLiveDelete");if(deleteLive){deleteLive.hidden=createShareCameraRole!=="host";deleteLive.onclick=async()=>{if(!window.confirm("Delete your live camera from the shared room?"))return;await stopCreateShareCameraBroadcast("Live camera deleted from the room");closeCreateShareInlineCamera();setCreateShareRoomStatus("Live camera removed from the shared room.");};}
- startLiveCameraPreview();
+ startLiveCameraPreview().finally(()=>{const snap=$("createShareCameraSnapshot");if(snap&&createShareInlineCameraOpen){snap.disabled=!liveCameraStream;snap.textContent="Snap";}});
 }
 function closeCreateShareInlineCamera(){
  if(!createShareInlineCameraOpen)return;
@@ -3913,7 +3915,7 @@ $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRol
    closeCreateShareInlineCamera();await renderCreateShareStage(roomId);
    setCreateShareRoomStatus("Snapshot captured and displayed for everyone in the room.");
   }catch(error){setCreateShareRoomStatus(error.message||"The snapshot could not be shared.",true);}
-  finally{button.disabled=false;button.textContent="Snap";}
+  finally{button.disabled=!liveCameraStream;button.textContent="Snap";}
  });
  $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
  $("createShareFileInput").addEventListener("change",async event=>{
@@ -3922,7 +3924,10 @@ $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRol
   if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Join or create a room before sharing a file.",true);return;}
   if(file.size>20*1024*1024){setCreateShareRoomStatus("Choose a file smaller than 20 MB.",true);return;}
   const fileName=String(file.name||"").toLowerCase(),mime=String(file.type||"").toLowerCase();
-  const mediaType=(mime.startsWith("image/")||/\.(jpe?g|png|webp|heic|heif|gif)$/i.test(fileName))?"image":(mime.startsWith("video/")||/\.(mp4|mov)$/i.test(fileName))?"video":(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(mime)||/\.(pdf|docx)$/i.test(fileName))?"document":null;
+  const extension=(fileName.match(/\.([a-z0-9]+)$/i)||[])[1]||"";
+  const inferredMime=({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",heif:"image/heif",gif:"image/gif",mp4:"video/mp4",mov:"video/quicktime",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})[extension]||"application/octet-stream";
+  const uploadMime=mime||inferredMime;
+  const mediaType=(mime.startsWith("image/")||["jpg","jpeg","png","webp","heic","heif","gif"].includes(extension))?"image":(mime.startsWith("video/")||["mp4","mov"].includes(extension))?"video":(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(mime)||["pdf","docx"].includes(extension))?"document":null;
   if(!mediaType){setCreateShareRoomStatus("Supported files are images, videos, PDF and DOCX documents.",true);return;}
   if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by shared media");
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
