@@ -1115,7 +1115,7 @@ async function recordGenieRealtimeUsage(usage,feature,providerEventId=null){
  const frameCount=feature==="realtime_camera"?genieVisionFrameCount:0;
  try{
   const {data:{session}}=await genieDb.auth.getSession();if(!session?.access_token)return;
-  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:frameCount,provider_event_id:providerEventId})});
+  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",provider_mode:"personal",feature,usage,image_frames:frameCount,provider_event_id:providerEventId})});
  }catch(error){console.warn("Could not record Genie usage.",error);}
 }
 function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
@@ -1660,6 +1660,7 @@ function displayGenieVoiceNotice(message){
  }
 }
 async function openDirectVoiceMode(options={}){
+  if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected){toast("Turn ON the verified personal OpenAI connection to use live voice. Built-in Genie mode does not use the shared server key.");return;}
   const startedFromExplore=Boolean(conversation.hidden&&home&&!home.hidden&&detail.hidden&&$("updatesView").hidden&&$("spaceView").hidden&&!(liveCameraWorkspace&&!liveCameraWorkspace.hidden));
   if(startedFromExplore){
     genieVoiceExploreIntroPending=true;
@@ -1770,7 +1771,7 @@ async function openDirectVoiceMode(options={}){
       if(data.type==="error"){const message=data.error?.message||data.error?.code||"The live voice service reported an error.";displayGenieVoiceNotice(message);}
     });
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-    const sdpResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"create_call",offer_sdp:offer.sdp,feature:options.withCamera?"realtime_camera":"realtime_voice"})});
+    const sdpResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"create_call",provider_mode:"personal",offer_sdp:offer.sdp,feature:options.withCamera?"realtime_camera":"realtime_voice"})});
     const callData=await sdpResponse.json().catch(()=>({}));
     if(!sdpResponse.ok){if(sdpResponse.status===429)throw new Error("Your credits have run out.");throw new Error(callData.error||"Could not create the live call.");}
     if(typeof callData.answer_sdp!=="string"||!callData.answer_sdp.startsWith("v=0"))throw new Error("The live service returned an invalid connection answer.");
