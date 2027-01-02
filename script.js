@@ -48,15 +48,15 @@ const $=id=>document.getElementById(id);
 let geniePersonalOpenAiConnected=false;
 let geniePersonalOpenAiKeySuffix="";
 let geniePersonalOpenAiStatusLoaded=false;
+let geniePersonalOpenAiEnabled=false;
 function updateOpenAiConnectionIndicator(){
  const button=$("openAiConnectionSwitch");if(!button)return;
- // Keep activation OFF until the request router is explicitly switched to the
- // user's encrypted credential. A saved key alone must never activate the switch.
- button.classList.remove("is-on");button.setAttribute("aria-pressed","false");
- button.setAttribute("aria-label",geniePersonalOpenAiConnected?"OpenAI key saved; activation pending":"OpenAI connection is off");
- button.title=geniePersonalOpenAiConnected?"OpenAI key saved · activation is not enabled yet":"OpenAI connection: OFF";
+ const enabled=geniePersonalOpenAiEnabled&&geniePersonalOpenAiConnected;
+ button.classList.toggle("is-on",enabled);button.setAttribute("aria-pressed",String(enabled));
+ button.setAttribute("aria-label",enabled?"Personal OpenAI connection is on":"OpenAI connection is off");
+ button.title=enabled?"Personal OpenAI · requests billed to the owner's OpenAI project":"OpenAI connection: OFF";
  const label=button.querySelector(".openai-switch-label");
- if(label)label.textContent=geniePersonalOpenAiConnected?"KEY SAVED":"AI OFF";
+ if(label)label.textContent=enabled?"OPENAI ON":geniePersonalOpenAiConnected?"KEY SAVED":"AI OFF";
 }
 async function callGenieKeyManager(action,apiKey){
  const {data:{session},error}=await genieDb.auth.getSession();
@@ -97,19 +97,21 @@ function openOpenAiConnectionDialog(){
    try{
     const result=await callGenieKeyManager("connect",key);
     geniePersonalOpenAiConnected=result.connected===true;geniePersonalOpenAiKeySuffix=result.key_last_four||"";
-    input.value="";status.textContent="Key verified and saved securely (ending "+geniePersonalOpenAiKeySuffix+"). The switch remains OFF until request routing is completed.";
-    updateOpenAiConnectionIndicator();toast("Your OpenAI key is securely saved. Activation is not enabled yet.");
+    geniePersonalOpenAiEnabled=false;
+    input.value="";status.textContent="Key verified and saved securely (ending "+geniePersonalOpenAiKeySuffix+"). You can now turn the switch ON to route Genie requests through this key.";
+    updateOpenAiConnectionIndicator();toast("Your OpenAI key is securely saved.");
    }catch(error){status.textContent=error.message||"Could not save the key."; }
    finally{button.disabled=false;button.textContent="Verify & save key";}
   });
   $("openAiDisconnectButton").addEventListener("click",async()=>{
    const button=$("openAiDisconnectButton"),status=$("openAiConnectionStatus");button.disabled=true;status.textContent="Disconnecting…";
-   try{await callGenieKeyManager("disconnect");geniePersonalOpenAiConnected=false;geniePersonalOpenAiKeySuffix="";$("openAiPersonalKey").value="";status.textContent="Your saved OpenAI key has been disconnected.";updateOpenAiConnectionIndicator();}
+   try{await callGenieKeyManager("disconnect");geniePersonalOpenAiConnected=false;geniePersonalOpenAiEnabled=false;geniePersonalOpenAiKeySuffix="";$("openAiPersonalKey").value="";status.textContent="Your saved OpenAI key has been disconnected.";updateOpenAiConnectionIndicator();}
    catch(error){status.textContent=error.message||"Could not disconnect the key.";}
    finally{button.disabled=false;}
   });
  }
  dialog.hidden=false;
+ refreshPersonalOpenAiConnection();
  if(geniePersonalOpenAiConnected){
   $("openAiPersonalKey").placeholder="A key is already saved. Enter a new key to replace it.";
   $("openAiConnectionStatus").textContent="A verified key is saved (ending "+geniePersonalOpenAiKeySuffix+"). The switch remains OFF until request routing is completed.";
@@ -119,7 +121,10 @@ function openOpenAiConnectionDialog(){
 }
 document.addEventListener("click",event=>{
  const button=event.target.closest?.("#openAiConnectionSwitch");if(!button)return;
- event.preventDefault();openOpenAiConnectionDialog();
+ event.preventDefault();
+ if(geniePersonalOpenAiEnabled){geniePersonalOpenAiEnabled=false;updateOpenAiConnectionIndicator();toast("Personal OpenAI is OFF. Genie will use built-in mode.");return;}
+ if(!geniePersonalOpenAiConnected){openOpenAiConnectionDialog();return;}
+ geniePersonalOpenAiEnabled=true;updateOpenAiConnectionIndicator();toast("Personal OpenAI is ON. Genie requests will use your saved encrypted key.");
 });
 updateOpenAiConnectionIndicator();
 // Reliable early navigation handling: keep primary navigation responsive even if a later
@@ -2175,6 +2180,11 @@ async function requestGenieReply(value,file){
  try{
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
+  if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected){
+   const lastUserMessage=[...chat.messages].reverse().find(m=>m.role==="user");
+   const builtInReply=getBuiltInLiveCameraReply(lastUserMessage?.text||value,file||null);
+   pending.remove();appendGenieReply(builtInReply);return;
+  }
   const categoryInstruction=getSelectedGenieInstruction()+" "+getCurrentGeniePageContext()+" "+getCategoryOperatingGuide(chat.category,chat.topic)+(chat.messages.length===1&&!chat.category?" "+getExploreIntroduction():"")+" The category is guidance, not a restriction. Follow the user across CAM ERA when they request another supported task. Never invent results or claim an action succeeded before the app confirms it.";
   const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-12).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"CAM ERA":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(getGenieAttachmentKind(file)==="document"?"Please read and analyse this document.":file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
@@ -2193,7 +2203,7 @@ async function requestGenieReply(value,file){
   else if(!file&&last&&typeof last.content==="string"&&/\b(edit|change|replace|remove|retouch|restyle|improve)\b/i.test(last.content)&&/\b(photo|picture|image|selfie|background|portrait|it|this)\b/i.test(last.content)){
    const {data:{user}}=await genieDb.auth.getUser();if(user){let request=genieDb.from("genie_ai_attachments").select("storage_path,file_name").eq("user_id",user.id).eq("media_type","image").eq("conversation_id",String(activeChatId)).order("created_at",{ascending:false}).limit(1);let {data:saved,error:savedError}=await request;if(savedError)throw savedError;if(!saved?.length){const fallback=await genieDb.from("genie_ai_attachments").select("storage_path,file_name").eq("user_id",user.id).eq("media_type","image").order("created_at",{ascending:false}).limit(1);if(fallback.error)throw fallback.error;saved=fallback.data;}if(saved?.length){const {data:blob,error:downloadError}=await genieDb.storage.from("genie-chat-media").download(saved[0].storage_path);if(downloadError||!blob)throw new Error("I found the saved photo but could not retrieve it for editing.");const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read the saved photo."));reader.readAsDataURL(blob);});last.content=[{type:"input_text",text:last.content+" Use the attached saved photograph as the actual source image. Make the requested edit directly while preserving the person's identity and important features unless asked otherwise."},{type:"input_image",image_url:imageData,detail:"high"}];}}
   }
-  const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
+  const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({provider_mode:"personal",messages})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
   pending.remove();if(data.generated_image){await appendGeneratedGenieImage(data.generated_image,data.reply||"Here is the image you requested.");return;}if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}if(data.pending_action?.type==="capture_camera_photo"){await captureGenieVisionPhoto(data.pending_action.title,data.pending_action.description);return;}if(data.pending_action?.type==="app_action"){await executeGenieAppAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
@@ -2204,6 +2214,7 @@ async function requestGenieReply(value,file){
 // and sends only the current match state; it does not add game moves to the normal chat transcript.
 window.CamEraChessGenie = {
  async chooseMove(position){
+  if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected)throw new Error("Turn ON the personal OpenAI switch and verify your key before using advanced Genie chess.");
   if(!genieDb)throw new Error("Genie is not connected. Please refresh and sign in.");
   const {data:{session},error:sessionError}=await genieDb.auth.getSession();
   if(sessionError||!session?.access_token)throw new Error("Sign in to CAM ERA before playing against your Genie.");
@@ -2214,7 +2225,7 @@ window.CamEraChessGenie = {
   const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{
    method:"POST",
    headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},
-   body:JSON.stringify({messages:[{role:"system",content:system},{role:"user",content:"Choose your move for this position:\n"+JSON.stringify(request)}]})
+   body:JSON.stringify({provider_mode:"personal",messages:[{role:"system",content:system},{role:"user",content:"Choose your move for this position:\n"+JSON.stringify(request)}]})
   });
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not analyse this chess position.");
@@ -2232,6 +2243,7 @@ window.CamEraChessGenie = {
 };
 
 async function runGenieVoiceCapability(kind,args={}){
+ if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected)throw new Error("Turn ON the personal OpenAI switch and verify your key before using advanced Genie voice tools.");
  const {data:{session},error:sessionError}=await genieDb.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Sign in again to use Genie tools.");
  let content=[{type:"input_text",text:kind==="web_search"?"Search the web for this request and give a clear, current answer with useful source links: "+String(args.query||"").slice(0,1500):String(args.prompt||"Create the image requested by the user.").slice(0,1500)}];
  if(kind==="image_task"){
@@ -2249,7 +2261,7 @@ async function runGenieVoiceCapability(kind,args={}){
   }
   if(imageData)content.push({type:"input_image",image_url:imageData,detail:"high"});
  }
- const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages:[{role:"user",content}]})});
+ const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({provider_mode:"personal",messages:[{role:"user",content}]})});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Genie could not complete that request.");
  if(data.generated_image)await appendGeneratedGenieImage(data.generated_image,data.reply||"Here is your image.");else if(data.reply)appendGenieReply(data.reply);
  return {reply:data.reply||"The image has been created.",imageCreated:!!data.generated_image};
