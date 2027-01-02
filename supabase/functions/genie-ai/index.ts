@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://churchillgodwin16-stack.github.io",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
@@ -49,10 +49,12 @@ async function loadOwnerPersonalOpenAiKey(userId: string): Promise<string> {
   if (!allowedTestUsers.has(userId)) throw new Error("This Genie test environment is restricted to the two approved testing accounts.");
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  const encodedSecret = Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "";
-  if (!supabaseUrl || !serviceKey || !encodedSecret) throw new Error("Personal provider storage is not configured.");
-  const secretBytes = decodeBase64(encodedSecret);
-  if (secretBytes.byteLength !== 32) throw new Error("Personal provider encryption is not configured.");
+  const secretText = (Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "").trim();
+  if (!supabaseUrl || !serviceKey || !secretText) throw new Error("Personal provider storage is not configured.");
+  if (secretText.length < 32) throw new Error("Personal provider encryption is not configured.");
+  // Match genie-key-manager exactly: SHA-256 of the configured secret text,
+  // then use the resulting 32 bytes as the AES-256-GCM key.
+  const secretBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secretText)));
   const encryptionKey = await crypto.subtle.importKey("raw", secretBytes, { name: "AES-GCM" }, false, ["decrypt"]);
   const url = new URL(supabaseUrl.replace(/\/$/, "") + "/rest/v1/genie_user_api_connections");
   url.searchParams.set("select", "encrypted_api_key,encryption_iv,provider");
@@ -259,9 +261,9 @@ Deno.serve(async (req: Request) => {
   if (!authCheck.ok) return json({ error: "Your sign-in session has expired. Please sign in again." }, 401);
   const authUser = await authCheck.json().catch(() => ({}));
   if (!authUser?.id) return json({ error: "Could not verify your account." }, 401);
-  const ownerTestId = Deno.env.get("GENIE_TEST_OWNER_USER_ID") || "";
-  if (!ownerTestId) return json({ error: "The Genie owner test account has not been configured. No provider request was sent." }, 503);
-  if (authUser.id !== ownerTestId) return json({ error: "Genie is currently in owner-only testing. Other accounts are not enabled yet." }, 403);
+  const ownerTestId = Deno.env.get("GENIE_TEST_OWNER_USER_ID") || "514294d2-b949-4b44-9617-3a2d6f3229bc";
+  const allowedTestUsers = new Set([ownerTestId, "7de53bc2-fe0c-4a52-9452-345f58289ee0"]);
+  if (!allowedTestUsers.has(authUser.id)) return json({ error: "This Genie test environment is restricted to the two approved testing accounts." }, 403);
 
   const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
   const MAX_IMAGES_PER_REQUEST = 4;
