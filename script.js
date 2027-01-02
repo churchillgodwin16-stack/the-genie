@@ -1073,22 +1073,24 @@ function runGenieRobotMovementFromVoice(transcript){
  return true;
 }
 function addVoiceTranscript(text,role){
-  if(!text||!String(text).trim())return;
-  // Route final microphone transcripts to the selected robot as well as saving them in chat.
+ if(!text||!String(text).trim())return;
+ // In camera mode, captions stay with the Genie profile instead of creating chat bubbles.
+ if((liveCameraWorkspace&&!liveCameraWorkspace.hidden)||genieVisionStream){
   if(role==="user")runGenieRobotMovementFromVoice(text);
-  // User speech transcribed into words is a real conversation message.
-  // Assistant transcripts join that same conversation; they never create one alone.
-  let chat=role==="user"?ensureActiveChat():chatHistory.find(c=>c.id===activeChatId);
-  if(role==="assistant"&&!chat)pendingGenieVoiceTranscriptMessages.push(String(text).trim());
-  if(role==="user"&&chat&&pendingGenieVoiceTranscriptMessages.length){
-   pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));
-   pendingGenieVoiceTranscriptMessages=[];
-  }
-  const liveCaption=$("genieProfileLiveCaption");
-  if(liveCaption){liveCaption.textContent=(role==="user"?"You: ":"")+String(text).trim();liveCaption.dataset.role=role;liveCaption.hidden=false;}
-  const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";if(role==="assistant")p.append(createGenieAvatar());const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":"")+String(text).trim();p.append(transcriptText);
-  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
-  if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+  const caption=$("genieProfileLiveCaption");
+  if(caption){caption.textContent=(role==="user"?"You: ":"")+String(text).trim();caption.dataset.role=role;caption.hidden=false;}
+  return;
+ }
+ // Normal voice conversations continue to appear in the conversation transcript.
+ if(role==="user")runGenieRobotMovementFromVoice(text);
+ let chat=role==="user"?ensureActiveChat():chatHistory.find(c=>c.id===activeChatId);
+ if(role==="assistant"&&!chat)pendingGenieVoiceTranscriptMessages.push(String(text).trim());
+ if(role==="user"&&chat&&pendingGenieVoiceTranscriptMessages.length){pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));pendingGenieVoiceTranscriptMessages=[];}
+ const liveCaption=$("genieProfileLiveCaption");
+ if(liveCaption){liveCaption.textContent=(role==="user"?"You: ":"")+String(text).trim();liveCaption.dataset.role=role;liveCaption.hidden=false;}
+ const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";if(role==="assistant")p.append(createGenieAvatar());const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":"")+String(text).trim();p.append(transcriptText);
+ $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
 async function switchGenieCamera(){
  const oldStream=genieVisionStream,oldFacing=genieVisionFacingMode;
@@ -1130,29 +1132,33 @@ async function setGenieCameraZoom(level){
 }
 
 async function captureGenieVisionPhoto(title,description){
- const video=$("genieVisionPreview");
- if(!genieVisionStream||!video?.videoWidth||!video.videoHeight)throw new Error("Start the live camera and point it at the item first.");
+ // A camera capture belongs on the camera screen, never in the chat transcript.
+ const workspaceOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+ const video=workspaceOpen?$("liveCameraPreview"):($("genieVisionPreview")||$("liveCameraPreview"));
+ const stream=workspaceOpen?liveCameraStream:(genieVisionStream||liveCameraStream);
+ if(!stream||!video?.videoWidth||!video.videoHeight)throw new Error("Start the live camera and wait until the preview is clear before taking a picture.");
  const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("The camera image could not be captured.");
  const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;
  ctx.drawImage(video,sx,sy,cropWidth,cropHeight,0,0,canvas.width,canvas.height);
- const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.92));
  if(!blob)throw new Error("The camera image could not be prepared.");
- const caption=String(description||"").trim().slice(0,700);
- const label=String(title||"Camera observation").trim().slice(0,80)||"Camera observation";
- const slug=(label+" "+caption).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,86)||"camera-observation";
- const file=new File([blob],slug+"-"+Date.now()+".jpg",{type:"image/jpeg"});
- const url=URL.createObjectURL(file);
- addUserMessage("📸 Saved camera photo: "+label+(caption?" — "+caption:""),file,url);
- const chat=chatHistory.find(item=>item.id===activeChatId);
- if(!chat)throw new Error("The conversation could not be opened to save this photo.");
- await persistAiAttachment(chat.id,chat.messages.length-1,file);
- toast("Photo saved to this conversation and your Genie Library.");
- appendGenieReply("I've captured and saved "+label+" to this conversation and your private Genie Library. You can ask me to show it again by describing it.");
- return {saved:true,title:label};
+ const label=String(title||"Camera photo").trim().slice(0,80)||"Camera photo",url=URL.createObjectURL(blob);
+ const panel=workspaceOpen?$("liveCameraPanel"):$("genieVoiceStage");
+ if(!panel)throw new Error("The camera preview area is not available.");
+ let result=panel.querySelector("#genieCameraCapturedPhoto");
+ if(!result){result=document.createElement("div");result.id="genieCameraCapturedPhoto";Object.assign(result.style,{position:"absolute",inset:"0",zIndex:"12",background:"#080d14",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"12px",gap:"12px"});panel.append(result);}
+ result.replaceChildren();
+ const image=document.createElement("img");image.src=url;image.alt=label;Object.assign(image.style,{display:"block",width:"100%",height:"100%",minHeight:"0",objectFit:"contain",flex:"1 1 auto",borderRadius:"10px"});
+ const caption=document.createElement("div");caption.textContent="📸 "+label;Object.assign(caption.style,{color:"#fff",fontSize:"14px",fontWeight:"600",textAlign:"center"});
+ const actions=document.createElement("div");Object.assign(actions.style,{display:"flex",gap:"10px",justifyContent:"center",width:"100%",flex:"0 0 auto"});
+ const retake=document.createElement("button");retake.type="button";retake.textContent="Retake";retake.className="live-camera-share";retake.onclick=()=>{result.remove();if(workspaceOpen)$("liveCameraPreview").hidden=false;else if($("genieVisionPreview"))$("genieVisionPreview").hidden=false;};
+ const close=document.createElement("button");close.type="button";close.textContent="Close photo";close.className="live-camera-share";close.onclick=()=>result.remove();
+ actions.append(retake,close);result.append(image,caption,actions);
+ if(workspaceOpen)$("liveCameraPreview").hidden=true;else if($("genieVisionPreview"))$("genieVisionPreview").hidden=true;
+ toast("Photo captured and displayed on your camera screen.");
+ return {saved:true,title:label,displayed:true};
 }
-
-const GENIE_REALTIME_VOICES=["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
 function getGenieVoicePreference(){
  // The selected robot owns the live voice; the legacy global preference must not override it.
  return getSelectedGenieVoice();
