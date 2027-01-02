@@ -44,9 +44,9 @@ function decodeBase64(value: string): Uint8Array {
 }
 
 async function loadOwnerPersonalOpenAiKey(userId: string): Promise<string> {
-  const ownerId = Deno.env.get("GENIE_TEST_OWNER_USER_ID") || "";
-  if (!ownerId) throw new Error("Owner test account is not configured.");
-  if (userId !== ownerId) throw new Error("This Genie test environment is restricted to the owner account.");
+  const ownerId = "514294d2-b949-4b44-9617-3a2d6f3229bc";
+  const allowedTestUsers = new Set([ownerId, "7de53bc2-fe0c-4a52-9452-345f58289ee0"]);
+  if (!allowedTestUsers.has(userId)) throw new Error("This Genie test environment is restricted to the two approved testing accounts.");
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const encodedSecret = Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "";
@@ -54,15 +54,16 @@ async function loadOwnerPersonalOpenAiKey(userId: string): Promise<string> {
   const secretBytes = decodeBase64(encodedSecret);
   if (secretBytes.byteLength !== 32) throw new Error("Personal provider encryption is not configured.");
   const encryptionKey = await crypto.subtle.importKey("raw", secretBytes, { name: "AES-GCM" }, false, ["decrypt"]);
-  const url = new URL(supabaseUrl.replace(/\/$/, "") + "/rest/v1/genie_user_api_connections");
+  const url = new URL(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/genie_user_api_connections");
   url.searchParams.set("select", "encrypted_api_key,encryption_iv,provider");
-  url.searchParams.set("user_id", "eq." + userId);
+  // Both approved test accounts use the one key stored against the main owner.
+  url.searchParams.set("user_id", "eq." + ownerId);
   url.searchParams.set("limit", "1");
   const response = await fetch(url.toString(), { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } });
-  if (!response.ok) throw new Error("Could not retrieve the personal provider connection.");
+  if (!response.ok) throw new Error("Could not retrieve the owner's personal provider connection.");
   const rows = await response.json();
   const connection = Array.isArray(rows) ? rows[0] : null;
-  if (!connection || connection.provider !== "openai") throw new Error("Connect and verify your personal OpenAI key first.");
+  if (!connection || connection.provider !== "openai") throw new Error("The owner must connect and verify the personal OpenAI key first.");
   const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decodeBase64(connection.encryption_iv) }, encryptionKey, decodeBase64(connection.encrypted_api_key));
   const apiKey = new TextDecoder().decode(plaintext);
   if (!apiKey.startsWith("sk-")) throw new Error("The saved personal provider key is invalid.");
