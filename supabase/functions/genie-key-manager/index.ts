@@ -109,9 +109,9 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await verifySignedInUser(req);
     if (!user) return json({ error: "Sign in before managing your OpenAI connection." }, 401);
-    const ownerTestId = Deno.env.get("GENIE_TEST_OWNER_USER_ID") || "";
-    if (!ownerTestId) return json({ error: "The Genie owner test account has not been configured." }, 503);
-    if (user.id !== ownerTestId) return json({ error: "Personal provider connections are restricted to the owner during testing." }, 403);
+    const ownerTestId = "514294d2-b949-4b44-9617-3a2d6f3229bc";
+    const allowedTestUsers = new Set([ownerTestId, "7de53bc2-fe0c-4a52-9452-345f58289ee0"]);
+    if (!allowedTestUsers.has(user.id)) return json({ error: "Personal OpenAI access is restricted to the two approved Genie testing accounts." }, 403);
 
     const body = await req.json().catch(() => null);
     const action = body?.action;
@@ -119,7 +119,9 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Choose connect, status or disconnect." }, 400);
     }
 
-    const userFilter = "user_id=eq." + encodeURIComponent(user.id);
+    // The owner account owns the single encrypted API key. The approved second
+    // test account may read its connection status, but cannot replace or remove it.
+    const userFilter = "user_id=eq." + encodeURIComponent(ownerTestId);
 
     if (action === "status") {
       const response = await restRequest(
@@ -138,11 +140,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "disconnect") {
+      if (user.id !== ownerTestId) return json({ error: "Only the main owner account can disconnect the shared testing key." }, 403);
       const response = await restRequest("genie_user_api_connections?" + userFilter, { method: "DELETE" });
       if (!response.ok) return json({ error: "Could not disconnect the OpenAI account." }, 502);
       return json({ connected: false });
     }
 
+    if (user.id !== ownerTestId) return json({ error: "Only the main owner account can connect or replace the shared testing key." }, 403);
     const apiKey = typeof body?.api_key === "string" ? body.api_key.trim() : "";
     if (apiKey.length < 20 || apiKey.length > 512 || !apiKey.startsWith("sk-")) {
       return json({ error: "Enter a valid OpenAI project API key." }, 400);
@@ -164,7 +168,7 @@ Deno.serve(async (req: Request) => {
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({
-        user_id: user.id,
+        user_id: ownerTestId,
         provider: "openai",
         ...encrypted,
         key_last_four: apiKey.slice(-4),
