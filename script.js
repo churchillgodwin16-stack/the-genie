@@ -33,13 +33,118 @@ calculator:{title:"Smart Calculator",icon:"▦",description:"Calculate arithmeti
 localupdate:{title:"Local Update",icon:"◉",description:"A news-style feed for nearby community updates, local businesses and artisans, alongside relevant local, national and international news."},
 };
 
+const exploreCategoryGroups={
+ "see-discover":{title:"See & Discover",description:"Look closer at the world around you, identify things and find useful information.",items:["see","find","clear"]},
+ "read-understand":{title:"Read & Understand",description:"Make documents, written information and unfamiliar subjects easier to understand.",items:["read","understand"]},
+ "learn-grow":{title:"Learn & Grow",description:"Build knowledge, practise useful skills and develop technical abilities.",items:["learn","skills","technology"]},
+ "create-express":{title:"Create & Express",description:"Turn ideas into designs, writing, communication, videos and audio.",items:["design","write","communicate","create"]},
+ "plan-manage":{title:"Plan & Manage",description:"Bring structure to your work, calculations, projects, records and everyday plans.",items:["calculate","calculator","plan","business","remember","track"]},
+ "life-wellbeing":{title:"Life & Wellbeing",description:"Get practical guidance for everyday living, food, relationships and personal style.",items:["style","romance","marriage","firstaid","cooking","diet"]},
+ "culture-fun":{title:"Culture & Entertainment",description:"Explore humour, traditional wisdom, faith and uplifting entertainment.",items:["jokes","proverbs","bible","quran"]},
+ "community":{title:"Community & Updates",description:"Stay connected with local updates, useful services and community information.",items:["localupdate"]}
+};
+
 const $=id=>document.getElementById(id);
+let geniePersonalOpenAiConnected=false;
+let geniePersonalOpenAiKeySuffix="";
+let geniePersonalOpenAiStatusLoaded=false;
+let geniePersonalOpenAiEnabled=false;
+function updateOpenAiConnectionIndicator(){
+ const button=$("openAiConnectionSwitch");if(!button)return;
+ const enabled=geniePersonalOpenAiEnabled&&geniePersonalOpenAiConnected;
+ button.classList.toggle("is-on",enabled);button.setAttribute("aria-pressed",String(enabled));
+ button.setAttribute("aria-label",enabled?"Personal OpenAI connection is on":"OpenAI connection is off");
+ button.title=enabled?"Personal OpenAI · requests billed to the owner's OpenAI project":"OpenAI connection: OFF";
+ const label=button.querySelector(".openai-switch-label");
+ if(label)label.textContent=enabled?"OPENAI ON":geniePersonalOpenAiConnected?"KEY SAVED":"AI OFF";
+}
+async function callGenieKeyManager(action,apiKey){
+ const {data:{session},error}=await genieDb.auth.getSession();
+ if(error||!session?.access_token)throw new Error("Please sign in to manage your OpenAI connection.");
+ const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-key-manager",{
+  method:"POST",
+  headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},
+  body:JSON.stringify({action,...(apiKey?{api_key:apiKey}:{})})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"The secure connection service is not available yet.");
+ return data;
+}
+async function refreshPersonalOpenAiConnection(){
+ try{
+  const data=await callGenieKeyManager("status");
+  geniePersonalOpenAiConnected=data.connected===true;
+  geniePersonalOpenAiKeySuffix=String(data.key_last_four||"");
+ }catch(error){
+  // A not-yet-deployed function is not evidence that a key is connected.
+  geniePersonalOpenAiConnected=false;geniePersonalOpenAiEnabled=false;geniePersonalOpenAiKeySuffix="";
+ }
+ geniePersonalOpenAiStatusLoaded=true;updateOpenAiConnectionIndicator();
+ const status=$("openAiConnectionStatus");
+ if(status)status.textContent=geniePersonalOpenAiConnected
+  ?"A verified personal key is saved (ending "+geniePersonalOpenAiKeySuffix+"). Turn the header switch ON to use it; turn it OFF for built-in mode."
+  :"No verified personal key is connected yet. Connect your OpenAI project key here.";
+}
+function openOpenAiConnectionDialog(){
+ let dialog=$("openAiConnectionDialog");
+ if(!dialog){
+  dialog=document.createElement("div");dialog.id="openAiConnectionDialog";
+  dialog.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#07111dcc;display:flex;align-items:center;justify-content:center;padding:18px;";
+  dialog.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="openAiConnectionTitle" style="width:min(100%,420px);background:var(--card,#fff);color:var(--text,#17202a);border:1px solid var(--border,#dce3ea);border-radius:18px;padding:22px;box-shadow:0 24px 80px #0005"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="openAiConnectionTitle" style="margin:0;font-size:19px">Personal OpenAI connection</h2><button type="button" id="openAiConnectionClose" aria-label="Close" style="font-size:24px;border:0;background:transparent;color:inherit">×</button></div><p id="openAiConnectionDescription" style="font-size:13px;line-height:1.55;opacity:.8">Connect your own OpenAI project API key. This is separate from a ChatGPT subscription and may incur API usage charges.</p><label for="openAiPersonalKey" style="display:block;font-size:13px;font-weight:700;margin:14px 0 6px">OpenAI project API key</label><input id="openAiPersonalKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key here" style="box-sizing:border-box;width:100%;padding:13px;border:1px solid var(--border,#ccd5df);border-radius:10px;background:var(--input-bg,#fff);color:inherit;font:inherit"><p id="openAiConnectionStatus" role="status" style="font-size:12px;line-height:1.45;min-height:32px;opacity:.8">Your key is sent directly to the secure backend for verification and encrypted storage. It is never saved in browser storage.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" id="openAiConnectButton" style="flex:1;padding:12px;border:0;border-radius:10px;background:#1677d2;color:#fff;font-weight:700">Verify & save key</button><button type="button" id="openAiDisconnectButton" style="padding:12px;border:1px solid var(--border,#ccd5df);border-radius:10px;background:transparent;color:inherit">Disconnect</button></div><p style="font-size:11px;line-height:1.45;opacity:.65;margin:14px 0 0">Owner-only testing: when ON, Genie sends advanced requests through your encrypted personal key and OpenAI bills your API project directly. When OFF, Genie stays in built-in mode.</p></section>';
+  document.body.append(dialog);
+  $("openAiConnectionClose").addEventListener("click",()=>dialog.remove());
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.remove();});
+  $("openAiConnectButton").addEventListener("click",async()=>{
+   const input=$("openAiPersonalKey"),button=$("openAiConnectButton"),status=$("openAiConnectionStatus");
+   const key=String(input.value||"").trim();if(!key){status.textContent="Enter your OpenAI project API key first.";input.focus();return;}
+   button.disabled=true;button.textContent="Verifying…";status.textContent="Checking the key with OpenAI and saving it encrypted…";
+   try{
+    const result=await callGenieKeyManager("connect",key);
+    geniePersonalOpenAiConnected=result.connected===true;geniePersonalOpenAiKeySuffix=result.key_last_four||"";
+    geniePersonalOpenAiEnabled=false;
+    input.value="";status.textContent="Key verified and saved securely (ending "+geniePersonalOpenAiKeySuffix+"). You can now turn the switch ON to route Genie requests through this key.";
+    updateOpenAiConnectionIndicator();toast("Your OpenAI key is securely saved.");
+   }catch(error){status.textContent=error.message||"Could not save the key."; }
+   finally{button.disabled=false;button.textContent="Verify & save key";}
+  });
+  $("openAiDisconnectButton").addEventListener("click",async()=>{
+   const button=$("openAiDisconnectButton"),status=$("openAiConnectionStatus");button.disabled=true;status.textContent="Disconnecting…";
+   try{await callGenieKeyManager("disconnect");geniePersonalOpenAiConnected=false;geniePersonalOpenAiEnabled=false;geniePersonalOpenAiKeySuffix="";$("openAiPersonalKey").value="";status.textContent="Your saved OpenAI key has been disconnected.";updateOpenAiConnectionIndicator();}
+   catch(error){status.textContent=error.message||"Could not disconnect the key.";}
+   finally{button.disabled=false;}
+  });
+ }
+ dialog.hidden=false;
+ refreshPersonalOpenAiConnection();
+ if(geniePersonalOpenAiConnected){
+  $("openAiPersonalKey").placeholder="A key is already saved. Enter a new key to replace it.";
+  $("openAiConnectionStatus").textContent="A verified key is saved (ending "+geniePersonalOpenAiKeySuffix+"). Turn the header switch ON to use it, or leave it OFF for built-in mode.";
+ }else{
+  $("openAiConnectionStatus").textContent="Your key is sent directly to the secure backend for verification and encrypted storage. It is never saved in browser storage.";
+ }
+}
+document.addEventListener("click",async event=>{
+ const button=event.target.closest?.("#openAiConnectionSwitch");if(!button)return;
+ event.preventDefault();
+ if(event.target.closest?.(".openai-switch-label")){openOpenAiConnectionDialog();return;}
+ // The saved-key status may not have loaded yet when the user first taps the switch.
+ // Wait for the authenticated status check before deciding whether to open setup.
+ if(!geniePersonalOpenAiStatusLoaded){
+  button.disabled=true;
+  try{await refreshPersonalOpenAiConnection();}
+  finally{button.disabled=false;}
+ }
+ if(geniePersonalOpenAiEnabled){geniePersonalOpenAiEnabled=false;updateOpenAiConnectionIndicator();toast("Personal OpenAI is OFF. Genie will use built-in mode.");return;}
+ if(!geniePersonalOpenAiConnected){openOpenAiConnectionDialog();return;}
+ geniePersonalOpenAiEnabled=true;updateOpenAiConnectionIndicator();toast("Personal OpenAI is ON. Genie requests will use your saved encrypted key.");
+});
+updateOpenAiConnectionIndicator();
 // Reliable early navigation handling: keep primary navigation responsive even if a later
 // optional feature fails to initialise.
 document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;
  if(!target)return;
- const button=target.closest("#spaceHomeButton,#spaceBack,#backHome,#closeConversation");
+ const button=target.closest("#spaceBack,#backHome,#closeConversation");
  if(!button)return;
  event.preventDefault();
  event.stopImmediatePropagation();
@@ -76,6 +181,7 @@ function markActiveCategory(key,spaceKind=activeSpaceSelection){
 }
 markActiveCategory(null);
 function showPreviousView(){
+ if(typeof liveCameraWorkspace!=="undefined"&&!liveCameraWorkspace.hidden){stopLiveCameraPreview();closeLiveCameraWorkspace();return;}
  document.body.classList.remove("conversation-mode");conversation.hidden=true;historyPage.hidden=true;
  home.hidden=previousView!=="home";detail.hidden=previousView!=="detail";categorySection.hidden=previousView==="detail";
  $("updatesView").hidden=previousView!=="updates";
@@ -91,7 +197,16 @@ function showPreviousView(){
 }
 let chatHistory=[];
 let activeChatId=null;
+let pendingGenieVoiceTranscriptMessages=[];
 try{chatHistory=JSON.parse(localStorage.getItem("genie-conversations")||"[]");if(!Array.isArray(chatHistory))chatHistory=[];}catch(e){chatHistory=[];}
+function hasRealConversationContent(chat){
+ return Array.isArray(chat?.messages)&&chat.messages.some(message=>
+  message&&typeof message==="object"&&(
+   String(message.text||"").trim().length>0||
+   (message.role==="user"&&(message.replyTo||message.attachmentId||message.mediaType||message.fileName))
+  )
+ );
+}
 function saveChatHistory(){
  try{localStorage.setItem("genie-conversations",JSON.stringify(chatHistory.slice(0,100)));}catch(e){toast("This browser could not save conversation history.");}
  syncAiChatsToCloud();
@@ -101,7 +216,7 @@ async function syncAiChatsToCloud(){
  if(!genieDb||!genieUser||cloudChatSyncBusy)return;
  cloudChatSyncBusy=true;
  try{
-  const rows=chatHistory.slice(0,200).map(chat=>({id:String(chat.id),user_id:genieUser.id,title:String(chat.title||"New conversation").slice(0,100),messages:Array.isArray(chat.messages)?chat.messages:[],updated_at:new Date(chat.updatedAt||Date.now()).toISOString()}));
+  const rows=chatHistory.filter(hasRealConversationContent).slice(0,200).map(chat=>({id:String(chat.id),user_id:genieUser.id,title:String(chat.title||"New conversation").slice(0,100),messages:Array.isArray(chat.messages)?chat.messages:[],updated_at:new Date(chat.updatedAt||Date.now()).toISOString()}));
   if(rows.length){
    const {error}=await genieDb.from("genie_ai_conversations").upsert(rows,{onConflict:"user_id,id"});
    if(error)console.warn("Cloud conversation save:",error.message);
@@ -129,12 +244,7 @@ function renderChatHistory(){
  host.replaceChildren();
  // The History drawer is a conversation archive, not a list of feature/category shortcuts.
  // Category entry screens create empty draft chats; keep those out until a real message exists.
- const realChats=chatHistory.filter(chat=>Array.isArray(chat.messages)&&chat.messages.some(message=>
-  message&&typeof message==="object"&&(
-   String(message.text||"").trim().length>0||
-   (message.role==="user"&&message.replyTo)
-  )
- ));
+ const realChats=chatHistory.filter(hasRealConversationContent);
  if(!realChats.length){const p=document.createElement("p");p.className="history-empty";p.textContent="Your conversations with Genie will appear here.";host.append(p);return;}
  realChats.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).forEach(chat=>{
   const b=document.createElement("button");b.className="history-item";b.type="button";
@@ -148,7 +258,7 @@ function renderChatHistory(){
 function getContextualWelcome(categoryKey,topic){
  const topicName=String(topic||"").trim();
  const topicLower=topicName.toLowerCase();
- if(!categoryKey)return "✦ Hello! What would you like me to help you do today?";
+ if(!categoryKey)return "✦ What would you like to do with your CAM ERA today?";
  if(categoryKey==="remember"&&topicLower==="quick notes")return "✦ Hello! What would you like to save in your notes today? You can capture an idea, a useful detail, a thought or something you do not want to forget.";
  if(categoryKey==="space"){
   const prompts={
@@ -166,7 +276,7 @@ function getContextualWelcome(categoryKey,topic){
  const item=categories[categoryKey];
  const area=item?.areas?.find(area=>String(area[0]).toLowerCase()===topicLower);
  const intros={
-  see:"Hello! What would you like me to look at? Show me through your camera or share a picture.",
+  see:"What would you like me to look at? Show me through your camera or share a picture.",
   read:"Hello! What would you like me to read? You can show me a page, sign, document or handwriting.",
   find:"Hello! What are you trying to find? Show me the item or describe what you have misplaced.",
   understand:"Hello! What would you like me to explain? Tell me what you want to understand.",
@@ -181,7 +291,7 @@ function getContextualWelcome(categoryKey,topic){
   plan:"Hello! What would you like to plan or organize?",
   technology:"Hello! What would you like to build or fix with technology?",
   clear:"Hello! What would you like to examine more closely?",
-  ask:"Hello! What would you like to talk about today?"
+  ask:"What would you like to do with your CAM ERA today?"
  };
  const base=intros[categoryKey]||("Hello! What would you like help with in "+(item?.title||"this area")+"?");
  if(!topicName)return "✦ "+base;
@@ -216,14 +326,38 @@ function getCategoryOperatingGuide(categoryKey,topic){
  return "ACTIVE CATEGORY: "+name+". PURPOSE: "+purpose+" "+(topic?"ACTIVE SUBCATEGORY: "+topic+". ":"")+"HOW TO HELP: "+(workflows[categoryKey]||"Understand the user's goal, explain how this category helps, guide step by step, ask only for missing information, and help complete the task.")+" You remain the app-wide assistant and may switch to another supported area when asked. At the start of a new category session, acknowledge the category and briefly explain how you can help.";
 }
 
+function getCurrentGeniePageContext(){
+ const workspaceOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+ const cameraOn=Boolean(liveCameraStream||genieVisionStream);
+ const view=workspaceOpen?"Live Camera workspace":!conversation.hidden?"conversation":!$("spaceView").hidden?"My Space":!$("updatesView").hidden?"Local Updates":!detail.hidden?"category detail":!home.hidden?"Explore":"another CAM ERA page";
+ const category=categories[activeCategoryKey]?.title||null;
+ const topic=activeCategoryTopic||null;
+ const visibleCategories=["Live Camera","Create & Share Together","My Space","See & Discover","Read & Understand","Learn & Grow","Create & Express","Plan & Manage","Life & Wellbeing","Culture & Entertainment","Community & Updates"];
+ return "CURRENT CAM ERA SCREEN: "+view+". ACTIVE CATEGORY: "+(category||"none; the user is on the app-wide Explore experience")+". ACTIVE SUBCATEGORY: "+(topic||"none")+". LIVE CAMERA STATUS: "+(cameraOn?"on":"off")+". The main Explore categories include "+visibleCategories.join(", ")+". If this is the first response to a new general Explore conversation, greet with the exact words 'What would you like to do with your CAM ERA today?', briefly explain the three standalone features and the eight organised category groups, then ask which one the user wants. If the user has already stated a specific goal, skip the introduction and help with that goal immediately. Understand this screen context, continue the same task when the user moves between screens, and use supported CAM ERA navigation/actions when asked. Never claim a camera is active unless the app reports it is on.";
+}
+let genieVoiceExploreIntroPending=false;
+let genieVoiceStartedFromExplore=false;
+function getExploreIntroduction(){
+ return "You are Genie inside CAM ERA. The user deliberately started you from Explore, where they can see Live Camera, Create & Share Together, My Space, and eight organised groups: See & Discover, Read & Understand, Learn & Grow, Create & Express, Plan & Manage, Life & Wellbeing, Culture & Entertainment, and Community & Updates. Welcome them by saying: 'What would you like to do with your CAM ERA today?' Briefly explain each area in plain, short language, then ask which one they would like help with. Do not force a category. If the user interrupts or starts a request, stop the introduction immediately and help with that request. Do not narrate or scroll the page automatically. Let the user choose. You may open any category they request using the app navigation action, and continue this same conversation there.";
+}
 function startNewChat(){
- activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
- const chat={id:activeChatId,title:activeCategoryKey?(activeCategoryKey==="space"?"My Space":(categories[activeCategoryKey]?.title||""))+(activeCategoryTopic?" · "+activeCategoryTopic:""):"New conversation",category:activeCategoryKey||null,topic:activeCategoryTopic||null,updatedAt:Date.now(),messages:[]};
- chatHistory.unshift(chat);saveChatHistory();renderChatHistory();
+ // Opening a category or a fresh composer is only a draft. Do not archive it
+ // until the person actually sends text, a voice transcript, or an attachment.
+ activeChatId=null;pendingGenieVoiceTranscriptMessages=[];
  $("conversationMessages").replaceChildren();
  const welcome=document.createElement("p");welcome.className="genie-message";welcome.textContent=getContextualWelcome(activeCategoryKey,activeCategoryTopic);$("conversationMessages").append(welcome);
 }
+function ensureActiveChat(){
+ let chat=chatHistory.find(c=>c.id===activeChatId);
+ if(chat)return chat;
+ activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+ chat={id:activeChatId,title:activeCategoryKey?(activeCategoryKey==="space"?"My Space":(categories[activeCategoryKey]?.title||""))+(activeCategoryTopic?" · "+activeCategoryTopic:""):"New conversation",category:activeCategoryKey||null,topic:activeCategoryTopic||null,updatedAt:Date.now(),messages:[]};
+ chatHistory.unshift(chat);
+ return chat;
+}
 function beginFreshChat(){previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();openConversation();$("conversationSection").querySelector("h2").textContent="Talk to your Genie";$("messageInput").value="";resizeDraft();updateComposerState();}
+$("genieRobotShortcut").addEventListener("click",openGenieProfile);
+
 async function loadChat(id){
  closeHistoryDrawer();
  const chat=chatHistory.find(item=>String(item.id)===String(id));if(!chat)return;
@@ -292,38 +426,276 @@ async function loadChat(id){
   if(String(activeChatId)===String(id)){host.scrollTop=host.scrollHeight;}
  }catch(error){console.warn("Conversation attachments could not be restored:",error);toast("Some conversation attachments could not be displayed. Please check your connection and reopen this chat.");}
 }
+
+// Dedicated Live Camera workspace: preserve the exact conversation and screen that opened it.
+let liveCameraStream=null,liveCameraExpanded=false,liveCameraPanelHidden=false,liveCameraReturnState=null,liveCameraFacingMode="environment",liveCameraSwitchBusy=false;
+let liveCameraTorchOn=false,liveCameraConversationExpanded=false;
+const liveCameraWorkspace=$("liveCameraWorkspace"),liveCameraPanel=$("liveCameraPanel"),liveCameraPreview=$("liveCameraPreview");
+function openLiveCameraWorkspace(){
+ // In Create & Share, always place the camera inside the shared stage.
+ if(!$("createShareWorkspace")?.hidden){openCreateShareInlineCamera();return;}
+ if(!liveCameraWorkspace||!liveCameraWorkspace.hidden)return;
+ rememberReturnScroll();
+ const conversationSection=$("conversationSection");
+ const wasConversationOpen=!!activeChatId&&chatHistory.some(chat=>String(chat.id)===String(activeChatId))&&(
+  !conversation.hidden||Boolean(genieVoiceConnection||genieVoiceStarting)||Boolean(genieVoiceStartedFromExplore)
+ );
+ const visibilityTargets=[home,detail,categorySection,conversation,historyPage,$("updatesView"),$("spaceView"),$("directChatView"),$("messagesView"),$("visitorProfileView"),$("accountView"),$("inboxView")].filter(Boolean);
+ liveCameraReturnState={
+  wasConversationOpen,
+  bodyClassName:document.body.className,
+  previousView,
+  activeCategoryKey,
+  activeCategoryTopic,
+  activeChatId,
+  conversationTitle:conversationSection.querySelector("h2")?.textContent||"",
+  messagePlaceholder:$("messageInput").placeholder,
+  returnScrollY,
+  visibility:visibilityTargets.map(element=>({element,hidden:element.hidden})),
+  conversationParent:conversationSection.parentNode,
+  conversationNextSibling:conversationSection.nextSibling,
+  workspaceParent:liveCameraWorkspace.parentNode,
+  workspaceNextSibling:liveCameraWorkspace.nextSibling
+ };
+ if(!wasConversationOpen){
+  previousView="home";activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");
+  startNewChat();
+  conversationSection.querySelector("h2").textContent="Live Camera";
+  $("messageInput").value="";resizeDraft();updateComposerState();
+ }
+ hideMainViews();
+ // Keep the workspace inside body so its camera panel and the global composer share
+ // the same stacking context. The composer can then render above the camera workspace.
+ document.body.append(liveCameraWorkspace);
+ liveCameraWorkspace.hidden=false;conversationSection.hidden=false;
+ $("liveCameraConversationSlot").append(conversationSection);
+ const existingVoiceStage=$("genieVoiceStage");if(existingVoiceStage)existingVoiceStage.hidden=true;
+ document.body.classList.add("conversation-mode","live-camera-workspace-mode");
+ $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ $("liveCameraStatus").textContent=liveCameraStream?"Camera is on":"Camera is off";
+ $("messageInput").placeholder="Ask Genie about what the camera sees…";
+ // Camera permission is requested only after the user taps Start camera.
+}
+function closeLiveCameraWorkspace(){
+ if(!liveCameraWorkspace||liveCameraWorkspace.hidden)return;
+ stopLiveCameraPreview();
+ liveCameraPanelHidden=false;liveCameraPanel.hidden=false;setLiveCameraConversationExpanded(false);setLiveCameraExpanded(false);
+ $("liveCameraRestore").hidden=true;
+ const state=liveCameraReturnState;
+ liveCameraWorkspace.hidden=true;
+ const conversationSection=$("conversationSection");
+ if(state?.conversationParent){
+  const parent=state.conversationParent;
+  if(state.conversationNextSibling?.parentNode===parent)parent.insertBefore(conversationSection,state.conversationNextSibling);
+  else parent.append(conversationSection);
+ }else document.querySelector("main").append(conversationSection);
+ if(state?.workspaceParent){
+  const parent=state.workspaceParent;
+  if(state.workspaceNextSibling?.parentNode===parent)parent.insertBefore(liveCameraWorkspace,state.workspaceNextSibling);
+  else parent.append(liveCameraWorkspace);
+ }else document.querySelector("main").append(liveCameraWorkspace);
+ if(state){
+  state.visibility.forEach(item=>{item.element.hidden=item.hidden;});
+  previousView=state.previousView;activeCategoryKey=state.activeCategoryKey;activeCategoryTopic=state.activeCategoryTopic;activeChatId=state.activeChatId;
+  const heading=conversationSection.querySelector("h2");if(heading)heading.textContent=state.conversationTitle;
+  $("messageInput").placeholder=state.messagePlaceholder;
+  document.body.className=state.bodyClassName;
+  returnScrollY=state.returnScrollY;
+  liveCameraReturnState=null;
+  restoreReturnScroll();
+ }else{
+  document.body.classList.remove("live-camera-workspace-mode","conversation-mode","camera-preview-expanded");
+  home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;
+  restoreReturnScroll();
+ }
+}
+async function startLiveCameraPreview(){
+ const status=$("liveCameraStatus"),start=$("liveCameraStart"),stop=$("liveCameraStop"),indicator=$("liveCameraActiveIndicator");
+ if(liveCameraStream)return;
+ if(!navigator.mediaDevices?.getUserMedia){status.textContent="Camera access is not supported in this browser.";indicator.hidden=true;return;}
+ start.disabled=true;status.textContent="Requesting camera permission…";indicator.hidden=true;
+ // Reapply the complete-frame geometry on every start/restart; never inherit a cropped frame.
+ liveCameraPreview.style.objectFit="contain";liveCameraPreview.style.objectPosition="center center";liveCameraPreview.style.transform="none";
+ try{
+  // Start the camera independently so a Realtime voice/API failure cannot block the preview.
+  liveCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:liveCameraFacingMode},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
+  const stream=liveCameraStream,liveTrack=stream.getVideoTracks()[0];
+  if(liveTrack){
+   liveTrack.contentHint="detail";
+   liveTrack.addEventListener("ended",()=>{if(liveCameraStream===stream)stopLiveCameraPreview();},{once:true});
+   try{await liveTrack.applyConstraints({advanced:[{focusMode:"continuous"}]});}catch(_){/* Continuous focus is not exposed by every phone/browser camera. */}
+  }
+  liveCameraPreview.srcObject=stream;liveCameraPreview.style.objectFit="contain";liveCameraPreview.style.objectPosition="center center";liveCameraPreview.style.transform="none";liveCameraPreview.setAttribute("playsinline","");liveCameraPreview.setAttribute("autoplay","");
+  await liveCameraPreview.play();
+  $("liveCameraPlaceholder").hidden=true;start.hidden=true;stop.hidden=false;indicator.hidden=false;
+  $("liveCameraSwitch").disabled=false;
+  status.textContent="Camera is on";
+  liveCameraTorchOn=false;updateLiveCameraFlashControl();
+  // Camera preview and Snap are standalone media tools. Opening the camera must never
+  // launch or modify the Genie conversation, add Genie messages, or start a paid voice session.
+  // Genie appears only when the user explicitly opens the Genie profile / conversation.
+ }catch(error){
+  const failedStream=liveCameraStream;liveCameraStream=null;
+  failedStream?.getTracks().forEach(track=>track.stop());
+  liveCameraPreview.pause();liveCameraPreview.srcObject=null;liveCameraPreview.style.transform="none";$("liveCameraPlaceholder").hidden=false;start.hidden=false;stop.hidden=true;indicator.hidden=true;$("liveCameraSwitch").disabled=true;
+  liveCameraTorchOn=false;updateLiveCameraFlashControl();
+  status.textContent=error?.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":(error?.message||"Could not start the camera.");
+ }
+ finally{start.disabled=false;}
+}
+function updateLiveCameraFlashControl(){
+ const button=$("liveCameraFlash"),track=liveCameraStream?.getVideoTracks?.()[0],caps=track?.getCapabilities?.();
+ if(!button)return;
+ const supported=Boolean(track&&liveCameraFacingMode==="environment"&&caps?.torch);
+ button.disabled=!supported;
+ button.setAttribute("aria-pressed",String(liveCameraTorchOn));
+ button.setAttribute("aria-label",liveCameraTorchOn?"Turn flash off":"Turn flash on");
+ button.title=liveCameraTorchOn?"Turn flash off":(supported?"Turn flash on":"Flash unavailable on this camera");
+ button.textContent=liveCameraTorchOn?"ϟ":"ϟ";
+}
+async function toggleLiveCameraFlash(){
+ const track=liveCameraStream?.getVideoTracks?.()[0],caps=track?.getCapabilities?.();
+ if(!track||liveCameraFacingMode!=="environment"||!caps?.torch){toast("Flash is not available on this camera.");return;}
+ const next=!liveCameraTorchOn;
+ try{await track.applyConstraints({advanced:[{torch:next}]});liveCameraTorchOn=next;updateLiveCameraFlashControl();}
+ catch(error){toast("This device or browser could not switch the camera flash.");}
+}
+$("liveCameraFlash").addEventListener("click",toggleLiveCameraFlash);
+function stopLiveCameraPreview(){
+ stopCreateShareCameraBroadcast("Camera stopped").catch(()=>{});
+ const stream=liveCameraStream;liveCameraStream=null;
+ stream?.getTracks().forEach(track=>track.stop());
+ if(genieVisionStream===stream)genieVisionStream=null;
+ liveCameraPreview.srcObject=null;liveCameraTorchOn=false;$("liveCameraSwitch").disabled=true;updateLiveCameraFlashControl();$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraRestore").classList.remove("camera-is-active");
+ $("liveCameraStatus").textContent="Camera is off";
+}
+$("liveCameraBack").addEventListener("click",()=>{if(createShareInlineCameraOpen){closeCreateShareInlineCamera();return;}closeLiveCameraWorkspace();});
+$("liveCameraStart").addEventListener("click",startLiveCameraPreview);
+$("liveCameraStop").addEventListener("click",stopLiveCameraPreview);
+async function switchLiveCameraFacing(){
+ if(!liveCameraStream||liveCameraSwitchBusy)return;
+ const button=$("liveCameraSwitch"),oldStream=liveCameraStream,oldFacing=liveCameraFacingMode;
+ const nextFacing=oldFacing==="environment"?"user":"environment";
+ liveCameraSwitchBusy=true;button.disabled=true;
+ $("liveCameraStatus").textContent="Switching camera…";
+ try{
+  liveCameraStream=null;
+  oldStream.getTracks().forEach(track=>track.stop());
+  liveCameraPreview.pause();liveCameraPreview.srcObject=null;
+  const nextStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextFacing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},audio:false});
+  liveCameraStream=nextStream;liveCameraFacingMode=nextFacing;await replaceCreateShareCameraTrack(nextStream);button.disabled=false;
+  const track=nextStream.getVideoTracks()[0];
+  if(track)track.addEventListener("ended",()=>{if(liveCameraStream===nextStream)stopLiveCameraPreview();},{once:true});
+  liveCameraPreview.style.transform="none";liveCameraPreview.style.objectFit="contain";liveCameraTorchOn=false;updateLiveCameraFlashControl();
+  liveCameraPreview.srcObject=nextStream;await liveCameraPreview.play();
+  $("liveCameraStatus").textContent=nextFacing==="environment"?"Back camera is on":"Front camera is on";
+  button.textContent="↻";
+   liveCameraTorchOn=false;updateLiveCameraFlashControl();
+  $("liveCameraActiveIndicator").hidden=false;
+ }catch(error){
+  try{
+   const restored=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:oldFacing},width:{ideal:1920},height:{ideal:1080}},audio:false});
+   liveCameraStream=restored;liveCameraFacingMode=oldFacing;await replaceCreateShareCameraTrack(restored);button.disabled=false;
+   liveCameraPreview.srcObject=restored;await liveCameraPreview.play();
+   button.textContent="↻";
+    liveCameraTorchOn=false;updateLiveCameraFlashControl();
+   $("liveCameraStatus").textContent=oldFacing==="environment"?"Back camera is on":"Front camera is on";
+  }catch(restoreError){stopLiveCameraPreview();$("liveCameraStatus").textContent="Could not switch camera. Please start it again.";}
+  if(liveCameraStream)toast("Could not switch camera. The previous camera has been restored.");
+ }finally{liveCameraSwitchBusy=false;button.disabled=!liveCameraStream;}
+}
+$("liveCameraSwitch").addEventListener("click",switchLiveCameraFacing);
+$("liveCameraHide").addEventListener("click",()=>{liveCameraPanelHidden=true;liveCameraPanel.hidden=true;$("liveCameraRestore").classList.toggle("camera-is-active",Boolean(liveCameraStream));$("liveCameraRestore").hidden=false;});
+$("liveCameraRestore").addEventListener("click",()=>{liveCameraPanelHidden=false;liveCameraPanel.hidden=false;$("liveCameraRestore").classList.remove("camera-is-active");$("liveCameraRestore").hidden=true;});
+function setLiveCameraConversationExpanded(expanded){
+ liveCameraConversationExpanded=Boolean(expanded);
+ liveCameraWorkspace.classList.toggle("conversation-expanded",liveCameraConversationExpanded);
+ $("liveCameraPanel").hidden=liveCameraConversationExpanded;
+ $("liveCameraConversationExpand").hidden=liveCameraConversationExpanded;
+ $("liveCameraConversationRestore").hidden=!liveCameraConversationExpanded;
+}
+$("liveCameraConversationExpand").addEventListener("click",()=>setLiveCameraConversationExpanded(true));
+$("liveCameraConversationRestore").addEventListener("click",()=>setLiveCameraConversationExpanded(false));
+function setLiveCameraExpanded(expanded){
+ liveCameraExpanded=Boolean(expanded);
+ liveCameraPanel.classList.toggle("is-expanded",liveCameraExpanded);
+ document.body.classList.toggle("camera-preview-expanded",liveCameraExpanded);
+ if(liveCameraExpanded){
+  Object.assign(liveCameraPanel.style,{position:"fixed",top:"0",right:"0",bottom:"0",left:"0",inset:"0",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",minHeight:"0",margin:"0",borderRadius:"0",zIndex:"2147482000",flex:"none"});
+ }else{
+  ["position","top","right","bottom","left","inset","width","height","maxWidth","maxHeight","minHeight","margin","borderRadius","zIndex","flex"].forEach(k=>liveCameraPanel.style[k]="");
+ }
+ $("liveCameraExpand").hidden=liveCameraExpanded;
+ $("liveCameraCollapse").hidden=!liveCameraExpanded;
+ $("liveCameraExpand").title="Expand camera";
+ $("liveCameraExpand").setAttribute("aria-label","Expand camera");
+}
+$("liveCameraExpand").addEventListener("click",()=>setLiveCameraExpanded(true));
+$("liveCameraCollapse").addEventListener("click",()=>setLiveCameraExpanded(false));
+// The workspace Back action exits only the workspace; it does not silently leave a camera running.
+$("closeConversation").addEventListener("click",event=>{if(!liveCameraWorkspace.hidden){event.preventDefault();stopLiveCameraPreview();closeLiveCameraWorkspace();}},true);
 function openConversation(){
- if(!activeChatId||!chatHistory.some(c=>c.id===activeChatId))startNewChat();
- $("accountView").hidden=true;$("inboxView").hidden=true;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("updatesView").hidden=true;
+ const keepSpaceVisible=document.body.classList.contains("space-browse-mode")&&!$("spaceView").hidden;
+ $("accountView").hidden=true;$("inboxView").hidden=true;if(!keepSpaceVisible)$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("updatesView").hidden=true;
+ if(keepSpaceVisible){$("spaceView").append($("conversationSection"));$("conversationSection").hidden=false;$("spaceView").classList.add("space-with-conversation");}
  document.body.classList.remove("app-view-open");home.hidden=true;detail.hidden=true;historyPage.hidden=true;categorySection.hidden=true;conversation.hidden=false;
  document.body.classList.add("conversation-mode");
- $("spaceConversationItems")?.setAttribute("hidden","");
+ if(!keepSpaceVisible)$("spaceConversationItems")?.setAttribute("hidden","");
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
 }
-renderChatHistory();
 
 function updateKeyboardInset(){const viewport=window.visualViewport;let inset=0;if(viewport){inset=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);if(inset<100)inset=0}document.documentElement.style.setProperty("--keyboard-inset",inset+"px")}
 if(window.visualViewport){window.visualViewport.addEventListener("resize",updateKeyboardInset);window.visualViewport.addEventListener("scroll",updateKeyboardInset)}
 window.addEventListener("resize",updateKeyboardInset);
 updateKeyboardInset();
-function resizeDraft(){const field=$("messageInput");const limit=Math.min(window.innerHeight*.38,220);field.style.height="42px";field.style.height=Math.min(field.scrollHeight,limit)+"px";field.style.overflowY=field.scrollHeight>limit?"auto":"hidden"}
+function resizeDraft(){const field=$("messageInput");if(!field)return;const limit=Math.min(window.innerHeight*.38,220);field.style.height="42px";const needed=field.scrollHeight;const next=Math.max(42,Math.min(needed,limit));field.style.height=next+"px";field.style.overflowY=needed>limit?"auto":"hidden";field.scrollTop=field.scrollHeight;}function resetMessageDraft(){const field=$("messageInput");if(!field)return;field.value="";field.style.height="42px";field.style.overflowY="hidden";field.scrollTop=0;requestAnimationFrame(()=>{field.style.height="42px";field.style.overflowY="hidden";field.scrollTop=0;});}
 $("messageInput").addEventListener("input",resizeDraft);
 $("messageInput").addEventListener("focus",()=>{
- if(conversation.hidden){if(!$("updatesView").hidden)previousView="updates";else if(!$("spaceView").hidden){previousView="space";spaceDetailScrollY=window.scrollY||window.pageYOffset||0;}else if(!detail.hidden)previousView="detail";else previousView="home";}
- if(document.body.classList.contains("space-browse-mode")){
-  document.body.classList.remove("space-browse-mode");
-  startNewChat();
-  $("conversationSection").querySelector("h2").textContent=spaceKinds[activeSpaceKind]?.title||"Talk to your Genie";
-  $("messageInput").value="";resizeDraft();updateComposerState();
-  openConversation();
- }else if(conversation.hidden)openConversation();
+ if(conversation.hidden){if(!$("updatesView").hidden)previousView="updates";else if(!$("spaceView").hidden){previousView="space";spaceDetailScrollY=window.scrollY||window.pageYOffset||0;}else if(!detail.hidden)previousView="detail";else{previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();$("conversationSection").querySelector("h2").textContent="Talk to Genie";}}
+ if(conversation.hidden&&!document.body.classList.contains("space-browse-mode"))openConversation();
  requestAnimationFrame(()=>{updateKeyboardInset();const messages=$("conversationMessages");messages.scrollTop=messages.scrollHeight});
 });
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("messageForm").requestSubmit()}});
+
+document.querySelectorAll("[data-category-group]").forEach(button=>button.addEventListener("click",()=>{
+ const group=exploreCategoryGroups[button.dataset.categoryGroup];if(!group)return;
+ rememberReturnScroll();activeCategoryKey=null;activeCategoryTopic=null;
+ home.hidden=true;categorySection.hidden=true;detail.hidden=false;previousView="detail";
+ $("detailIcon").textContent="✦";$("detailTitle").textContent=group.title;$("detailDescription").textContent=group.description;
+ const host=$("detailSubcategoryGrid");host.replaceChildren();
+ group.items.forEach((key,index)=>{
+  const item=categories[key];if(!item)return;
+  const card=document.createElement("button");card.type="button";card.className="detail-subcategory-card";
+  const art=document.createElement("span");art.className="detail-subcategory-art art-tone-"+((index%8)+1);art.textContent=item.icon||"✦";
+  const title=document.createElement("b");title.textContent=item.title;
+  const description=document.createElement("small");description.textContent=item.description;
+  const action=document.createElement("span");action.className="detail-subcategory-action";action.textContent="Open this area →";
+  card.append(art,title,description,action);
+  card.addEventListener("click",()=>{
+   if(key==="localupdate"){activeCategoryKey=key;activeCategoryTopic=null;openUpdatesView();return;}
+   openCategoryConversation(key,item.title);
+  });
+  host.append(card);
+ });
+ const savedHost=$("categorySavedChats");if(savedHost){
+  savedHost.replaceChildren();
+  const saved=chatHistory.filter(chat=>hasRealConversationContent(chat)&&group.items.includes(chat.category));
+  if(!saved.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="Your conversations in this area will appear here.";savedHost.append(empty);}
+  saved.slice(0,12).forEach(chat=>{
+   const b=document.createElement("button");b.type="button";b.className="category-saved-chat";
+   const t=document.createElement("b");t.textContent=chat.topic||chat.title||"Conversation";
+   const d=document.createElement("small");d.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();
+   b.append(t,d);b.addEventListener("click",()=>openCategoryConversation(chat.category,chat.topic||"Conversation","",chat.id));savedHost.append(b);
+  });
+ }
+}));
+
 document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
  const key=button.dataset.category;
  rememberReturnScroll();
  if(key==="space"){openSpaceView();return;}
+ if(key==="livecamera"){openLiveCameraWorkspace();return;}
+  if(key==="createshare"){openCreateShareView();return;}
  if(!categories[key])return;
  activeCategoryKey=key;activeCategoryTopic=null;markActiveCategory(key);
  if(key==="localupdate"){openUpdatesView();return;}
@@ -344,14 +716,14 @@ function openCategoryConversation(categoryKey,topic,prompt,existingChatId=null){
 }
 function renderCategorySavedChats(categoryKey){
  const host=$("categorySavedChats");if(!host)return;host.replaceChildren();
- const saved=chatHistory.filter(chat=>chat.category===categoryKey||String(chat.title||"").startsWith((categories[categoryKey]?.title||"")+" · "));
+ const saved=chatHistory.filter(chat=>hasRealConversationContent(chat)&&(chat.category===categoryKey||String(chat.title||"").startsWith((categories[categoryKey]?.title||"")+" · ")));
  if(!saved.length){const p=document.createElement("p");p.className="empty-note";p.textContent="Your conversations in this area will be saved here.";host.append(p);return;}
  saved.slice(0,12).forEach(chat=>{const b=document.createElement("button");b.type="button";b.className="category-saved-chat";const t=document.createElement("b");t.textContent=chat.topic||chat.title||"Conversation";const d=document.createElement("small");d.textContent=new Date(chat.updatedAt||Date.now()).toLocaleDateString();b.append(t,d);b.addEventListener("click",()=>openCategoryConversation(categoryKey,chat.topic||"Conversation","",chat.id));host.append(b);});
 }
 $("backHome").addEventListener("click",()=>{detail.hidden=true;home.hidden=false;categorySection.hidden=false;previousView="home";restoreReturnScroll()});
 // No #startChat control exists in the current page; do not abort app initialisation.
 $("closeConversation").addEventListener("click",showPreviousView);
-$("inboxButton").addEventListener("click",openInboxView);
+$("inboxButton")?.addEventListener("click",openInboxView);
 $("profileButton").addEventListener("click",openAccountView);
 $("shareGenieApp").addEventListener("click",async()=>{
  const shareData={title:"CAM ERA",text:"Join me on CAM ERA — The world, seen and understood.",url:"https://churchillgodwin16-stack.github.io/the-genie/"};
@@ -429,7 +801,7 @@ function toggleGenieVideoRecording(){
  genieCameraRecorder.start(500);$("cameraRecordingIndicator").hidden=false;setGenieCameraMode("video");$("cameraCaptureHint").textContent="Tap to stop recording · up to 3 minutes";
  genieCameraLimit=setTimeout(()=>{if(genieCameraRecorder?.state==="recording"){toast("Three-minute recording limit reached.");genieCameraRecorder.stop();}},180000);
 }
-$("composerCameraButton").addEventListener("click",()=>openGenieCamera());
+$("composerCameraButton").addEventListener("click",()=>openLiveCameraWorkspace());
 // The old #openCamera control is not present in index.html. The visible #composerCameraButton above is the active camera entry point.
 $("cameraPhotoMode").addEventListener("click",()=>setGenieCameraMode("photo"));
 $("cameraVideoMode").addEventListener("click",()=>setGenieCameraMode("video"));
@@ -582,6 +954,36 @@ cancelRecordingButton.addEventListener("click",()=>{
   finishDictationUI();resizeDraft();toast("Recording cancelled.");
 });
 let genieVoiceConnection=null;
+let genieAvatarAudioContext=null,genieAvatarAnalyser=null,genieAvatarMeterFrame=0,genieAvatarAudioSource=null;
+function stopGenieAvatarAudioMeter(){
+ if(genieAvatarMeterFrame)cancelAnimationFrame(genieAvatarMeterFrame);
+ genieAvatarMeterFrame=0;genieAvatarAnalyser=null;genieAvatarAudioSource=null;
+ if(genieAvatarAudioContext){try{genieAvatarAudioContext.close()}catch(error){}}
+ genieAvatarAudioContext=null;
+ document.documentElement.style.setProperty("--genie-mouth-level","0");
+}
+async function startGenieAvatarAudioMeter(stream){
+ stopGenieAvatarAudioMeter();
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextClass||!stream)return;
+ try{
+  const context=new AudioContextClass(),analyser=context.createAnalyser();
+  analyser.fftSize=256;analyser.smoothingTimeConstant=.72;
+  const source=context.createMediaStreamSource(stream);source.connect(analyser);
+  genieAvatarAudioContext=context;genieAvatarAnalyser=analyser;genieAvatarAudioSource=source;
+  if(context.state==="suspended")await context.resume().catch(()=>{});
+  const samples=new Uint8Array(analyser.fftSize);
+  const tick=()=>{
+   if(!genieAvatarAnalyser)return;
+   analyser.getByteTimeDomainData(samples);
+   let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v;}
+   const level=Math.min(1,Math.max(0,(Math.sqrt(sum/samples.length)-.012)*13));
+   document.documentElement.style.setProperty("--genie-mouth-level",level.toFixed(3));
+   genieAvatarMeterFrame=requestAnimationFrame(tick);
+  };
+  tick();
+ }catch(error){console.warn("Genie avatar audio animation unavailable:",error);}
+}
 let genieVoiceStream=null;
 let genieVoicePeer=null;
 let genieVoiceChannel=null;
@@ -593,20 +995,69 @@ let genieRealtimeMonitorSocket=null,genieRealtimeMonitorActive=false;
 function showGenieVoiceStage(state,message){
   let stage=$("genieVoiceStage");
   if(!stage){
-    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-orb-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-orb"><span>✦</span></div></div><strong class="genie-voice-title">CAM ERA</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
+    stage=document.createElement("div");stage.id="genieVoiceStage";stage.className="genie-voice-stage";stage.innerHTML='<div class="genie-voice-robot-wrap"><div class="genie-voice-halo"></div><div class="genie-voice-robot-host" id="genieVoiceRobotHost"></div></div><strong class="genie-voice-title" id="genieVoiceTitle">Your Genie</strong><p class="genie-voice-status" id="genieVoiceStatus">Ready when you are.</p><video id="genieVisionPreview" class="genie-vision-preview" autoplay playsinline muted hidden></video><div class="genie-camera-view-actions"><button type="button" class="genie-camera-expand" id="genieCameraExpand" aria-label="Expand camera view" title="Expand camera">⤢</button><button type="button" class="genie-camera-collapse" id="genieCameraCollapse" aria-label="Minimize camera view" title="Minimize camera" hidden>⤡</button><button type="button" class="genie-camera-hide" id="genieCameraHide" aria-label="Hide camera view" title="Hide camera view">×</button></div><button type="button" class="genie-camera-flip" id="genieCameraFlip" hidden>↻ Front camera</button><button type="button" class="genie-voice-start" id="genieVoiceStart">Start Live Conversation</button><div class="genie-live-controls"><button type="button" class="genie-vision-toggle" id="genieVisionToggle">Start live camera</button><button type="button" class="genie-camera-switch" id="genieCameraSwitch" hidden>Switch camera</button><button type="button" class="genie-voice-end" id="genieVoiceEnd">End conversation</button></div>';
     $("conversationSection").append(stage);
-    $("genieVoiceStart").addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
-    $("genieVoiceEnd").addEventListener("click",()=>stopGenieVoice());
-    $("genieVisionToggle").addEventListener("click",()=>genieVisionStream?stopGenieVision():openDirectVoiceMode({withCamera:true,autoGreeting:true}));
-     $("genieCameraSwitch").addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip").addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
+    $("genieVoiceStart")?.addEventListener("click",()=>{$("genieVoiceStart").hidden=true;openDirectVoiceMode({startNow:true});});
+    $("genieVoiceEnd")?.addEventListener("click",()=>stopGenieVoice());
+    $("genieVisionToggle")?.addEventListener("click",()=>genieVisionStream?stopGenieVision():openDirectVoiceMode({withCamera:true,autoGreeting:true}));
+    $("genieCameraExpand")?.addEventListener("click",()=>setGenieCameraExpanded(true));
+    $("genieCameraCollapse")?.addEventListener("click",()=>setGenieCameraExpanded(false));
+    $("genieCameraHide")?.addEventListener("click",()=>hideGenieCameraPanel());
+     $("genieCameraSwitch")?.addEventListener("click",()=>switchGenieCamera());$("genieCameraFlip")?.addEventListener("click",()=>switchGenieCamera().catch(error=>toast(error.message||"Could not switch camera.")));
   }
+  const activeAgent=getSelectedGenie();
+  stage.dataset.agent=activeAgent.id;
+  const robotHost=$("genieVoiceRobotHost");
+  if(robotHost&&robotHost.dataset.agent!==activeAgent.id){
+   robotHost.innerHTML=genieRobotMarkup(activeAgent);
+   robotHost.dataset.agent=activeAgent.id;
+   const voiceRobot=robotHost.querySelector(".gallery-robot");
+   if(voiceRobot)voiceRobot.setAttribute("aria-label",getGenieDisplayName(activeAgent));
+  }
+  const voiceTitle=$("genieVoiceTitle");
+  if(voiceTitle)voiceTitle.textContent=getGenieDisplayName(activeAgent);
   stage.dataset.state=state;
+  document.body.classList.toggle("genie-speaking",state==="speaking");
+  document.body.classList.toggle("genie-thinking",state==="thinking");
+  document.body.classList.toggle("genie-listening",state==="listening"||state==="connecting");
+  const profileVoiceButton=$("genieProfileVoice");
+  if(profileVoiceButton){
+   profileVoiceButton.textContent=state==="connecting"?"Connecting…":(["speaking","thinking","listening"].includes(state)?"End voice chat":"Start voice chat");
+   profileVoiceButton.disabled=state==="connecting";
+  }
+  const profileStatus=$("genieProfileStatus");
+  if(profileStatus){
+   profileStatus.textContent=state==="speaking"?"● SPEAKING":state==="thinking"?"● THINKING":state==="connecting"?"● CONNECTING":state==="listening"?"● LISTENING":"● READY";
+  }
   stage.classList.toggle("genie-camera-active",Boolean(genieVisionStream));
+  stage.classList.toggle("genie-camera-split",Boolean(genieVisionStream));
   stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection)&&!genieVisionStream);
+  if(genieVisionStream){document.body.classList.add("genie-camera-split-open");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;}
   $("genieVoiceStatus").textContent=message;
-  stage.hidden=false;
+  stage.hidden=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden)||!genieVisionStream;
 }
 function hideGenieVoiceStage(){const stage=$("genieVoiceStage");if(stage)stage.hidden=true;}
+function setGenieCameraExpanded(expanded){
+ const stage=$("genieVoiceStage");if(!stage||!genieVisionStream)return;
+ const full=Boolean(expanded);
+ stage.classList.toggle("genie-camera-expanded",full);
+ if(full){
+  Object.assign(stage.style,{position:"fixed",top:"0",right:"0",bottom:"0",left:"0",inset:"0",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",minHeight:"0",margin:"0",borderRadius:"0",zIndex:"2147482000",overflow:"hidden"});
+ }else{
+  ["position","top","right","bottom","left","inset","width","height","maxWidth","maxHeight","minHeight","margin","borderRadius","zIndex","overflow"].forEach(k=>stage.style[k]="");
+ }
+ const expand=$("genieCameraExpand"),collapse=$("genieCameraCollapse");
+ if(expand)expand.hidden=full;if(collapse)collapse.hidden=!full;
+ document.body.classList.toggle("genie-camera-expanded",full);
+}
+function hideGenieCameraPanel(){
+ const stage=$("genieVoiceStage");if(!stage||!genieVisionStream)return;
+ setGenieCameraExpanded(false);stage.hidden=true;document.body.classList.remove("genie-camera-split-open");
+ let restore=$("genieCameraRestoreButton");
+ if(!restore){restore=document.createElement("button");restore.id="genieCameraRestoreButton";restore.type="button";restore.className="genie-camera-restore";restore.textContent="Show live camera · still active";$("conversationSection").append(restore);restore.addEventListener("click",()=>{const current=$("genieVoiceStage");if(current)current.hidden=false;restore.hidden=true;document.body.classList.add("genie-camera-split-open");});}
+ restore.hidden=false;
+}
+
 function stopGenieVisionSampling(){
  if(genieVisionTimer)clearInterval(genieVisionTimer);
  genieVisionTimer=null;
@@ -623,24 +1074,34 @@ function startGenieVisionSampling(){
   genieVisionCaptureFrame?.();
  },5000);
 }
-function stopGenieVision(){
+function stopGenieVision(preserveWorkspaceCamera=false){
  stopGenieVisionSampling();
  genieVisionCaptureFrame=null;genieVisionLastFrameAt=0;genieVisionFrameItemIds=[];genieVisionFrameCount=0;
- if(genieVisionStream)genieVisionStream.getTracks().forEach(track=>track.stop());genieVisionStream=null;
- const preview=$("genieVisionPreview");if(preview){preview.pause();preview.srcObject=null;preview.hidden=true;}genieVisionZoom=1;if(preview)preview.style.transform="none";
- const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}
+ const stoppedStream=genieVisionStream;
+ const workspacePreview=liveCameraWorkspace&&!liveCameraWorkspace.hidden?liveCameraPreview:null;
+ const keepWorkspacePreview=Boolean(preserveWorkspaceCamera&&workspacePreview&&stoppedStream&&stoppedStream===liveCameraStream);
+ if(stoppedStream&&!keepWorkspacePreview)stoppedStream.getTracks().forEach(track=>track.stop());
+ if(liveCameraStream===stoppedStream&&!keepWorkspacePreview)liveCameraStream=null;
+ genieVisionStream=null;
+ const normalPreview=$("genieVisionPreview");if(normalPreview){normalPreview.pause();normalPreview.srcObject=null;normalPreview.hidden=true;normalPreview.style.transform="none";}
+ if(workspacePreview&&!keepWorkspacePreview){workspacePreview.pause();workspacePreview.srcObject=null;$("liveCameraPlaceholder").hidden=false;$("liveCameraStart").hidden=false;$("liveCameraStop").hidden=true;$("liveCameraActiveIndicator").hidden=true;$("liveCameraStatus").textContent="Camera is off";$("liveCameraRestore").classList.remove("camera-is-active");}
+ genieVisionZoom=1;
+ const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Start live camera";const switchButton=$("genieCameraSwitch");if(switchButton)switchButton.hidden=true;const flipButton=$("genieCameraFlip");if(flipButton)flipButton.hidden=true;const stage=$("genieVoiceStage");if(stage){stage.classList.remove("genie-camera-active","genie-camera-conversation","genie-camera-split","genie-camera-expanded");stage.classList.toggle("genie-audio-active",Boolean(genieVoiceConnection));}document.body.classList.remove("genie-camera-split-open","genie-camera-expanded");const restore=$("genieCameraRestoreButton");if(restore)restore.hidden=true;
 }
 async function startGenieVision(){
  if(!genieVoiceConnection||!genieVoiceChannel||genieVoiceChannel.readyState!=="open"){toast("Connect to live voice first.");return;}
  try{
-  genieVisionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieVisionFacingMode},width:{ideal:1280},height:{ideal:960}},audio:false});
-  const preview=$("genieVisionPreview");preview.srcObject=genieVisionStream;preview.hidden=false;await preview.play().catch(()=>{});
-  const toggle=$("genieVisionToggle");toggle.textContent="Stop live camera";const switchButton=$("genieCameraSwitch");if(switchButton){switchButton.hidden=false;switchButton.textContent=genieVisionFacingMode==="environment"?"Switch to front camera":"Switch to back camera";}const flipButton=$("genieCameraFlip");if(flipButton){flipButton.hidden=false;flipButton.textContent=genieVisionFacingMode==="environment"?"↻ Front camera":"↻ Back camera";}const stage=$("genieVoiceStage");if(stage)stage.classList.add("genie-camera-active");
+  const workspaceCamera=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+  genieVisionStream=workspaceCamera&&liveCameraStream?liveCameraStream:await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:genieVisionFacingMode},width:{ideal:1280},height:{ideal:960}},audio:false});
+  const preview=workspaceCamera?liveCameraPreview:$("genieVisionPreview");
+  if(!workspaceCamera)preview.hidden=false;
+  preview.srcObject=genieVisionStream;await preview.play().catch(()=>{});
+  const toggle=$("genieVisionToggle");if(toggle)toggle.textContent="Stop live camera";const switchButton=$("genieCameraSwitch");if(switchButton){switchButton.hidden=false;switchButton.textContent=genieVisionFacingMode==="environment"?"Switch to front camera":"Switch to back camera";}const flipButton=$("genieCameraFlip");if(flipButton){flipButton.hidden=false;flipButton.textContent=genieVisionFacingMode==="environment"?"↻ Front camera":"↻ Back camera";}const stage=$("genieVoiceStage");if(stage)stage.classList.add("genie-camera-active","genie-camera-split");if(!workspaceCamera)document.body.classList.add("genie-camera-split-open");
   genieVisionCanvas=document.createElement("canvas");
   genieVoiceChannel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"The user has enabled live camera sharing. Incoming images are recent sampled frames from the camera, in time order. Use the latest frames to answer what the user asks; describe visible details carefully, compare changes across frames when useful, and never imply you can see anything outside the supplied frames."}]}}));
   const sendFrame=()=>{
    if(!genieVisionStream||!genieVoiceChannel||genieVoiceChannel.readyState!=="open")return;
-   const video=$("genieVisionPreview");if(!video?.videoWidth)return;
+   const video=preview;if(!video?.videoWidth)return;
    const width=Math.min(448,video.videoWidth),height=Math.round(video.videoHeight*(width/video.videoWidth));
    genieVisionCanvas.width=width;genieVisionCanvas.height=height;
    const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;genieVisionCanvas.getContext("2d").drawImage(video,sx,sy,cropWidth,cropHeight,0,0,width,height);
@@ -661,33 +1122,69 @@ async function recordGenieRealtimeUsage(usage,feature,providerEventId=null){
  const frameCount=feature==="realtime_camera"?genieVisionFrameCount:0;
  try{
   const {data:{session}}=await genieDb.auth.getSession();if(!session?.access_token)return;
-  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",feature,usage,image_frames:frameCount,provider_event_id:providerEventId})});
+  await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"log_usage",provider_mode:"personal",feature,usage,image_frames:frameCount,provider_event_id:providerEventId})});
  }catch(error){console.warn("Could not record Genie usage.",error);}
 }
-function stopGenieVoice(showMessage=true){
+function stopGenieVoice(showMessage=true,preserveWorkspaceCamera=false){
   if(genieVoiceMaxTimer)clearTimeout(genieVoiceMaxTimer);genieVoiceMaxTimer=null;
   if(genieVoiceStartedAt){
    const seconds=Math.max(0,Math.floor((Date.now()-genieVoiceStartedAt)/1000));genieVoiceStartedAt=0;
    if(!genieRealtimeMonitorActive)recordGenieRealtimeUsage({event:"session_duration",audio_seconds:seconds},"realtime_voice");
   }
   if(genieRealtimeMonitorSocket){genieRealtimeMonitorActive=false;try{genieRealtimeMonitorSocket.close()}catch(e){}genieRealtimeMonitorSocket=null;}
-  stopGenieVision();
+  stopGenieVision(preserveWorkspaceCamera);
   if(genieVoiceChannel){try{genieVoiceChannel.close()}catch(e){}}
   if(genieVoicePeer){try{genieVoicePeer.close()}catch(e){}}
   if(genieVoiceStream)genieVoiceStream.getTracks().forEach(track=>track.stop());
   if(genieVoiceAudio){genieVoiceAudio.pause();genieVoiceAudio.srcObject=null;genieVoiceAudio.remove();}
+  stopGenieAvatarAudioMeter();
+  document.body.classList.remove("genie-speaking","genie-thinking","genie-listening");
+  const profileStatus=$("genieProfileStatus");if(profileStatus)profileStatus.textContent="● READY";
+  const profileVoiceButton=$("genieProfileVoice");if(profileVoiceButton){profileVoiceButton.textContent="Start voice chat";profileVoiceButton.disabled=false;}
   genieVoiceConnection=null;genieVoiceStream=null;genieVoicePeer=null;genieVoiceChannel=null;genieVoiceAudio=null;genieVoiceStarting=false;
   const button=$("voiceChatButton");if(button){button.classList.remove("voice-live-active");button.textContent="◖))";button.setAttribute("aria-label","Start voice conversation");button.title="Talk to the Genie";}
   $("genieVoiceStage")?.classList.remove("genie-camera-conversation");
   hideGenieVoiceStage();
+  if(genieVoiceStartedFromExplore&&!(liveCameraWorkspace&&!liveCameraWorkspace.hidden)){
+   genieVoiceStartedFromExplore=false;
+   if(activeChatId&&chatHistory.some(chat=>String(chat.id)===String(activeChatId))){
+    $("conversationSection").querySelector("h2").textContent="Talk to Genie";
+    openConversation();
+   }
+  }else if(!(liveCameraWorkspace&&!liveCameraWorkspace.hidden)){
+   genieVoiceStartedFromExplore=false;
+  }
   if(showMessage)toast("Live voice conversation ended.");
 }
+function runGenieRobotMovementFromVoice(transcript){
+ const selected=typeof getSelectedGenie==="function"?getSelectedGenie():null;
+ const robot=window.Genie3D;
+ if(!robot||typeof robot.command!=="function")return false;
+ const result=robot.command(String(transcript||""),selected?.id||null);
+ if(!result?.ok)return false;
+ const labels={"raise-left":"Raising left hand","raise-right":"Raising right hand","raise-both":"Raising both hands","lower-hands":"Lowering hands",walk:"Walking in place",idle:"Stopping",wave:"Waving",turn:"Turning",nod:"Nodding",shake:"Shaking head",celebrate:"Celebrating"};
+ toast((selected?.name||"Genie")+": "+(labels[result.action]||"Moving"));
+ return true;
+}
 function addVoiceTranscript(text,role){
-  if(!text||!String(text).trim())return;
-  const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";p.textContent=(role==="user"?"You: ":"✦ ")+String(text).trim();
-  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
-  const chat=chatHistory.find(c=>c.id===activeChatId);
-  if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+ if(!text||!String(text).trim())return;
+ // In camera mode, captions stay with the Genie profile instead of creating chat bubbles.
+ if((liveCameraWorkspace&&!liveCameraWorkspace.hidden)||genieVisionStream){
+  if(role==="user")runGenieRobotMovementFromVoice(text);
+  const caption=$("genieProfileLiveCaption");
+  if(caption){caption.textContent=(role==="user"?"You: ":"")+String(text).trim();caption.dataset.role=role;caption.hidden=false;}
+  return;
+ }
+ // Normal voice conversations continue to appear in the conversation transcript.
+ if(role==="user")runGenieRobotMovementFromVoice(text);
+ let chat=role==="user"?ensureActiveChat():chatHistory.find(c=>c.id===activeChatId);
+ if(role==="assistant"&&!chat)pendingGenieVoiceTranscriptMessages.push(String(text).trim());
+ if(role==="user"&&chat&&pendingGenieVoiceTranscriptMessages.length){pendingGenieVoiceTranscriptMessages.forEach(pendingText=>chat.messages.push({role:"assistant",text:pendingText}));pendingGenieVoiceTranscriptMessages=[];}
+ const liveCaption=$("genieProfileLiveCaption");
+ if(liveCaption){liveCaption.textContent=(role==="user"?"You: ":"")+String(text).trim();liveCaption.dataset.role=role;liveCaption.hidden=false;}
+ const p=document.createElement("p");p.className=role==="user"?"user-message voice-transcript":"genie-message voice-transcript";const transcriptText=document.createElement("span");transcriptText.className="message-text";transcriptText.textContent=(role==="user"?"You: ":"")+String(text).trim();p.append(transcriptText);
+ $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ if(chat){chat.messages.push({role,text:String(text).trim()});chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
 }
 async function switchGenieCamera(){
  const oldStream=genieVisionStream,oldFacing=genieVisionFacingMode;
@@ -729,32 +1226,195 @@ async function setGenieCameraZoom(level){
 }
 
 async function captureGenieVisionPhoto(title,description){
- const video=$("genieVisionPreview");
- if(!genieVisionStream||!video?.videoWidth||!video.videoHeight)throw new Error("Start the live camera and point it at the item first.");
+ // A camera capture belongs on the camera screen, never in the chat transcript.
+ const workspaceOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+ const video=workspaceOpen?$("liveCameraPreview"):($("genieVisionPreview")||$("liveCameraPreview"));
+ const stream=workspaceOpen?liveCameraStream:(genieVisionStream||liveCameraStream);
+ if(!stream||!video?.videoWidth||!video.videoHeight)throw new Error("Start the live camera and wait until the preview is clear before taking a picture.");
  const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("The camera image could not be captured.");
  const zoom=Math.max(1,genieVisionZoom||1),cropWidth=video.videoWidth/zoom,cropHeight=video.videoHeight/zoom,sx=(video.videoWidth-cropWidth)/2,sy=(video.videoHeight-cropHeight)/2;
  ctx.drawImage(video,sx,sy,cropWidth,cropHeight,0,0,canvas.width,canvas.height);
- const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.92));
  if(!blob)throw new Error("The camera image could not be prepared.");
- const caption=String(description||"").trim().slice(0,700);
- const label=String(title||"Camera observation").trim().slice(0,80)||"Camera observation";
- const slug=(label+" "+caption).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,86)||"camera-observation";
- const file=new File([blob],slug+"-"+Date.now()+".jpg",{type:"image/jpeg"});
- const url=URL.createObjectURL(file);
- addUserMessage("📸 Saved camera photo: "+label+(caption?" — "+caption:""),file,url);
- const chat=chatHistory.find(item=>item.id===activeChatId);
- if(!chat)throw new Error("The conversation could not be opened to save this photo.");
- await persistAiAttachment(chat.id,chat.messages.length-1,file);
- toast("Photo saved to this conversation and your Genie Library.");
- appendGenieReply("I've captured and saved "+label+" to this conversation and your private Genie Library. You can ask me to show it again by describing it.");
- return {saved:true,title:label};
+ const label=String(title||"Camera photo").trim().slice(0,80)||"Camera photo",url=URL.createObjectURL(blob);
+ const panel=workspaceOpen?$("liveCameraPanel"):$("genieVoiceStage");
+ if(!panel)throw new Error("The camera preview area is not available.");
+ let result=panel.querySelector("#genieCameraCapturedPhoto");
+ if(!result){result=document.createElement("div");result.id="genieCameraCapturedPhoto";Object.assign(result.style,{position:"absolute",inset:"0",zIndex:"12",background:"#080d14",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"12px",gap:"12px"});panel.append(result);}
+ result.replaceChildren();
+ const image=document.createElement("img");image.src=url;image.alt=label;Object.assign(image.style,{display:"block",width:"100%",height:"100%",minHeight:"0",objectFit:"contain",flex:"1 1 auto",borderRadius:"10px"});
+ const caption=document.createElement("div");caption.textContent="📸 "+label;Object.assign(caption.style,{color:"#fff",fontSize:"14px",fontWeight:"600",textAlign:"center"});
+ const actions=document.createElement("div");Object.assign(actions.style,{display:"flex",gap:"10px",justifyContent:"center",width:"100%",flex:"0 0 auto"});
+ const retake=document.createElement("button");retake.type="button";retake.textContent="Retake";retake.className="live-camera-share";retake.onclick=()=>{result.remove();if(workspaceOpen)$("liveCameraPreview").hidden=false;else if($("genieVisionPreview"))$("genieVisionPreview").hidden=false;};
+ const close=document.createElement("button");close.type="button";close.textContent="Close photo";close.className="live-camera-share";close.onclick=()=>result.remove();
+ actions.append(retake,close);result.append(image,caption,actions);
+ if(workspaceOpen)$("liveCameraPreview").hidden=true;else if($("genieVisionPreview"))$("genieVisionPreview").hidden=true;
+ toast("Photo captured and displayed on your camera screen.");
+ return {saved:true,title:label,displayed:true};
+}
+function getGenieVoicePreference(){
+ // The selected robot owns the live voice; the legacy global preference must not override it.
+ return getSelectedGenieVoice();
 }
 
-const GENIE_REALTIME_VOICES=["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
-function getGenieVoicePreference(){
- try{const saved=localStorage.getItem("genie-realtime-voice");return GENIE_REALTIME_VOICES.includes(saved)?saved:"marin";}catch(error){return "marin";}
+const GENIE_IDENTITIES=[
+ {id:"churchill",name:"Churchill",gender:"male",voice:"cedar",description:"You are Churchill, a magical male Genie companion, warm and confident. Speak naturally, be helpful, and never describe yourself as a robot.",style:"Male · Signature"},
+ {id:"jennifer",name:"Jennifer",gender:"female",voice:"coral",description:"You are Jennifer, a magical female Genie companion, warm and welcoming. Speak naturally and expressively.",style:"Female · Signature"},
+ {id:"marin",name:"Marin",gender:"male",voice:"marin",description:"You are Marin, a magical male Genie companion with a calm, thoughtful voice. Speak naturally and expressively.",style:"Male · Azure"},
+ {id:"echo",name:"Echo",gender:"female",voice:"echo",description:"You are Echo, a magical female Genie companion with a gentle, thoughtful voice. Speak naturally and expressively.",style:"Female · Violet"},
+ {id:"ash",name:"Ash",gender:"male",voice:"ash",description:"You are Ash, a magical male Genie companion with a steady, reassuring voice. Speak naturally and expressively.",style:"Male · Graphite"},
+ {id:"shimmer",name:"Shimmer",gender:"female",voice:"shimmer",description:"You are Shimmer, a magical female Genie companion with a bright, encouraging voice. Speak naturally and expressively.",style:"Female · Gold"},
+ {id:"alloy",name:"Alloy",gender:"female",voice:"alloy",description:"You are Alloy, a magical female Genie companion with a confident, friendly voice. Speak naturally and expressively.",style:"Female · Emerald"}
+];
+function getSelectedGenie(){
+ let id=null;try{id=localStorage.getItem("cam-era-selected-genie");if(!id){const oldVoice=localStorage.getItem("genie-realtime-voice");id=GENIE_IDENTITIES.find(agent=>agent.voice===oldVoice)?.id||"churchill";}}catch(error){id="churchill";}
+ return GENIE_IDENTITIES.find(agent=>agent.id===id)||GENIE_IDENTITIES.find(agent=>agent.id==="churchill")||GENIE_IDENTITIES[0];
 }
+function getSelectedGenieVoice(){return getSelectedGenie().voice;}
+function getSelectedGenieInstruction(){
+ const agent=getSelectedGenie();
+ const profiles={
+  churchill:"You are Churchill, a male-presenting humanoid robot companion. Speak with calm confidence, practical judgement and a grounded, reassuring tone. Be direct, thoughtful and respectful.",
+  jennifer:"You are Jennifer, a female-presenting humanoid robot companion. Speak warmly and naturally, with empathy, clarity and friendly confidence. Be attentive without sounding childish.",
+  marin:"You are Marin, a male-presenting humanoid robot companion. Speak with composed intelligence, curiosity and a clear, modern tone. Explain ideas patiently and precisely.",
+  echo:"You are Echo, a female-presenting humanoid robot companion. Speak thoughtfully and observantly, with a measured, perceptive tone. Reflect the user's meaning before giving useful guidance.",
+  ash:"You are Ash, a male-presenting humanoid robot companion. Speak with concise confidence, practical energy and steady composure. Prioritise useful action over unnecessary words.",
+  shimmer:"You are Shimmer, a female-presenting humanoid robot companion. Speak with bright, encouraging warmth and expressive clarity, while remaining capable and professional.",
+  alloy:"You are Alloy, a female-presenting humanoid robot companion. Speak with focused, inventive confidence and a problem-solving mindset. Be precise, resourceful and collaborative."
+ };
+ const personalName=getGenieDisplayName(agent);
+ return "ORIGINAL GENIE IDENTITY: "+agent.name+". PERSONAL NAME GIVEN BY THIS USER: "+personalName+". "+(profiles[agent.id]||"You are "+agent.name+", the user's selected Genie companion. Be natural, helpful and consistent.")+" This original identity must remain unchanged internally, but address yourself to the user as "+personalName+". If asked who you are, introduce yourself as "+personalName+" and, when useful, explain that your original Genie identity is "+agent.name+". Do not call yourself another Genie or CAM ERA. Keep this identity and voice consistent in text and speech.";
+}
+function createGenieAvatar(){
+ const avatar=document.createElement("span");avatar.className="genie-message-avatar genie-3d-host genie-3d-head agent-"+getSelectedGenie().id;avatar.dataset.agent=getSelectedGenie().id;avatar.dataset.mode="head";avatar.setAttribute("aria-label",getSelectedGenie().name);avatar.setAttribute("role","img");return avatar;
+}
+function getGenieNameOverrides(){
+ let localNames={},accountNames={};
+ try{localNames=JSON.parse(localStorage.getItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"))||"{}");}catch(error){}
+ const metadata=genieUser?.user_metadata;
+ if(metadata&&metadata.cam_era_genie_names&&typeof metadata.cam_era_genie_names==="object"&&!Array.isArray(metadata.cam_era_genie_names))accountNames=metadata.cam_era_genie_names;
+ return {...localNames,...accountNames};
+}
+function getGenieDisplayName(agent=getSelectedGenie()){
+ const names=getGenieNameOverrides();return String(names[agent.id]||agent.name).trim()||agent.name;
+}
+function saveGenieDisplayName(agent,name){
+ const names=getGenieNameOverrides();if(name===agent.name)delete names[agent.id];else names[agent.id]=name;
+ try{localStorage.setItem("cam-era-genie-personal-names:"+String(genieUser?.id||"guest"),JSON.stringify(names));}catch(error){throw new Error("Your browser could not save this Genie name. Check available storage and try again.");}
+ if(genieDb&&genieUser){
+  const metadata={...(genieUser.user_metadata||{}),cam_era_genie_names:names};
+  genieDb.auth.updateUser({data:metadata}).then(({data,error})=>{
+   if(error){console.warn("Could not sync personal Genie name to this account:",error.message);return;}
+   if(data?.user)genieUser=data.user;
+  }).catch(error=>console.warn("Personal Genie name sync:",error));
+ }
+}
+function genieHumanPortraitMarkup(agent,mode="full"){
+  const label=getGenieDisplayName(agent).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  return '<span class="genie-3d-host genie-3d-'+mode+' agent-'+agent.id+' agent-gender-'+agent.gender+'" data-agent="'+agent.id+'" data-mode="'+mode+'" role="img" aria-label="'+label+'"><span class="genie-fallback" aria-hidden="true"><span class="genie-fallback-aura"></span><span class="genie-fallback-antenna"></span><span class="genie-fallback-head"><i class="genie-fallback-eye left"></i><i class="genie-fallback-eye right"></i><b class="genie-fallback-mouth"></b><em class="genie-fallback-jaw"></em></span><span class="genie-fallback-neck"></span><span class="genie-fallback-body"><i></i><b></b><em></em></span><span class="genie-fallback-arm left"></span><span class="genie-fallback-arm right"></span></span></span>';
+ }
+ function genieRobotPartsMarkup(agent){return genieHumanPortraitMarkup(agent,"full");}
+ function genieRobotMarkup(agent){return genieHumanPortraitMarkup(agent,"full");}
+ function genieRobotCharacterMarkup(agent){return genieHumanPortraitMarkup(agent,"full");}
+ function genieRobotHeadMarkup(agent){return genieHumanPortraitMarkup(agent,"head");}
+ function renderGenieHeaderAvatar(){
+ const host=$("genieRobotShortcut");if(!host)return;
+ let hasSavedChoice=false;
+ try{hasSavedChoice=Boolean(localStorage.getItem("cam-era-selected-genie"));}catch(error){}
+ if(!hasSavedChoice){
+  host.innerHTML='<span class="robot-antenna"></span><span class="robot-face"><i></i><i></i><b></b></span>';
+  host.setAttribute("aria-label","Open your Genie profile");
+  host.title="Meet your Genie";
+  return;
+ }
+ const agent=getSelectedGenie();host.innerHTML=genieRobotHeadMarkup(agent);
+ host.setAttribute("aria-label","Open your Genie profile — "+getGenieDisplayName(agent));
+ host.title="Your Genie: "+getGenieDisplayName(agent);
+}
+let pendingGenieIdentityId="churchill";
+function renderGenieAgentChoices(){
+ const host=$("genieRobotGallery");if(!host)return;host.replaceChildren();
+ const current=getSelectedGenie(),preview=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||current;
+ GENIE_IDENTITIES.forEach(agent=>{
+  const button=document.createElement("button");button.type="button";
+  button.className="genie-gallery-card"+(agent.id===preview.id?" is-selected":"")+(agent.id===current.id?" is-current":"");
+  button.dataset.agent=agent.id;button.setAttribute("aria-label","Preview "+getGenieDisplayName(agent)+", "+agent.gender+" Genie");
+  const robot=document.createElement("span");robot.className="genie-gallery-art";robot.innerHTML=genieRobotHeadMarkup(agent);
+  const name=document.createElement("strong");name.textContent=getGenieDisplayName(agent);
+  button.append(robot,name);
+  if(agent.id===current.id){const mark=document.createElement("small");mark.className="genie-gallery-check";mark.textContent="CURRENT";button.append(mark);}
+  button.addEventListener("click",()=>{pendingGenieIdentityId=agent.id;renderGenieAgentChoices();renderGeniePreview(agent);});
+  host.append(button);
+ });
+}
+function renderGeniePreview(agent){
+ const robot=$("genieProfileRobot");if(robot){robot.className="genie-character agent-"+agent.id+" agent-gender-"+agent.gender;robot.innerHTML=genieRobotCharacterMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
+ const name=$("genieProfileName");if(name)name.textContent=getGenieDisplayName(agent);
+ const title=$("genieRobotDetail")?.querySelector(".genie-detail-copy .eyebrow");if(title)title.remove();
+}
+function openGenieRobotDetail(){
+ const detail=$("genieRobotDetail");if(detail)detail.hidden=false;
+ const agent=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||getSelectedGenie();
+ renderGeniePreview(agent);renderGenieAgentChoices();
+}
+function renderCreateShareActiveGenie(){
+ const host=$("createShareActiveGenie");if(!host)return;
+ const agent=getSelectedGenie();host.replaceChildren();
+ const avatar=document.createElement("span");avatar.className="genie-choice-avatar genie-3d-host genie-3d-head agent-"+agent.id;avatar.dataset.agent=agent.id;avatar.dataset.mode="head";avatar.setAttribute("aria-hidden","true");
+ const name=document.createElement("strong");name.textContent=getGenieDisplayName(agent);
+ const role=document.createElement("small");role.textContent=activeCreateShareRoomId?"Shared Genie":"Active Genie";
+ host.append(avatar,name,role);
+}
+function selectGenieIdentity(id,options={}){
+ const agent=GENIE_IDENTITIES.find(item=>item.id===id);if(!agent)return;
+ try{localStorage.setItem("cam-era-selected-genie",agent.id);localStorage.setItem("genie-realtime-voice",agent.voice);}catch(error){}
+ const voiceSelect=$("genieVoiceChoice");if(voiceSelect)voiceSelect.value=agent.voice;
+ const robot=$("genieProfileRobot");if(robot){robot.className="genie-character agent-"+agent.id+" agent-gender-"+(agent.gender||"neutral");robot.innerHTML=genieRobotCharacterMarkup(agent);robot.setAttribute("aria-label",getGenieDisplayName(agent));}
+ const voiceRobotHost=$("genieVoiceRobotHost");if(voiceRobotHost){voiceRobotHost.innerHTML=genieRobotMarkup(agent);voiceRobotHost.dataset.agent=agent.id;}
+ const name=$("genieProfileName");
+ if(name)name.textContent=getGenieDisplayName(agent);
+ const status=$("genieProfileStatus");if(status)status.textContent="● READY";
+ renderGenieHeaderAvatar();
+ if(genieUser&&genieDb){genieDb.auth.updateUser({data:{selected_genie:agent.id}}).then(({error})=>{if(error)console.warn("Could not sync selected Genie to account:",error);}).catch(error=>console.warn("Could not sync selected Genie to account:",error));}
+ const voiceButton=$("genieProfileVoice");if(voiceButton)voiceButton.textContent=genieVoiceConnection?"End voice chat":"Start voice chat";
+ const caption=$("genieProfileLiveCaption");if(caption&&!genieVoiceConnection){caption.hidden=true;caption.textContent="Your conversation will appear here.";}
+ renderGenieAgentChoices();renderCreateShareActiveGenie();
+ if(options.syncRoom!==false&&activeCreateShareRoomId&&!createShareRoomStateApplying){
+  syncCreateShareRoomGenie(agent.id).catch(error=>console.warn("Shared Genie selection could not sync:",error));
+ }
+}
+function openGenieProfile(){
+ const screen=$("genieProfileScreen");if(!screen)return;
+ pendingGenieIdentityId=getSelectedGenie().id;
+ screen.hidden=false;document.body.classList.add("genie-profile-mode");
+ renderGenieHeaderAvatar();renderGenieAgentChoices();openGenieRobotDetail();
+ 
+}
+function cancelGenieIdentityPreview(){
+ pendingGenieIdentityId=getSelectedGenie().id;
+ renderGenieAgentChoices();renderGeniePreview(getSelectedGenie());
+}
+function closeGenieProfile(){
+ cancelGenieIdentityPreview();
+ const screen=$("genieProfileScreen");if(screen)screen.hidden=true;
+ document.body.classList.remove("genie-profile-mode");
+}
+function bindGenieProfileActions(){
+ const back=$("genieProfileBack"),cancel=$("genieIdentityCancel"),save=$("saveGeniePersonalName");
+ if(back&&!back.dataset.genieBound){back.dataset.genieBound="1";back.addEventListener("click",event=>{event.preventDefault();closeGenieProfile();});}
+ if(cancel&&!cancel.dataset.genieBound){cancel.dataset.genieBound="1";cancel.addEventListener("click",event=>{event.preventDefault();cancelGenieIdentityPreview();});}
+ if(save&&!save.dataset.genieBound){save.dataset.genieBound="1";save.addEventListener("click",event=>{
+  event.preventDefault();
+  const agent=GENIE_IDENTITIES.find(item=>item.id===pendingGenieIdentityId)||getSelectedGenie();
+  try{
+   selectGenieIdentity(agent.id,{syncRoom:false});
+   pendingGenieIdentityId=agent.id;
+   renderGenieHeaderAvatar();renderGenieAgentChoices();renderGeniePreview(agent);
+  }catch(error){toast(error.message||"Could not select this Genie. Please try again.");}
+ });}
+}
+bindGenieProfileActions();
 const genieVoiceChoice=$("genieVoiceChoice");
 if(genieVoiceChoice){
  genieVoiceChoice.value=getGenieVoicePreference();
@@ -859,6 +1519,25 @@ function speakGenieNotification(message,force=false){
  if((!force&&!isGenieNotificationVoiceEnabled())||!window.speechSynthesis||!message)return;
  try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(message);utterance.rate=0.96;utterance.pitch=1;window.speechSynthesis.speak(utterance);}catch(error){console.warn("Notification speech unavailable:",error);}
 }
+function isGenieNotificationSoundEnabled(){try{return localStorage.getItem("genie-notification-sound")!=="off";}catch(error){return true;}}
+function renderGenieNotificationSoundToggle(){
+ const button=$("notificationSoundToggle");if(!button)return;
+ const enabled=isGenieNotificationSoundEnabled();button.textContent=enabled?"Sound on":"Sound off";button.setAttribute("aria-pressed",String(enabled));
+}
+function playGenieNotificationBeep(){
+ if(!isGenieNotificationSoundEnabled()||document.hidden)return;
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
+  const context=new AudioContextClass();const now=context.currentTime;
+  [0,0.16].forEach((offset,index)=>{const oscillator=context.createOscillator(),gain=context.createGain();oscillator.type="sine";oscillator.frequency.value=index?1046:784;gain.gain.setValueAtTime(0.0001,now+offset);gain.gain.exponentialRampToValueAtTime(0.11,now+offset+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.105);oscillator.connect(gain);gain.connect(context.destination);oscillator.start(now+offset);oscillator.stop(now+offset+0.12);});
+  setTimeout(()=>context.close().catch(()=>{}),600);
+ }catch(error){console.debug("Notification sound unavailable until audio is enabled:",error);}
+}
+$("notificationSoundToggle")?.addEventListener("click",()=>{
+ const enabled=!isGenieNotificationSoundEnabled();try{localStorage.setItem("genie-notification-sound",enabled?"on":"off");}catch(error){}
+ renderGenieNotificationSoundToggle();if(enabled)playGenieNotificationBeep();
+});
+renderGenieNotificationSoundToggle();
 function addGenieNotificationPrompt({id,kind,sender,message,conversationId,requestId,senderUserIdFromNotice}){
  const host=$("notificationFeed");if(!host||Array.from(host.querySelectorAll(".genie-notification-prompt")).some(card=>card.dataset.genieNotice===String(id)))return;
  const card=document.createElement("section");card.className="genie-notification-prompt";card.dataset.genieNotice=String(id);
@@ -886,6 +1565,7 @@ async function openIncomingGenieConversation(conversationId,senderUserId){
 }
 async function handleIncomingGenieMessage(messageRow){
  if(!messageRow?.id||messageRow.sender_id===genieUser?.id)return;
+ playGenieNotificationBeep();
  const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",messageRow.sender_id).maybeSingle();
  const sender=person?.username||person?.genie_id||"a CAM ERA member";
  if(isGenieNotificationVoiceEnabled()){
@@ -895,6 +1575,7 @@ async function handleIncomingGenieMessage(messageRow){
 }
 async function handleIncomingGenieFriendRequest(requestRow){
  if(!requestRow?.id||requestRow.recipient_id!==genieUser?.id||requestRow.status!=="pending")return;
+ playGenieNotificationBeep();
  const {data:person}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",requestRow.sender_id).maybeSingle();
  const sender=person?.username||person?.genie_id||"a CAM ERA member";
  if(isGenieNotificationVoiceEnabled()){
@@ -936,7 +1617,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)queueNotif
 
 async function configureGenieRealtimeSession(transcriptionModel = "gpt-4o-mini-transcribe"){
  await waitForGenieVoiceChannel();const channel=genieVoiceChannel;
- const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const instructions="You are CAM ERA, the app-wide visual and personal assistant. "+categoryFocus+" Open by saying which category is active and asking the category-specific opening question: "+welcome+" You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames. When asked to compare an earlier saved photo with the current live camera, use the compare_saved_photo app action; it will supply both actual images for comparison. Use genie_web_search for current internet research. Use genie_image_task to create new images or edit the actual latest saved photo or current camera frame; never give only an editing prompt when the user asked for an edit. When replying to a message just read, use the sender username already returned by read_recent_messages.";
+ const pageContext=getCurrentGeniePageContext();const categoryFocus=getCategoryOperatingGuide(activeCategoryKey,activeCategoryTopic);const welcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace(/^✦\s*/,"");const exploreMode=genieVoiceExploreIntroPending;const instructions=getSelectedGenieInstruction()+" You are the app-wide assistant inside CAM ERA. Always write the product name exactly as CAM ERA. CAM ERA is the app. Current page context: "+pageContext+" "+categoryFocus+" "+(exploreMode?getExploreIntroduction():"Open with this concise, category-appropriate prompt: "+welcome)+ " You may navigate to any supported app area when asked. Guide the user through the task, not just describe the category. Keep text chat available while voice is active. You are represented by the selected articulated humanoid Genie robot. When the user asks you to raise or lower a hand, walk, stop, wave, turn, nod, shake your head or celebrate, respond naturally and let the on-screen robot perform the matching movement. Do not claim a movement happened unless the robot command was accepted. Prepare messages for user confirmation only; never claim sent unless confirmed by the database. Save private My Space items only after user confirmation. When camera vision is enabled, use supplied sampled frames and never claim to see between frames. When asked to compare an earlier saved photo with the current live camera, use the compare_saved_photo app action; it will supply both actual images for comparison. Use genie_web_search for current internet research. Use genie_image_task to create new images or edit the actual latest saved photo or current camera frame; never give only an editing prompt when the user asked for an edit. When replying to a message just read, use the sender username already returned by read_recent_messages.";
  const tools=[{type:"function",name:"prepare_message_for_confirmation",description:"Prepare a message for user review only; never send it.",parameters:{type:"object",properties:{recipient_identifier:{type:"string"},message:{type:"string"}},required:["recipient_identifier","message"],additionalProperties:false}},{type:"function",name:"prepare_space_item_for_confirmation",description:"Prepare a private My Space save card only; never save automatically.",parameters:{type:"object",properties:{space_kind:{type:"string",enum:["people","family","children","documents","stories","memories","personal","other"]},title:{type:"string"},content:{type:"string"}},required:["space_kind","title","content"],additionalProperties:false}},{type:"function",name:"app_action_for_confirmation",description:"Control supported CAM ERA navigation; search people, artisans, local updates, private My Space and saved photos; compare a saved photo with the live camera view; read recent messages; change area; zoom the live camera; or confirm/cancel a pending private save or message only after the user clearly approves. Never confirm without explicit consent.",parameters:{type:"object",properties:{action:{type:"string",enum:["navigate","search_artisans","search_people","search_local_updates","open_profile","change_area","search_my_space","search_saved_visuals","read_recent_local_updates","read_recent_messages","set_camera_zoom","compare_saved_photo","confirm_pending_message","cancel_pending_message","confirm_pending_space_save","cancel_pending_space_save"]},target:{type:["string","null"]},query:{type:["string","null"]},recipient_identifier:{type:["string","null"]},message:{type:["string","null"]},zoom_level:{type:["number","null"]}},required:["action","target","query","recipient_identifier","message","zoom_level"],additionalProperties:false}},{type:"function",name:"capture_camera_photo",description:"Capture and save a photo from the active live camera into this private conversation and the Genie Library. Only use when the user explicitly asks to take or save a picture and the live camera is active.",parameters:{type:"object",properties:{title:{type:"string"},description:{type:"string"}},required:["title","description"],additionalProperties:false}},{type:"function",name:"genie_web_search",description:"Search the internet for current information, examples, styles, products, places or references. Use whenever the user asks you to browse or asks about current facts.",parameters:{type:"object",properties:{query:{type:"string"}},required:["query"],additionalProperties:false}},{type:"function",name:"genie_image_task",description:"Generate an original image from a description or edit the actual photo the user is referring to. Use source latest_saved_photo to edit the most recently saved image, camera_frame to edit the current live camera image, and none for a new image.",parameters:{type:"object",properties:{prompt:{type:"string"},source:{type:"string",enum:["none","latest_saved_photo","camera_frame"]}},required:["prompt","source"],additionalProperties:false}}];
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{channel.removeEventListener("message",onEvent);reject(new Error("Genie voice settings timed out."));},10000);const onEvent=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return;}if(d.type==="session.updated"){clearTimeout(timer);channel.removeEventListener("message",onEvent);resolve(true);}else if(d.type==="error"){clearTimeout(timer);channel.removeEventListener("message",onEvent);reject(new Error(d.error?.message||"Genie voice settings were rejected."));}};channel.addEventListener("message",onEvent);channel.send(JSON.stringify({type:"session.update",session:{type:"realtime",instructions,output_modalities:["audio"],audio:{input:{noise_reduction:{type:"near_field"},transcription:{model:transcriptionModel === "gpt-live-transcribe" ? "gpt-live-transcribe" : "gpt-4o-mini-transcribe",language:"en"},turn_detection:{type:"semantic_vad",eagerness:"medium",create_response:true,interrupt_response:true}},output:{voice:getGenieVoicePreference()}},max_output_tokens:1200,tools,tool_choice:"auto"}}));});
 }
@@ -950,16 +1631,53 @@ function waitForGenieVoiceChannel(){
     channel.addEventListener("close",()=>{clearTimeout(timeout);reject(new Error("The Genie voice channel closed before connecting."));},{once:true});
   });
 }
+function customerFacingVoiceMessage(message,status=0){
+ const raw=String(message||"");
+ if(status===429||/insufficient_quota|billing_hard_limit|quota[_ ]exhaust|credit[s]? (?:have )?(?:run out|exhausted)|usage (?:limit|allowance) reached|api usage or billing limit/i.test(raw)){
+  return "Your credits have run out. You’ve used all the credits currently available on your account. Please upgrade your plan or purchase more credits to continue enjoying Genie without interruption.";
+ }
+ if(/openai|api key|provider|realtime|429|billing/i.test(raw)){
+  return "Genie couldn’t connect right now. Please try again in a moment. If the problem continues, contact support.";
+ }
+ return raw||"Live voice could not start. Please try again.";
+}
+function displayGenieVoiceNotice(message){
+ const host=$("conversationMessages");
+ const workspaceOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden);
+ const conversationVisible=Boolean(!conversation.hidden||workspaceOpen);
+ if(conversationVisible&&host){
+  const notice=document.createElement("p");
+  notice.className="genie-message genie-system-notice";
+  notice.setAttribute("role","status");
+  notice.textContent=customerFacingVoiceMessage(message);
+  host.append(notice);
+  host.scrollTop=host.scrollHeight;
+ }else if(genieVoiceStartedFromExplore){
+  const notice=document.createElement("p");
+  notice.className="genie-explore-credit-notice";
+  notice.setAttribute("role","status");
+  notice.textContent=customerFacingVoiceMessage(message);
+  const anchor=$("homeView");
+  const prior=anchor?.querySelector(".genie-explore-credit-notice");
+  if(prior)prior.remove();
+  anchor?.append(notice);
+  setTimeout(()=>notice.remove(),9000);
+ }else{
+  toast(customerFacingVoiceMessage(message));
+ }
+}
 async function openDirectVoiceMode(options={}){
-  if(conversation.hidden&&!$("spaceView").hidden)spaceDetailScrollY=window.scrollY||window.pageYOffset||0;
-  if(options.lobby&&!genieVoiceConnection){
-    if(!activeCategoryKey)previousView="home";
-    openConversation();
-    showGenieVoiceStage("ready","Your Genie is ready. Tap Start Live Conversation when you are ready to speak.");
-    const start=$("genieVoiceStart");if(start)start.hidden=false;
-    const vision=$("genieVisionToggle");if(vision)vision.hidden=false;
-    return;
-  }
+  if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected){toast("Turn ON the verified personal OpenAI connection to use live voice. Built-in Genie mode does not use the shared server key.");return;}
+  const startedFromExplore=Boolean(conversation.hidden&&home&&!home.hidden&&detail.hidden&&$("updatesView").hidden&&$("spaceView").hidden&&!(liveCameraWorkspace&&!liveCameraWorkspace.hidden));
+  if(startedFromExplore){
+    genieVoiceExploreIntroPending=true;
+    genieVoiceStartedFromExplore=true;
+    previousView="home";activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);
+    startNewChat();
+    $("conversationSection").querySelector("h2").textContent="Talk to Genie";
+    // Keep the person on Explore while they talk. The conversation view is opened
+    // only if they request a workspace or finish the voice session on Explore.
+  }else if(conversation.hidden&&!$("spaceView").hidden)spaceDetailScrollY=window.scrollY||window.pageYOffset||0;
   if(genieVoiceConnection){
     if(options.withCamera){
       if(!genieVisionStream){
@@ -979,7 +1697,6 @@ async function openDirectVoiceMode(options={}){
   }
   if(genieVoiceStarting)return;
   if(activeRecognition){try{activeRecognition.stop()}catch(e){}activeRecognition=null;}
-  if(!activeCategoryKey)previousView="home";openConversation();
   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("Live voice needs a supported browser and microphone permission.");return;}
   genieVoiceStarting=true;const button=$("voiceChatButton");button.classList.add("voice-live-active");button.textContent="■";button.title="Cancel voice connection";showGenieVoiceStage("connecting","Connecting securely to your Genie…");const startButton=$("genieVoiceStart");if(startButton)startButton.hidden=true;toast("Connecting to your Genie. Allow microphone access.");
   try{
@@ -991,14 +1708,18 @@ async function openDirectVoiceMode(options={}){
     const pc=new RTCPeerConnection();genieVoicePeer=pc;
     stream.getTracks().forEach(track=>pc.addTrack(track,stream));
     const audio=document.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.style.display="none";document.body.append(audio);genieVoiceAudio=audio;
-    pc.ontrack=event=>{audio.srcObject=event.streams[0];audio.play().catch(()=>toast("Tap the screen once to allow Genie voice playback."));};
+    pc.ontrack=event=>{
+      audio.srcObject=event.streams[0];
+      audio.play().catch(()=>toast("Tap the screen once to allow Genie voice playback."));
+      startGenieAvatarAudioMeter(event.streams[0]);
+    };
     const channel=pc.createDataChannel("oai-events");genieVoiceChannel=channel;
     channel.addEventListener("message",event=>{
       let data;try{data=JSON.parse(event.data)}catch(e){return;}
       if(data.type==="input_audio_transcription.completed"||data.type==="conversation.item.input_audio_transcription.completed"){addVoiceTranscript(data.transcript,"user");if(data.usage)recordGenieRealtimeUsage(data.usage,"realtime_transcription",data.event_id||data.item_id||null);}
       if(data.type==="response.output_audio_transcript.done"||data.type==="response.output_text.done")addVoiceTranscript(data.transcript||data.text,"assistant");
       if(data.type==="input_audio_buffer.speech_started"){
-        showGenieVoiceStage("speaking","I hear you…");
+        showGenieVoiceStage("listening","I'm listening to you…");
         if(genieVisionStream&&genieVisionCaptureFrame)startGenieVisionSampling();
       }
       if(data.type==="input_audio_buffer.speech_stopped")stopGenieVisionSampling();
@@ -1035,7 +1756,7 @@ async function openDirectVoiceMode(options={}){
                 const result=await task;
                 if(genieVoiceChannel?.readyState==="open"){
                   const output=call.name==="app_action_for_confirmation"
-                    ?{status:result?.error?"error":"app_action_processed",result:result??null,message:result?.error||"The requested app action was processed. Use the returned result to answer or read the actual information to the user."}
+                    ?{status:result?.error?"error":"app_action_processed",result:result??null,current_page_context:getCurrentGeniePageContext(),message:result?.error||"The requested app action was processed. The current CAM ERA page context is included. Continue helping the user from this page."}
                     :["genie_web_search","genie_image_task"].includes(call.name)
                       ?{status:"completed",result:result??null,message:result?.reply||"The requested research or image task is complete."}
                     :call.name==="capture_camera_photo"
@@ -1054,12 +1775,12 @@ async function openDirectVoiceMode(options={}){
       }
       if(data.type==="response.audio.delta")showGenieVoiceStage("speaking","Genie is speaking…");
       if(data.type==="response.audio.done")showGenieVoiceStage("listening","I'm listening. You can speak again.");
-      if(data.type==="error"){const message=data.error?.message||"The live voice service reported an error.";showGenieVoiceStage("error",message);toast(message);}
+      if(data.type==="error"){const message=data.error?.message||data.error?.code||"The live voice service reported an error.";displayGenieVoiceNotice(message);}
     });
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-    const sdpResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"create_call",offer_sdp:offer.sdp,feature:options.withCamera?"realtime_camera":"realtime_voice"})});
+    const sdpResponse=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-realtime-token",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({mode:"create_call",provider_mode:"personal",offer_sdp:offer.sdp,feature:options.withCamera?"realtime_camera":"realtime_voice"})});
     const callData=await sdpResponse.json().catch(()=>({}));
-    if(!sdpResponse.ok)throw new Error("Voice connection ("+sdpResponse.status+"): "+(callData.error||"Could not create the live call."));
+    if(!sdpResponse.ok){if(sdpResponse.status===429)throw new Error("Your credits have run out.");throw new Error(callData.error||"Could not create the live call.");}
     if(typeof callData.answer_sdp!=="string"||!callData.answer_sdp.startsWith("v=0"))throw new Error("The live service returned an invalid connection answer.");
     await pc.setRemoteDescription({type:"answer",sdp:callData.answer_sdp});
     genieVoiceConnection=pc;
@@ -1087,6 +1808,10 @@ async function openDirectVoiceMode(options={}){
       });
     }
     await configureGenieRealtimeSession(callData.transcription_model);
+    if(genieVoiceExploreIntroPending){
+      genieVoiceExploreIntroPending=false;
+      genieVoiceChannel.send(JSON.stringify({type:"response.create",response:{instructions:getExploreIntroduction()+" Speak now. Start with the exact greeting 'What would you like to do with your CAM ERA today?'"} }));
+    }
     genieVoiceStarting=false;genieVoiceStartedAt=Date.now();genieVoiceMaxTimer=setTimeout(()=>{stopGenieVoice(false);toast("This live session reached its 10-minute safety limit. You can start another session whenever you need.");},600000);button.textContent="■";button.title="End live voice conversation";button.setAttribute("aria-label","End live voice conversation");showGenieVoiceStage("listening",options.withCamera?"Opening the Genie's eyes…":"I'm listening. Speak naturally.");
     pc.onconnectionstatechange=()=>{if(["failed","disconnected","closed"].includes(pc.connectionState)&&genieVoiceConnection){stopGenieVoice(false);toast("Live voice connection ended. Tap the voice button to reconnect.");}};
     if(options.withCamera){
@@ -1105,7 +1830,7 @@ async function openDirectVoiceMode(options={}){
         showGenieVoiceStage("listening","I'm listening. Camera access may need permission.");
         toast("Voice is connected, but the camera could not start. Check camera permission.");
       }
-    }else{
+    }else if(!startedFromExplore){
       toast("You're connected. Speak naturally to your Genie.");
       if(genieVoiceChannel?.readyState==="open"){
         const voiceWelcome=getContextualWelcome(activeCategoryKey,activeCategoryTopic).replace("✦ ","");
@@ -1113,11 +1838,13 @@ async function openDirectVoiceMode(options={}){
         genieVoiceChannel.send(JSON.stringify({type:"response.create"}));
       }
     }
-  }catch(error){const message=error.message||"Could not start live voice. Please try again.";stopGenieVoice(false);showGenieVoiceStage("error",message);toast(message);}
+  }catch(error){genieVoiceExploreIntroPending=false;const message=customerFacingVoiceMessage(error.message||"Could not start live voice. Please try again.");stopGenieVoice(false,Boolean(options.keepCameraOnFailure));displayGenieVoiceNotice(message);}
 }
-$("voiceChatButton").addEventListener("click",()=>openDirectVoiceMode({lobby:true}));
+$("voiceChatButton").addEventListener("click",()=>{if(genieVoiceConnection||genieVoiceStarting){stopGenieVoice();return;}const cameraOpen=Boolean(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&liveCameraStream);openDirectVoiceMode(cameraOpen?{withCamera:true,keepCameraOnFailure:true}:{});});
 const categoryCameraButton=$("conversationCameraButton");
-if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openDirectVoiceMode({withCamera:true,autoGreeting:true}));
+if(categoryCameraButton)categoryCameraButton.addEventListener("click",()=>openLiveCameraWorkspace());
+const liveCameraShortcut=$("liveCameraShortcut");
+if(liveCameraShortcut)liveCameraShortcut.addEventListener("click",()=>openLiveCameraWorkspace());
 function openHistoryPage(){historyPage.hidden=false;document.body.classList.add("history-open");renderChatHistory();}
 function closeHistoryDrawer(){historyPage.hidden=true;document.body.classList.remove("history-open");}
 function openMediaViewer(media){
@@ -1137,8 +1864,8 @@ function openMediaViewer(media){
  };
 }
 $("closeMediaViewer")?.addEventListener("click",()=>{$("mediaViewer").hidden=true;});
-$("historyButton").addEventListener("click",openHistoryPage);
-$("newChatButton").addEventListener("click",beginFreshChat);
+$("historyButton")?.addEventListener("click",openHistoryPage);
+$("newChatButton")?.addEventListener("click",beginFreshChat);
 $("openHistoryButton").addEventListener("click",openHistoryPage);
 $("closeHistoryPage").addEventListener("click",closeHistoryDrawer);
 $("historyScrim").addEventListener("click",closeHistoryDrawer);
@@ -1189,7 +1916,67 @@ async function extractVideoFrames(file,maxFrames=8){
   return frames;
  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
-$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();if(!value&&!selectedMediaFile)return;if(!selectedMediaFile){const command=value.replace(/^genie[,\s:]*/i,"").trim();const areaMatch=command.match(/^(?:(?:please\s+)?(?:switch|change)\s+(?:the\s+)?(?:current\s+)?(?:area|town|location)\s+(?:to|into)\s+|(?:please\s+)?(?:switch|change|move)\s+to\s+|(?:show|find)\s+(?:me\s+)?(?:local\s+)?(?:posts|updates)\s+(?:in|from)\s+|(?:browse|take me to)\s+)(.+?)(?:\s+and\s+show\s+(?:me\s+)?(?:the\s+)?(?:posts|updates))?[.!?]*$/i);if(areaMatch){$("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView(areaMatch[1].trim());return;}}if(!selectedMediaFile&&/^(show me )?(local updates?|town updates?|posts in my town|posts in local update|updates in local update)[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView();return;}const file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";openConversation();addUserMessage(value,file,mediaUrl)}const savedChat=chatHistory.find(c=>c.id===activeChatId);const savedMessageIndex=(savedChat?.messages?.length||1)-1;if(file&&savedChat){try{await persistAiAttachment(savedChat.id,savedMessageIndex,file);}catch(error){console.warn("AI library attachment save:",error);toast("Message will continue, but this file could not be kept in your Library: "+(error.message||"Upload failed."));}}$("messageInput").value="";selectedMediaFile=null;$("messageInput").placeholder="Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();await requestGenieReply(value,file);});
+let createShareRoomMessageProfiles=new Map();
+let createShareReplyTarget=null;
+function clearCreateShareReplyTarget(){
+ createShareReplyTarget=null;
+ const preview=$("createShareReplyPreview");if(preview)preview.hidden=true;
+ const text=preview?.querySelector("[data-reply-preview-text]");if(text)text.textContent="";
+}
+function setCreateShareReplyTarget(message){
+ if(!message?.id)return;
+ const body=String(message.body||"").replace(/^\[\[GENIE_DIRECT\]\]/,"").replace(/^\[\[GENIE_REPLY:[^\]]+\]\]/,"");
+ createShareReplyTarget={id:message.id,body};
+ const preview=$("createShareReplyPreview");
+ if(preview){const text=preview.querySelector("[data-reply-preview-text]");if(text)text.textContent="Replying to: "+body.slice(0,120);preview.hidden=false;}
+ const input=$("createShareRoomMessageForm")?.hidden?$("messageInput"):$("createShareRoomMessageInput");
+ input?.focus();
+}
+function addCreateShareRoomReplyControls(row,message,bodyElement){
+ if(message.reply_to_body){
+  const quote=document.createElement("blockquote");quote.className="create-share-room-reply-quote";
+  quote.textContent=String(message.reply_to_body).slice(0,180);row.insertBefore(quote,bodyElement);
+ }
+ let swipeStart=null;
+ row.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="touch")swipeStart={x:event.clientX,y:event.clientY};
+ });
+ row.addEventListener("pointerup",event=>{
+  if(!swipeStart)return;
+  const dx=event.clientX-swipeStart.x,dy=event.clientY-swipeStart.y;
+  swipeStart=null;
+  if(dx>58&&Math.abs(dy)<42)setCreateShareReplyTarget({id:message.id,body:bodyElement.textContent});
+ });
+ const reply=document.createElement("button");reply.type="button";reply.className="create-share-room-reply-action";reply.textContent="Reply";
+ reply.addEventListener("click",()=>setCreateShareReplyTarget({id:message.id,body:bodyElement.textContent}));
+ row.append(reply);
+}
+$("createShareReplyCancel")?.addEventListener("click",clearCreateShareReplyTarget);
+let createShareAddressingGenie=false;
+function setCreateShareAddressMode(direct){createShareAddressingGenie=Boolean(direct);const button=$("createShareAddressMode");if(button){button.hidden=!(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId);button.textContent="Direct to Genie";button.setAttribute("aria-pressed",String(createShareAddressingGenie));button.title=createShareAddressingGenie?"Your next message is addressed to the room Genie.":"Your next message goes to everyone in the room.";}const input=$("messageInput");if(input&&document.body.classList.contains("create-share-mode"))input.placeholder=createShareAddressingGenie?"Message the room Genie directly…":"Message everyone in the room…";}
+$("createShareAddressMode")?.addEventListener("click",()=>setCreateShareAddressMode(!createShareAddressingGenie));
+window.CamEraSetGameChatRole = function(isActivePlayer){
+ const roomChatForm=$("createShareRoomMessageForm");
+ const globalForm=$("messageForm");
+ const directButton=$("createShareAddressMode");
+ const inGame=Boolean(activeCreateShareRoomId&&document.body.classList.contains("create-share-mode"));
+ const active=Boolean(isActivePlayer&&inGame);
+ if(roomChatForm)roomChatForm.hidden=active;
+ if(globalForm)globalForm.hidden=!active;
+ if(directButton)directButton.hidden=!active;
+ ["composerCameraButton","uploadButton","attachmentMenu","mediaInput","cameraInput"].forEach(id=>{const el=$(id);if(el)el.hidden=true;});
+ setCreateShareAddressMode(false);
+ if(directButton)directButton.hidden=!active;
+ if(active){const input=$("messageInput");if(input)input.placeholder="Message everyone in the game…";}
+};
+$("messageForm").addEventListener("submit",async e=>{e.preventDefault();if(activeRecognition){stopDictation();toast("Recording stopped. Check the words, then tap send.");return;}const value=$("messageInput").value.trim();const directToGenie=Boolean(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId&&createShareAddressingGenie);if(!value&&!selectedMediaFile)return;if(!selectedMediaFile){const command=value.replace(/^genie[,\s:]*/i,"").trim();const areaMatch=command.match(/^(?:(?:please\s+)?(?:switch|change)\s+(?:the\s+)?(?:current\s+)?(?:area|town|location)\s+(?:to|into)\s+|(?:please\s+)?(?:switch|change|move)\s+to\s+|(?:show|find)\s+(?:me\s+)?(?:local\s+)?(?:posts|updates)\s+(?:in|from)\s+|(?:browse|take me to)\s+)(.+?)(?:\s+and\s+show\s+(?:me\s+)?(?:the\s+)?(?:posts|updates))?[.!?]*$/i);if(areaMatch){$("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView(areaMatch[1].trim());return;}}if(!selectedMediaFile&&/^(?:please\s+)?(?:open|start|show|turn on)?\s*(?:the\s+)?live\s+(?:ai\s+)?camera[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openLiveCameraWorkspace();return;}if(!selectedMediaFile&&/^(show me )?(local updates?|town updates?|posts in my town|posts in local update|updates in local update)[.!?]*$/i.test(value)){ $("messageInput").value="";resizeDraft();updateComposerState();openUpdatesView();return;}let file=selectedMediaFile,mediaUrl=selectedMediaUrl;if(!file&&liveCameraStream&&liveCameraPreview.videoWidth){try{const frame=document.createElement("canvas");frame.width=liveCameraPreview.videoWidth;frame.height=liveCameraPreview.videoHeight;frame.getContext("2d").drawImage(liveCameraPreview,0,0);const blob=await new Promise(resolve=>frame.toBlob(resolve,"image/jpeg",.82));if(blob)file=new File([blob],"genie-live-camera-frame.jpg",{type:"image/jpeg"});}catch(error){console.warn("Could not capture the current live camera frame:",error);}}if($("createShareWorkspace")&&!$("createShareWorkspace").hidden&&activeCreateShareRoomId&&genieDb){try{const {data:{user}}=await genieDb.auth.getUser();if(user){const roomId=activeCreateShareRoomId;const {data:roomMessage,error:roomMessageError}=await genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body:(directToGenie?"[[GENIE_DIRECT]]":"")+(value||"Shared an attachment"),reply_to_message_id:createShareReplyTarget?.id||null,reply_to_body:createShareReplyTarget?.body||null}).select("id,sender_id,body,created_at,reply_to_message_id,reply_to_body").single();if(roomMessageError)throw roomMessageError;await appendCreateShareRoomMessage(roomMessage,roomId);clearCreateShareReplyTarget();}}catch(roomMessageError){setCreateShareRoomStatus(roomMessageError.message||"Your message could not be shared with the room.",true);}}if(document.body.classList.contains("create-share-mode")&&!directToGenie){/* Room-only messages stay in the shared room, not in a member’s private Genie transcript. */}else if(!conversation.hidden){addUserMessage(value,file,mediaUrl)}else{previousView=home.hidden?"detail":"home";if(previousView==="home"){activeCategoryKey=null;activeCategoryTopic=null;markActiveCategory(null);startNewChat();$("conversationSection").querySelector("h2").textContent="Talk to Genie";}openConversation();addUserMessage(value,file,mediaUrl)}const savedChat=chatHistory.find(c=>c.id===activeChatId);const savedMessageIndex=(savedChat?.messages?.length||1)-1;if(file&&savedChat){try{await persistAiAttachment(savedChat.id,savedMessageIndex,file);}catch(error){console.warn("AI library attachment save:",error);toast("Message will continue, but this file could not be kept in your Library: "+(error.message||"Upload failed."));}}resetMessageDraft();selectedMediaFile=null;$("messageInput").placeholder=document.body.classList.contains("create-share-mode")?(activeCreateShareRoomId?"Message Genie and everyone in the room…":"Message Genie…"):"Ask anything…";selectedMediaUrl=null;$("previewContent").replaceChildren();$("inlineMediaPreview").hidden=true;$("mediaInput").value="";resizeDraft();updateComposerState();clearAiReplyTarget();if(directToGenie){
+ setCreateShareAddressMode(false);
+ const chess=window.CamEraChessActiveContext;
+ const geniePrompt=chess
+  ? value+"\n\nLive Chess context: You are advising an active player. Current board FEN: "+chess.fen+". Move list: "+(chess.pgn||"Game just started")+". It is "+chess.turn+"'s turn. The player asking is "+chess.yourSide+". Legal moves now: "+(chess.legalMoves||[]).join(", ")+". Use this exact position when discussing strategy or recommending a move."
+  : value;
+ await requestGenieReply(geniePrompt,file);
+}else if(liveCameraWorkspace&&!liveCameraWorkspace.hidden&&!document.body.classList.contains("create-share-mode")){const openAiSwitchOn=$("openAiConnectionSwitch")?.getAttribute("aria-pressed")==="true";if(openAiSwitchOn){await requestGenieReply(value,file);}else{appendGenieReply(getBuiltInLiveCameraReply(value,file));}}else if(document.body.classList.contains("create-share-mode")&&activeCreateShareRoomId){setCreateShareRoomStatus("Message shared with everyone in the room. Choose Direct to Genie when you want a Genie response.");}});
 let pendingGenieSpaceAction=null;
 async function renderPendingSpaceAction(action){
  const kinds=["people","family","children","documents","stories","memories","personal","other"];
@@ -1376,13 +2163,49 @@ async function appendGeneratedGenieImage(base64,caption="Here is the image you r
  catch(error){const image=document.createElement("img");image.className="sent-media";image.alt="Generated image";image.src="data:image/png;base64,"+clean;bubble.append(image);toast("Image created, but it could not be saved to your Genie Library: "+(error.message||"Please try again."));}
  $("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
 }
+
+function getBuiltInLiveCameraReply(text,file){
+ const message=String(text||"").trim(),lower=message.toLowerCase().replace(/[’]/g,"'");
+ const offNotice="OpenAI is OFF. I have not sent this message to OpenAI or used an OpenAI API key.";
+ if(file)return "I can see that you shared a file, but the free built-in mode cannot interpret image or document contents yet. I can still help with text questions. Advanced file understanding will require your authorised OpenAI connection. "+offNotice;
+ if(!message)return "I'm here. Type a message and I'll do my best to help in built-in mode.";
+ if(/^(hi|hello|hey|hiya|good morning|good afternoon|good evening|how are you|how's it going)[!.? ]*$/i.test(message))return "Hello! I'm your built-in Genie. I'm here and ready to help. We can talk about CAM ERA, its built-in features, Live Camera, or chess. What would you like to do?";
+ if(/^(thanks|thank you|thank u|thx|many thanks)[!.? ]*$/i.test(message))return "You're welcome. I'm right here if you'd like help with anything else.";
+ if(/^(bye|goodbye|see you|talk later)[!.? ]*$/i.test(message))return "See you later. Your conversation will be here when you return.";
+ if(/\b(who are you|what are you|are you genie|your name)\b/i.test(lower))return "I'm Genie, the built-in assistant inside CAM ERA. In this mode I use the app's free built-in capabilities. I don't pretend to have advanced AI services connected when they are not.";
+ if(/\b(what can you do|your features|help|capabilities|how can you help)\b/i.test(lower))return "I can help explain CAM ERA and guide you around its features, answer common questions about the app, and direct you to supported built-in tools such as the existing chess engine. In this OFF mode I cannot provide unrestricted AI knowledge, analyse image or document contents, or generate AI images and videos. Those advanced tasks need an authorised connection.";
+ if(/\b(openai|api key|connection|connected|switch|toggle|ai mode)\b/i.test(lower))return "The header switch controls the optional personal OpenAI connection. It must remain OFF until a secure connection has been configured and verified. When OFF, this conversation uses the built-in response system; no OpenAI request is made. A ChatGPT subscription does not automatically include API credits.";
+ if(/\b(live camera|camera|take a photo|capture|camera permission)\b/i.test(lower))return "Live Camera is the camera workspace. Camera preview and captured photos belong in the camera area, while our text conversation belongs in the conversation area. Please allow camera access in your device or browser when you want to use the camera. I won't claim a photo was captured unless the app confirms it.";
+ if(/\b(share ?& ?create|share and create|room|invite|invitation|collaborat)\b/i.test(lower))return "Share & Create is the separate shared-room workspace for collaborating with other people. Live Camera is a standalone workspace. A message in this Live Camera conversation should not be posted into a Share & Create room.";
+ if(/\b(chess|play chess|chess engine)\b/i.test(lower))return "CAM ERA has an existing built-in chess engine that remains available independently of the optional OpenAI connection. Advanced conversational chess coaching or an OpenAI-powered opponent is a separate feature and is not connected yet.";
+ if(/\b(create|generate|make|draw)\b.*\b(image|picture|photo|video|story)\b/i.test(lower))return "I can't create that while OpenAI is OFF. Turn it ON and try again.";
+ if(/\b(analy[sz]e|describe|read|summari[sz]e|what is in|look at)\b.*\b(image|picture|photo|document|file|video)\b/i.test(lower))return "I can help with questions about how to use CAM ERA, but I cannot inspect image, video, or document contents in built-in mode. That needs the advanced file-understanding connection. "+offNotice;
+ if(/\b(why|how come)\b.*\b(not|can't|cannot|unable|work|answer)\b/i.test(lower))return "Some advanced tasks need an external AI service, while this mode is deliberately limited to built-in app guidance and common questions. The optional connection is not configured yet, so I won't send your message elsewhere or claim that an advanced feature worked.";
+ if(/\b(are you (free|working)|is this free|does this cost|cost money|charge me)\b/i.test(lower))return "This built-in reply mode does not make OpenAI API calls. Optional advanced AI features may use your own authorised API account and can incur separate usage charges. The app should show that clearly before you enable them.";
+ if(/\b(what is cam ?era|about cam ?era|what does cam ?era do)\b/i.test(lower))return "CAM ERA is a camera-centred app with separate spaces for camera use, conversation, and collaborative creation. Live Camera keeps the camera workspace separate from the text conversation. I'm the built-in Genie available when the optional advanced connection is OFF.";
+ if(/\b(repeat|say that again|i don't understand|i do not understand|explain more)\b/i.test(lower))return "Of course. Tell me which part you'd like me to explain, or quote the sentence that wasn't clear, and I'll break it down in simpler steps.";
+ if(/\b(yes|no|okay|ok|alright)\b/i.test(lower))return "All right. What would you like to do next?";
+ return "I can't handle that request while OpenAI is OFF. Turn it ON and try again.";
+}
 async function requestGenieReply(value,file){
  const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
  const pending=document.createElement("p");pending.className="genie-message genie-pending";pending.textContent="✦ Genie is thinking…";$("conversationMessages").append(pending);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
  try{
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
-  const categoryInstruction=getCategoryOperatingGuide(chat.category,chat.topic)+" The category is guidance, not a restriction. Follow the user across CAM ERA when they request another supported task. Never invent results or claim an action succeeded before the app confirms it.";
+  // The visible switch is the user's source of truth. Never silently route an ON
+  // session into the built-in reply path because an in-memory flag became stale.
+  const openAiSwitchOn=$("openAiConnectionSwitch")?.getAttribute("aria-pressed")==="true";
+  if(!openAiSwitchOn){
+   const lastUserMessage=[...chat.messages].reverse().find(m=>m.role==="user");
+   const builtInReply=getBuiltInLiveCameraReply(lastUserMessage?.text||value,file||null);
+   pending.remove();appendGenieReply(builtInReply);return;
+  }
+  if(!geniePersonalOpenAiConnected){
+   throw new Error("OpenAI is not connected yet. Turn it ON again and try once more.");
+  }
+  geniePersonalOpenAiEnabled=true;
+  const categoryInstruction=getSelectedGenieInstruction()+" "+getCurrentGeniePageContext()+" "+getCategoryOperatingGuide(chat.category,chat.topic)+(chat.messages.length===1&&!chat.category?" "+getExploreIntroduction():"")+" The category is guidance, not a restriction. Follow the user across CAM ERA when they request another supported task. Never invent results or claim an action succeeded before the app confirms it.";
   const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-12).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"CAM ERA":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(getGenieAttachmentKind(file)==="document"?"Please read and analyse this document.":file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
   if(file&&getGenieAttachmentKind(file)==="document"){
@@ -1400,14 +2223,47 @@ async function requestGenieReply(value,file){
   else if(!file&&last&&typeof last.content==="string"&&/\b(edit|change|replace|remove|retouch|restyle|improve)\b/i.test(last.content)&&/\b(photo|picture|image|selfie|background|portrait|it|this)\b/i.test(last.content)){
    const {data:{user}}=await genieDb.auth.getUser();if(user){let request=genieDb.from("genie_ai_attachments").select("storage_path,file_name").eq("user_id",user.id).eq("media_type","image").eq("conversation_id",String(activeChatId)).order("created_at",{ascending:false}).limit(1);let {data:saved,error:savedError}=await request;if(savedError)throw savedError;if(!saved?.length){const fallback=await genieDb.from("genie_ai_attachments").select("storage_path,file_name").eq("user_id",user.id).eq("media_type","image").order("created_at",{ascending:false}).limit(1);if(fallback.error)throw fallback.error;saved=fallback.data;}if(saved?.length){const {data:blob,error:downloadError}=await genieDb.storage.from("genie-chat-media").download(saved[0].storage_path);if(downloadError||!blob)throw new Error("I found the saved photo but could not retrieve it for editing.");const imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read the saved photo."));reader.readAsDataURL(blob);});last.content=[{type:"input_text",text:last.content+" Use the attached saved photograph as the actual source image. Make the requested edit directly while preserving the person's identity and important features unless asked otherwise."},{type:"input_image",image_url:imageData,detail:"high"}];}}
   }
-  const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages})});
+  const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({provider_mode:"personal",messages})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||data.message||"Genie could not answer. Please try again.");
   pending.remove();if(data.generated_image){await appendGeneratedGenieImage(data.generated_image,data.reply||"Here is the image you requested.");return;}if(data.pending_action?.type==="save_space_item"){await renderPendingSpaceAction(data.pending_action);return;}if(data.pending_action?.type==="send_message"){await renderPendingMessageAction(data.pending_action);return;}if(data.pending_action?.type==="capture_camera_photo"){await captureGenieVisionPhoto(data.pending_action.title,data.pending_action.description);return;}if(data.pending_action?.type==="app_action"){await executeGenieAppAction(data.pending_action);return;}appendGenieReply(data.reply||"I could not prepare a response. Please try again.");
  }catch(error){pending.remove();appendGenieReply("I couldn't connect just now: "+(error.message||"Please try again."));}
 }
 
+// A private, board-aware bridge for Chess. It uses the user's existing signed-in Genie service
+// and sends only the current match state; it does not add game moves to the normal chat transcript.
+window.CamEraChessGenie = {
+ async chooseMove(position){
+  if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected)throw new Error("Turn ON the personal OpenAI switch and verify your key before using advanced Genie chess.");
+  if(!genieDb)throw new Error("Genie is not connected. Please refresh and sign in.");
+  const {data:{session},error:sessionError}=await genieDb.auth.getSession();
+  if(sessionError||!session?.access_token)throw new Error("Sign in to CAM ERA before playing against your Genie.");
+  const legalMoves=Array.isArray(position?.legalMoves)?position.legalMoves:[];
+  if(!legalMoves.length)throw new Error("There are no legal moves for Genie to choose.");
+  const system="You are the user's CAM ERA Genie playing a legal game of chess. Read the supplied FEN and move history. Choose exactly one move from the supplied legalMoves list. Never invent a move, never return a move not in that list, and do not alter the rules. Return ONLY valid JSON with exactly these keys: move_san (one exact SAN string copied from legalMoves) and explanation (one short, friendly explanation of your plan, maximum 2 sentences). No markdown fences or extra text.";
+  const request={fen:String(position.fen||""),turn:String(position.turn||"b"),moveNumber:Number(position.moveNumber||1),history:Array.isArray(position.history)?position.history.slice(-40):[],legalMoves:legalMoves.map(move=>({san:String(move.san),from:String(move.from),to:String(move.to),piece:String(move.piece||""),captured:move.captured?String(move.captured):null,promotion:move.promotion?String(move.promotion):null}))};
+  const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},
+   body:JSON.stringify({provider_mode:"personal",messages:[{role:"system",content:system},{role:"user",content:"Choose your move for this position:\n"+JSON.stringify(request)}]})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||data.message||"Genie could not analyse this chess position.");
+  const raw=String(data.reply||"").trim();
+  let result;
+  try{result=JSON.parse(raw);}catch(_){
+   const match=raw.match(/\{[\s\S]*\}/);
+   if(match){try{result=JSON.parse(match[0]);}catch(__){}}
+  }
+  if(!result||typeof result!=="object")throw new Error("Genie did not return a valid chess move. Please ask it to try again.");
+  const san=String(result.move_san||result.move||"").trim();
+  if(!legalMoves.some(move=>String(move.san)===san))throw new Error("Genie suggested a move that is not legal in this position. Please retry.");
+  return {san,explanation:String(result.explanation||"I chose this move to improve my position.").slice(0,420)};
+ }
+};
+
 async function runGenieVoiceCapability(kind,args={}){
+ if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected)throw new Error("Turn ON the personal OpenAI switch and verify your key before using advanced Genie voice tools.");
  const {data:{session},error:sessionError}=await genieDb.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Sign in again to use Genie tools.");
  let content=[{type:"input_text",text:kind==="web_search"?"Search the web for this request and give a clear, current answer with useful source links: "+String(args.query||"").slice(0,1500):String(args.prompt||"Create the image requested by the user.").slice(0,1500)}];
  if(kind==="image_task"){
@@ -1425,7 +2281,7 @@ async function runGenieVoiceCapability(kind,args={}){
   }
   if(imageData)content.push({type:"input_image",image_url:imageData,detail:"high"});
  }
- const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({messages:[{role:"user",content}]})});
+ const response=await fetch(GENIE_SUPABASE_URL+"/functions/v1/genie-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":GENIE_SUPABASE_KEY},body:JSON.stringify({provider_mode:"personal",messages:[{role:"user",content}]})});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Genie could not complete that request.");
  if(data.generated_image)await appendGeneratedGenieImage(data.generated_image,data.reply||"Here is your image.");else if(data.reply)appendGenieReply(data.reply);
  return {reply:data.reply||"The image has been created.",imageCreated:!!data.generated_image};
@@ -1478,6 +2334,7 @@ async function executeGenieAppAction(action){
    hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("spaceView").hidden=true;
    home.hidden=false;categorySection.hidden=false;detail.hidden=true;conversation.hidden=true;document.body.classList.remove("app-view-open","conversation-mode","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});return "Home";
   }
+  if(["live camera","camera","livecamera","open camera","start camera"].includes(key)){activeCategoryKey="ask";activeCategoryTopic=null;markActiveCategory("livecamera");openLiveCameraWorkspace();await startLiveCameraPreview();return "Live Camera";}
   if(["local update","local updates","updates","local update board","local updates board"].includes(key)){rememberReturnScroll();activeCategoryKey="localupdate";activeCategoryTopic=null;markActiveCategory("localupdate");openUpdatesView();return "Local Update";}
   if(["my space","space","locker","my locker"].includes(key)){openSpaceView();return "My Space";}
   if(["messages","message","chat","chats","inbox messages"].includes(key)){openMessagesView();return "Messages";}
@@ -1493,7 +2350,10 @@ async function executeGenieAppAction(action){
   if(entry){
    const [categoryKey,item]=entry;rememberReturnScroll();activeCategoryKey=categoryKey;activeCategoryTopic=null;markActiveCategory(categoryKey);
    if(categoryKey==="localupdate"){openUpdatesView();return item.title;}
-   startNewChat();$("conversationSection").querySelector("h2").textContent=item.title;$("messageInput").value="";resizeDraft();updateComposerState();openConversation();return item.title;
+   const active=chatHistory.find(chat=>String(chat.id)===String(activeChatId));
+   if(active){active.category=categoryKey;active.topic=null;active.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+   else startNewChat();
+   $("conversationSection").querySelector("h2").textContent=item.title;$("messageInput").value="";resizeDraft();updateComposerState();openConversation();return item.title;
   }
   throw new Error("I could not match that name to a supported CAM ERA area.");
  };
@@ -1615,7 +2475,7 @@ async function executeGenieAppAction(action){
   if(type==="read_recent_messages"){
    const {data:{user},error:authError}=await genieDb.auth.getUser();
    if(authError||!user)throw new Error("Sign in to read your private messages.");
-   const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
+   const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id,left_at").eq("user_id",user.id);
    if(memberError)throw memberError;
    const ids=(members||[]).map(item=>item.conversation_id);
    let messages=[];
@@ -1683,10 +2543,20 @@ function showAiMessageActions(node,index,role){
  node.append(menu);}
  document.querySelectorAll(".ai-message-action-menu.is-open").forEach(m=>{if(m!==menu)m.classList.remove("is-open");});menu.classList.add("is-open");
 }
+function isTransientGenieSystemNotice(message){
+ return /credits? (?:have )?run out|usage or billing limit|billing limit reached|\\b429\\b|connection (?:failed|error|lost)|could not connect|couldn't connect|unable to connect|network error|load failed|service temporarily unavailable/i.test(String(message||""));
+}
 function appendGenieReply(reply){
- const p=document.createElement("p");p.className="genie-message message-entry";p.textContent="✦ "+reply;
- const chat=chatHistory.find(c=>c.id===activeChatId);if(chat){chat.messages.push({role:"assistant",text:reply});addAiMessageActions(p,chat.messages.length-1,"assistant");chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
+ const p=document.createElement("p");p.className="genie-message message-entry";const messageText=document.createElement("span");messageText.className="message-text";messageText.textContent=reply;p.append(messageText);
+ const chat=chatHistory.find(c=>c.id===activeChatId);
+ // Technical connection/quota notices may be shown in the current screen,
+ // but they are not part of the saved conversation transcript.
+ if(chat&&!isTransientGenieSystemNotice(reply)){chat.messages.push({role:"assistant",text:reply});addAiMessageActions(p,chat.messages.length-1,"assistant");chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();}
  $("conversationMessages").append(p);$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight;
+ if(chat&&activeCreateShareRoomId&&$("createShareWorkspace")&&!$("createShareWorkspace").hidden&&!isTransientGenieSystemNotice(reply)&&genieDb){
+  const roomReply="[[GENIE_REPLY:"+getSelectedGenie().name+"]]"+reply;
+  const roomId=activeCreateShareRoomId;genieDb.auth.getUser().then(({data:{user}})=>user?genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body:roomReply}).select("id,sender_id,body,created_at").single():null).then(result=>{if(result?.error)console.warn("Genie reply could not be shared with the room:",result.error);else if(result?.data)appendCreateShareRoomMessage(result.data,roomId).catch(console.warn);}).catch(error=>console.warn("Genie room reply could not be saved:",error));
+ }
 }
 async function persistAiAttachment(conversationId,messageIndex,file){
  if(!genieDb)throw new Error("Account storage is unavailable.");
@@ -1698,11 +2568,11 @@ async function persistAiAttachment(conversationId,messageIndex,file){
  const safeConversation=String(conversationId).replace(/[^a-zA-Z0-9_-]/g,"_");
  const safeName=String(file.name||("genie-"+mediaType)).replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
  const path="ai/"+user.id+"/"+safeConversation+"/"+Date.now()+"-"+safeName;
- const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+ const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:uploadMime});
  if(uploadError)throw uploadError;
  const {data,error:rowError}=await genieDb.from("genie_ai_attachments").insert({
   user_id:user.id,conversation_id:String(conversationId),message_index:messageIndex,
-  storage_path:path,media_type:mediaType,file_name:file.name||safeName,mime_type:file.type||null,file_size:file.size||null
+  storage_path:path,media_type:mediaType,file_name:file.name||safeName,mime_type:uploadMime,file_size:file.size||null
  }).select("id").single();
  if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
  const chat=chatHistory.find(item=>String(item.id)===String(conversationId));
@@ -1749,7 +2619,7 @@ async function renderAiLibraryContents(host){
  if(chatError){const p=document.createElement("p");p.className="empty-note";p.textContent="Conversations could not load: "+chatError.message;host.append(p);return;}
  const merged=new Map(chatHistory.map(c=>[String(c.id),c]));
  for(const row of cloudChats||[]){const item={id:row.id,title:row.title,updatedAt:new Date(row.updated_at).getTime(),messages:Array.isArray(row.messages)?row.messages:[]};const local=merged.get(String(row.id));if(!local||item.updatedAt>(local.updatedAt||0))merged.set(String(row.id),item);}
- const chats=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ const chats=[...merged.values()].filter(hasRealConversationContent).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
  chatHistory=chats.slice(0,200);
  const filesHeading=document.createElement("h3");filesHeading.className="history-tool-heading";filesHeading.textContent="Files from your Genie conversations";host.append(filesHeading);
  if(attachmentError){const p=document.createElement("p");p.className="empty-note";p.textContent="Saved files could not load: "+attachmentError.message;host.append(p);}
@@ -1769,9 +2639,8 @@ async function renderAiLibraryContents(host){
 }
 function addUserMessage(value,file=null,mediaUrl=null){
  const msg=document.createElement("div");msg.className="user-message message-entry";if(value){const text=document.createElement("span");text.className="message-text";text.textContent=value;msg.append(text);}if(file&&mediaUrl){if(getGenieAttachmentKind(file)==="document"){const card=document.createElement("div");card.className="sent-document-card";const icon=document.createElement("span");icon.className="document-file-icon";icon.textContent=file.name.toLowerCase().endsWith(".pdf")?"PDF":"DOCX";const name=document.createElement("strong");name.textContent=file.name;card.append(icon,name);msg.append(card);}else{const media=document.createElement(file.type.startsWith("image/")?"img":"video");media.src=mediaUrl;media.className="sent-media";media.alt="Attached media";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";applyVideoPoster(media,mediaUrl);}sentMediaFiles.set(media,{file,url:mediaUrl});media.addEventListener("click",()=>openMediaViewer(media));msg.append(media);}} $("conversationMessages").append(msg);
- let chat=chatHistory.find(c=>c.id===activeChatId);
- if(!chat){startNewChat();chat=chatHistory.find(c=>c.id===activeChatId);}
- const replyTo=pendingAiReply?{role:pendingAiReply.role,text:pendingAiReply.text}:null;chat.messages.push({role:"user",text:value,replyTo});addAiMessageActions(msg,chat.messages.length-1,"user");
+ let chat=ensureActiveChat();
+ const replyTo=pendingAiReply?{role:pendingAiReply.role,text:pendingAiReply.text}:null;chat.messages.push({role:"user",text:value,replyTo,...(file?{fileName:file.name||"Attachment",mediaType:getGenieAttachmentKind(file)}:{})});addAiMessageActions(msg,chat.messages.length-1,"user");
  if(chat.title==="New conversation")chat.title=value.length>48?value.slice(0,48)+"…":value;
  chat.updatedAt=Date.now();saveChatHistory();renderChatHistory();
  requestAnimationFrame(()=>{$("conversationMessages").scrollTop=$("conversationMessages").scrollHeight});
@@ -1781,9 +2650,270 @@ function addUserMessage(value,file=null,mediaUrl=null){
 /* CAM ERA account, profile, friends and private messaging connection. */
 const GENIE_SUPABASE_URL="https://cmfvslnpgzkkzwqhaagy.supabase.co";
 const GENIE_SUPABASE_KEY="sb_publishable_bav2mIzVcI_OqsTeGGnWsQ_rbBPN2BV";
+// Always return authentication to the stable preview branch URL, not a one-off deployment URL or the legacy GitHub Pages app.
+const GENIE_AUTH_REDIRECT_URL="https://churchillgodwin16-stack.github.io/the-genie/";
 const genieDb=window.supabase?.createClient(GENIE_SUPABASE_URL,GENIE_SUPABASE_KEY,{
  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce",storage:window.localStorage}
 });
+
+/* Online Chess bridge: reuses the authenticated shared-room membership. */
+window.CamEraOnlineChess = {
+  async ensureRoom() {
+    if (!genieDb) throw new Error("Sign in to open an online Chess room.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to open an online Chess room.");
+
+    // Every fresh launch from the Games library starts a NEW room owned by
+    // this user. Never restore/reuse a previously joined or played room here:
+    // that stale membership/match is what caused a new creator to appear as
+    // an invited spectator with a "Request to play next" button.
+    const visibility = $("createShareRoomVisibility")?.value === "public" ? "public" : "invite_only";
+    const { data: roomId, error } = await genieDb.rpc("create_genie_group_room", {
+      p_title: "Games · Chess",
+      p_visibility: visibility
+    });
+    if (error) throw error;
+    if (!roomId) throw new Error("The Chess room could not be created.");
+    await loadCreateShareRoom(roomId, { skipGameStart: true });
+    return roomId;
+  },
+  async setActiveGame(roomId, gameId) {
+    if (!genieDb) throw new Error("The room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to select a room game.");
+    if (!roomId || !["chess", null].includes(gameId)) throw new Error("This room game is not supported.");
+    const { error } = await genieDb.from("genie_room_state").upsert({
+      conversation_id: roomId, active_genie_id: getSelectedGenie().id,
+      active_game_id: gameId, updated_by: user.id
+    }, { onConflict: "conversation_id" });
+    if (error) throw error;
+    return true;
+  },
+  async getContext() {
+    if (!genieDb) throw new Error("The online game service is unavailable. Refresh and sign in again.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to play Chess online.");
+    if (!activeCreateShareRoomId) {
+      let rememberedRoomId=null;
+      try { rememberedRoomId=localStorage.getItem(createShareRoomStorageKey(user.id)); } catch(error) {}
+      if (rememberedRoomId) await loadCreateShareRoom(rememberedRoomId);
+    }
+    if (!activeCreateShareRoomId) throw new Error("Open or join a shared room first, then start Online Chess.");
+    const roomId = activeCreateShareRoomId;
+    const { data: members, error: memberError } = await genieDb
+      .from("conversation_members").select("user_id,member_role,game_player_kind,game_clock_seconds").eq("conversation_id", roomId).is("left_at",null);
+    if (memberError) throw memberError;
+    if (!roomId || !Array.isArray(members) || !members.some(member => member.user_id === user.id)) {
+      throw new Error("Your account is not a member of this shared room.");
+    }
+    if (!members.length) {
+      throw new Error("This room has no players yet.");
+    }
+    const ids = members.map(member => member.user_id).filter(Boolean);
+    const [{ data: profiles, error: profileError }, { data: room, error: roomError }] = await Promise.all([
+      genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id", ids),
+      genieDb.from("conversations").select("created_by").eq("id", roomId).single()
+    ]);
+    if (profileError) throw profileError;
+    if (roomError) throw roomError;
+    return {
+      roomId,
+      userId: user.id,
+      roomCreatorId: room.created_by,
+      players: ids.map(id => {
+        const profile = (profiles || []).find(item => item.user_id === id);
+        const member = (members || []).find(item => item.user_id === id);
+        return {
+          userId: id,
+          name: profile?.username ? "@" + profile.username : (profile?.genie_id || "Player"),
+          avatarUrl: profile?.avatar_url || "",
+          memberRole: member?.member_role || "participant",
+          gamePlayerKind: member?.game_player_kind || null,
+          gameClockSeconds: member?.game_clock_seconds || null
+        };
+      })
+    };
+  },
+  async joinNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    // This RPC validates membership and handles duplicate requests atomically.
+    // Return immediately after it confirms the insert; a separate SELECT can
+    // be delayed by RLS/profile lookups and should not block the button feedback.
+    const { data: queueId, error } = await genieDb.rpc("request_genie_chess_next", {
+      p_conversation_id: roomId
+    });
+    if (error) throw error;
+    if (!queueId) throw new Error("The room did not confirm your request. Please try again.");
+    return { id: queueId, status: "pending" };
+  },
+  async advanceNextQueue(matchId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("advance_genie_chess_next_queue", { p_finished_match_id: matchId });
+    if (error) throw error;
+    return data || null;
+  },
+  async approveNextQueue(matchId, queueId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("approve_genie_chess_next_queue", {
+      p_match_id: matchId,
+      p_queue_id: queueId
+    });
+    if (error) throw error;
+    return data === true;
+  },
+  async decideNextQueueRequest(roomId, queueId, decision) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("decide_genie_chess_play_request", {
+      p_conversation_id: roomId,
+      p_queue_id: queueId,
+      p_decision: decision
+    });
+    if (error) throw error;
+    return data;
+  },
+  async leaveNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in to update your queue request.");
+    const { error } = await genieDb.from("genie_chess_next_queue").delete()
+      .eq("conversation_id", roomId).eq("user_id", user.id).in("status", ["pending","queued"]);
+    if (error) throw error;
+  },
+  async getNextQueue(roomId) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: rows, error } = await genieDb.from("genie_chess_next_queue")
+      .select("id,user_id,requested_at,status").eq("conversation_id", roomId)
+      .in("status", ["pending","queued","called","denied"]).order("requested_at", { ascending: true }).order("id", { ascending: true });
+    if (error) throw error;
+    const ids = [...new Set((rows || []).map(row => row.user_id))];
+    const { data: people, error: peopleError } = ids.length
+      ? await genieDb.from("profiles").select("user_id,username,genie_id").in("user_id", ids)
+      : { data: [], error: null };
+    if (peopleError) throw peopleError;
+    return (rows || []).map(row => {
+      const person = (people || []).find(item => item.user_id === row.user_id);
+      return { ...row, name: person?.username ? "@" + person.username : person?.genie_id || "Player" };
+    });
+  },
+  subscribeNextQueue(roomId, callback) {
+    const channel = genieDb.channel("genie-chess-next-queue-" + roomId + "-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "genie_chess_next_queue", filter: "conversation_id=eq." + roomId }, callback)
+      .subscribe();
+    return () => { genieDb.removeChannel(channel); };
+  },
+  async chooseRoomRole(roomId, kind) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data: { user }, error: authError } = await genieDb.auth.getUser();
+    if (authError || !user) throw new Error("Sign in before choosing how to play.");
+    const { data, error } = await genieDb.rpc("set_genie_chess_room_choice", {
+      p_conversation_id: roomId,
+      p_kind: kind
+    });
+    if (error) throw error;
+    return data;
+  },
+  async chooseRoomClock(roomId, minutes) {
+    if (!genieDb) throw new Error("The Chess room service is unavailable.");
+    const { data, error } = await genieDb.rpc("set_genie_chess_room_clock", {
+      p_conversation_id: roomId,
+      p_minutes: Number(minutes)
+    });
+    if (error) throw error;
+    return data;
+  },
+  async loadMatch(matchId) {
+    const { data, error } = await genieDb.from("genie_chess_matches")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,white_initial_time_ms,black_initial_time_ms,last_move_at,draw_offer_by,restart_count")
+      .eq("id", matchId).single();
+    if (error) throw error;
+    return data;
+  },
+  async findMatch(roomId) {
+    const { data, error } = await genieDb.from("genie_chess_matches")
+      .select("id,conversation_id,created_by,player_white_id,player_black_id,player_white_kind,player_black_kind,next_player_id,status,fen,pgn,ply,move_history,result,updated_at,time_control_seconds,increment_seconds,white_time_ms,black_time_ms,white_initial_time_ms,black_initial_time_ms,last_move_at,draw_offer_by,restart_count")
+      .eq("conversation_id", roomId).eq("status", "active")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data || null;
+  },
+  async createMatch(roomId, config = {}) {
+    const { data: matchId, error } = await genieDb.rpc("create_genie_chess_match_v3", {
+      p_conversation_id: roomId,
+      p_my_kind: config.myKind || "human",
+      p_opponent_kind: config.opponentKind || "human",
+      p_my_color: config.myColor || "white",
+      p_increment_seconds: Number(config.incrementSeconds ?? 0),
+      p_opponent_user_id: config.opponentUserId || null
+    });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async submitMove(move) {
+    const { error } = await genieDb.rpc("make_genie_chess_move_v2", {
+      p_match_id: move.matchId,
+      p_expected_ply: move.expectedPly,
+      p_san: move.san,
+      p_fen: move.fen,
+      p_pgn: move.pgn,
+      p_status: move.status,
+      p_result: move.result || null
+    });
+    if (error) throw error;
+    return await this.loadMatch(move.matchId);
+  },
+  async restartMatch(matchId) {
+    const { error } = await genieDb.rpc("restart_genie_chess_match", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async setPlayerMode(matchId, kind) {
+    const { error } = await genieDb.rpc("set_genie_chess_player_mode", { p_match_id: matchId, p_kind: kind });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async resign(matchId) {
+    const { error } = await genieDb.rpc("resign_genie_chess_match", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async offerDraw(matchId) {
+    const { error } = await genieDb.rpc("offer_genie_chess_draw", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async respondDraw(matchId, accept) {
+    const { error } = await genieDb.rpc("respond_genie_chess_draw", { p_match_id: matchId, p_accept: Boolean(accept) });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  async claimTimeout(matchId) {
+    const { error } = await genieDb.rpc("claim_genie_chess_timeout", { p_match_id: matchId });
+    if (error) throw error;
+    return await this.loadMatch(matchId);
+  },
+  subscribe(matchId, onUpdate) {
+    const channel = genieDb.channel("genie-chess-match-" + matchId + "-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "genie_chess_matches", filter: "id=eq." + matchId
+      }, payload => { if (payload.new) onUpdate(payload.new); })
+      .subscribe(async status => {
+        if (status === "SUBSCRIBED") {
+          try {
+            const latest = await this.loadMatch(matchId);
+            if (latest) onUpdate(latest);
+          } catch (error) {
+            console.warn("Online Chess initial sync:", error);
+          }
+        }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Online Chess realtime status:", status);
+        }
+      });
+    return () => { genieDb.removeChannel(channel); };
+  }
+};
+
+
 let camEraPushPublicKey=null,camEraPushConfigLoading=null;
 async function prepareCamEraPushConfig(){
  if(!genieDb)return null;
@@ -1799,7 +2929,17 @@ if(genieDb){
 let genieUser=null,genieProfile=null,setupUsernameWasEdited=false,activeDirectConversationId=null,activeDirectFriend=null,activeDirectChannel=null,activeDirectUpload=null,activeDirectReplyTo=null,geniePresenceChannel=null,genieInboxChannel=null,onlineGenieIds=new Set(),directChatReturnView="messages";
 function usernameBase(value){return String(value||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9_]+/g,"").replace(/^_+|_+$/g,"").slice(0,20);}
 async function suggestAvailableUsername(value,excludeUserId=null){const base=usernameBase(value)||"member";for(let n=0;n<30;n++){const candidate=(base+(n?String(n+1):"")).slice(0,24);if(candidate.length<3)continue;let q=genieDb.from("profiles").select("user_id").ilike("username",candidate).limit(1);if(excludeUserId)q=q.neq("user_id",excludeUserId);const {data,error}=await q;if(error)throw error;if(!data?.length)return candidate;}return base.slice(0,18)+String(Date.now()).slice(-5);}
-async function refreshUsernameSuggestion(){const field=$("setupUsername"),hint=$("setupUsernameHint");if(!field||setupUsernameWasEdited)return;const source=$("setupBusinessName").value.trim()||$("setupDisplayName").value.trim();if(!source)return;try{field.value=await suggestAvailableUsername(source);if(hint)hint.textContent="Suggested from your name. People can use this username to find you. You can edit it.";}catch(error){if(hint)hint.textContent="Enter a username people can use to find you.";}}
+async function refreshUsernameSuggestion(){
+ const field=$("setupUsername"),hint=$("setupUsernameHint");
+ if(!field||setupUsernameWasEdited)return;
+ const email=genieUser?.email||"";
+ const source=email.split("@")[0]||"";
+ if(!source)return;
+ try{
+  field.value=await suggestAvailableUsername(source);
+  if(hint)hint.textContent="Suggested from your email. You can edit it.";
+ }catch(error){if(hint)hint.textContent="Choose any available username using 3–24 letters, numbers or underscores.";}
+}
 function validUsername(value){return /^[a-zA-Z0-9_]{3,24}$/.test(String(value||"").trim());}
 function updateGenieHeaderAvatar(profile){
  const button=$("profileButton");if(!button)return;
@@ -1810,7 +2950,1146 @@ function updateGenieHeaderAvatar(profile){
   button.append(img);
  }else button.textContent=(profile?.username||"G").charAt(0).toUpperCase();
 }
-function hideMainViews(){stopLocalUpdateRotation();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;document.body.classList.remove("conversation-mode");$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
+
+let activeCreateShareRoomId=null,createShareRoomChannel=null,createShareInviteChannel=null,createShareRoomStateApplying=false,activeCreateShareRoomOwner=false;
+const createShareRoomMessageRenderPending=new Set();
+
+
+
+
+
+let createShareCameraChannel=null,createShareCameraRoomId=null,createShareCameraClientId=null,createShareCameraRole="member",createShareCameraReady=false,createShareCameraReadyPromise=null,createShareCameraReadyResolve=null,createShareCameraPeers=new Map(),createShareCameraPendingIce=new Map(),createShareCameraRequestedHosts=new Set(),createShareRemotePeer=null,createShareRemoteStream=null,createShareRemoteVideo=null;
+function createShareCameraPeerId(){return window.crypto?.randomUUID?.()||("cam-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
+function createShareCameraPresence(){return createShareCameraChannel?.presenceState?.()||{};}
+function createShareCameraMembers(role){
+ const state=createShareCameraPresence(),members=[];
+ Object.values(state).forEach(entries=>(entries||[]).forEach(entry=>{if(entry?.role===role&&entry.client_id!==createShareCameraClientId)members.push(entry);}));
+ return members;
+}
+async function sendCreateShareCameraSignal(to,kind,data={}){
+ if(!createShareCameraChannel||!createShareCameraReady)return;
+ try{await createShareCameraChannel.send({type:"broadcast",event:"camera_signal",payload:{from:createShareCameraClientId,to:to||null,kind,...data}});}
+ catch(error){console.warn("Room camera signal could not be sent:",error);}
+}
+function createShareCameraPeerConfig(){return {iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]};}
+function createShareCameraVideoElement(stream){
+ const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
+ if(!host)return;
+ host.replaceChildren();
+ const wrap=document.createElement("div");wrap.className="stage-live-camera";
+ const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;video.setAttribute("playsinline","");video.className="stage-live-camera-video";
+ const label=document.createElement("div");label.className="stage-live-camera-label";label.textContent="LIVE CAMERA · ROOM MEMBER";
+ wrap.append(video,label);host.append(wrap);
+ const actions=document.createElement("div");actions.className="create-share-stage-actions";
+ const addMedia=document.createElement("button");addMedia.type="button";addMedia.className="create-share-stage-action";addMedia.textContent="Add Media";addMedia.addEventListener("click",()=> $("createShareFileInput")?.click());actions.append(addMedia);host.append(actions);
+ host.hidden=false;if(welcome)welcome.hidden=true;
+ createShareRemoteVideo=video;createShareRemoteStream=stream;
+ video.play().catch(()=>{label.textContent="LIVE CAMERA · Tap to play";});
+ const footer=$("createShareStageFooter");if(footer){footer.querySelector("span").textContent="Live camera shared in this room";footer.querySelector("small").textContent="A room member is broadcasting live video.";}
+}
+async function clearCreateShareRemoteCamera(){
+ if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}createShareRemotePeer=null;}
+ createShareCameraPendingIce.delete("host");
+ if(createShareRemoteStream){createShareRemoteStream.getTracks().forEach(track=>track.stop());createShareRemoteStream=null;}
+ createShareRemoteVideo=null;
+ if(activeCreateShareRoomId)await renderCreateShareStage(activeCreateShareRoomId);
+}
+async function createShareCameraSyncPresence(){
+ if(!createShareCameraReady||!createShareCameraChannel)return;
+ const hosts=createShareCameraMembers("host"),viewers=createShareCameraMembers("viewer");
+ if(createShareCameraRole==="host"){
+  for(const viewer of viewers)await createShareCameraCreateHostPeer(viewer.client_id);
+ }else if(hosts.length){
+  const host=hosts[0];
+  if(!createShareCameraRequestedHosts.has(host.client_id)){
+   createShareCameraRequestedHosts.add(host.client_id);
+   createShareCameraRole="viewer";
+   await createShareCameraChannel.track({role:"viewer",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+   await sendCreateShareCameraSignal(host.client_id,"viewer_join");
+  }
+ }else if(createShareCameraRole==="viewer"){
+  createShareCameraRole="member";createShareCameraRequestedHosts.clear();
+  await createShareCameraChannel.track({role:"member",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+  await clearCreateShareRemoteCamera();
+ }
+}
+async function createShareCameraCreateHostPeer(viewerId){
+ if(!liveCameraStream||createShareCameraRole!=="host"||createShareCameraPeers.has(viewerId))return;
+ const pc=new RTCPeerConnection(createShareCameraPeerConfig());
+ createShareCameraPeers.set(viewerId,pc);createShareCameraPendingIce.set(viewerId,[]);
+ liveCameraStream.getVideoTracks().forEach(track=>pc.addTrack(track,liveCameraStream));
+ pc.onicecandidate=event=>{if(event.candidate)sendCreateShareCameraSignal(viewerId,"ice",{candidate:event.candidate.toJSON()});};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"){setCreateShareRoomStatus("A room camera connection failed. This network may require a TURN relay; try again on a different network.",true);pc.close();createShareCameraPeers.delete(viewerId);createShareCameraPendingIce.delete(viewerId);}else if(pc.connectionState==="closed"){createShareCameraPeers.delete(viewerId);createShareCameraPendingIce.delete(viewerId);}};
+ try{
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  await sendCreateShareCameraSignal(viewerId,"offer",{description:pc.localDescription});
+ }catch(error){console.warn("Could not start a camera connection for a room member:",error);pc.close();createShareCameraPeers.delete(viewerId);}
+}
+async function handleCreateShareCameraSignal(event){
+ const data=event?.payload||event;if(!data||data.from===createShareCameraClientId||data.to&&data.to!==createShareCameraClientId)return;
+ if(data.kind==="camera_started"){
+  if(createShareCameraRole!=="host"){createShareCameraRequestedHosts.add(data.from);createShareCameraRole="viewer";await createShareCameraChannel.track({role:"viewer",user_id:genieUser?.id||null,client_id:createShareCameraClientId});await sendCreateShareCameraSignal(data.from,"viewer_join");}
+  return;
+ }
+ if(data.kind==="camera_stopped"){
+  if(createShareCameraRole!=="host"){createShareCameraRole="member";createShareCameraRequestedHosts.clear();await clearCreateShareRemoteCamera();}
+  return;
+ }
+ if(data.kind==="viewer_join"&&createShareCameraRole==="host"){await createShareCameraCreateHostPeer(data.from);return;}
+ if(data.kind==="offer"&&createShareCameraRole!=="host"){
+  if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}}
+  createShareCameraRole="viewer";createShareCameraRequestedHosts.add(data.from);
+  const pc=new RTCPeerConnection(createShareCameraPeerConfig());createShareRemotePeer=pc;createShareCameraPendingIce.set("host",[]);
+  pc.onicecandidate=event=>{if(event.candidate)sendCreateShareCameraSignal(data.from,"ice",{candidate:event.candidate.toJSON()});};
+  pc.ontrack=event=>{const stream=event.streams?.[0]||new MediaStream([event.track]);event.track.addEventListener("ended",()=>{if(createShareRemotePeer===pc)clearCreateShareRemoteCamera();},{once:true});createShareCameraVideoElement(stream);};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"&&createShareRemotePeer===pc){setCreateShareRoomStatus("The live camera could not connect. Some mobile networks require a TURN relay; try another network or reconnect.",true);clearCreateShareRemoteCamera();}else if(pc.connectionState==="closed"&&createShareRemotePeer===pc){clearCreateShareRemoteCamera();}};
+  try{
+   await pc.setRemoteDescription(data.description);
+   const queued=createShareCameraPendingIce.get("host")||[];for(const candidate of queued){try{await pc.addIceCandidate(candidate);}catch(_){}}createShareCameraPendingIce.set("host",[]);
+   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+   await sendCreateShareCameraSignal(data.from,"answer",{description:pc.localDescription});
+  }catch(error){console.warn("Could not receive the room camera:",error);toast("The shared camera could not connect. Please try again.");}
+  return;
+ }
+ if(data.kind==="answer"&&createShareCameraRole==="host"){
+  const pc=createShareCameraPeers.get(data.from);if(!pc)return;
+  try{await pc.setRemoteDescription(data.description);const queued=createShareCameraPendingIce.get(data.from)||[];for(const candidate of queued){try{await pc.addIceCandidate(candidate);}catch(_){}}createShareCameraPendingIce.set(data.from,[]);}catch(error){console.warn("Camera answer could not be applied:",error);}
+  return;
+ }
+ if(data.kind==="ice"&&data.candidate){
+  const pc=createShareCameraRole==="host"?createShareCameraPeers.get(data.from):createShareRemotePeer;
+  if(!pc||!pc.remoteDescription){const key=createShareCameraRole==="host"?data.from:"host";const queue=createShareCameraPendingIce.get(key)||[];queue.push(data.candidate);createShareCameraPendingIce.set(key,queue);return;}
+  try{await pc.addIceCandidate(data.candidate);}catch(error){console.warn("Camera network candidate could not be applied:",error);}
+ }
+}
+async function ensureCreateShareCameraChannel(user,roomId){
+ if(!genieDb||!user||!roomId)return;
+ if(createShareCameraChannel&&createShareCameraRoomId===roomId&&createShareCameraReady)return;
+ if(createShareCameraChannel)await teardownCreateShareCameraRoom();
+ const {data:{session}}=await genieDb.auth.getSession();
+ if(!session?.access_token)throw new Error("Sign in again to enable room camera sharing.");
+ await genieDb.realtime.setAuth(session.access_token);
+ createShareCameraRoomId=roomId;createShareCameraClientId=createShareCameraPeerId();createShareCameraReady=false;createShareCameraRole="member";createShareCameraRequestedHosts.clear();
+ createShareCameraReadyPromise=new Promise(resolve=>{createShareCameraReadyResolve=resolve;});
+ createShareCameraChannel=genieDb.channel("room:"+roomId+":camera",{config:{private:true,presence:{key:createShareCameraClientId}}})
+  .on("broadcast",{event:"camera_signal"},handleCreateShareCameraSignal)
+  .on("presence",{event:"sync"},createShareCameraSyncPresence)
+  .subscribe(async status=>{
+   if(status==="SUBSCRIBED"){
+    createShareCameraReady=true;await createShareCameraChannel.track({role:"member",user_id:user.id,client_id:createShareCameraClientId});
+    createShareCameraReadyResolve?.();createShareCameraReadyResolve=null;
+    await createShareCameraSyncPresence();
+   }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+    createShareCameraReadyResolve?.();createShareCameraReadyResolve=null;
+    console.warn("Room camera signaling channel status:",status);
+   }
+  });
+ await Promise.race([createShareCameraReadyPromise,new Promise(resolve=>setTimeout(resolve,12000))]);
+ if(!createShareCameraReady)throw new Error("Room camera connection is unavailable. Check your internet connection and try again.");
+}
+async function startCreateShareCameraBroadcast(){
+ if(!activeCreateShareRoomId||!liveCameraStream){toast("Start your camera first, then share it with the room.");return;}
+ try{
+  if(!createShareCameraReady)await ensureCreateShareCameraChannel(genieUser,activeCreateShareRoomId);
+  const otherHosts=createShareCameraMembers("host");
+  if(otherHosts.length){toast("A room member is already sharing a camera. Stop their stream before starting yours.");return;}
+  createShareCameraRole="host";
+  await createShareCameraChannel.track({role:"host",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+  const button=$("liveCameraShareStart");if(button){button.textContent="Stop sharing";button.classList.add("is-sharing");}const deleteLive=$("createShareLiveDelete");if(deleteLive)deleteLive.hidden=false;
+  $("liveCameraStatus").textContent="Your camera is live to the room";
+  await sendCreateShareCameraSignal(null,"camera_started");
+  await createShareCameraSyncPresence();
+ }catch(error){createShareCameraRole="member";setCreateShareRoomStatus(error.message||"Camera sharing could not start.",true);}
+}
+async function stopCreateShareCameraBroadcast(reason="Camera sharing stopped"){
+ if(createShareCameraRole==="host"){
+  await sendCreateShareCameraSignal(null,"camera_stopped",{reason});
+  for(const pc of createShareCameraPeers.values()){try{pc.close();}catch(_){}}
+  createShareCameraPeers.clear();createShareCameraPendingIce.clear();
+  createShareCameraRole="member";
+  if(createShareCameraChannel&&createShareCameraReady)await createShareCameraChannel.track({role:"member",user_id:genieUser?.id||null,client_id:createShareCameraClientId});
+ }
+ const button=$("liveCameraShareStart");if(button){button.textContent="Share with room";button.classList.remove("is-sharing");}const deleteLive=$("createShareLiveDelete");if(deleteLive)deleteLive.hidden=true;
+}
+async function teardownCreateShareCameraRoom(){
+ await stopCreateShareCameraBroadcast("Room camera connection ended");
+ if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}createShareRemotePeer=null;}
+ createShareRemoteStream?.getTracks().forEach(track=>track.stop());createShareRemoteStream=null;createShareRemoteVideo=null;
+ if(createShareCameraChannel){const channel=createShareCameraChannel;createShareCameraChannel=null;createShareCameraReady=false;await genieDb.removeChannel(channel);}
+ createShareCameraRoomId=null;createShareCameraRole="member";createShareCameraRequestedHosts.clear();createShareCameraPeers.clear();createShareCameraPendingIce.clear();
+}
+async function replaceCreateShareCameraTrack(stream){
+ if(createShareCameraRole!=="host"||!stream)return;
+ const track=stream.getVideoTracks()[0];if(!track)return;
+ for(const pc of createShareCameraPeers.values()){
+  const sender=pc.getSenders().find(item=>item.track?.kind==="video");
+  if(sender){try{await sender.replaceTrack(track);}catch(error){console.warn("Could not update the shared camera track:",error);}}
+ }
+}
+
+
+function openCreateShareImageViewer(url,altText="Shared image",stageItem=null){
+ let viewer=document.getElementById("createShareImageViewer");
+ if(!viewer){
+  viewer=document.createElement("div");viewer.id="createShareImageViewer";viewer.className="create-share-image-viewer";viewer.hidden=true;
+  viewer.innerHTML="<div class=\"create-share-image-viewer-bar\"><strong></strong><div><button type=\"button\" data-rotate aria-label=\"Rotate image\">↻</button><button type=\"button\" data-save aria-label=\"Save image\">↓</button><button type=\"button\" data-close aria-label=\"Close viewer\">✕</button><button type=\"button\" data-delete aria-label=\"Delete shared item\">Delete</button></div></div><div class=\"create-share-image-viewport\"><img alt=\"\"></div>";
+  document.body.append(viewer);
+  const image=viewer.querySelector("img"),viewport=viewer.querySelector(".create-share-image-viewport");viewer._rotation=0;
+  const paint=()=>{if(!image.naturalWidth||!image.naturalHeight)return;const rotation=viewer._rotation||0;const quarterTurn=Math.abs(rotation%180)===90;const width=quarterTurn?image.naturalHeight:image.naturalWidth,height=quarterTurn?image.naturalWidth:image.naturalHeight;const fit=Math.min((viewport.clientWidth-24)/width,(viewport.clientHeight-24)/height,1);image.style.width=Math.max(1,image.naturalWidth*fit)+"px";image.style.height="auto";image.style.setProperty("transform","rotate("+rotation+"deg)","important");};
+  viewer._paintImage=paint;
+  viewer.querySelector("[data-close]").addEventListener("click",()=>{viewer.hidden=true;});
+  viewer.querySelector("[data-rotate]").addEventListener("click",()=>{viewer._rotation=((viewer._rotation||0)+90)%360;viewer._paintImage?.();});
+  viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.hidden=true;});
+  image.addEventListener("load",()=>{viewer._rotation=0;paint();});
+  window.addEventListener("resize",()=>{if(!viewer.hidden)paint();});
+ }
+ const image=viewer.querySelector("img"),deleteButton=viewer.querySelector("[data-delete]"),saveButton=viewer.querySelector("[data-save]");
+ viewer.querySelector("strong").textContent=altText;image.alt=altText;viewer._rotation=0;image.src=url;viewer.hidden=false;viewer._currentUrl=url;viewer._stageItem=stageItem;
+ deleteButton.hidden=!stageItem||String(stageItem.created_by)!==String(genieUser?.id);deleteButton.disabled=false;deleteButton.textContent="Delete";
+ if(!deleteButton.dataset.bound){deleteButton.dataset.bound="true";deleteButton.addEventListener("click",()=>deleteCreateShareStageItem(viewer._stageItem,deleteButton));}
+ if(!saveButton.dataset.boundCurrentUrl){saveButton.dataset.boundCurrentUrl="true";saveButton.addEventListener("click",async()=>{
+  const source=viewer._currentUrl;if(!source)return;saveButton.disabled=true;
+  try{const response=await fetch(source,{mode:"cors"});if(!response.ok)throw new Error("Image download failed");const blob=await response.blob(),objectUrl=URL.createObjectURL(blob),link=document.createElement("a");link.href=objectUrl;link.download=(viewer.querySelector("strong").textContent||"shared-image").replace(/[^a-z0-9._-]+/gi,"-");document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);}
+  catch(error){console.warn("Image save fallback:",error);window.open(source,"_blank","noopener");}finally{saveButton.disabled=false;}
+ });}
+}
+async function deleteCreateShareStageItem(item,button=null){
+ if(!item||!genieDb||!activeCreateShareRoomId||String(item.created_by)!==String(genieUser?.id))return;
+ if(!window.confirm("Delete this shared item from the room?"))return;
+ if(button){button.disabled=true;button.textContent="Deleting…";}
+ try{const roomId=activeCreateShareRoomId;const {error}=await genieDb.from("genie_room_stage_items").delete().eq("id",item.id).eq("conversation_id",roomId).eq("created_by",genieUser.id);if(error)throw error;
+  const {error:storageError}=await genieDb.storage.from("genie-chat-media").remove([item.storage_path]);if(storageError)console.warn("Shared media row deleted, but storage cleanup failed:",storageError);
+  const viewer=$("createShareImageViewer");if(viewer)viewer.hidden=true;await renderCreateShareStage(roomId);setCreateShareRoomStatus("Shared item deleted from the room.");
+ }catch(error){setCreateShareRoomStatus(error.message||"The shared item could not be deleted.",true);if(button){button.disabled=false;button.textContent="Delete";}}
+}
+async function renderCreateShareStage(roomId=activeCreateShareRoomId){
+ const host=$("createShareStageContent"),welcome=$("createShareStageWelcome"),footer=$("createShareStageFooter");
+ if(!host||!welcome||!genieDb||!roomId)return;
+ const {data:item,error}=await genieDb.from("genie_room_stage_items").select("id,created_by,media_type,storage_path,file_name,mime_type,created_at").eq("conversation_id",roomId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(error){console.warn("Shared stage could not load:",error);return;}
+ if(item){
+  if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by shared media");
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  if(createShareRemotePeer){try{createShareRemotePeer.close();}catch(_){}createShareRemotePeer=null;}
+  if(createShareRemoteStream){createShareRemoteStream.getTracks().forEach(track=>track.stop());createShareRemoteStream=null;}
+  createShareRemoteVideo=null;
+ }
+ if(!item){
+  if(!createShareInlineCameraOpen){host.replaceChildren();host.hidden=true;welcome.hidden=false;}
+  if(footer){footer.querySelector("span").textContent="Shared stage is ready";footer.querySelector("small").textContent="Add a file to share it with everyone in this room.";}
+  return;
+ }
+ const {data:signed,error:signedError}=await genieDb.storage.from("genie-chat-media").createSignedUrl(item.storage_path,3600);
+ if(signedError){setCreateShareRoomStatus("The shared file could not be opened: "+signedError.message,true);return;}
+ const {data:owner}=await genieDb.from("profiles").select("username,genie_id").eq("user_id",item.created_by).maybeSingle();
+ host.replaceChildren();
+ if(item.media_type==="image"){
+  const media=document.createElement("img");media.src=signed.signedUrl;media.alt=item.file_name;media.className="stage-shared-media";media.tabIndex=0;media.setAttribute("role","button");
+  const openViewer=()=>openCreateShareImageViewer(signed.signedUrl,item.file_name,item);media.addEventListener("click",openViewer);
+  host.append(media);
+ }else if(item.media_type==="video"){
+  const wrap=document.createElement("div");wrap.className="stage-shared-video-wrap";const media=document.createElement("video");media.src=signed.signedUrl;media.controls=true;media.playsInline=true;media.preload="metadata";media.className="stage-shared-media";wrap.append(media);host.append(wrap);
+ }else{
+  const card=document.createElement("a");card.className="stage-document-preview";card.href=signed.signedUrl;card.target="_blank";card.rel="noopener";card.textContent="Open shared document · "+item.file_name;host.append(card);
+ }
+ const label=document.createElement("p");label.className="stage-file-name";label.textContent=item.file_name+" · Shared by "+(owner?.username?"@"+owner.username:(owner?.genie_id||"a room member"));host.append(label);
+ const actions=document.createElement("div");actions.className="create-share-stage-actions";
+ if(item.media_type==="image"){
+  const startCamera=document.createElement("button");startCamera.type="button";startCamera.className="create-share-stage-action";startCamera.textContent="Start Live Camera";startCamera.addEventListener("click",openCreateShareInlineCamera);actions.append(startCamera);
+ }else if(item.media_type==="video"){
+  const addMedia=document.createElement("button");addMedia.type="button";addMedia.className="create-share-stage-action";addMedia.textContent="Add Media";addMedia.addEventListener("click",()=>$("createShareFileInput")?.click());actions.append(addMedia);
+  if(String(item.created_by)===String(genieUser?.id)){const remove=document.createElement("button");remove.type="button";remove.className="stage-shared-delete";remove.textContent="Delete";remove.addEventListener("click",()=>deleteCreateShareStageItem(item,remove));actions.append(remove);}
+ }else{
+  const addMedia=document.createElement("button");addMedia.type="button";addMedia.className="create-share-stage-action";addMedia.textContent="Add Media";addMedia.addEventListener("click",()=>$("createShareFileInput")?.click());actions.append(addMedia);
+ }
+ host.append(actions);
+ welcome.hidden=true;host.hidden=false;
+ if(footer){footer.querySelector("span").textContent="Shared with everyone in this room";footer.querySelector("small").textContent="Latest shared item · "+new Date(item.created_at).toLocaleString();}
+}
+function setCreateShareRoomStatus(message,isError=false){
+ const status=$("createShareRoomStatus");if(!status)return;
+ status.textContent=message||"";status.classList.toggle("is-error",Boolean(isError));
+}
+async function refreshCreateShareInviteCount(user){
+ const button=$("createShareJoinButton");if(!genieDb||!user)return 0;
+ const {count,error}=await genieDb.from("conversation_invites").select("id",{count:"exact",head:true}).eq("invitee_id",user.id).eq("status","pending");
+ if(error){console.warn("Room invitation count could not load:",error);if(button)button.textContent="Join a room";return 0;}
+ if(button)button.textContent=count?"Join a room · "+count:"Join a room";
+ return count||0;
+}
+function createShareRoomStorageKey(userId){return "cam-era-active-shared-room:"+String(userId||"");}
+function rememberCreateShareRoom(userId,roomId){if(!userId||!roomId)return;try{localStorage.setItem(createShareRoomStorageKey(userId),String(roomId));}catch(error){console.warn("Could not remember the active shared room:",error);}}
+function isCreateShareGamesRoom(title){
+ return /^(?:Games|Chess)\s*[·:]|(?:·\s*)(?:Games|Chess)\s*[·:]/i.test(String(title||"").trim());
+}
+function getCreateShareRoomViewCategory(){
+ const workspace=$("createShareWorkspace");
+ if(!workspace||workspace.classList.contains("join-all-categories"))return "all";
+ if(workspace.classList.contains("games-mode"))return "games";
+ return workspace.classList.contains("has-selected-mode")?"media":"all";
+}
+function createShareRoomMatchesCategory(title,category){
+ if(category==="all")return true;
+ return category==="games"?isCreateShareGamesRoom(title):!isCreateShareGamesRoom(title);
+}
+function syncCreateShareInviteForm(){
+ const hasRoom=Boolean(activeCreateShareRoomId);
+ const workspace=$("createShareWorkspace");
+ const gamesMode=Boolean(workspace?.classList.contains("games-mode"));
+ const visibility=$("createShareRoomVisibility"),target=$("createShareInviteTarget"),role=$("createShareInviteRole"),title=$("createShareRoomTitle"),send=$("createShareSendInvite");
+ const publicRoom=visibility?.value==="public";
+ const visibilityChosen=["public","invite_only"].includes(String(visibility?.value||""));
+ const hasTarget=Boolean(String(target?.value||"").trim());
+ const titleLabel=document.querySelector('label[for="createShareRoomTitle"]');
+ const visibilityLabel=document.querySelector('label[for="createShareRoomVisibility"]');
+ const targetLabel=$("createShareInviteTargetLabel");
+ const roleLabel=document.querySelector('label[for="createShareInviteRole"]');
+ if(titleLabel)titleLabel.hidden=hasRoom||gamesMode;
+ if(title)title.hidden=hasRoom||gamesMode;
+ if(visibilityLabel)visibilityLabel.hidden=false;
+ if(visibility)visibility.hidden=false;
+ if(targetLabel){targetLabel.hidden=false;targetLabel.textContent=publicRoom?"Invite someone too (optional)":"Invite by username or Genie ID";}
+ if(target){target.hidden=false;target.required=!publicRoom;target.placeholder=publicRoom?"Optional · @username or Genie ID":"@username or GENIE-00000001";}
+ if(roleLabel)roleLabel.hidden=false;
+ if(role)role.hidden=false;
+ if(visibility)visibility.disabled=hasRoom&&!activeCreateShareRoomOwner;
+ const ready=visibilityChosen&&(publicRoom||hasTarget);
+ if(send){
+  send.textContent=publicRoom?(hasRoom?"Share open room":(hasTarget?"Create open room & invite":"Send open-room invitation")):(hasRoom?"Send invitation":"Create room & invite");
+  send.disabled=!ready;
+  send.classList.toggle("is-ready",ready);
+  send.setAttribute("aria-disabled",String(!ready));
+ }
+}
+
+async function shareCreateShareRoomLink(roomTitle){
+ const appUrl="https://churchillgodwin16-stack.github.io/the-genie/";
+ const gameRoom=isCreateShareGamesRoom(roomTitle);
+ const message="Join my open "+(gameRoom?"CAM ERA game room":"CAM ERA Create & Share room")+". Open CAM ERA, choose Join a room, and find the room marked Open to everyone.";
+ try{
+  if(navigator.share){await navigator.share({title:"Join my CAM ERA room",text:message,url:appUrl});return "Invitation link shared.";}
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(appUrl);return "CAM ERA link copied. Send it to your friends; they can find your open room under Join a room.";}
+  return "Your room is open. Open Join a room to find it and share CAM ERA with your friends.";
+ }catch(error){
+  if(error?.name==="AbortError")return "Your room is open. You can share it from Join a room whenever you're ready.";
+  console.warn("Could not share the open room link:",error);
+  return "Your room is open. People can find it under Join a room.";
+ }
+}
+function createShareRoomCategoryLabel(title){
+ return isCreateShareGamesRoom(title)?"Share & Play Games":"Create & Share Media";
+}
+function createShareRoomDisplayName(title){
+ const raw=String(title||"").trim();
+ return raw.replace(/^(?:Create & Share\s*[·:]\s*)?(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"").trim()||"Shared room";
+}
+function selectCreateShareRoomCategory(roomTitle){
+ const workspace=$("createShareWorkspace"),library=$("createShareGameLibrary");
+ const games=isCreateShareGamesRoom(roomTitle);
+ workspace?.classList.add("has-selected-mode");
+ workspace?.classList.remove("join-all-categories");
+ workspace?.classList.toggle("games-mode",games);
+ if(library){library.hidden=true;library.setAttribute("aria-hidden","true");}
+ workspace?.classList.remove("chess-active");
+ $("createShareGamesNote")?.setAttribute("hidden","");
+}
+function setCreateShareRoomMode(mode,preferredInviteId=null){
+ const panel=$("createShareRoomPanel"),form=$("createShareInviteForm"),pending=$("createSharePendingInvites");
+ const rail=$("createShareWorkspace")?.querySelector(".create-share-right");
+ if(!panel)return;
+ if(mode==="closed"){
+  panel.hidden=true;
+  rail?.classList.remove("is-open");
+  if(form)form.hidden=false;
+  if(pending)pending.hidden=true;
+  const openRooms=$("createShareOpenRooms");if(openRooms)openRooms.hidden=true;
+  setCreateShareRoomStatus("");
+  return;
+ }
+ panel.hidden=false;
+ rail?.classList.add("is-open");
+ if(form)form.hidden=mode!=="invite";
+ if(pending)pending.hidden=mode!=="join";
+ const openRooms=$("createShareOpenRooms");if(openRooms)openRooms.hidden=mode!=="join";
+ syncCreateShareInviteForm();
+ setCreateShareRoomStatus("");
+ if(mode==="invite"){
+  const gameMode=Boolean($("createShareWorkspace")?.classList.contains("games-mode"));
+  const role=$("createShareInviteRole");
+  if(role?.options?.length>=2){role.options[0].textContent=gameMode?"Invite to play":"Invite to participate";role.options[1].textContent="Invite to watch";}
+  $("createShareInviteTarget")?.focus();
+ }
+ if(mode==="join")loadPendingCreateShareInvites(preferredInviteId).catch(error=>setCreateShareRoomStatus(error.message||"Invitations could not load.",true));
+}
+$("createSharePanelCancel")?.addEventListener("click",()=>setCreateShareRoomMode("closed"));
+async function ensureCreateShareInviteRealtime(user){
+ if(!genieDb||!user||createShareInviteChannel)return;
+ createShareInviteChannel=genieDb.channel("create-share-invites-"+user.id)
+  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"invitee_id=eq."+user.id},payload=>{
+   if(payload.new?.invitee_id!==user.id)return;
+   if(payload.new?.status==="pending"){
+    (async()=>{
+     const {data:room}=await genieDb.from("conversations").select("title").eq("id",payload.new.conversation_id).maybeSingle();
+     const isGame=isCreateShareGamesRoom(room?.title);
+     toast(isGame?"New Games invitation received.":"New Create & Share invitation received.");
+     if(!activeCreateShareRoomId){
+      if($("createShareWorkspace")?.hidden)openCreateShareView(false);
+      selectCreateShareRoomCategory(room?.title||"");
+      setCreateShareRoomMode("join");
+     }
+    })().catch(error=>console.warn("Incoming room invitation routing:",error));
+   }else if(!$("createShareRoomPanel")?.hidden&&$("createSharePendingInvites")&&!$("createSharePendingInvites").hidden){
+    loadPendingCreateShareInvites().catch(console.warn);
+   }
+   refreshCreateShareInviteCount(user).catch(console.warn);
+  })
+  .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Room invitation realtime status:",status);});
+}
+
+async function applyCreateShareRoomGenie(genieId){
+ if(!GENIE_IDENTITIES.some(agent=>agent.id===genieId))return;
+ createShareRoomStateApplying=true;
+ try{selectGenieIdentity(genieId,{syncRoom:false});}
+ finally{createShareRoomStateApplying=false;}
+}
+async function loadCreateShareRoomGenie(user,roomId){
+ if(!genieDb||!user||!roomId)return;
+ const {data,error}=await genieDb.from("genie_room_state").select("active_genie_id").eq("conversation_id",roomId).maybeSingle();
+ if(error){console.warn("Shared Genie state could not load:",error.message);return;}
+ if(data?.active_genie_id){await applyCreateShareRoomGenie(data.active_genie_id);return;}
+ const {error:insertError}=await genieDb.from("genie_room_state").upsert({
+  conversation_id:roomId,active_genie_id:getSelectedGenie().id,updated_by:user.id
+ },{onConflict:"conversation_id",ignoreDuplicates:true});
+ if(insertError){console.warn("Shared Genie state could not initialise:",insertError.message);return;}
+ const {data:created,error:readError}=await genieDb.from("genie_room_state").select("active_genie_id").eq("conversation_id",roomId).maybeSingle();
+ if(readError)console.warn("Shared Genie state could not be confirmed:",readError.message);
+ else if(created?.active_genie_id)await applyCreateShareRoomGenie(created.active_genie_id);
+}
+async function syncCreateShareRoomGenie(genieId){
+ if(!genieDb||!genieUser||!activeCreateShareRoomId||!GENIE_IDENTITIES.some(agent=>agent.id===genieId))return;
+ const {error}=await genieDb.from("genie_room_state").upsert({
+  conversation_id:activeCreateShareRoomId,active_genie_id:genieId,updated_by:genieUser.id
+ },{onConflict:"conversation_id"});
+ if(error)throw error;
+}
+async function ensureCreateShareRoomRealtime(user,roomId){
+ if(!genieDb||!user||!roomId)return;
+ if(createShareRoomChannel)await genieDb.removeChannel(createShareRoomChannel);
+ const roomChannel=genieDb.channel("create-share-room-"+roomId,{config:{presence:{key:user.id}}});
+ createShareRoomChannel=roomChannel;
+ roomChannel
+  .on("presence",{event:"sync"},()=>{})
+  .on("postgres_changes",{event:"*",schema:"public",table:"genie_chess_next_queue",filter:"conversation_id=eq."+roomId},()=>{
+   if(activeCreateShareRoomId===roomId)renderCreateShareParticipants(roomId).catch(error=>console.warn("Chess play requests refresh:",error));
+  })
+  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_members",filter:"conversation_id=eq."+roomId},payload=>{
+   renderCreateShareParticipants(roomId);window.CamEraGames?.refreshRoomState?.();
+   if(payload.eventType==="INSERT"&&activeCreateShareRoomId===roomId&&activeCreateShareRoomOwner&&payload.new?.user_id&&payload.new.user_id!==user.id){
+    genieDb.from("profiles").select("username,genie_id").eq("user_id",payload.new.user_id).maybeSingle().then(({data})=>{
+     const joinedName=data?.username?"@"+data.username:data?.genie_id||"Someone";
+     toast(joinedName+" joined your room.");
+    }).catch(error=>console.warn("Room join notification:",error));
+   }
+  })
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+roomId},payload=>appendCreateShareRoomMessage(payload.new,roomId).catch(error=>console.warn("Room message display:",error)))
+  .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_stage_items",filter:"conversation_id=eq."+roomId},()=>renderCreateShareStage(roomId))
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"genie_chess_matches",filter:"conversation_id=eq."+roomId},payload=>{
+   if(activeCreateShareRoomId!==roomId||payload.new?.created_by===user.id)return;
+   window.CamEraGames?.joinOnlineMatch?.(payload.new?.id).catch(error=>console.warn("Accepted Chess match could not open automatically:",error));
+  })
+  .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites",filter:"conversation_id=eq."+roomId},()=>renderCreateShareParticipants(roomId))
+  .on("postgres_changes",{event:"*",schema:"public",table:"genie_room_state",filter:"conversation_id=eq."+roomId},payload=>{
+   if(activeCreateShareRoomId!==roomId)return;
+   const selected=payload.new?.active_genie_id;
+   if(selected&&selected!==getSelectedGenie().id)applyCreateShareRoomGenie(selected).catch(console.warn);
+   if(payload.new?.active_game_id==="chess"&&payload.new?.updated_by!==user.id){window.CamEraGames?.openRoomChess?.().catch(error=>console.warn("Selected room Chess could not open:",error));}
+  })
+  .subscribe(async status=>{
+   if(status==="SUBSCRIBED"){
+    try{await roomChannel.track({user_id:user.id,active_room:true,online_at:new Date().toISOString()});}
+    catch(error){console.warn("Room presence could not be published:",error);}
+   }
+   if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Shared room realtime status:",status);
+  });
+ await loadCreateShareRoomGenie(user,roomId);
+ ensureCreateShareCameraChannel(user,roomId).catch(error=>console.warn("Room camera setup will retry when needed:",error));
+}
+async function renderCreateShareParticipants(roomId){
+ const host=$("createShareParticipants");if(!host||!genieDb||!roomId)return;
+ if(host.parentElement!==document.body)document.body.append(host);
+ const peopleButton=$("createSharePeopleButton");host.hidden=peopleButton?.getAttribute("aria-expanded")!=="true";host.setAttribute("aria-hidden",String(host.hidden));
+ const {data:members,error}=await genieDb.from("conversation_members").select("user_id,member_role,game_player_kind").eq("conversation_id",roomId).is("left_at",null).order("joined_at",{ascending:true}).range(0,999);
+ if(error){host.replaceChildren();const n=document.createElement("p");n.textContent="People could not load: "+error.message;host.append(n);return;}
+ const all=[...new Map((members||[]).map(m=>[String(m.user_id),m])).values()],ids=all.map(m=>m.user_id),profiles=new Map();
+ for(let i=0;i<ids.length;i+=100){const {data,error}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids.slice(i,i+100));if(error)console.warn("Room profiles:",error.message);(data||[]).forEach(p=>profiles.set(String(p.user_id),p));}
+ const current=String(genieUser?.id||""),{data:room}=await genieDb.from("conversations").select("created_by").eq("id",roomId).maybeSingle(),owner=String(room?.created_by||"")===current;
+ const head=document.createElement("div");head.className="room-participants-label";const title=document.createElement("strong");title.textContent="PEOPLE IN THIS ROOM";const total=document.createElement("span");total.textContent=ids.length+" "+(ids.length===1?"person":"people");head.append(title,total);host.replaceChildren(head);
+ // The room creator manages Chess play requests from the people panel,
+ // which remains available even when the Chess board is not currently open.
+ if(owner){
+  const requestSection=document.createElement("section");requestSection.className="room-play-requests";
+  const requestHeading=document.createElement("strong");requestHeading.textContent="PLAY REQUESTS";
+  const requestList=document.createElement("div");requestList.className="room-play-requests-list";
+  requestSection.append(requestHeading,requestList);host.append(requestSection);
+  requestList.textContent="Checking requests…";
+  try{
+   const requests=await window.CamEraOnlineChess?.getNextQueue?.(roomId)||[];
+   requestList.replaceChildren();
+   const visible=requests.filter(q=>["pending","queued","called","denied"].includes(q.status));
+   if(!visible.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="No new play requests.";requestList.append(empty);}
+   visible.forEach(q=>{
+    const requestRow=document.createElement("div");requestRow.className="room-play-request-row";
+    const details=document.createElement("div");details.className="room-play-request-person";
+    const personName=document.createElement("strong");personName.textContent=q.name||"Room member";
+    const state=document.createElement("small");state.textContent=q.status==="pending"?"New request":q.status==="queued"?"On pending list":q.status==="called"?"Accepted for next game":"Declined";
+    details.append(personName,state);requestRow.append(details);
+    const add=(label,decision,kind)=>{const action=document.createElement("button");action.type="button";action.className="room-play-request-action "+kind;action.textContent=label;action.addEventListener("click",async()=>{action.disabled=true;try{await window.CamEraOnlineChess.decideNextQueueRequest(roomId,q.id,decision);await renderCreateShareParticipants(roomId);}catch(error){action.disabled=false;setCreateShareRoomStatus(error.message||"Could not update this request.",true);}});requestRow.append(action);};
+    if(q.status==="pending"){add("Accept","accept","accept");add("Keep pending","queue","pending");add("Decline","deny","decline");}
+    else if(q.status==="queued"){add("Accept","accept","accept");add("Decline","deny","decline");}
+    else if(q.status==="called"||q.status==="denied"){add("Delete","delete","delete");}
+    requestList.append(requestRow);
+   });
+  }catch(error){requestList.textContent=error.message||"Play requests could not load.";}
+ }
+ all.forEach(m=>{
+  const p=profiles.get(String(m.user_id))||{user_id:m.user_id},row=document.createElement("div");row.className="room-participant-row";
+  const avatar=document.createElement("span");avatar.className="room-participant-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt=(p.username||"Member")+" profile";img.loading="lazy";avatar.append(img);}else avatar.textContent=(p.username||p.genie_id||"G").charAt(0).toUpperCase();
+  const identity=document.createElement("span");identity.className="room-participant-identity";const name=document.createElement("span");name.className="room-participant-name";name.textContent=String(p.user_id)===current?"You":(p.username?"@"+p.username:(p.genie_id||"Room member"));const role=document.createElement("small");role.className="room-participant-role";role.textContent=m.member_role==="spectator"?"Watching":(m.game_player_kind==="genie"?"Playing with Genie":"Room member");identity.append(name,role);row.append(avatar,identity);
+  if(owner&&String(p.user_id)!==current){const wrap=document.createElement("div");wrap.className="room-member-menu";const trigger=document.createElement("button");trigger.type="button";trigger.className="room-member-menu-trigger";trigger.textContent="⋯";trigger.setAttribute("aria-label","Manage "+(p.username||"member"));const menu=document.createElement("div");menu.className="room-member-menu-popover";menu.hidden=true;const remove=document.createElement("button");remove.type="button";remove.textContent="Remove from room";trigger.addEventListener("click",()=>{menu.hidden=!menu.hidden;trigger.setAttribute("aria-expanded",String(!menu.hidden));});remove.addEventListener("click",async()=>{menu.hidden=true;if(!window.confirm("Remove this person from the room? They will lose access to this room."))return;remove.disabled=true;try{const {error}=await genieDb.from("conversation_members").delete().eq("conversation_id",roomId).eq("user_id",m.user_id);if(error)throw error;await renderCreateShareParticipants(roomId);setCreateShareRoomStatus("Member removed from the room.");}catch(e){remove.disabled=false;setCreateShareRoomStatus(e.message||"This member could not be removed.",true);}});menu.append(remove);wrap.append(trigger,menu);row.append(wrap);}
+  host.append(row);
+ });
+ const count=$("createSharePeopleCount");if(count)count.textContent=ids.length+" "+(ids.length===1?"person":"people");host.setAttribute("aria-label",ids.length+" room members");host.setAttribute("aria-hidden",String(host.hidden));
+}
+async function loadCreateShareRoomMessages(roomId){
+ const host=$("createShareRoomMessages");if(!host||!genieDb||!roomId)return;
+ createShareRoomMessageRenderPending.clear();
+ const {data:rows,error}=await genieDb.from("messages").select("id,sender_id,body,created_at,reply_to_message_id,reply_to_body").eq("conversation_id",roomId).order("created_at",{ascending:true}).limit(100);
+ if(error){host.textContent="Room messages could not load: "+error.message;return;}
+ const {data:{user:currentUser}}=await genieDb.auth.getUser();
+ if(currentUser)genieUser=currentUser;
+ const currentUserId=String(currentUser?.id||genieUser?.id||"");
+ const ids=[...new Set((rows||[]).map(row=>row.sender_id))];
+ const {data:people}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
+ const byId=new Map((people||[]).map(person=>[String(person.user_id),person]));createShareRoomMessageProfiles=new Map([...createShareRoomMessageProfiles,...byId]);
+ host.replaceChildren();
+ if(!rows?.length){const empty=document.createElement("p");empty.className="empty-note create-share-room-empty";empty.textContent="No messages yet. Use the message bar below to talk to Genie and everyone in this room.";host.append(empty);return;}
+ rows.forEach(message=>{
+  const row=document.createElement("article");row.dataset.roomMessageId=String(message.id);
+  const isMine=Boolean(currentUserId)&&String(message.sender_id)===currentUserId;
+  row.className="create-share-room-message";
+  const person=byId.get(String(message.sender_id));const meta=document.createElement("div");meta.className="create-share-room-message-meta";
+  const directGenieMatch=String(message.body||"").startsWith("[[GENIE_DIRECT]]");
+  const genieReplyMatch=String(message.body||"").match(/^\[\[GENIE_REPLY:([^\]]+)\]\]/);
+  row.classList.add("create-share-room-message");if(isMine&&!genieReplyMatch)row.classList.add("is-mine");
+  if(genieReplyMatch)row.classList.add("is-genie");if(directGenieMatch)row.classList.add("is-genie-directed");
+  const avatar=document.createElement("span");avatar.className="create-share-room-message-avatar";
+  if(genieReplyMatch){const agent=GENIE_IDENTITIES.find(item=>item.name===genieReplyMatch[1])||getSelectedGenie();avatar.classList.add("genie-choice-avatar","agent-"+agent.id);avatar.setAttribute("aria-label",agent.name);avatar.setAttribute("role","img");}else if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
+  const who=document.createElement("strong");if(genieReplyMatch)who.textContent=genieReplyMatch[1];else who.textContent=directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member")));
+  const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  const body=document.createElement("p");body.textContent=genieReplyMatch?String(message.body).slice(genieReplyMatch[0].length):(directGenieMatch?String(message.body).slice("[[GENIE_DIRECT]]".length):(message.body||""));
+  meta.append(avatar,who,time);row.append(meta,body);addCreateShareRoomReplyControls(row,message,body);host.append(row);
+ });
+ host.scrollTop=host.scrollHeight;
+ requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;});
+}
+
+async function appendCreateShareRoomMessage(message,roomId){
+ if(!message||activeCreateShareRoomId!==roomId)return;
+ const host=$("createShareRoomMessages");if(!host)return;
+ const messageKey=String(message.id);
+ if(host.querySelector('[data-room-message-id="'+CSS.escape(messageKey)+'"]')||createShareRoomMessageRenderPending.has(messageKey))return;
+ createShareRoomMessageRenderPending.add(messageKey);
+ if(!createShareRoomMessageProfiles.has(String(message.sender_id))){
+  const {data:person}=await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").eq("user_id",message.sender_id).maybeSingle();
+  if(person)createShareRoomMessageProfiles.set(String(person.user_id),person);
+ }
+ if(activeCreateShareRoomId!==roomId){createShareRoomMessageRenderPending.delete(messageKey);return;}
+ host.querySelector(".create-share-room-empty")?.remove();
+ const currentUserId=String(genieUser?.id||"");
+ const isMine=Boolean(currentUserId)&&String(message.sender_id)===currentUserId;
+ const row=document.createElement("article");row.dataset.roomMessageId=String(message.id);
+ row.className="create-share-room-message";
+ const person=createShareRoomMessageProfiles.get(String(message.sender_id));
+ const meta=document.createElement("div");meta.className="create-share-room-message-meta";
+ const rawBody=String(message.body||"");
+ const directGenieMatch=rawBody.startsWith("[[GENIE_DIRECT]]");
+ const genieReplyMatch=rawBody.match(/^\[\[GENIE_REPLY:([^\]]+)\]\]/);
+  row.classList.add("create-share-room-message");if(isMine&&!genieReplyMatch)row.classList.add("is-mine");
+ if(genieReplyMatch)row.classList.add("is-genie");if(directGenieMatch)row.classList.add("is-genie-directed");
+ const avatar=document.createElement("span");avatar.className="create-share-room-message-avatar";
+ if(genieReplyMatch){const agent=GENIE_IDENTITIES.find(item=>item.name===genieReplyMatch[1])||getSelectedGenie();avatar.classList.add("genie-choice-avatar","agent-"+agent.id);avatar.setAttribute("aria-label",agent.name);avatar.setAttribute("role","img");}else if(person?.avatar_url){const photo=document.createElement("img");photo.src=person.avatar_url;photo.alt="";avatar.append(photo);}else avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
+ const who=document.createElement("strong");who.textContent=genieReplyMatch?genieReplyMatch[1]:(directGenieMatch?"You → Genie":(isMine?"You":(person?.username?"@"+person.username:(person?.genie_id||"Room member"))));
+ const time=document.createElement("time");time.dateTime=message.created_at;time.textContent=new Date(message.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+ const body=document.createElement("p");body.textContent=genieReplyMatch?rawBody.slice(genieReplyMatch[0].length):(directGenieMatch?rawBody.slice("[[GENIE_DIRECT]]".length):rawBody);
+ meta.append(avatar,who,time);row.append(meta,body);addCreateShareRoomReplyControls(row,message,body.textContent);host.append(row);createShareRoomMessageRenderPending.delete(messageKey);requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;requestAnimationFrame(()=>{host.scrollTop=host.scrollHeight;});});
+}
+
+async function probeCreateShareRoomPresence(roomId,currentUserId){
+ if(!genieDb||!roomId)return false;
+ if(roomId===activeCreateShareRoomId&&createShareRoomChannel){
+  const state=createShareRoomChannel.presenceState?.()||{};
+  return Object.values(state).flat().some(item=>item?.user_id&&item.user_id!==currentUserId);
+ }
+ return await new Promise(resolve=>{
+  let finished=false,channel=null;
+  const finish=async online=>{
+   if(finished)return;finished=true;clearTimeout(timeout);
+   if(channel){try{await genieDb.removeChannel(channel);}catch(_){}}
+   resolve(Boolean(online));
+  };
+  const timeout=setTimeout(()=>finish(false),2200);
+  channel=genieDb.channel("create-share-room-"+roomId,{config:{presence:{key:"history-"+currentUserId+"-"+Math.random().toString(36).slice(2)}}})
+   .on("presence",{event:"sync"},()=>{
+    const state=channel.presenceState?.()||{};
+    const online=Object.values(state).flat().some(item=>item?.user_id&&item.user_id!==currentUserId);
+    finish(online);
+   })
+   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")finish(false);});
+ });
+}
+async function loadCreateShareRoomHistory(category="media"){
+ const isGames=category==="games";
+ const list=$(isGames?"createShareGamesHistoryList":"createShareMediaHistoryList");
+ const menu=$(isGames?"createShareGamesHistoryMenu":"createShareMediaHistoryMenu");
+ const buttonId=isGames?"createShareGamesHistoryButton":"createShareMediaHistoryButton";
+ const categoryLabel=isGames?"game":"media";
+ if(!list||!genieDb)return;
+ list.replaceChildren();
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){const note=document.createElement("p");note.className="empty-note";note.textContent="Sign in to view room conversations.";list.append(note);return;}
+ const {data:members,error:memberError}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id);
+ if(memberError)throw memberError;
+ const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
+ if(!ids.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" conversations yet.";list.append(note);return;}
+ const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,updated_at,room_visibility,room_status").eq("is_group",true).in("id",ids).order("updated_at",{ascending:false});
+ if(roomError)throw roomError;
+ // A room is not history merely because it was created, shared, or joined.
+ // Keep it out until someone has actually used the room: sent a room message,
+ // shared an item on its stage, or made at least one chess move.
+ const [messageActivity,stageActivity,chessActivity]=await Promise.all([
+  genieDb.from("messages").select("conversation_id").in("conversation_id",ids).limit(5000),
+  genieDb.from("genie_room_stage_items").select("conversation_id").in("conversation_id",ids).limit(5000),
+  genieDb.from("genie_chess_matches").select("conversation_id").gt("ply",0).in("conversation_id",ids).limit(5000)
+ ]);
+ const activityError=messageActivity.error||stageActivity.error||chessActivity.error;
+ if(activityError)throw activityError;
+ const usedRoomIds=new Set([
+  ...(messageActivity.data||[]).map(row=>String(row.conversation_id)),
+  ...(stageActivity.data||[]).map(row=>String(row.conversation_id)),
+  ...(chessActivity.data||[]).map(row=>String(row.conversation_id))
+ ]);
+ const isGameRoom=room=>isCreateShareGamesRoom(room.title);
+ const historyRooms=(rooms||[]).filter(room=>usedRoomIds.has(String(room.id))&&(isGames?isGameRoom(room):!isGameRoom(room)));
+ if(!historyRooms.length){const note=document.createElement("p");note.className="empty-note";note.textContent="No "+categoryLabel+" history yet. Rooms appear here after someone uses them.";list.append(note);return;}
+ const presenceChecks=[];
+ historyRooms.forEach(room=>{
+  const item=document.createElement("button");item.type="button";item.className="create-share-history-item";
+  const name=document.createElement("strong");name.textContent=createShareRoomDisplayName(room.title);
+  const status=document.createElement("span");const isActive=room.id===activeCreateShareRoomId;status.className="create-share-history-status"+(isActive?" is-active":" is-inactive");status.textContent=isActive?"ACTIVE":"INACTIVE";
+  const date=document.createElement("small");date.textContent=(room.room_visibility==="public"?"OPEN TO EVERYONE · ":"INVITE ONLY · ")+(room.updated_at?new Date(room.updated_at).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"");
+  item.append(name,status,date);
+  item.addEventListener("click",async()=>{
+   if(menu)menu.hidden=true;
+   const historyButton=$(buttonId);historyButton?.setAttribute("aria-expanded","false");
+   try{await loadCreateShareRoom(room.id,{openGameHistory:true});}catch(error){setCreateShareRoomStatus(error.message||"Room conversation could not open.",true);}
+  });
+  list.append(item);
+  if(!isActive)presenceChecks.push(probeCreateShareRoomPresence(room.id,user.id).then(online=>{
+   status.className="create-share-history-status"+(online?" is-active":" is-inactive");
+   status.textContent=online?"ACTIVE":"INACTIVE";
+  }));
+ });
+ await Promise.all(presenceChecks);
+}
+async function loadCreateShareRoom(preferredRoomId=null,options={}){
+ if(!genieDb){setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){activeCreateShareRoomId=null;setCreateShareRoomStatus("Please sign in to create or join a shared room.",true);return;}
+ genieUser=user;await ensureCreateShareInviteRealtime(user);await refreshCreateShareInviteCount(user);
+ if(preferredRoomId){
+  const {error:reopenError}=await genieDb.from("conversation_members").update({left_at:null}).eq("conversation_id",preferredRoomId).eq("user_id",user.id);
+  if(reopenError)throw reopenError;
+ }
+ const {data:members,error}=await genieDb.from("conversation_members").select("conversation_id,joined_at,left_at").eq("user_id",user.id).is("left_at",null).order("joined_at",{ascending:false});
+ if(error){setCreateShareRoomStatus("Your rooms could not load: "+error.message,true);return;}
+ const ids=[...new Set((members||[]).map(item=>item.conversation_id))];
+ if(!ids.length){activeCreateShareRoomOwner=false;const visibilitySelect=$("createShareRoomVisibility");if(visibilitySelect){visibilitySelect.disabled=false;visibilitySelect.value="invite_only";}syncCreateShareInviteForm();const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=true;const joinButton=$("createShareJoinButton");if(joinButton)joinButton.hidden=false;$("createShareWorkspace")?.classList.remove("is-room-spectator");$("messageForm").hidden=false;if(activeCreateShareRoomId)await teardownCreateShareCameraRoom();activeCreateShareRoomId=null;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=true;$("createShareRoomChat").hidden=true;$("createShareStageFooter").hidden=false;const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=false;const count=$("createSharePeopleCount");if(count)count.textContent="1 person";const roomPeopleControl=$("createSharePeopleButton");if(roomPeopleControl)roomPeopleControl.hidden=true;return;}
+ const {data:rooms,error:roomError}=await genieDb.from("conversations").select("id,title,created_by,updated_at,room_visibility,room_status").eq("is_group",true).in("id",ids);
+ if(roomError){setCreateShareRoomStatus("Your shared room could not load: "+roomError.message,true);return;}
+ const roomById=new Map((rooms||[]).map(room=>[room.id,room]));
+ let rememberedRoomId=null;try{rememberedRoomId=localStorage.getItem(createShareRoomStorageKey(user.id));}catch(error){}
+ const selectedRoomId=preferredRoomId||rememberedRoomId||ids[0];
+ const selectedRoom=roomById.get(selectedRoomId)||roomById.get(ids[0])||null;
+ if(!selectedRoom){activeCreateShareRoomOwner=false;const visibilitySelect=$("createShareRoomVisibility");if(visibilitySelect){visibilitySelect.disabled=false;visibilitySelect.value="invite_only";}syncCreateShareInviteForm();const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=true;$("messageForm").hidden=false;if(activeCreateShareRoomId)await teardownCreateShareCameraRoom();activeCreateShareRoomId=null;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=true;const roomPeopleControl=$("createSharePeopleButton");if(roomPeopleControl)roomPeopleControl.hidden=true;$("createShareRoomChat").hidden=true;const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=false;const title=$("createShareRoomTitle");if(title)title.value="";const messages=$("createShareRoomMessages");if(messages)messages.replaceChildren();const stage=$("createShareStageContent");if(stage){stage.replaceChildren();stage.hidden=true;}const welcome=$("createShareStageWelcome");if(welcome)welcome.hidden=false;return;}
+ if(activeCreateShareRoomId&&activeCreateShareRoomId!==selectedRoom.id)await teardownCreateShareCameraRoom();
+ activeCreateShareRoomId=selectedRoom.id;activeCreateShareRoomOwner=selectedRoom.created_by===user.id;rememberCreateShareRoom(user.id,selectedRoom.id);selectCreateShareRoomCategory(selectedRoom.title);
+ const visibilitySelect=$("createShareRoomVisibility");if(visibilitySelect){visibilitySelect.value=selectedRoom.room_visibility||"invite_only";visibilitySelect.disabled=!activeCreateShareRoomOwner;}
+ syncCreateShareInviteForm();
+ const {data:myMembership,error:myMembershipError}=await genieDb.from("conversation_members").select("member_role,game_player_kind").eq("conversation_id",selectedRoom.id).eq("user_id",user.id).maybeSingle();
+ if(myMembershipError)throw myMembershipError;
+ const spectatorView=myMembership?.member_role==="spectator";
+ $("createShareWorkspace")?.classList.toggle("is-room-spectator",spectatorView);
+ const inviteButton=$("createShareInviteButton");if(inviteButton)inviteButton.hidden=spectatorView;
+ const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=false;
+ const joinButton=$("createShareJoinButton");if(joinButton)joinButton.hidden=false;$("messageForm").hidden=true;const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;setCreateShareAddressMode(false);
+ const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
+ const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
+ const title=$("createShareRoomTitle");if(title&&selectedRoom.title)title.value=selectedRoom.title;
+ const heading=$("createShareWorkspace")?.querySelector(".create-share-stage-heading strong");if(heading)heading.textContent=selectedRoom.title||"Shared room stage";
+ await Promise.all([renderCreateShareParticipants(activeCreateShareRoomId),loadCreateShareRoomMessages(activeCreateShareRoomId),renderCreateShareStage(activeCreateShareRoomId)]);
+ await ensureCreateShareRoomRealtime(user,activeCreateShareRoomId);
+ // Keep the shared room empty until its creator explicitly selects a game.
+ // Existing Chess matches are also treated as an explicit game selection.
+ if(!options?.skipGameStart){
+  const {data:activeMatch,error:activeMatchError}=await genieDb.from("genie_chess_matches")
+   .select("id").eq("conversation_id",activeCreateShareRoomId).eq("status","active")
+   .order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(activeMatchError)throw activeMatchError;
+  let roomMatchId=activeMatch?.id||null;
+  if(!roomMatchId){
+   const {data:lastMatch,error:lastMatchError}=await genieDb.from("genie_chess_matches")
+    .select("id").eq("conversation_id",activeCreateShareRoomId)
+    .in("status",["completed","draw"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(lastMatchError)throw lastMatchError;
+   roomMatchId=lastMatch?.id||null;
+  }
+  if(roomMatchId){
+   await window.CamEraGames?.joinOnlineMatch?.(roomMatchId);
+  }else{
+   const {data:roomState,error:roomStateError}=await genieDb.from("genie_room_state").select("active_game_id").eq("conversation_id",activeCreateShareRoomId).maybeSingle();
+   if(roomStateError)throw roomStateError;
+   if(roomState?.active_game_id==="chess")await window.CamEraGames?.openRoomChess?.();
+  }
+ }
+}
+async function renderCreateShareOpenRooms(user){
+ const section=$("createShareOpenRooms"),list=$("createShareOpenRoomsList");
+ if(!section||!list||!genieDb)return;
+ section.hidden=false;const heading=section.querySelector(".create-share-open-rooms-heading strong");const subheading=section.querySelector(".create-share-open-rooms-heading span");list.replaceChildren();
+ const initialCategory=getCreateShareRoomViewCategory();
+ if(heading)heading.textContent=initialCategory==="games"?"Open Games rooms":initialCategory==="media"?"Open Create & Share rooms":"Open rooms worldwide";
+ if(subheading)subheading.textContent=initialCategory==="games"?"Join an open game as a watcher":initialCategory==="media"?"Join an open creative room":"Games and Create & Share rooms, clearly labelled";
+ const {data:rooms,error}=await genieDb.rpc("list_open_genie_rooms");
+ if(error){const note=document.createElement("p");note.className="empty-note";note.textContent="Open rooms could not load: "+error.message;list.append(note);return;}
+ if(!rooms?.length){const note=document.createElement("p");note.className="empty-note";note.textContent=initialCategory==="games"?"No public game rooms are open right now.":initialCategory==="media"?"No public Create & Share rooms are open right now.":"No public rooms are open right now.";list.append(note);return;}
+ const {data:memberships}=await genieDb.from("conversation_members").select("conversation_id").eq("user_id",user.id).is("left_at",null);
+ const joinedRoomIds=new Set((memberships||[]).map(item=>item.conversation_id));
+ const availableRooms=(rooms||[]).filter(room=>room.created_by!==user.id&&!joinedRoomIds.has(room.room_id));
+ const search=$("createShareOpenRoomsSearch");
+ const render=()=>{
+  const category=getCreateShareRoomViewCategory();
+  if(heading)heading.textContent=category==="games"?"Open Games rooms":category==="media"?"Open Create & Share rooms":"Open rooms worldwide";
+  if(subheading)subheading.textContent=category==="games"?"Join an open game as a watcher":category==="media"?"Join an open creative room":"Games and Create & Share rooms, clearly labelled";
+  const query=String(search?.value||"").trim().toLowerCase();list.replaceChildren();
+  const visible=availableRooms.filter(room=>createShareRoomMatchesCategory(room.title,category)&&(String(room.title||"")+" "+createShareRoomCategoryLabel(room.title)).toLowerCase().includes(query));
+  if(!visible.length){const note=document.createElement("p");note.className="empty-note";note.textContent=category==="games"?"No open game rooms are available right now.":category==="media"?"No open Create & Share rooms are available right now.":"No open rooms match that search.";list.append(note);return;}
+  visible.slice(0,40).forEach((room,roomIndex)=>{
+   const card=document.createElement("article");card.className="create-share-open-room-card";
+   const title=document.createElement("strong");title.textContent=createShareRoomCategoryLabel(room.title);const roomName=document.createElement("small");roomName.className="create-share-invite-room-name";roomName.textContent=String(room.title||"Open room").replace(/^(?:Create & Share\s*[·:]\s*)?(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"")||"Open room";
+   const meta=document.createElement("span");meta.className="create-share-open-room-meta";meta.textContent=(isCreateShareGamesRoom(room.title)?"Games":"Create & Share")+" · Open to everyone";
+   const status=document.createElement("span");status.className="create-share-history-status is-inactive";status.textContent=roomIndex<10?"CHECKING":"OPEN";
+   const join=document.createElement("button");join.type="button";join.className="room-primary-action";join.textContent=isCreateShareGamesRoom(room.title)?"Watch game":"Join room";
+   join.addEventListener("click",async()=>{
+    join.disabled=true;join.textContent="Joining…";
+    try{
+     const {data,error:joinError}=await genieDb.rpc("join_open_genie_room",{p_conversation_id:room.room_id});
+     if(joinError)throw joinError;
+     setCreateShareRoomMode("closed");await loadCreateShareRoom(data||room.room_id);
+     setCreateShareRoomStatus(isCreateShareGamesRoom(room.title)?"You're watching this open game.":"You've joined this open Media room.");
+    }catch(error){join.disabled=false;join.textContent=isCreateShareGamesRoom(room.title)?"Watch game":"Join room";setCreateShareRoomStatus(error.message||"Could not join this room.",true);}
+   });
+   const top=document.createElement("div");top.className="create-share-open-room-top";top.append(title,status);
+   card.append(top,roomName,meta,join);list.append(card);
+   if(roomIndex<10)probeCreateShareRoomPresence(room.room_id,user.id).then(online=>{
+    status.className="create-share-history-status"+(online?" is-active":" is-inactive");
+    status.textContent=online?"ACTIVE":"OPEN";
+   });
+  });
+ };
+ if(search&&!search.dataset.bound){search.dataset.bound="1";search.addEventListener("input",render);}
+ render();
+}
+async function loadPendingCreateShareInvites(preferredInviteId=null){
+ const host=$("createSharePendingInvites");if(!host||!genieDb)return;
+ host.replaceChildren();
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){setCreateShareRoomStatus("Sign in to see invitations sent to this account.",true);return;}
+ genieUser=user;await ensureCreateShareInviteRealtime(user);await renderCreateShareOpenRooms(user);
+ const {data:invites,error}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,invite_role,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
+ if(error){setCreateShareRoomStatus("Invitations could not load: "+error.message,true);return;}
+ await refreshCreateShareInviteCount(user);
+ if(!invites?.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="There are no pending room invitations for this account yet. New invitations will appear here automatically.";host.append(empty);return;}
+ const viewCategory=getCreateShareRoomViewCategory();
+ const allRoomIds=[...new Set(invites.map(item=>item.conversation_id))],allInviterIds=[...new Set(invites.map(item=>item.inviter_id))];
+ const [{data:allRooms},{data:allPeople}]=await Promise.all([
+  genieDb.from("conversations").select("id,title,room_visibility").in("id",allRoomIds),
+  genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",allInviterIds)
+ ]);
+ const visibleInvites=invites.filter(invite=>{
+  const room=(allRooms||[]).find(item=>item.id===invite.conversation_id);
+  return createShareRoomMatchesCategory(room?.title,viewCategory);
+ });
+ if(!visibleInvites.length){
+  const empty=document.createElement("p");empty.className="empty-note";
+  empty.textContent=viewCategory==="games"?"No pending game invitations.":"No pending room invitations in this area.";
+  host.append(empty);return;
+ }
+ const roomIds=[...new Set(visibleInvites.map(item=>item.conversation_id))],inviterIds=[...new Set(visibleInvites.map(item=>item.inviter_id))];
+ const rooms=allRooms,people=allPeople;
+ const orderedInvites=[...visibleInvites].sort((a,b)=>a.id===preferredInviteId?-1:b.id===preferredInviteId?1:0);
+ orderedInvites.forEach(invite=>{
+  const room=(rooms||[]).find(item=>item.id===invite.conversation_id),person=(people||[]).find(item=>item.user_id===invite.inviter_id);
+  const card=document.createElement("article");card.className="create-share-invite-card"+(invite.id===preferredInviteId?" is-priority-invite":"");
+  const title=document.createElement("strong");title.textContent=createShareRoomCategoryLabel(room?.title);
+  const roomName=document.createElement("small");roomName.className="create-share-invite-room-name";roomName.textContent=String(room?.title||"Shared room").replace(/^(?:Create & Share\s*[·:]\s*)?(?:Games|Chess|Create & Share Media|Media)\s*[·:]\s*/i,"")||"Shared room";
+  const gameInvite=isCreateShareGamesRoom(room?.title);
+  const from=document.createElement("p");from.textContent="Invited by "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · "+(invite.invite_role==="spectator"?"Invited to watch":gameInvite?"Invited to play":"Invited to participate");
+  const actions=document.createElement("div");actions.className="create-share-invite-actions";
+  const accept=document.createElement("button");accept.type="button";accept.textContent=invite.invite_role==="spectator"?"Accept & watch":gameInvite?"Accept & play":"Accept & participate";accept.className="room-primary-action";
+  const decline=document.createElement("button");decline.type="button";decline.textContent="Decline";decline.className="room-secondary-action";
+  accept.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {data,error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"accepted"});if(error)throw error;activeCreateShareRoomId=data||invite.conversation_id;setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadCreateShareRoom(invite.conversation_id);setCreateShareRoomMode("closed");setCreateShareRoomStatus("You joined "+(room?.title||"the shared room")+".");await loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not accept this invitation.",true);}};
+  decline.onclick=async()=>{accept.disabled=true;decline.disabled=true;try{const {error}=await genieDb.rpc("respond_to_conversation_invite",{p_invite_id:invite.id,p_response:"declined"});if(error)throw error;card.remove();setCreateShareRoomStatus("Invitation declined.");if(!host.children.length)loadPendingCreateShareInvites();}catch(error){accept.disabled=false;decline.disabled=false;setCreateShareRoomStatus(error.message||"Could not decline this invitation.",true);}};
+  actions.append(accept,decline);card.append(title,roomName,from,actions);host.append(card);
+ });
+}
+async function sendCreateShareRoomInvite(event){
+ event.preventDefault();const form=$("createShareInviteForm"),send=$("createShareSendInvite"),target=$("createShareInviteTarget"),title=$("createShareRoomTitle");
+ const identifier=String(target?.value||"").trim().replace(/^@/,"");
+ const visibilityChoice=$("createShareRoomVisibility")?.value||"";
+ if(!["public","invite_only"].includes(visibilityChoice)){
+  setCreateShareRoomStatus("Choose Open to all or Only invited before sending.");$("createShareRoomVisibility")?.focus();return;
+ }
+ if(!identifier&&visibilityChoice==="invite_only"){
+  setCreateShareRoomStatus("Add at least one username or Genie ID for an Only invited room.",true);target?.focus();return;
+ }
+ if(!genieDb){setCreateShareRoomStatus("Please sign in first.",true);return;}
+ send.disabled=true;setCreateShareRoomStatus(!identifier&&visibilityChoice==="public"?"Creating your open room…":"Finding that CAM ERA account…");
+ try{
+  const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in before inviting someone.");
+  genieUser=user;
+  if(!identifier){
+   if(activeCreateShareRoomId){
+    if(!activeCreateShareRoomOwner)throw new Error("Only the room creator can share this room.");
+    if(visibilityChoice!=="public")throw new Error("Choose Open to everyone to share a room link.");
+    const {data:roomMeta,error:roomMetaError}=await genieDb.from("conversations").select("title,room_visibility").eq("id",activeCreateShareRoomId).maybeSingle();
+    if(roomMetaError)throw roomMetaError;
+    if(roomMeta?.room_visibility!=="public"){
+     const {error:visibilityError}=await genieDb.rpc("set_genie_room_visibility",{p_conversation_id:activeCreateShareRoomId,p_visibility:"public"});
+     if(visibilityError)throw visibilityError;
+    }
+    const shareMessage=await shareCreateShareRoomLink(roomMeta?.title||"");
+    setCreateShareRoomStatus(shareMessage);
+    toast("Your room is open to everyone.");
+    return;
+   }
+   setCreateShareRoomStatus("Opening your public room…");
+   const gamesMode=Boolean($("createShareWorkspace")?.classList.contains("games-mode"));
+   const rawRoomTitle=String(title?.value||"").trim();
+   const roomTitle=gamesMode?"Games · Chess":"Create & Share Media · "+(rawRoomTitle||"Shared room");
+   const {data:roomId,error:createError}=await genieDb.rpc("create_genie_group_room",{p_title:roomTitle,p_visibility:"public"});
+   if(createError)throw createError;
+   if(!roomId)throw new Error("The open room could not be created.");
+   rememberCreateShareRoom(user.id,roomId);
+   await loadCreateShareRoom(roomId,{skipGameStart:true});
+   // Keep newly-created Games rooms empty until a game is explicitly chosen.
+   syncCreateShareInviteForm();
+   if(title)title.value="";
+   const shareMessage=await shareCreateShareRoomLink(roomTitle);
+   setCreateShareRoomStatus("Your room is open to everyone. "+shareMessage);
+   toast("Your public room is open.");
+   return;
+  }
+  let query=genieDb.from("profiles").select("user_id,username,genie_id").limit(2);
+  query=/^GENIE-[0-9]+$/i.test(identifier)?query.ilike("genie_id",identifier):query.ilike("username",identifier);
+  const {data:matches,error:lookupError}=await query;if(lookupError)throw lookupError;
+  const person=matches?.length===1?matches[0]:null;
+  if(!person)throw new Error(matches?.length>1?"More than one account matched. Please use the unique Genie ID.":"No CAM ERA account found. Check the username or Genie ID.");
+  if(person.user_id===user.id)throw new Error("You cannot invite the same account that created the room. Sign in to the other account and accept the invitation there.");
+  let roomId=activeCreateShareRoomId;
+  if(!roomId){
+   setCreateShareRoomStatus("Creating your shared room…");
+   const rawRoomTitle=String(title?.value||"").trim();
+   const categoryPrefix=$("createShareWorkspace")?.classList.contains("games-mode")?"Games · ":"Create & Share Media · ";
+   const roomTitle=categoryPrefix+(rawRoomTitle||"Shared room");
+   const roomVisibility=$("createShareRoomVisibility")?.value==="public"?"public":"invite_only";
+   const {data,error}=await genieDb.rpc("create_genie_group_room",{p_title:roomTitle,p_visibility:roomVisibility});
+   if(error)throw error;roomId=data;
+   if(!roomId)throw new Error("The room was not created. Please try again.");
+   activeCreateShareRoomId=roomId;activeCreateShareRoomOwner=true;rememberCreateShareRoom(user.id,roomId);const endRoomButton=$("createShareEndRoomButton");if(endRoomButton)endRoomButton.hidden=false;syncCreateShareInviteForm();
+  }
+  const {data:existingMember,error:memberCheckError}=await genieDb.from("conversation_members").select("user_id").eq("conversation_id",roomId).eq("user_id",person.user_id).maybeSingle();
+  if(memberCheckError)throw memberCheckError;
+  if(existingMember)throw new Error("That person is already in this room.");
+  const roomVisibility=$("createShareRoomVisibility")?.value==="public"?"public":"invite_only";
+  const {data:roomMeta,error:roomMetaError}=await genieDb.from("conversations").select("created_by,title,room_visibility").eq("id",roomId).maybeSingle();
+  if(roomMetaError)throw roomMetaError;
+  if(roomMeta?.created_by===user.id){
+   const {error:visibilityError}=await genieDb.rpc("set_genie_room_visibility",{p_conversation_id:roomId,p_visibility:roomVisibility});
+   if(visibilityError)throw visibilityError;
+  }
+  setCreateShareRoomStatus("Sending invitation to @"+(person.username||person.genie_id)+"…");
+  const inviteRole=$("createShareInviteRole")?.value==="spectator"?"spectator":"participant";
+  const roomIsGames=isCreateShareGamesRoom(roomMeta?.title);
+  if(roomIsGames&&inviteRole==="participant"){
+   const {data:existingPlayerInvites,error:playerInviteError}=await genieDb.from("conversation_invites").select("id").eq("conversation_id",roomId).eq("invite_role","participant").in("status",["pending","accepted"]).limit(1);
+   if(playerInviteError)throw playerInviteError;
+   const {data:existingPlayers,error:playerMemberError}=await genieDb.from("conversation_members").select("user_id").eq("conversation_id",roomId).eq("member_role","participant").neq("user_id",user.id).limit(1);
+   if(playerMemberError)throw playerMemberError;
+   if(existingPlayerInvites?.length||existingPlayers?.length)throw new Error("This Chess room already has its one player invitation. Invite any additional people to watch.");
+  }
+  const {error:inviteError}=await genieDb.from("conversation_invites").insert({conversation_id:roomId,inviter_id:user.id,invitee_id:person.user_id,invite_role:inviteRole});
+  if(inviteError){if(inviteError.code==="23505")throw new Error("That account already has an invitation to this room.");throw inviteError;}
+  rememberCreateShareRoom(user.id,roomId);
+  if(target)target.value="";
+  const empty=$("createShareWorkspace")?.querySelector(".room-empty-state");if(empty)empty.hidden=true;
+  const chat=$("createShareRoomChat");if(chat)chat.hidden=false;
+  await Promise.all([renderCreateShareParticipants(roomId),loadCreateShareRoomMessages(roomId)]);
+  await ensureCreateShareRoomRealtime(user,roomId);
+  setCreateShareRoomStatus("Invitation sent to @"+(person.username||person.genie_id)+" · "+createShareRoomCategoryLabel(roomMeta?.title)+" · "+(inviteRole==="spectator"?"invited to watch":roomIsGames?"invited to play":"invited to participate")+".");
+  toast("Room invitation sent.");
+ }catch(error){setCreateShareRoomStatus(error.message||"Could not send invitation.",true);}
+ finally{send.disabled=false;syncCreateShareInviteForm();}
+}
+async function sendCreateShareRoomMessage(event){
+ event.preventDefault();const input=$("createShareRoomMessageInput"),button=$("createShareRoomMessageForm")?.querySelector('button[type="submit"]'),body=String(input?.value||"").trim();
+ if(!body)return;if(!genieDb){setCreateShareRoomStatus("Please sign in before sending a room message.",true);return;}
+ if(!activeCreateShareRoomId){try{await loadCreateShareRoom();}catch(error){console.warn("Could not restore room before sending:",error);}}
+ if(!activeCreateShareRoomId){setCreateShareRoomStatus("Open or join a shared room before sending a message.",true);return;}
+ button.disabled=true;
+ try{
+  const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Please sign in again.");
+  const roomId=activeCreateShareRoomId;const {data:message,error}=await genieDb.from("messages").insert({conversation_id:roomId,sender_id:user.id,body,reply_to_message_id:createShareReplyTarget?.id||null,reply_to_body:createShareReplyTarget?.body||null}).select("id,sender_id,body,created_at,reply_to_message_id,reply_to_body").single();
+  if(error)throw error;
+  input.value="";clearCreateShareReplyTarget();await loadCreateShareRoomMessages(roomId);
+ }catch(error){setCreateShareRoomStatus(error.message||"Message could not be sent.",true);toast("Room message not sent: "+(error.message||"Please try again."));}
+ finally{button.disabled=false;}
+}
+async function endCreateShareActiveRoom(){
+ if(!activeCreateShareRoomId)return;
+ const roomId=activeCreateShareRoomId;
+ if(!window.confirm("Exit this room? The room and its conversation will remain in your history. Other people can continue playing."))return;
+ try{
+  const {error}=await genieDb.rpc("exit_genie_room",{p_conversation_id:roomId});
+  if(error)throw error;
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  await teardownCreateShareCameraRoom();
+  if(createShareRoomChannel){const channel=createShareRoomChannel;createShareRoomChannel=null;await genieDb.removeChannel(channel);}
+  try{if(genieUser?.id)localStorage.removeItem(createShareRoomStorageKey(genieUser.id));}catch(_){}
+  activeCreateShareRoomId=null;setCreateShareAddressMode(false);$("messageForm").hidden=false;
+  const endButton=$("createShareEndRoomButton");if(endButton)endButton.hidden=true;
+  const chat=$("createShareRoomChat");if(chat)chat.hidden=true;
+  const panel=$("createShareRoomPanel");if(panel)setCreateShareRoomMode("closed");
+  const content=$("createShareStageContent");if(content){content.replaceChildren();content.hidden=true;}
+  const welcome=$("createShareStageWelcome");if(welcome)welcome.hidden=false;
+  $("createShareWorkspace")?.classList.remove("is-room-spectator");
+  const inviteButton=$("createShareInviteButton");if(inviteButton)inviteButton.hidden=false;
+  activeCreateShareRoomOwner=false;const peopleButton=$("createSharePeopleButton");if(peopleButton)peopleButton.hidden=true;syncCreateShareInviteForm();
+  const joinButton=$("createShareJoinButton");if(joinButton)joinButton.hidden=false;
+  const status=$("createShareRoomStatus");if(status)status.textContent="";
+  ["Media","Games"].forEach(kind=>{
+   const key=kind==="Media"?"Media":"Games";
+   const menu=$(kind==="Media"?"createShareMediaHistoryMenu":"createShareGamesHistoryMenu");
+   const button=$(kind==="Media"?"createShareMediaHistoryButton":"createShareGamesHistoryButton");
+   if(menu)menu.hidden=true;button?.setAttribute("aria-expanded","false");
+  });
+  setCreateShareRoomStatus("You exited. The room remains in your history.");
+ }catch(error){setCreateShareRoomStatus(error.message||"You could not exit this room.",true);}
+}
+$("createShareInviteTarget")?.addEventListener("input",syncCreateShareInviteForm);
+$("createShareInviteForm")?.addEventListener("submit",sendCreateShareRoomInvite);
+$("createShareRoomMessageForm")?.addEventListener("submit",sendCreateShareRoomMessage);
+ $("createShareRoomMessageInput")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("createShareRoomMessageForm")?.requestSubmit();}});
+$("createSharePeopleButton")?.addEventListener("click",event=>{
+ event.preventDefault();event.stopPropagation();const button=$("createSharePeopleButton"),panel=$("createShareParticipants");if(!button||!panel)return;
+ const opening=button.getAttribute("aria-expanded")!=="true";button.setAttribute("aria-expanded",String(opening));panel.hidden=!opening;panel.setAttribute("aria-hidden",String(!opening));
+ if(opening){
+  const rect=button.getBoundingClientRect(),maxPanel=Math.min(window.innerHeight*.68,620);
+  const top=Math.max(12,Math.min(rect.bottom+8,window.innerHeight-maxPanel-12));
+  panel.style.setProperty("--room-people-top",top+"px");
+  panel.style.setProperty("--room-people-right",Math.max(12,window.innerWidth-rect.right)+"px");
+  if(activeCreateShareRoomId)renderCreateShareParticipants(activeCreateShareRoomId);
+ }
+});
+document.addEventListener("click",event=>{const button=$("createSharePeopleButton"),panel=$("createShareParticipants");if(button&&panel&&!button.contains(event.target)&&!panel.contains(event.target)&&!panel.hidden){panel.hidden=true;panel.setAttribute("aria-hidden","true");button.setAttribute("aria-expanded","false");}},true);
+$("createShareInviteButton")?.addEventListener("click",()=>setCreateShareRoomMode("invite"));
+$("createShareJoinButton")?.addEventListener("click",()=>{
+ $("createShareWorkspace")?.classList.remove("join-all-categories");
+ setCreateShareRoomMode("join");
+});
+$("createShareJoinChoiceButton")?.addEventListener("click",()=>{
+ $("createShareWorkspace")?.classList.add("has-selected-mode","join-all-categories");
+ setCreateShareRoomMode("join");
+});
+$("createShareRoomVisibility")?.addEventListener("change",syncCreateShareInviteForm);
+$("createShareInviteTarget")?.addEventListener("input",syncCreateShareInviteForm);
+$("createShareEndRoomButton")?.addEventListener("click",endCreateShareActiveRoom);
+function bindCreateShareHistoryMenu(category){
+ const isGames=category==="games";
+ const buttonId=isGames?"createShareGamesHistoryButton":"createShareMediaHistoryButton";
+ const menuId=isGames?"createShareGamesHistoryMenu":"createShareMediaHistoryMenu";
+ const listId=isGames?"createShareGamesHistoryList":"createShareMediaHistoryList";
+ $(buttonId)?.addEventListener("click",async()=>{
+  const menu=$(menuId),button=$(buttonId);if(!menu||!button)return;
+  const opening=menu.hidden;menu.hidden=!opening;button.setAttribute("aria-expanded",String(opening));
+  if(opening){const list=$(listId);if(list)list.innerHTML='<p class="empty-note">Loading '+(isGames?"game":"media")+' conversations…</p>';try{await loadCreateShareRoomHistory(category);}catch(error){if(list)list.textContent=error.message||"Room history could not load.";}}
+ });
+}
+bindCreateShareHistoryMenu("media");
+bindCreateShareHistoryMenu("games");
+document.addEventListener("click",event=>{
+ ["createShareMediaHistoryWrap","createShareGamesHistoryWrap"].forEach((wrapId,index)=>{
+  const wrap=$(wrapId);if(!wrap||wrap.contains(event.target))return;
+  const category=index===0?"Media":"Games",menu=$(index===0?"createShareMediaHistoryMenu":"createShareGamesHistoryMenu"),button=$(index===0?"createShareMediaHistoryButton":"createShareGamesHistoryButton");
+  if(menu&&!menu.hidden){menu.hidden=true;button?.setAttribute("aria-expanded","false");}
+ });
+});
+
+let createShareInlineCameraOpen=false,createShareConversationParent=null,createShareConversationNextSibling=null,createShareConversationWasHidden=true;
+function openCreateShareInlineCamera(){
+ const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
+ if(!host||!liveCameraPanel)return;
+ if(createShareInlineCameraOpen){liveCameraPanel.hidden=false;return;}
+ // Camera and uploaded media are mutually exclusive stage modes.
+ host.replaceChildren();host.hidden=false;welcome.hidden=true;
+ liveCameraPanel.hidden=false;liveCameraPanel.classList.remove("is-expanded");
+ liveCameraPanel.style.cssText="position:relative;inset:auto;flex:1 1 auto;width:100%;height:100%;min-height:240px;max-height:none;margin:0;border-radius:12px;";
+ $("createShareCameraAddMedia").hidden=false;$("createShareCameraSnapshot").hidden=false;
+ const snapButton=$("createShareCameraSnapshot");if(snapButton){snapButton.disabled=true;snapButton.textContent="Starting…";}
+ host.append(liveCameraPanel);createShareInlineCameraOpen=true;
+ $("liveCameraStatus").textContent="Starting camera…";
+ const shareButton=$("liveCameraShareStart");if(shareButton){shareButton.hidden=!activeCreateShareRoomId;shareButton.textContent=createShareCameraRole==="host"?"Stop sharing":"Share with room";shareButton.classList.toggle("is-sharing",createShareCameraRole==="host");}const deleteLive=$("createShareLiveDelete");if(deleteLive){deleteLive.hidden=createShareCameraRole!=="host";deleteLive.onclick=async()=>{if(!window.confirm("Delete your live camera from the shared room?"))return;await stopCreateShareCameraBroadcast("Live camera deleted from the room");closeCreateShareInlineCamera();setCreateShareRoomStatus("Live camera removed from the shared room.");};}
+ startLiveCameraPreview().finally(()=>{const snap=$("createShareCameraSnapshot");if(snap&&createShareInlineCameraOpen){snap.disabled=!liveCameraStream;snap.textContent="Snap";}});
+}
+function closeCreateShareInlineCamera(){
+ if(!createShareInlineCameraOpen)return;
+ stopLiveCameraPreview();createShareInlineCameraOpen=false;
+ const host=$("createShareStageContent");
+ if(host)host.replaceChildren();
+ if(host)host.hidden=true;
+ $("createShareStageWelcome").hidden=false;
+ const cameraHome=$("liveCameraWorkspace");if(cameraHome)cameraHome.append(liveCameraPanel);
+ $("createShareCameraAddMedia").hidden=true;$("createShareCameraSnapshot").hidden=true;
+ liveCameraPanel.style.cssText="";
+}
+function openCreateShareView(restoreLastRoom=false){
+  previousView="createshare";activeCategoryKey="createshare";activeCategoryTopic=null;markActiveCategory("createshare");$("createShareWorkspace")?.classList.remove("has-selected-mode","games-mode","chess-active");$("createShareGamesNote")?.setAttribute("hidden","");
+  createShareConversationParent=conversation.parentNode;createShareConversationNextSibling=conversation.nextSibling;createShareConversationWasHidden=conversation.hidden;
+  hideMainViews();$("createShareWorkspace").hidden=false;document.body.classList.add("create-share-mode");
+  const currentChat=chatHistory.find(chat=>String(chat.id)===String(activeChatId));
+  if(!activeChatId||!hasRealConversationContent(currentChat)){startNewChat();$("conversationMessages").replaceChildren();}
+  renderCreateShareActiveGenie();
+  $("createShareGenieConversationSlot").append(conversation);conversation.hidden=false;
+  $("messageForm").hidden=false;
+  $("messageInput").setAttribute("aria-label","Message the room or address Genie");
+  setCreateShareAddressMode(false);
+  activeCreateShareRoomId=null;
+  $("createShareRoomChat").hidden=true;
+  if(restoreLastRoom)loadCreateShareRoom().catch(error=>console.warn("Could not restore the last shared room:",error));
+  $("createShareEndRoomButton").hidden=true;
+  $("createShareStageFooter").hidden=false;
+  $("messageInput").placeholder="Message Genie…";
+  refreshCreateShareInviteCount(genieUser).then(pendingCount=>{if(pendingCount>0)setCreateShareRoomMode("join");}).catch(error=>console.warn("Room invitations:",error));
+ }
+ function closeCreateShareView(){
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
+  $("createShareWorkspace").hidden=true;$("createShareWorkspace")?.classList.remove("games-mode","chess-active");document.body.classList.remove("create-share-mode");
+  if(createShareConversationParent){
+   if(createShareConversationNextSibling?.parentNode===createShareConversationParent)createShareConversationParent.insertBefore(conversation,createShareConversationNextSibling);
+   else createShareConversationParent.append(conversation);
+  }
+  conversation.hidden=createShareConversationWasHidden;createShareConversationParent=null;createShareConversationNextSibling=null;
+  $("messageForm").hidden=false;$("messageInput").setAttribute("aria-label","Message Genie");$("messageInput").placeholder="Ask anything…";setCreateShareAddressMode(false);home.hidden=false;categorySection.hidden=false;previousView="home";
+  activeCategoryKey=null;markActiveCategory(null);restoreReturnScroll();
+ }
+ $("createShareChoiceBack")?.addEventListener("click",closeCreateShareView);
+ $("createShareMediaBack")?.addEventListener("click",async()=>{
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  if(activeCreateShareRoomId)await teardownCreateShareCameraRoom().catch(error=>console.warn("Room camera cleanup:",error));
+  if(createShareRoomChannel){const channel=createShareRoomChannel;createShareRoomChannel=null;await genieDb.removeChannel(channel);}
+  activeCreateShareRoomId=null;$("messageForm").hidden=false;$("createShareRoomChat").hidden=true;$("createShareEndRoomButton").hidden=true;
+  $("createShareWorkspace")?.classList.remove("has-selected-mode");
+ });
+ $("createShareMediaChoice")?.addEventListener("click",()=>{$("createShareWorkspace")?.classList.add("has-selected-mode");$("createShareGamesNote")?.setAttribute("hidden","");});
+ $("createShareGamesChoice")?.addEventListener("click",()=>{$("createShareGamesNote")?.setAttribute("hidden","");});
+ $("createShareGamesBack")?.addEventListener("click",()=>{$("createShareGamesNote")?.setAttribute("hidden","");});
+$("createShareBack").addEventListener("click",closeCreateShareView);
+ $("createShareCameraButton").addEventListener("click",openCreateShareInlineCamera);
+ $("createShareStageCamera")?.addEventListener("click",openCreateShareInlineCamera);
+ 
+$("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRole==="host")stopCreateShareCameraBroadcast();else startCreateShareCameraBroadcast();});
+ $("createShareCameraAddMedia")?.addEventListener("click",()=> $("createShareFileInput")?.click());
+ $("createShareCameraSnapshot")?.addEventListener("click",async()=>{
+  const video=$("liveCameraPreview"),button=$("createShareCameraSnapshot"),roomId=activeCreateShareRoomId;
+  if(!video||!liveCameraStream){setCreateShareRoomStatus("Start the camera before taking a snapshot.",true);return;}
+  if(!genieDb||!roomId){setCreateShareRoomStatus("Join or create a room before adding a snapshot.",true);return;}
+  button.disabled=true;button.textContent="Preparing…";
+  try{
+   if(video.srcObject!==liveCameraStream)video.srcObject=liveCameraStream;
+   await video.play().catch(()=>{});
+   if(video.readyState<2||!video.videoWidth||!video.videoHeight){
+    await new Promise((resolve,reject)=>{
+     let done=false;
+     const finish=error=>{if(done)return;done=true;clearTimeout(timer);video.removeEventListener("loadeddata",ready);video.removeEventListener("canplay",ready);video.removeEventListener("playing",ready);error?reject(error):resolve();};
+     const ready=()=>{if(video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0)finish();};
+     const timer=setTimeout(()=>finish(new Error("The camera picture is still loading. Keep the live preview open and tap Snap again.")),10000);
+     video.addEventListener("loadeddata",ready);video.addEventListener("canplay",ready);video.addEventListener("playing",ready);
+     ready();
+    });
+   }
+   if(!video.videoWidth||!video.videoHeight)throw new Error("The camera picture is not ready yet. Wait for the live preview, then tap Snap again.");
+   button.textContent="Snapping…";
+   const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+   const context=canvas.getContext("2d");if(!context)throw new Error("The camera snapshot could not be prepared.");
+   context.drawImage(video,0,0,canvas.width,canvas.height);
+   const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("The camera snapshot could not be created.")),"image/jpeg",0.9));
+   const file=new File([blob],"camera-snapshot-"+Date.now()+".jpg",{type:"image/jpeg"});
+   const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Sign in again before sharing a snapshot.");
+   const path=roomId+"/"+user.id+"/"+Date.now()+"-"+file.name;
+   const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:"image/jpeg"});if(uploadError)throw uploadError;
+   const {error:rowError}=await genieDb.from("genie_room_stage_items").insert({conversation_id:roomId,created_by:user.id,media_type:"image",storage_path:path,file_name:file.name,mime_type:"image/jpeg",file_size:file.size});
+   if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
+   if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by your snapshot");
+   closeCreateShareInlineCamera();await renderCreateShareStage(roomId);
+   setCreateShareRoomStatus("Snapshot captured and displayed for everyone in the room.");
+  }catch(error){setCreateShareRoomStatus(error.message||"The snapshot could not be shared.",true);}
+  finally{button.disabled=!liveCameraStream;button.textContent="Snap";}
+ });
+ $("createShareUploadButton").addEventListener("click",()=>$("createShareFileInput").click());
+ $("createShareFileInput").addEventListener("change",async event=>{
+  const input=event.currentTarget,file=input.files?.[0];if(!file)return;
+  input.value="";
+  if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Join or create a room before sharing a file.",true);return;}
+  if(file.size>20*1024*1024){setCreateShareRoomStatus("Choose a file smaller than 20 MB.",true);return;}
+  const fileName=String(file.name||"").toLowerCase(),mime=String(file.type||"").toLowerCase();
+  const extension=(fileName.match(/\.([a-z0-9]+)$/i)||[])[1]||"";
+  const inferredMime=({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",heif:"image/heif",gif:"image/gif",mp4:"video/mp4",mov:"video/quicktime",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})[extension]||"application/octet-stream";
+  const uploadMime=mime||inferredMime;
+  const mediaType=(mime.startsWith("image/")||["jpg","jpeg","png","webp","heic","heif","gif"].includes(extension))?"image":(mime.startsWith("video/")||["mp4","mov"].includes(extension))?"video":(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(mime)||["pdf","docx"].includes(extension))?"document":null;
+  if(!mediaType){setCreateShareRoomStatus("Supported files are images, videos, PDF and DOCX documents.",true);return;}
+  if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by shared media");
+  if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
+  const host=$("createShareStageContent"),welcome=$("createShareStageWelcome");
+  host.replaceChildren();host.hidden=false;welcome.hidden=true;
+  const loading=document.createElement("p");loading.className="stage-file-name";loading.textContent="Uploading "+file.name+" for everyone in this room…";host.append(loading);
+  const uploadButton=$("createShareUploadButton");if(uploadButton)uploadButton.disabled=true;
+  try{
+   const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user)throw new Error("Sign in again before sharing a file.");
+   const safeName=String(file.name||"shared-file").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
+   const path=activeCreateShareRoomId+"/"+user.id+"/"+Date.now()+"-"+safeName;
+   const {error:uploadError}=await genieDb.storage.from("genie-chat-media").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+   if(uploadError)throw uploadError;
+   const {error:rowError}=await genieDb.from("genie_room_stage_items").insert({conversation_id:activeCreateShareRoomId,created_by:user.id,media_type:mediaType,storage_path:path,file_name:file.name||safeName,mime_type:file.type||null,file_size:file.size});
+   if(rowError){await genieDb.storage.from("genie-chat-media").remove([path]);throw rowError;}
+   await renderCreateShareStage(activeCreateShareRoomId);
+   setCreateShareRoomStatus("Your file is now shared on the room stage.");
+  }catch(error){
+   host.replaceChildren();host.hidden=true;welcome.hidden=false;
+   setCreateShareRoomStatus(error.message||"The file could not be shared.",true);
+  }finally{if(uploadButton)uploadButton.disabled=false;}
+ });
+
+ function hideMainViews(){stopLocalUpdateRotation();home.hidden=true;detail.hidden=true;categorySection.hidden=true;conversation.hidden=true;historyPage.hidden=true;$("updatesView").hidden=true;const createShare=$("createShareWorkspace");if(createShare)createShare.hidden=true;document.body.classList.remove("conversation-mode","create-share-mode");$("messageForm").hidden=false;$("spaceView").hidden=true;$("directChatView").hidden=true;$("messagesView").hidden=true;$("visitorProfileView").hidden=true;}
 function openAccountView(){$("directChatView").hidden=true;hideMainViews();$("spaceView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("accountView").hidden=false;document.body.classList.add("app-view-open");refreshGenieAccount();loadGenieInbox();}
 function closeAppSubview(){
  $("directChatView").hidden=true;
@@ -1838,6 +4117,16 @@ async function handleCamEraPushOpen(data){
   openMessagesView();
   document.querySelector('[data-message-tab="requests"]')?.click();
   if(isGenieNotificationVoiceEnabled())speakGenieNotification("You have a friend request from "+senderName+". Would you like me to review it?");
+  return;
+ }
+ if(kind==="room_invite"){
+  openCreateShareView();setCreateShareRoomMode("join");
+  if(isGenieNotificationVoiceEnabled())speakGenieNotification("You have been invited to a shared Genie room by "+senderName+".");
+  return;
+ }
+ if(kind==="ai_complete"){
+  openInboxView();
+  if(isGenieNotificationVoiceEnabled())speakGenieNotification("Your AI creation is ready.");
   return;
  }
  try{
@@ -1870,7 +4159,8 @@ if(camEraPushParams.get("camEraPush")==="1"){
  history.replaceState({}, "", cleanUrl);
  setTimeout(()=>handleCamEraPushOpen(pushData),900);
 }
-$("messagesButton").addEventListener("click",openMessagesView);
+$("notificationBellButton")?.addEventListener("click",()=>{openInboxView();});
+$("messagesButton")?.addEventListener("click",openMessagesView);
 $("messagesBack").addEventListener("click",closeAppSubview);
 $("newMessageButton").addEventListener("click",()=>{const panel=$("newMessagePanel");panel.hidden=!panel.hidden;if(!panel.hidden)$("messagePeopleSearch").focus();});
 $("messagePeopleSearchButton").addEventListener("click",searchMessagePeople);
@@ -2501,9 +4791,9 @@ $("publishLocalPost").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 $("updatesBack").addEventListener("click",closeAppSubview);
-function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open");window.scrollTo({top:0,behavior:"smooth"});}
+function openSpaceView(){activeCategoryKey="space";activeCategoryTopic=null;markActiveCategory("space",activeSpaceSelection);hideMainViews();$("accountView").hidden=true;$("inboxView").hidden=true;$("messagesView").hidden=true;$("directChatView").hidden=true;$("spaceView").hidden=false;$("spaceCategoryGrid").hidden=false;$("spaceCategoryDetail").hidden=true;document.body.classList.add("app-view-open","space-browse-mode");window.scrollTo({top:0,behavior:"smooth"});}
 $("spaceBack").addEventListener("click",closeAppSubview);
-$("spaceHomeButton").addEventListener("click",event=>{event.preventDefault();try{openSpaceView();}catch(error){console.error("My Space open failed",error);toast("My Space could not open. Please refresh and try again.");}});
+
 function openSpaceCategory(kind,preserveGridScroll=false){
  const item=spaceKinds[kind];if(!item)return;if(!preserveGridScroll)spaceGridScrollY=window.scrollY||window.pageYOffset||0;activeSpaceKind=kind;activeSpaceSelection=kind;
  activeCategoryKey="space";activeCategoryTopic=item.title;previousView="space";markActiveCategory("space",kind);
@@ -2640,7 +4930,7 @@ async function refreshGenieAdminShortcut(){
 }
 async function refreshGenieAccount(){
  if(!genieDb){$("authStatus").textContent="Account service could not load. Refresh and try again.";return;}
- const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;void refreshGenieAdminShortcut();
+ const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;const savedGenie=user?.user_metadata?.selected_genie;if(GENIE_IDENTITIES.some(agent=>agent.id===savedGenie)){try{localStorage.setItem("cam-era-selected-genie",savedGenie);}catch(error){}}renderGenieHeaderAvatar();void refreshGenieAdminShortcut();
  $("accountAuth").hidden=!!user;$("profileSetup").hidden=true;$("profileCard").hidden=true;
  if(!user){updateGenieHeaderAvatar(null);return;}
  let {data:profile,error}=await genieDb.from("profiles").select("*").eq("user_id",user.id).maybeSingle();
@@ -2660,7 +4950,7 @@ async function refreshGenieAccount(){
  }
  $("profileSetup").hidden=true;
  $("profileCard").hidden=false;
- $("profileUsername").textContent=directory?.business_name||directory?.display_name||profile.username||"CAM ERA member";
+ $("profileUsername").textContent=profile.username||directory?.display_name||"CAM ERA member";
  $("profileUsernameHandle").textContent=profile.username?"@"+profile.username:"Choose your username in profile settings.";
  $("profileUsernameInput").value=profile.username||"";
  $("profilePhoto").src=profile.avatar_url||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231b3d60'/%3E%3Ctext x='50' y='63' text-anchor='middle' font-size='42' fill='white'%3E✦%3C/text%3E%3C/svg%3E";
@@ -2670,7 +4960,7 @@ async function refreshGenieAccount(){
 $("emailSignIn").addEventListener("click",async()=>{
  const email=$("authEmail").value.trim();if(!email){$("authStatus").textContent="Enter your email address first.";return;}
  $("authStatus").textContent="Sending secure sign-in link…";
- const {error}=await genieDb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin + window.location.pathname}});
+ const {error}=await genieDb.auth.signInWithOtp({email,options:{emailRedirectTo:GENIE_AUTH_REDIRECT_URL}});
  $("authStatus").textContent=error?error.message:"Check your email and open the sign-in link to continue.";
 });
 $("googleSignIn").addEventListener("click",async()=>{
@@ -2678,7 +4968,7 @@ $("googleSignIn").addEventListener("click",async()=>{
  if(!genieDb){status.textContent="The sign-in service did not load. Refresh this page and try again.";return;}
  button.disabled=true;button.textContent="Opening Google…";status.textContent="Connecting securely to Google…";
  try{
-  const redirectTo=window.location.origin+window.location.pathname;
+  const redirectTo=GENIE_AUTH_REDIRECT_URL;
   const {data,error}=await genieDb.auth.signInWithOAuth({provider:"google",options:{redirectTo,queryParams:{access_type:"offline",prompt:"select_account"}}});
   if(error)throw error;
   if(!data?.url)throw new Error("Google did not return a sign-in link. Please try again.");
@@ -2702,33 +4992,42 @@ $("setupUsername").addEventListener("input",()=>{setupUsernameWasEdited=true;con
 $("setupUsername").addEventListener("blur",async()=>{const field=$("setupUsername"),hint=$("setupUsernameHint"),v=field.value.trim();if(!validUsername(v)){hint.textContent="Use 3–24 letters, numbers or underscores.";return;}try{const {data:{user}}=await genieDb.auth.getUser();let q=genieDb.from("profiles").select("user_id").ilike("username",v).limit(1);if(user)q=q.neq("user_id",user.id);const {data,error}=await q;if(error)throw error;hint.textContent=data?.length?"That username is already taken. Try another.":"✓ This username is available. People can use it to find you.";hint.style.color=data?.length?"#e39a4d":"#39b980";}catch(e){hint.textContent="Could not check username availability. Try again.";}});
 $("saveUsername").addEventListener("click",async()=>{
  const status=$("usernameStatus"),button=$("saveUsername");
- const displayName=$("setupDisplayName").value.trim(),businessName=$("setupBusinessName").value.trim();let username=$("setupUsername").value.trim();
- const selectedCategory=$("setupServiceCategory").value,serviceCategory=selectedCategory==="Other"?$("setupServiceOther").value.trim():selectedCategory;
- const country=$("setupCountry").value.trim(),stateRegion=$("setupStateOther").hidden?$("setupStateRegion").value.trim():$("setupStateOther").value.trim();
- const localGovernment=$("setupLocalGovernmentOther").hidden?$("setupLocalGovernment").value.trim():$("setupLocalGovernmentOther").value.trim();
- const town=$("setupTownOther").hidden?$("setupTownName").value.trim():$("setupTownOther").value.trim();
- const area=$("setupAreaName").value.trim(),phone=$("setupPhone").value.trim(),phonePublic=$("setupPhonePublic").checked;
- if(!displayName){status.textContent="Please enter your name or public name.";return;}
- if(!username){try{username=await suggestAvailableUsername(businessName||displayName);$("setupUsername").value=username;}catch(error){status.textContent="Could not suggest a username. Please enter one manually.";return;}}
- if(!validUsername(username)){status.textContent="Please choose a username with 3–24 letters, numbers or underscores.";return;}
- if(!serviceCategory){status.textContent="Choose what work or business you do. Select Other if it is not listed.";return;}
- if(!country||!stateRegion||!localGovernment||!town||!area){status.textContent="Please complete Country, State / Region, Local Government / County / District, Town / City and Area / Neighbourhood.";return;}
- const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Please sign in again to complete setup.";return;}
+ const username=$("setupUsername").value.trim();
+ if(!validUsername(username)){status.textContent="Choose a username with 3–24 letters, numbers or underscores.";return;}
+ const {data:{user},error:authError}=await genieDb.auth.getUser();
+ if(authError||!user){status.textContent="Please sign in again to continue.";return;}
  button.disabled=true;status.textContent="Checking your username…";
  const usernameCheck=await genieDb.from("profiles").select("user_id").ilike("username",username).neq("user_id",user.id).limit(1);
  if(usernameCheck.error||usernameCheck.data?.length){button.disabled=false;status.textContent=usernameCheck.error?"Could not check username availability: "+usernameCheck.error.message:"That username is already taken. Please choose another.";return;}
- const profileUpdate=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",user.id);
+ const now=new Date().toISOString();
+ const profileUpdate=await genieDb.from("profiles").update({username,updated_at:now}).eq("user_id",user.id);
  if(profileUpdate.error){button.disabled=false;status.textContent="Your username could not be saved: "+profileUpdate.error.message;return;}
- status.textContent="Saving your profile and location…";
- const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,display_name:displayName,business_name:businessName||null,service_category:serviceCategory,service_description:serviceCategory, country_name:country,state_region_name:stateRegion,local_government_name:localGovernment,town_name:town,area_name:area,updated_at:new Date().toISOString()},{onConflict:"user_id"});
- if(directory.error){button.disabled=false;status.textContent="Your profile details could not be saved: "+directory.error.message;return;}
- const contact=await genieDb.from("profile_contact").upsert({user_id:user.id,phone_number:phone||null,phone_is_public:!!phone&&phonePublic,updated_at:new Date().toISOString()},{onConflict:"user_id"});
- if(contact.error){button.disabled=false;status.textContent="Your profile was saved, but phone settings could not be saved: "+contact.error.message;return;}
- button.disabled=false;status.textContent="Your profile is ready.";toast("Your CAM ERA profile is ready.");await refreshGenieAccount();
+ status.textContent="Finishing your account…";
+ const directory=await genieDb.from("profile_directory").upsert({user_id:user.id,display_name:username,updated_at:now},{onConflict:"user_id"});
+ if(directory.error){button.disabled=false;status.textContent="Your username was saved, but account setup could not finish: "+directory.error.message;return;}
+ button.disabled=false;status.textContent="Your account is ready.";
+ toast("Welcome to CAM ERA, @"+username+".");
+ await refreshGenieAccount();
 });
 $("copyUsernameButton").addEventListener("click",async()=>{const username=genieProfile?.username;if(!username){toast("Choose your username in your profile settings first.");return;}try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText("@"+username);else{const field=document.createElement("textarea");field.value="@"+username;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();document.execCommand("copy");field.remove();}toast("Copied! Your @"+username+" username is ready to share.");}catch(error){toast("Your username is @"+username);}});
 $("saveProfileUsername").addEventListener("click",async()=>{const field=$("profileUsernameInput"),status=$("profileUsernameStatus"),button=$("saveProfileUsername"),username=field.value.trim();if(!validUsername(username)){status.textContent="Use 3–24 letters, numbers or underscores.";return;}const {data:{user},error:authError}=await genieDb.auth.getUser();if(authError||!user){status.textContent="Sign in again to update your username.";return;}button.disabled=true;status.textContent="Checking username…";const check=await genieDb.from("profiles").select("user_id").ilike("username",username).neq("user_id",user.id).limit(1);if(check.error||check.data?.length){button.disabled=false;status.textContent=check.error?"Could not check username: "+check.error.message:"That username is already taken.";return;}const update=await genieDb.from("profiles").update({username,updated_at:new Date().toISOString()}).eq("user_id",user.id);button.disabled=false;if(update.error){status.textContent="Could not save username: "+update.error.message;return;}if(genieProfile)genieProfile.username=username;$("profileUsernameHandle").textContent="@"+username;status.textContent="Username saved. People can now find you using @"+username+".";toast("Your username has been updated.");});
-$("signOut").addEventListener("click",async()=>{await genieDb.auth.signOut();$("accountCard")?.setAttribute("hidden","");refreshGenieAccount();toast("Signed out.");});
+$("signOut")?.addEventListener("click",async()=>{
+ const button=$("signOut");if(!genieDb){toast("Account service is unavailable. Please refresh and try again.");return;}
+ button.disabled=true;button.textContent="Signing out…";
+ try{
+  const {error}=await genieDb.auth.signOut({scope:"local"});
+  if(error)throw error;
+  genieUser=null;genieProfile=null;
+  await refreshGenieAccount();
+  $("accountAuth").hidden=false;$("profileSetup").hidden=true;$("profileCard").hidden=true;
+  button.textContent="Sign out";
+  toast("You have been signed out on this device.");
+ }catch(error){
+  button.textContent="Sign out";
+  toast("Sign out failed: "+(error?.message||"Please check your connection and try again."));
+  console.error("CAM ERA sign out failed:",error);
+ }finally{button.disabled=false;}
+});
 $("avatarUpload").addEventListener("change",async e=>{
  const file=e.target.files?.[0];if(!file||!genieUser)return;
  if(!file.type.startsWith("image/")){toast("Please choose an image.");e.target.value="";return;}
@@ -2802,6 +5101,7 @@ async function loadGenieInbox(){
   genieInboxChannel=genieDb.channel("genie-inbox")
    .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},payload=>{if(payload.new?.recipient_id===genieUser?.id||payload.new?.sender_id===genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.recipient_id===genieUser?.id&&payload.new?.status==="pending")handleIncomingGenieFriendRequest(payload.new);}})
    .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadGenieInbox())
+   .on("postgres_changes",{event:"*",schema:"public",table:"conversation_invites"},payload=>{if(payload.new?.invitee_id===genieUser?.id){if(payload.eventType==="INSERT"&&payload.new?.status==="pending")playGenieNotificationBeep();queueNotificationRefresh();}})
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{if(payload.new?.sender_id!==genieUser?.id){loadGenieInbox();queueNotificationRefresh();if(payload.new?.conversation_id!==activeDirectConversationId){toast("You have a new message.");handleIncomingGenieMessage(payload.new);}}})
    .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("CAM ERA inbox realtime status:",status);});
  }
@@ -2829,7 +5129,7 @@ async function loadGenieInbox(){
  const people=peopleResult.data||[],members=membersResult.data||[];
  const convIds=[...new Set(members.map(m=>m.conversation_id))];
  const [convsResult,otherMembersResult,latestResult]=await Promise.all([
-  convIds.length?genieDb.from("conversations").select("id,updated_at").in("id",convIds).order("updated_at",{ascending:false}):Promise.resolve({data:[]}),
+  convIds.length?genieDb.from("conversations").select("id,updated_at").eq("is_group",false).in("id",convIds).order("updated_at",{ascending:false}):Promise.resolve({data:[]}),
   convIds.length?genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):Promise.resolve({data:[]}),
   convIds.length?genieDb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id",convIds).order("created_at",{ascending:false}).limit(200):Promise.resolve({data:[]})
  ]);
@@ -2855,23 +5155,43 @@ async function loadGenieInbox(){
 }
 async function loadNotifications(){
  if(!genieDb)return;
- const host=$("notificationFeed");const activePrompts=Array.from(host.querySelectorAll(".genie-notification-prompt"));host.replaceChildren(...activePrompts);
+ const host=$("notificationFeed");if(!host)return;const activePrompts=Array.from(host.querySelectorAll(".genie-notification-prompt"));host.replaceChildren(...activePrompts);
  const {data:{user}}=await genieDb.auth.getUser();genieUser=user||null;
- if(!user){host.textContent="Sign in to receive notifications.";return;}
+ if(!user){host.textContent="Sign in to receive notifications.";const badge=$("notificationCount");if(badge){badge.textContent="";badge.hidden=true;}const unread=$("inboxUnread");if(unread)unread.textContent="";return;}
+ const {data:roomInvites}=await genieDb.from("conversation_invites").select("id,conversation_id,inviter_id,created_at").eq("invitee_id",user.id).eq("status","pending").order("created_at",{ascending:false});
+ const roomInviteIds=[...new Set((roomInvites||[]).map(invite=>invite.conversation_id))];
+ const roomInviterIds=[...new Set((roomInvites||[]).map(invite=>invite.inviter_id))];
+ const [{data:invitedRooms},{data:roomInviters}]=await Promise.all([
+  roomInviteIds.length?genieDb.from("conversations").select("id,title").in("id",roomInviteIds):Promise.resolve({data:[]}),
+  roomInviterIds.length?genieDb.from("profiles").select("user_id,username,genie_id").in("user_id",roomInviterIds):Promise.resolve({data:[]})
+ ]);
+ (roomInvites||[]).forEach(invite=>{
+  const room=(invitedRooms||[]).find(item=>item.id===invite.conversation_id),person=(roomInviters||[]).find(item=>item.user_id===invite.inviter_id);
+  const row=document.createElement("button");row.type="button";row.className="notification-row";
+  const avatar=document.createElement("span");avatar.className="search-person-avatar";avatar.textContent=(person?.username||person?.genie_id||"G").charAt(0).toUpperCase();
+  const copy=document.createElement("span");copy.className="search-person";
+  const title=document.createElement("b");title.textContent="Invitation to "+(room?.title||"a shared Genie room");
+  const sub=document.createElement("small");sub.textContent="From "+(person?.username?"@"+person.username:(person?.genie_id||"a CAM ERA member"))+" · Tap to join";
+  copy.append(title,sub);row.append(avatar,copy);
+  row.onclick=()=>{openCreateShareView(false);selectCreateShareRoomCategory(room?.title);setCreateShareRoomMode("join",invite.id);};
+  host.append(row);
+ });
  const {data:reqs}=await genieDb.from("friend_requests").select("id,sender_id,created_at,viewed_at").eq("recipient_id",user.id).eq("status","pending").order("created_at",{ascending:false});
  const ids=[...(reqs||[]).map(r=>r.sender_id)];
  const {data:profiles}=ids.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",ids):{data:[]};
  (reqs||[]).forEach(req=>{const p=(profiles||[]).find(x=>x.user_id===req.sender_id);if(!p)return;const row=document.createElement("button");row.type="button";row.className="notification-row";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt="";avatar.append(img)}else avatar.textContent=(p.username||"G")[0].toUpperCase();const copy=document.createElement("span");copy.className="search-person";const title=document.createElement("b");title.textContent="@"+(p.username||p.genie_id)+" sent you a friend request";const sub=document.createElement("small");sub.textContent="Open your profile to accept this request";copy.append(title,sub);row.append(avatar,copy);row.onclick=async()=>{await genieDb.from("friend_requests").update({viewed_at:new Date().toISOString()}).eq("id",req.id);openAccountView();};host.append(row);});
  const {data:members}=await genieDb.from("conversation_members").select("conversation_id,last_read_at").eq("user_id",user.id);
- const convIds=(members||[]).map(x=>x.conversation_id);
+ const allConvIds=(members||[]).map(x=>x.conversation_id);
+ const {data:directRooms}=allConvIds.length?await genieDb.from("conversations").select("id").eq("is_group",false).in("id",allConvIds):{data:[]};
+ const convIds=(directRooms||[]).map(room=>room.id);
  const {data:others}=convIds.length?await genieDb.from("conversation_members").select("conversation_id,user_id").in("conversation_id",convIds).neq("user_id",user.id):{data:[]};
  const friendIds=[...new Set((others||[]).map(x=>x.user_id))];
  const {data:friends}=friendIds.length?await genieDb.from("profiles").select("user_id,username,genie_id,avatar_url").in("user_id",friendIds):{data:[]};
  const {data:messages}=convIds.length?await genieDb.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",convIds).neq("sender_id",user.id).order("created_at",{ascending:false}).limit(100):{data:[]};
  let unreadMessages=0;
  (messages||[]).forEach(m=>{const member=(members||[]).find(x=>x.conversation_id===m.conversation_id);if(!member||m.created_at>(member.last_read_at||"1970-01-01")){unreadMessages++;const p=(friends||[]).find(x=>x.user_id===(others||[]).find(o=>o.conversation_id===m.conversation_id)?.user_id);if(!p)return;const row=document.createElement("button");row.type="button";row.className="notification-row";const avatar=document.createElement("span");avatar.className="search-person-avatar";if(p.avatar_url){const img=document.createElement("img");img.src=p.avatar_url;img.alt="";avatar.append(img)}else avatar.textContent=(p.username||"G")[0].toUpperCase();const copy=document.createElement("span");copy.className="search-person";const title=document.createElement("b");title.textContent="New message from @"+(p.username||p.genie_id);const sub=document.createElement("small");sub.textContent=m.body||"Open conversation";copy.append(title,sub);row.append(avatar,copy);row.onclick=async()=>{openAccountView();await loadGenieInbox();const conv=(members||[]).find(x=>x.conversation_id===m.conversation_id);const friend=(friends||[]).find(x=>x.user_id===p.user_id);if(conv&&friend)openDirectChat(conv.conversation_id,friend);};host.append(row);}});
- const total=(reqs||[]).filter(x=>!x.viewed_at).length+unreadMessages;
- $("notificationCount").textContent=total>99?"99+":total;$("notificationCount").hidden=total===0;$("inboxUnread").textContent=total?total+" unread":"";
+ const total=(reqs||[]).filter(x=>!x.viewed_at).length+unreadMessages+(roomInvites||[]).length;
+ const badge=$("notificationCount");if(badge){badge.textContent=total>99?"99+":String(total);badge.hidden=total===0;}const unreadLabel=$("inboxUnread");if(unreadLabel)unreadLabel.textContent=total?total+" unread":"";
  if(!host.children.length){const empty=document.createElement("p");empty.className="empty-note";empty.textContent="You're all caught up. New friend requests and messages will appear here.";host.append(empty);}
 }
 async function openDirectChat(conversationId,person){

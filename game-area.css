@@ -1,0 +1,638 @@
+/* A chosen game replaces the catalogue; invited players wait in the same display surface. */
+.create-share-game-library[hidden],.create-share-workspace.games-mode .create-share-game-library[hidden]{display:none!important}
+.create-share-workspace.chess-active .create-share-game-library{display:none!important}
+.cam-game-waiting{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;height:100%;min-height:240px;padding:24px;text-align:center;color:#edf7ff;background:radial-gradient(ellipse at 50% 40%,#173d60,#08172a 75%)}
+.cam-game-waiting-piece{display:grid;place-items:center;width:64px;height:64px;border:1px solid #82d7ff55;border-radius:18px;background:#173d60;color:#d5f2ff;font-size:38px;box-shadow:0 0 28px #65cfff22}
+.cam-game-waiting strong{font:750 20px Manrope;color:#f4faff}
+.cam-game-waiting p{max-width:340px;margin:0;color:#a8c1d8;font-size:13px;line-height:1.5}
+.cam-game-waiting-pulse{font-size:11px;color:#80d8ff;letter-spacing:.03em}
+.cam-game-waiting-pulse:before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#69e2bb;box-shadow:0 0 10px #69e2bb;animation:camGameWaitingPulse 1.4s ease-in-out infinite}
+@keyframes camGameWaitingPulse{50%{opacity:.3;transform:scale(.8)}}
+
+
+.create-share-game-library{display:none;width:100%;margin:13px 0 8px;padding:13px 14px 15px;border:1px solid #8acfff24;border-radius:15px;background:linear-gradient(155deg,#0d2037,#081629)}
+.create-share-workspace.games-mode .create-share-game-library{display:block}
+.create-share-game-library-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:11px}
+.create-share-game-library-head strong{display:block;font:700 13px Manrope;color:#f1f8ff}
+.create-share-game-library-head small{display:block;margin-top:4px;color:#91abc5;font-size:10px}
+.create-share-game-library-head .cam-game-kicker{font-size:8px}
+.create-share-game-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:9px}
+.create-share-game-card{display:flex;align-items:center;gap:10px;min-height:74px;padding:10px;border:1px solid #80cfff35;border-radius:12px;background:#102943;color:#f3f8ff;text-align:left}
+.create-share-game-card:active{transform:scale(.985)}
+.create-share-game-art{display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;border-radius:11px;background:linear-gradient(145deg,#c9a66c,#75502c);color:#17120d;font-size:27px}
+.create-share-game-card strong,.create-share-game-card small{display:block}
+.create-share-game-card strong{font:700 11px Manrope}
+.create-share-game-card small{margin-top:4px;color:#a7bfd6;font-size:9px;line-height:1.35}
+.game-library-status{margin:10px 2px 0;color:#809bb7;font-size:9px}
+.games-mode .create-share-layout{min-height:0}
+.games-mode .create-share-stage-column{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
+.games-mode .create-share-stage{flex:0 0 auto;height:clamp(290px,55vh,590px);min-height:290px}
+.games-mode .create-share-genie-conversation-slot{flex:0 0 auto}
+.cam-game-lobby,.cam-chess-game{width:100%;height:100%;min-height:0;overflow:auto;color:#f4f8ff}
+.cam-game-lobby{max-width:700px;margin:auto;padding:clamp(12px,3vw,24px);display:flex;flex-direction:column;justify-content:center}
+.cam-game-lobby-top,.cam-chess-top{display:flex;align-items:center;gap:12px}
+.cam-game-back,.cam-chess-flip{border:1px solid #8acfff44;border-radius:20px;background:#102a45;color:#dff3ff;padding:8px 12px;font-size:11px;white-space:nowrap}
+.cam-game-kicker{color:#83caff;font-size:8px;font-weight:800;letter-spacing:1.5px}
+.cam-game-lobby-title{text-align:center;margin:12px 0 16px}
+.cam-game-piece{display:block;font-size:37px;color:#e8c78e}
+.cam-game-lobby-title h2{margin:3px 0;font:800 26px Manrope}
+.cam-game-lobby-title p{margin:4px 0;color:#9eb5cc;font-size:11px}
+.cam-game-mode-list{display:grid;gap:8px;width:min(570px,100%);margin:0 auto}
+.cam-game-mode{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:9px 11px;border:1px solid #8bcfff35;border-radius:12px;background:#102943;color:#edf7ff;text-align:left}
+.cam-game-mode.is-selected{border-color:#76d8ff;background:#153d5c}
+.cam-game-mode:disabled{opacity:.55;cursor:not-allowed}
+.cam-game-mode-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:#1b4668;color:#c5edff;font-size:17px}
+.cam-game-mode strong,.cam-game-mode small{display:block}
+.cam-game-mode strong{font-size:11px}
+.cam-game-mode small{margin-top:3px;color:#9fb6cd;font-size:9px;line-height:1.35}
+.cam-game-mode-state{margin-left:auto;color:#9ee8c6;font-size:8px;font-weight:800;white-space:nowrap}
+.cam-game-mode.is-upcoming .cam-game-mode-state{color:#b7c1d2}
+.cam-game-lobby-note{width:min(570px,100%);margin:11px auto;color:#91a9c2;font-size:9px;line-height:1.5}
+.cam-game-start{display:flex;align-items:center;justify-content:center;gap:12px;width:min(570px,100%);min-height:43px;margin:5px auto 0;border:0;border-radius:11px;background:linear-gradient(110deg,#72d4ff,#5298e8);color:#071a2a;font-size:12px;font-weight:800}
+.cam-game-start span{font-size:19px}
+.cam-chess-game{display:flex;flex-direction:column;align-items:center;gap:9px;padding:10px}
+.cam-chess-top{width:100%;justify-content:space-between;flex:0 0 auto}
+.cam-chess-top>div{display:flex;flex-direction:column;gap:2px;margin-right:auto}
+.cam-chess-top>div strong{font:700 14px Manrope}
+.cam-chess-flip{font-size:17px;padding:5px 12px}
+.cam-chess-status{width:100%;max-width:700px;padding:8px 11px;border:1px solid #7acfff32;border-radius:9px;background:#102943;color:#dff3ff;font-size:11px;font-weight:700}
+.cam-chess-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,175px);align-items:start;gap:12px;width:100%;max-width:700px;min-height:0}
+.cam-chess-board-wrap{position:relative;width:min(100%,min(48vh,480px));aspect-ratio:1;margin:auto}
+.cam-chess-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;height:100%;overflow:hidden;border:3px solid #876641;border-radius:5px;box-shadow:0 7px 22px #0007}
+.cam-chess-square{position:relative;display:grid;place-items:center;min-width:0;min-height:0;padding:0;border:0;border-radius:0;aspect-ratio:1}
+.cam-chess-square.is-light{background:#f0d9b5}
+.cam-chess-square.is-dark{background:#b58863}
+.cam-chess-square.is-selected{box-shadow:inset 0 0 0 4px #facc15}
+.cam-chess-square.is-legal-target:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#176b43a8}
+.cam-chess-square.is-capture-target:after{content:"";position:absolute;inset:4%;border:4px solid #176b43a8;border-radius:50%}
+.cam-chess-piece{position:relative;z-index:1;font-family:"Segoe UI Symbol","DejaVu Sans",serif;font-size:clamp(20px,5.5vw,43px);line-height:1;pointer-events:none}
+.cam-chess-piece.is-white{color:#fffdf4;text-shadow:0 1px 1px #342719,1px 0 #342719,-1px 0 #342719,0 -1px #342719}
+.cam-chess-piece.is-black{color:#171717;text-shadow:0 1px #eee8dc}
+.cam-chess-coordinate,.cam-chess-rank{position:absolute;z-index:2;font-size:8px;font-weight:800;line-height:1;color:#342719}
+.cam-chess-coordinate{right:3px;bottom:2px}
+.cam-chess-rank{left:3px;top:2px}
+.cam-chess-side{display:flex;flex-direction:column;gap:9px;min-width:0}
+.cam-chess-players{display:grid;gap:5px}
+.cam-chess-player{display:flex;align-items:center;gap:7px;padding:7px;border:1px solid #8acfff26;border-radius:9px;background:#102943}
+.cam-chess-player.is-active{border-color:#7ad9ff;background:#153d5b}
+.cam-chess-player-piece{font-size:22px}
+.cam-chess-player strong,.cam-chess-player small{display:block}
+.cam-chess-player strong{font-size:10px}
+.cam-chess-player small{margin-top:2px;color:#9db6cd;font-size:8px}
+.cam-chess-history{min-height:90px;max-height:170px;overflow:auto;padding:9px;border:1px solid #8acfff26;border-radius:9px;background:#0c2035}
+.cam-chess-history>strong{font-size:10px}
+.cam-chess-history ol{padding-left:22px;margin:8px 0 0;color:#b8cde0;font-size:9px;line-height:1.8}
+.cam-chess-controls{display:grid;gap:6px}
+.cam-chess-controls button{min-height:32px;border:1px solid #8acfff44;border-radius:8px;background:#102c49;color:#eaf6ff;font-size:9px;font-weight:700}
+.cam-chess-footnote{width:100%;max-width:700px;margin:0;color:#91a9c2;font-size:8px;line-height:1.45}
+.cam-chess-promotion{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#0009}
+.cam-chess-promotion[hidden]{display:none!important}
+.cam-chess-promotion-card{padding:14px;border:1px solid #8acfff66;border-radius:12px;background:#102943;text-align:center;box-shadow:0 10px 30px #0008}
+.cam-chess-promotion-card strong{font-size:11px}
+.cam-chess-promotion-options{display:flex;gap:8px;margin-top:10px}
+.cam-chess-promotion-options button{width:42px;height:42px;border:1px solid #8acfff55;border-radius:8px;background:#1a4668;color:#fff;font-size:27px}
+@media(max-width:600px){
+ .games-mode .create-share-layout{grid-template-rows:minmax(0,1fr) auto!important}
+ .games-mode .create-share-stage{height:clamp(280px,47vh,420px)}
+ .cam-chess-game{padding:7px 2px}
+ .cam-chess-main{grid-template-columns:minmax(0,1fr);gap:7px}
+ .cam-chess-board-wrap{width:min(100%,min(43vh,420px))}
+ .cam-chess-side{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+ .cam-chess-players{grid-column:1/-1;grid-template-columns:1fr 1fr}
+ .cam-chess-history{max-height:90px}
+ .cam-chess-controls{grid-template-columns:1fr}
+ .cam-game-lobby{justify-content:flex-start;padding:9px}
+ .cam-game-mode{min-height:55px}
+ .cam-game-lobby-title{margin:8px 0 12px}
+}
+@media(max-width:380px){
+ .cam-chess-piece{font-size:clamp(18px,6.2vw,28px)}
+ .cam-chess-side{grid-template-columns:minmax(0,1fr)}
+ .cam-chess-players{grid-template-columns:1fr 1fr}
+}
+
+.cam-game-ai-settings{width:min(570px,100%);margin:10px auto 0;padding:11px;border:1px solid #76cfff45;border-radius:11px;background:#0d263e}
+.cam-game-ai-settings[hidden]{display:none!important}
+.cam-game-ai-settings label{display:block;margin-bottom:6px;color:#eaf6ff;font-size:10px;font-weight:800}
+.cam-game-ai-settings select{width:100%;min-height:37px;padding:7px 10px;border:1px solid #8acfff55;border-radius:8px;background:#153753;color:#f5fbff;font-size:11px}
+.cam-game-ai-settings small{display:block;margin-top:7px;color:#9db6ce;font-size:9px;line-height:1.45}
+.cam-game-mode:not(:disabled){cursor:pointer}
+
+
+/* Online Chess controls */
+.cam-game-mode-state{min-width:48px;text-align:right}
+.cam-chess-controls button:disabled{opacity:.48;cursor:not-allowed}
+.cam-chess-square:disabled{cursor:default}
+.cam-chess-status{overflow-wrap:anywhere}
+
+.cam-chess-genie-commentary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(100%,860px);margin:8px auto 12px;padding:11px 13px;border:1px solid #7ec9f655;border-radius:12px;background:linear-gradient(120deg,#102b43,#183b55);color:#eef8ff}
+.cam-chess-genie-commentary[hidden]{display:none!important}
+.cam-chess-genie-commentary strong{display:block;font-size:11px;letter-spacing:.04em}
+.cam-chess-genie-commentary p{margin:4px 0 0;color:#c4d8e8;font-size:11px;line-height:1.45}
+.cam-chess-genie-commentary button{flex:0 0 auto;min-height:34px;padding:7px 11px;border:1px solid #7ec9f688;border-radius:8px;background:#245878;color:#fff;font-size:10px;font-weight:750}
+.cam-chess-genie-commentary button[hidden]{display:none!important}
+@media(max-width:480px){.cam-chess-genie-commentary{align-items:flex-start;flex-direction:column}.cam-chess-genie-commentary button{align-self:flex-end}}
+
+/* Live chess board: clocks, material, tactical highlights and sound feedback. */
+.cam-chess-clock-row{display:flex;align-items:stretch;justify-content:center;gap:8px;width:100%;max-width:700px}
+.cam-chess-clock{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0;padding:7px 10px;border:1px solid #8acfff2b;border-radius:9px;background:#0c2035}
+.cam-chess-clock span{color:#9db6ce;font-size:8px;font-weight:850;letter-spacing:1px}
+.cam-chess-clock strong{color:#f2f8ff;font:800 17px ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}
+.cam-chess-clock.is-running{border-color:#73d5ff;background:linear-gradient(120deg,#143b58,#102943);box-shadow:0 0 15px #53c8ff22}
+.cam-chess-clock.is-running strong{color:#a9eaff}
+.cam-chess-clock.is-low{border-color:#fb7185;background:#3b1724}
+.cam-chess-clock.is-low strong{color:#fecdd3}
+.cam-chess-clock-row>[data-sound-toggle]{align-self:center;min-height:32px;padding:6px 10px;border:1px solid #8acfff45;border-radius:8px;background:#102943;color:#d9efff;font-size:9px;font-weight:750}
+.cam-chess-square.is-last-move{box-shadow:inset 0 0 0 999px #facc1533}
+.cam-chess-square.is-in-check{z-index:2;box-shadow:inset 0 0 0 4px #fb435b;animation:camChessCheckPulse .75s ease-in-out infinite alternate}
+.cam-chess-square.is-in-check .cam-chess-piece{filter:drop-shadow(0 0 7px #ff314f)}
+@keyframes camChessCheckPulse{from{background-color:#e87979}to{background-color:#ffb1b1}}
+.cam-chess-captures{display:grid;gap:5px;padding:9px;border:1px solid #8acfff26;border-radius:9px;background:#0c2035;color:#b8cde0;font-size:9px}
+.cam-chess-captures>strong{color:#f0f7ff;font-size:10px}
+.cam-chess-captures [data-captured]{min-height:15px;line-height:1.5;overflow-wrap:anywhere}
+.cam-chess-captures small{color:#83d6ff;font-size:9px;font-weight:800}
+.cam-chess-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cam-chess-controls button[hidden]{display:none!important}
+.cam-chess-controls button:disabled{opacity:.45;cursor:not-allowed}
+.cam-game-time-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(570px,100%);margin:10px auto 0}
+.cam-game-time-settings label{display:grid;gap:5px;color:#d7eaff;font-size:9px;font-weight:800}
+.cam-game-time-settings select{width:100%;min-height:35px;padding:6px 8px;border:1px solid #8acfff44;border-radius:8px;background:#153753;color:#f5fbff;font-size:10px}
+.cam-game-online-finder{width:min(570px,100%);margin:10px auto 0;padding:11px;border:1px solid #76cfff45;border-radius:11px;background:#0d263e}
+.cam-game-online-finder[hidden]{display:none!important}
+.cam-game-online-finder>strong{display:block;color:#f1f8ff;font-size:11px}
+.cam-game-online-finder p{margin:5px 0 8px;color:#9db6ce;font-size:9px;line-height:1.45}
+.cam-game-online-finder input{width:100%;min-height:37px;padding:8px 10px;border:1px solid #8acfff55;border-radius:8px;background:#153753;color:#f5fbff;font-size:11px}
+.cam-game-online-finder>small{display:block;margin-top:7px;color:#9edbff;font-size:9px;line-height:1.4}
+.cam-chess-player-results{display:grid;gap:6px;margin-top:8px}
+.cam-chess-player-result{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;border:1px solid #8acfff26;border-radius:8px;background:#102943}
+.cam-chess-player-result strong,.cam-chess-player-result small{display:block}
+.cam-chess-player-result strong{color:#f3f8ff;font-size:10px}
+.cam-chess-player-result small{margin-top:3px;color:#9db6ce;font-size:8px}
+.cam-chess-player-result button{min-height:31px;padding:6px 12px;border:0;border-radius:7px;background:#72d4ff;color:#071a2a;font-size:9px;font-weight:850}
+@media(max-width:600px){
+ .cam-game-time-settings{grid-template-columns:1fr 1fr}
+ .cam-game-time-settings label:last-child{grid-column:1/-1}
+ .cam-chess-clock strong{font-size:15px}
+ .cam-chess-captures{grid-column:1/-1}
+ .cam-chess-controls{grid-template-columns:1fr 1fr}
+}
+
+.cam-chess-room-opponent{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;color:#d7eaff;font-size:9px;font-weight:800}
+.cam-chess-room-opponent select{grid-column:1/-1;width:100%;min-height:35px;padding:6px 8px;border:1px solid #8acfff44;border-radius:8px;background:#153753;color:#f5fbff;font-size:10px}
+.cam-chess-room-opponent button{min-height:30px;padding:5px 9px;border:1px solid #8acfff44;border-radius:7px;background:#102943;color:#dff3ff;font-size:9px}
+
+/* Room chat stays available below the shared Chess board with its own composer. */
+#createShareRoomChat{display:flex;flex-direction:column;min-height:0}
+#createShareRoomMessages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#createShareRoomMessageForm{display:flex;flex:0 0 auto;align-items:flex-end;gap:8px;margin-top:7px;padding-top:7px;border-top:1px solid #8bcfff24}
+#createShareRoomMessageInput{flex:1 1 auto;min-width:0;min-height:38px;max-height:92px;resize:none;overflow-y:auto;padding:9px 11px;border:1px solid #8bcfff45;border-radius:11px;background:#102943;color:#f4f8ff;font:inherit;font-size:13px}
+#createShareRoomMessageForm button{flex:0 0 38px;width:38px;height:38px;border:0;border-radius:50%;background:#72d4ff;color:#071a2a;font-size:22px;font-weight:800}
+#createShareRoomMessageForm button:disabled{opacity:.55}
+#createShareRoomMessageForm[hidden],#messageForm[hidden]{display:none!important}
+.create-share-invite-card.is-priority-invite{border-color:#72d4ff;box-shadow:0 0 0 1px #72d4ff33}
+@media(max-width:600px){
+ #createShareRoomMessageInput{font-size:16px}
+ #createShareRoomMessageForm{gap:6px}
+}
+
+/* Spectator queue */
+.cam-chess-next-queue{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 16px;padding:12px 14px;border:1px solid rgba(113,177,230,.24);border-radius:14px;background:rgba(12,35,56,.72)}
+.cam-chess-next-queue [data-next-queue-button]{border:1px solid #70b9ee;border-radius:999px;padding:9px 15px;background:#123d5b;color:#f5fbff;font:600 13px system-ui,sans-serif}
+.cam-chess-next-queue p{margin:0;color:#c4d8e8;font-size:12px}
+.cam-chess-next-queue ol{display:flex;gap:12px;flex-wrap:wrap;list-style:none;padding:0;margin:0;width:100%;color:#d8e7f3;font-size:12px}
+.cam-chess-next-queue li.is-you{font-weight:700;color:#8fe1bb}
+.cam-chess-next-queue ol li{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.cam-chess-next-queue ol li button{border:1px solid #527a98;border-radius:999px;padding:6px 10px;background:#17344d;color:#eef8ff;font:600 11px system-ui,sans-serif}
+.cam-chess-next-queue ol li button.is-queue-accept{background:#155c45;border-color:#53c69b}
+.cam-chess-next-queue ol li button.is-queue-hold{background:#284d70;border-color:#73b9ed}
+.cam-chess-next-queue ol li button.is-queue-deny{background:#5a2934;border-color:#d87988}
+.cam-chess-next-queue ol li button:disabled{opacity:.55}
+
+.cam-game-choice-actions button{font:600 14px system-ui,sans-serif}
+
+.cam-chess-next-queue[hidden]{display:none!important}
+
+.cam-chess-waiting-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(76vw,340px);aspect-ratio:1;overflow:hidden;border:3px solid #876641;border-radius:6px;box-shadow:0 8px 28px #0008}
+.cam-chess-waiting-square{display:grid;place-items:center;min-width:0;min-height:0;aspect-ratio:1}
+.cam-chess-waiting-square.is-light{background:#f0d9b5}
+.cam-chess-waiting-square.is-dark{background:#b58863}
+.cam-chess-waiting-square .cam-chess-piece{font-size:clamp(17px,5.5vw,34px)}
+.cam-game-invite-choice{justify-content:flex-start;gap:10px;padding:12px}
+.cam-game-invite-choice [data-choice-heading]{font-size:17px}
+.cam-game-invite-choice [data-choice-detail]{min-height:16px}
+
+.cam-game-room-start .cam-chess-waiting-board{margin:0 auto}
+.cam-game-room-start .cam-game-lobby-title{margin:5px 0 8px}
+.cam-game-room-start [data-room-state]{text-align:center}
+
+.cam-chess-pending-setup{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px;padding:10px 12px;border:1px solid #8bcfff36;border-radius:12px;background:#0c2740;color:#dff3ff;font-size:12px}
+.cam-chess-pending-setup [data-pending-status]{line-height:1.4}
+.cam-chess-pending-setup .cam-game-choice-actions{display:flex;flex-wrap:wrap;gap:7px;margin:0}
+.cam-chess-pending-setup .cam-game-choice-actions button{min-height:34px;padding:7px 12px}
+@media(max-width:620px){.cam-chess-pending-setup{align-items:stretch;flex-direction:column}.cam-chess-pending-setup .cam-game-choice-actions button{flex:1}}
+
+/* Live, per-player Human / Genie control and shared restart notices. */
+.cam-chess-live-notice{width:100%;max-width:700px;min-height:0;padding:0 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#c9f8e2;font-size:10px;font-weight:800;opacity:0;transform:translateY(-4px);transition:opacity .16s ease,transform .16s ease}
+.cam-chess-live-notice.is-visible{padding:7px 11px;border-color:#49d99a66;background:linear-gradient(110deg,#124c3a,#102f35);opacity:1;transform:translateY(0)}
+.cam-chess-live-notice[hidden]{display:none!important}
+.cam-chess-clock-row>[data-player-mode]{align-self:center;min-height:32px;padding:6px 10px;border:1px solid #55d9a0;border-radius:8px;background:#14543f;color:#e8fff4;font-size:9px;font-weight:800;white-space:nowrap}
+.cam-chess-clock-row>[data-player-mode].is-genie{border-color:#7bcaff;background:#153c5d;color:#e5f5ff}
+.cam-chess-clock-row>[data-player-mode]:disabled{opacity:.55}
+
+/* Keep Chess actions visible above the board without changing board geometry. */
+.cam-chess-clock-row{flex-wrap:wrap}
+.cam-chess-clock-row>[data-player-mode],.cam-chess-clock-row>[data-restart]{flex:1 1 25%;min-width:0;min-height:34px;padding:6px 9px;border:1px solid #55d9a0;border-radius:8px;background:#14543f;color:#e8fff4;font-size:9px;font-weight:850;white-space:nowrap}
+.cam-chess-clock-row>[data-player-mode].is-genie{border-color:#7bcaff;background:#153c5d;color:#e5f5ff}
+.cam-chess-clock-row>[data-restart]{border-color:#8acfff55;background:#102943;color:#d9efff}
+.cam-chess-clock-row>[data-player-mode]:disabled,.cam-chess-clock-row>[data-restart]:disabled{opacity:.55}
+
+
+/* Per-player editable clocks and compact Human / Genie switch arrows. */
+.cam-chess-clock-settings{margin-top:5px;color:#c7e4fa;font-size:8px}
+.cam-chess-clock-settings summary{width:max-content;max-width:100%;cursor:pointer;color:#8fd8ff;font-size:8px;font-weight:800;list-style:none}
+.cam-chess-clock-settings summary::-webkit-details-marker{display:none}
+.cam-chess-clock-settings summary:after{content:"⌄";margin-left:5px}
+.cam-chess-clock-editor{display:flex;align-items:center;gap:5px;margin-top:6px}
+.cam-chess-clock-editor input{width:66px;min-width:0;height:29px;padding:4px 6px;border:1px solid #8acfff55;border-radius:7px;background:#102943;color:#f5fbff;font-size:11px;font-weight:800}
+.cam-chess-clock-editor button{min-height:29px;padding:4px 9px;border:1px solid #70d9ac;border-radius:7px;background:#14543f;color:#edfff6;font-size:9px;font-weight:850}
+.cam-chess-clock-settings>small{display:block;margin-top:4px;color:#9db6ce;font-size:8px;line-height:1.3}
+.cam-chess-clock-settings[hidden]{display:none!important}
+.cam-chess-player{position:relative;min-width:0}
+.cam-chess-player-name{flex:1;min-width:0}
+.cam-chess-mode-arrow,.cam-chess-mode-indicator{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:1px solid #70d9ac66;border-radius:50%;background:#123b35;color:#baf6d9;font-size:18px;font-weight:900;line-height:1}
+.cam-chess-mode-arrow{cursor:pointer}
+.cam-chess-mode-arrow.is-genie,.cam-chess-mode-indicator.is-genie{border-color:#79caff;background:#153c5d;color:#bde8ff;box-shadow:0 0 10px #63caff44}
+.cam-chess-mode-arrow:disabled{opacity:.5;cursor:wait}
+.cam-chess-mode-indicator[hidden],.cam-chess-mode-arrow[hidden]{display:none!important}
+.cam-chess-player.is-mode-changed .cam-chess-mode-indicator,.cam-chess-player.is-mode-changed .cam-chess-mode-arrow{animation:camChessModeFlash .45s ease-in-out 3}
+@keyframes camChessModeFlash{50%{transform:scale(1.16);box-shadow:0 0 15px #74e3b5aa}}
+@media(max-width:600px){.cam-chess-clock-settings summary{font-size:7px}.cam-chess-clock-editor input{width:58px}.cam-chess-mode-arrow,.cam-chess-mode-indicator{flex-basis:25px;width:25px;height:25px;font-size:16px}}
+
+/* Keep editable clock fields tappable and place each player's switch beside their clock. */
+.cam-chess-clock-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cam-chess-clock-heading>span{display:block}
+.cam-chess-clock-heading .cam-chess-mode-arrow{flex:0 0 26px;width:26px;height:26px}
+.cam-chess-clock-settings summary{display:block;min-height:24px;padding:5px 0;touch-action:manipulation}
+.cam-chess-clock-editor{position:relative;z-index:3}
+.cam-chess-clock-editor input{pointer-events:auto;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.cam-chess-clock-editor button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;visibility:visible;opacity:1}
+.cam-chess-clock-row>[data-restart]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:76px;min-height:36px;padding:7px 12px;border:1px solid #8acfff88;border-radius:9px;background:#153b59;color:#e5f5ff;font-size:10px;font-weight:900;white-space:nowrap}
+.cam-chess-clock-row>[data-restart][hidden]{display:none!important}
+
+
+/* Make the independent Black/White clock editor controls reliably visible and tappable on mobile. */
+.cam-chess-clock-editor{display:flex!important;align-items:center;gap:7px;position:relative;z-index:8;pointer-events:auto}
+.cam-chess-clock-editor input{display:block!important;visibility:visible!important;opacity:1!important;min-height:36px;min-width:64px;pointer-events:auto!important;-webkit-user-select:text;user-select:text}
+.cam-chess-clock-editor button[data-clock-set]{display:inline-flex!important;visibility:visible!important;opacity:1!important;min-height:36px;min-width:48px;flex:0 0 auto;pointer-events:auto!important;background:#14543f!important;border:1px solid #70d9ac!important;color:#edfff6!important}
+.cam-chess-clock-row>button[data-restart]:not([hidden]){display:inline-flex!important;visibility:visible!important;opacity:1!important;min-height:38px;min-width:82px;flex:0 0 auto}
+.cam-chess-clock-settings[hidden],.cam-chess-clock-editor button[hidden]{display:none!important}
+
+/* Clock duration is directly editable: keep the numeric field and green Set action inline. */
+.cam-chess-clock-settings{display:block!important;margin-top:6px;position:relative;z-index:12;pointer-events:auto}
+.cam-chess-clock-editor{display:flex!important;align-items:center;gap:6px;position:relative;z-index:13;pointer-events:auto}
+.cam-chess-clock-editor input[data-clock-minutes]{display:block!important;flex:1 1 72px;width:72px;min-width:0;max-width:110px;height:38px;padding:6px 8px;border:1px solid #8acfff88;border-radius:7px;background:#102943;color:#fff;font-size:16px;font-weight:800;line-height:1.2;pointer-events:auto!important;touch-action:manipulation;-webkit-user-select:text;user-select:text}
+.cam-chess-clock-editor input[data-clock-minutes]:disabled{opacity:.65}
+.cam-chess-clock-editor button[data-clock-set]{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-width:54px;min-height:38px;padding:7px 12px;border:1px solid #70d9ac;border-radius:7px;background:#14543f;color:#edfff6;font-size:11px;font-weight:900;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+.cam-chess-clock-editor button[data-clock-set][hidden]{display:inline-flex!important}
+
+
+/* Clear, full-text controls for the active online Chess match. */
+.cam-chess-clock-heading .cam-chess-mode-arrow{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  flex:0 0 auto!important;width:auto!important;min-width:94px;min-height:29px;
+  padding:5px 9px;border-radius:8px;font-size:9px;font-weight:850;
+  line-height:1.1;white-space:nowrap;letter-spacing:0;
+}
+.cam-chess-clock-heading .cam-chess-mode-arrow.is-genie{
+  border-color:#79caff;background:#153c5d;color:#e5f5ff;
+}
+.cam-chess-clock-heading .cam-chess-mode-arrow:not(.is-genie){
+  border-color:#70d9ac;background:#14543f;color:#edfff6;
+}
+.cam-chess-clock-row>[data-restart]{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  flex:0 0 auto!important;min-width:108px!important;min-height:38px;
+  padding:8px 12px;font-size:10px;font-weight:900;white-space:nowrap;
+}
+.cam-chess-clock-row>[data-restart][hidden]{display:none!important}
+@media(max-width:600px){
+  .cam-chess-clock-heading .cam-chess-mode-arrow{min-width:88px;min-height:28px;padding:5px 7px;font-size:8px}
+  .cam-chess-clock-row>[data-restart]{min-width:104px!important;min-height:36px;padding:7px 9px;font-size:9px}
+}
+
+
+
+/* One compact Human / Genie selector for the current chess player. */
+.cam-chess-mode-picker{
+  display:flex;align-items:center;gap:6px;flex:0 0 auto;
+  padding:5px 7px;border:1px solid #70d9ac;border-radius:9px;
+  background:#14543f;color:#edfff6;font-size:9px;font-weight:850;
+}
+.cam-chess-mode-picker[hidden]{display:none!important}
+.cam-chess-mode-picker>span{white-space:nowrap}
+.cam-chess-mode-picker select{
+  min-width:82px;min-height:31px;padding:5px 22px 5px 8px;
+  border:1px solid #70d9ac;border-radius:7px;background:#0e3b30;
+  color:#edfff6;font-size:10px;font-weight:900;
+}
+.cam-chess-mode-picker.is-genie{
+  border-color:#79caff;background:#153c5d;color:#e5f5ff;
+}
+.cam-chess-mode-picker.is-genie select{
+  border-color:#79caff;background:#102f4a;color:#e5f5ff;
+}
+.cam-chess-mode-picker select:disabled{opacity:.6}
+.cam-chess-mode-indicator{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  flex:0 0 auto!important;width:auto!important;min-width:48px;height:22px;
+  padding:3px 7px;border:1px solid #70d9ac66;border-radius:7px;
+  background:#123b35;color:#baf6d9;font-size:8px;font-weight:900;
+  letter-spacing:.04em;line-height:1;
+}
+.cam-chess-mode-indicator.is-human{
+  border-color:#70d9ac;background:#14543f;color:#edfff6;
+}
+.cam-chess-mode-indicator.is-genie{
+  border-color:#79caff;background:#153c5d;color:#e5f5ff;
+  box-shadow:0 0 8px #63caff33;
+}
+.cam-chess-mode-indicator[hidden]{display:none!important}
+.cam-chess-player.is-human{border-color:#70d9ac66}
+.cam-chess-player.is-genie{border-color:#79caff88}
+@media(max-width:600px){
+  .cam-chess-mode-picker{gap:4px;padding:4px 5px;font-size:8px}
+  .cam-chess-mode-picker select{min-width:72px;min-height:32px;font-size:10px}
+  .cam-chess-mode-indicator{min-width:43px;height:20px;padding:3px 5px;font-size:7px}
+}
+
+
+/* Compact chess clock controls: keep both timer cards fully visible on phones. */
+.cam-chess-clock-row{gap:5px;align-items:center}
+.cam-chess-clock-row>.cam-chess-clock{flex:1 1 0;min-width:0}
+.cam-chess-mode-picker{
+  flex:0 0 62px;display:flex;flex-direction:column;align-items:stretch;
+  gap:2px;padding:3px 4px;border-radius:7px;font-size:7px;line-height:1.1;
+}
+.cam-chess-mode-picker>span{font-size:7px;line-height:1.1;letter-spacing:.01em}
+.cam-chess-mode-picker select{
+  display:block;width:100%;min-width:0;min-height:25px;height:25px;
+  padding:3px 14px 3px 5px;border-radius:5px;font-size:9px;line-height:1;
+}
+.cam-chess-clock-row>.cam-chess-sound-toggle{
+  display:inline-flex;flex:0 0 30px;align-items:center;justify-content:center;
+  width:30px;min-width:30px;height:30px;min-height:30px;padding:5px;
+  border:1px solid #8acfff55;border-radius:7px;background:#102943;color:#d9efff;
+}
+.cam-chess-sound-toggle svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cam-chess-sound-toggle[aria-pressed="true"]{border-color:#70d9ac;background:#123b35;color:#baf6d9}
+.cam-chess-sound-toggle[aria-pressed="false"]{border-color:#8b9aab;background:#172535;color:#9aabba}
+.cam-chess-clock-row>[data-restart]{
+  flex:0 0 52px!important;width:52px;min-width:52px!important;
+  min-height:30px;height:30px;padding:4px 5px;border-radius:7px;
+  font-size:8px;line-height:1.1;
+}
+@media(max-width:600px){
+  .cam-chess-clock-row{gap:4px}
+  .cam-chess-mode-picker{flex-basis:58px;padding:3px}
+  .cam-chess-mode-picker select{min-height:24px;height:24px;font-size:8px}
+  .cam-chess-clock-row>.cam-chess-sound-toggle{flex-basis:28px;width:28px;min-width:28px;height:28px;min-height:28px;padding:4px}
+  .cam-chess-sound-toggle svg{width:16px;height:16px}
+  .cam-chess-clock-row>[data-restart]{flex-basis:48px!important;width:48px;min-width:48px!important;min-height:28px;height:28px;padding:3px;font-size:8px}
+}
+
+
+/* Clear two-choice Human / Genie player-mode switch */
+.cam-chess-mode-picker{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}
+.cam-chess-mode-switch{display:flex;align-items:center;gap:3px}
+.cam-chess-mode-switch button{min-width:52px;min-height:29px;padding:5px 7px;border:1px solid #b8c7d3;border-radius:8px;background:#f4f7f9;color:#334155;font-size:9px;font-weight:850;letter-spacing:.03em;line-height:1;cursor:pointer}
+.cam-chess-mode-switch button.is-human.is-selected{background:#087b50;border-color:#28c98b;color:#fff;box-shadow:0 0 9px #28c98b44}
+.cam-chess-mode-switch button.is-genie.is-selected{background:#145b91;border-color:#65bdff;color:#fff;box-shadow:0 0 9px #65bdff55}
+.cam-chess-mode-switch button:disabled{opacity:1;cursor:default}
+.cam-chess-mode-switch button:not(.is-selected){opacity:.72}
+@media(max-width:520px){.cam-chess-mode-switch{gap:2px}.cam-chess-mode-switch button{min-width:43px;min-height:25px;padding:4px 5px;font-size:8px}}
+
+
+/* Compact Human / Genie switch sits with the player labels, not the clock row. */
+.cam-chess-players .cam-chess-mode-picker{
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+  gap:7px;margin-top:7px;padding:0;background:transparent;border:0;
+  font-size:9px;line-height:1.1;min-width:0;
+}
+.cam-chess-players .cam-chess-mode-picker[hidden]{display:none!important}
+.cam-chess-players .cam-chess-mode-picker>span{font-size:9px;white-space:nowrap;color:var(--cam-muted,#94a3b8)}
+.cam-chess-players .cam-chess-mode-switch{display:flex;align-items:center;gap:3px}
+.cam-chess-players .cam-chess-mode-switch button{
+  min-width:47px;min-height:25px;padding:4px 7px;border-radius:6px;
+  font-size:8px;font-weight:800;letter-spacing:.02em;line-height:1;
+}
+.cam-chess-players .cam-chess-mode-switch button.is-human.is-selected{
+  background:#087b50;border-color:#28c98b;color:#fff;
+}
+.cam-chess-players .cam-chess-mode-switch button.is-genie.is-selected{
+  background:#145b91;border-color:#65bdff;color:#fff;
+}
+@media(max-width:520px){
+  .cam-chess-players .cam-chess-mode-picker{gap:6px;margin-top:6px}
+  .cam-chess-players .cam-chess-mode-switch button{min-width:42px;min-height:23px;padding:3px 6px;font-size:7px}
+}
+
+
+/* Always-present mode selector in online chess; unavailable actions stay visible but disabled. */
+.cam-chess-players .cam-chess-mode-picker[hidden]{display:none!important}
+.cam-chess-players .cam-chess-mode-picker:not([hidden]){
+  display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start;
+  gap:7px;margin:7px 0 0;padding:0;background:transparent;border:0;
+}
+.cam-chess-players .cam-chess-mode-switch button:disabled{opacity:1;cursor:default}
+.cam-chess-controls [data-restart]{
+  display:inline-flex;align-items:center;justify-content:center;min-height:32px;
+  padding:6px 9px;border:1px solid #63c7a0;border-radius:8px;
+  background:#123b35;color:#d8ffed;font-size:9px;font-weight:850;white-space:nowrap;
+}
+.cam-chess-controls [data-restart][hidden]{display:none!important}
+.cam-chess-controls [data-restart]:disabled{opacity:.55;cursor:not-allowed}
+
+
+/* Player mode and restart actions share one compact row beneath the player names. */
+.cam-chess-player-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:7px}
+.cam-chess-players .cam-chess-mode-picker{margin:0;flex:1 1 auto;min-width:0}
+.cam-chess-player-actions .cam-chess-mode-switch button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cam-chess-restart-inline{display:inline-flex;align-items:center;justify-content:center;flex:0 0 31px;width:31px;height:31px;min-height:31px;padding:0;border:1px solid #8acfff88;border-radius:8px;background:#153b59;color:#e5f5ff;font-size:21px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cam-chess-restart-inline:disabled{opacity:.45;cursor:not-allowed}
+.cam-chess-restart-inline[hidden]{display:none!important}
+@media(max-width:600px){.cam-chess-player-actions{gap:6px}.cam-chess-restart-inline{flex-basis:29px;width:29px;height:29px;min-height:29px}}
+
+
+/* Chess board quality pass: larger pieces, clearer squares, responsive touch feedback. */
+.cam-chess-board-wrap{width:min(100%,min(58vh,520px));}
+.cam-chess-board{border:4px solid #59442f;border-radius:10px;background:#59442f;box-shadow:0 12px 34px #0008,0 0 0 1px #f5e4c055}
+.cam-chess-square{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease,filter .12s ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cam-chess-square.is-light{background:#eeeed2}
+.cam-chess-square.is-dark{background:#769656}
+.cam-chess-square:active{filter:brightness(1.12)}
+.cam-chess-square.is-selected{z-index:2;box-shadow:inset 0 0 0 4px #ffd54a, inset 0 0 18px #fff4}
+.cam-chess-square.is-last-move{box-shadow:inset 0 0 0 999px #f6d64c55}
+.cam-chess-square.is-legal-target:after{width:29%;height:29%;background:#174b32bb;box-shadow:0 1px 5px #0004}
+.cam-chess-square.is-capture-target:after{inset:5%;border:4px solid #174b32bb;box-shadow:inset 0 0 0 2px #fff5}
+.cam-chess-piece{font-size:clamp(27px,6.5vw,52px);filter:drop-shadow(0 2px 1px #0006)}
+.cam-chess-piece.is-white{color:#fffdf2;text-shadow:0 2px 2px #302418,1px 0 #302418,-1px 0 #302418,0 -1px #302418}
+.cam-chess-piece.is-black{color:#20251e;text-shadow:0 1px 1px #fff9}
+.cam-chess-square:focus-visible{z-index:3;outline:3px solid #42b7ff;outline-offset:-4px}
+.cam-chess-status{font-size:clamp(12px,2.6vw,15px);font-weight:750;letter-spacing:.01em}
+.cam-chess-live-notice{font-size:11px;line-height:1.4}
+.cam-chess-history{scrollbar-width:thin;scrollbar-color:#5683a5 #0c2035}
+@media(max-width:600px){
+  .cam-chess-board-wrap{width:min(100%,min(48vh,460px))}
+  .cam-chess-piece{font-size:clamp(25px,7.4vw,43px)}
+  .cam-chess-board{border-width:3px;border-radius:8px}
+  .cam-chess-square.is-selected{box-shadow:inset 0 0 0 3px #ffd54a,inset 0 0 14px #fff4}
+  .cam-chess-square.is-capture-target:after{border-width:3px}
+}
+@media(max-width:380px){.cam-chess-piece{font-size:clamp(23px,7.8vw,34px)}}
+
+/* Touch scrolling for the room chat on iPhone and other mobile browsers. */
+.create-share-workspace #createShareRoomMessages{
+  touch-action:pan-y!important;
+  overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  scrollbar-width:thin;
+  scrollbar-color:#477b9f transparent;
+  pointer-events:auto!important;
+}
+
+
+/* Chess quality pass: larger board, clearer pieces, move feedback and touch-safe controls. */
+.cam-chess-game{gap:11px;padding:clamp(8px,1.8vw,16px)}
+.cam-chess-main{max-width:1040px;grid-template-columns:minmax(0,1fr) minmax(165px,220px);gap:14px;align-items:start}
+.cam-chess-board-wrap{width:min(100%,min(66vh,600px));}
+.cam-chess-board{border-width:4px;border-radius:10px;box-shadow:0 14px 36px #0009,0 0 0 1px #f5e4c066}
+.cam-chess-square{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.cam-chess-square.is-legal-target:after{width:27%;height:27%;background:#155c3cdd;box-shadow:0 1px 6px #0005}
+.cam-chess-square.is-capture-target:after{inset:5%;border:4px solid #155c3cdd;box-shadow:inset 0 0 0 2px #fff8}
+.cam-chess-piece{font-size:clamp(30px,6.7vw,58px);filter:drop-shadow(0 2px 2px #0007);transition:transform .12s ease,filter .12s ease}
+.cam-chess-square.is-selected .cam-chess-piece{transform:translateY(-2px) scale(1.08);filter:drop-shadow(0 4px 4px #0008)}
+.cam-chess-square.is-last-move .cam-chess-piece{animation:camChessPieceArrive .2s ease-out}
+@keyframes camChessPieceArrive{0%{transform:scale(.78);opacity:.65}100%{transform:scale(1);opacity:1}}
+.cam-chess-square[draggable="true"]{cursor:grab}
+.cam-chess-square[draggable="true"]:active{cursor:grabbing}
+.cam-chess-status{max-width:1040px;min-height:38px;display:flex;align-items:center;font-size:clamp(12px,2vw,15px);line-height:1.35}
+.cam-chess-player{padding:9px;min-height:54px}
+.cam-chess-player strong{font-size:12px}
+.cam-chess-player small{font-size:9px}
+.cam-chess-history{max-height:220px;min-height:110px}
+.cam-chess-history ol{font-size:11px;line-height:1.9}
+.cam-chess-controls button{min-height:38px;font-size:10px}
+.cam-chess-clock strong{font-size:19px}
+.cam-chess-captures{font-size:10px}
+.cam-chess-game button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(max-width:700px){
+ .cam-chess-game{gap:8px;padding:6px 4px}
+ .cam-chess-main{grid-template-columns:minmax(0,1fr);gap:8px}
+ .cam-chess-board-wrap{width:min(100%,min(64dvh,560px))}
+ .cam-chess-side{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+ .cam-chess-players{grid-template-columns:1fr 1fr}
+ .cam-chess-history{max-height:112px;min-height:70px}
+ .cam-chess-history ol{font-size:10px}
+ .cam-chess-piece{font-size:clamp(29px,8vw,48px)}
+ .cam-chess-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cam-chess-player{padding:7px;min-height:48px}
+ .cam-chess-player strong{font-size:11px}
+ .cam-chess-status{font-size:12px;min-height:36px}
+}
+@media(max-height:720px) and (max-width:700px){
+ .cam-chess-board-wrap{width:min(100%,min(58dvh,480px))}
+ .cam-chess-game{gap:5px}
+}
+
+
+/* White chessmen: use solid figurine silhouettes with a pearl/ivory finish. */
+.cam-chess-piece.is-white{
+  color:#fffdf4;
+  -webkit-text-stroke:1px #756044;
+  paint-order:stroke fill;
+  text-shadow:
+    0 1px 0 #fff,
+    0 2px 0 #d8cdb7,
+    0 3px 2px #8a7658,
+    0 5px 5px #0008,
+    1px 0 0 #8a7658,
+    -1px 0 0 #8a7658,
+    0 -1px 0 #8a7658;
+  filter:drop-shadow(0 2px 2px #0008);
+}
+.cam-chess-piece.is-black{
+  color:#171b17;
+  -webkit-text-stroke:.45px #080b08;
+  text-shadow:0 1px 0 #c9d0c1,0 3px 4px #0009;
+}
+
+
+/* A spectator sees the match, not the controls reserved for the two players. */
+.cam-chess-game.is-spectator-view .cam-chess-player-actions,
+.cam-chess-game.is-spectator-view .cam-chess-clock-settings,
+.cam-chess-game.is-spectator-view .cam-chess-controls,
+.cam-chess-game.is-spectator-view [data-claim-time],
+.cam-chess-game.is-spectator-view [data-promotion]{
+  display:none!important;
+}
+.cam-chess-game.is-spectator-view .cam-chess-next-queue{display:flex!important}
+.cam-chess-next-queue li{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.cam-chess-next-queue li button{flex:0 0 auto;min-height:28px;padding:5px 10px;border:1px solid #70b9ee;border-radius:9px;background:#174766;color:#f2f9ff;font:600 11px system-ui,sans-serif}
+.cam-chess-next-queue li button:disabled{opacity:.55;cursor:wait}
+
+
+/* Make the spectator's request action a clear, tappable primary button. */
+.cam-chess-next-queue [data-next-queue-button]{
+  display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;min-width:190px;padding:11px 18px!important;
+  border:1px solid #65c7ff!important;border-radius:12px!important;background:linear-gradient(135deg,#087fc5,#0752a2)!important;
+  color:#fff!important;font:700 14px/1.2 system-ui,sans-serif!important;letter-spacing:.01em;box-shadow:0 5px 18px rgba(0,112,190,.28)!important;
+  cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(104,202,255,.28);transition:filter .15s ease,transform .15s ease,opacity .15s ease;
+}
+.cam-chess-next-queue [data-next-queue-button]:active{filter:brightness(1.15)!important;transform:translateY(1px)}
+.cam-chess-next-queue [data-next-queue-button]:disabled{opacity:.65!important;cursor:wait}
+.cam-chess-next-queue [data-next-queue-status]{min-height:1.3em}
+
+/* The HTML hidden state must win over the spectator styling above. */
+.cam-chess-next-queue[hidden],
+.cam-chess-next-queue [data-next-queue-button][hidden]{display:none!important}
+
+
+/* Game record export: compact, accessible move-history action. */
+
+.cam-chess-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.cam-chess-history-head>strong{font-size:10px}
+.cam-chess-history-head [data-copy-pgn]{flex:0 0 auto;min-height:28px;padding:5px 9px;border:1px solid #72c9a7;border-radius:7px;background:#123f35;color:#e4fff3;font-size:9px;font-weight:850;touch-action:manipulation}
+.cam-chess-history-head [data-copy-pgn]:disabled{opacity:.42;cursor:not-allowed}
+.cam-chess-history ol{margin-top:4px}
+@media(max-width:600px){.cam-chess-history-head [data-copy-pgn]{min-height:30px;font-size:9px}}
+
+
+/* Chess play requests live in the room's People panel. */
+.room-play-requests{display:grid;gap:9px;margin:12px 0 14px;padding:12px;border:1px solid rgba(101,199,255,.28);border-radius:13px;background:rgba(8,35,57,.76)}
+.room-play-requests>strong{font-size:11px;letter-spacing:.09em;color:#9bdcff}
+.room-play-requests-list{display:grid;gap:8px}
+.room-play-request-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px;border-radius:10px;background:rgba(255,255,255,.055)}
+.room-play-request-person{display:grid;gap:3px;flex:1 1 100%;min-width:0}
+.room-play-request-person strong{font-size:13px;color:#f4f8ff;overflow-wrap:anywhere}
+.room-play-request-person small{font-size:11px;color:#a9c6da}
+.room-play-request-action{border:1px solid #527a98;border-radius:9px;padding:7px 10px;background:#17344d;color:#eef8ff;font:600 11px system-ui,sans-serif}
+.room-play-request-action.accept{background:#155c45;border-color:#53c69b}
+.room-play-request-action.pending{background:#284d70;border-color:#73b9ed}
+.room-play-request-action.decline,.room-play-request-action.delete{background:#5a2934;border-color:#d87988}
+.room-play-request-action:disabled{opacity:.55}
+
+
+/* Clear match-ending presentation: hold the final board, then announce winner/draw. */
+.cam-chess-result{width:100%;max-width:700px;padding:13px 15px;border:1px solid #f4cf7a88;border-radius:13px;background:linear-gradient(120deg,#342b19,#142c42);box-shadow:0 8px 24px #0005;text-align:center;color:#fff7df}
+.cam-chess-result[hidden]{display:none!important}
+.cam-chess-result-heading{display:block;font-size:13px;font-weight:950;letter-spacing:.09em;color:#ffe2a0}
+.cam-chess-result-players{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
+.cam-chess-result-player{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border:1px solid #9fc8e344;border-radius:11px;background:#0c2035;text-align:left}
+.cam-chess-result-player.is-winner{border-color:#f5d27d;background:#3a301d;box-shadow:0 0 18px #f5d27d22}
+.cam-chess-result-avatar{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;overflow:hidden;border-radius:50%;background:#1b4668;color:#eaf7ff;font-size:20px;font-weight:900}
+.cam-chess-result-avatar img{width:100%;height:100%;object-fit:cover}
+.cam-chess-result-player strong,.cam-chess-result-player small{display:block;overflow-wrap:anywhere}
+.cam-chess-result-player strong{font-size:10px;color:#fff}
+.cam-chess-result-player small{margin-top:3px;font-size:8px;color:#a8c7df;letter-spacing:.08em}
+.cam-chess-result-vs{font-size:9px;font-weight:900;color:#f7d98d;letter-spacing:.1em}
+@media(max-width:420px){.cam-chess-result-players{gap:7px}.cam-chess-result-player{gap:6px;padding:6px}.cam-chess-result-avatar{flex-basis:34px;width:34px;height:34px}.cam-chess-result-player strong{font-size:9px}}

@@ -37,7 +37,9 @@ self.addEventListener("push", event => {
         eventId: payload.eventId || "",
         conversationId: payload.conversationId || "",
         senderId: payload.senderId || "",
-        senderName: payload.senderName || ""
+        senderName: payload.senderName || "",
+        roomTitle: payload.roomTitle || "",
+        taskTitle: payload.taskTitle || ""
       }
     };
     await self.registration.showNotification(title, options);

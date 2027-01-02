@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://churchillgodwin16-stack.github.io",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
@@ -12,6 +12,36 @@ function json(body: unknown, status = 200) {
 }
 
 let genieRealtimePricingCache: { fetchedAt: number; rows: any[] } | null = null;
+function decodePersonalKeyBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+async function loadOwnerRealtimeOpenAiKey(userId: string): Promise<string> {
+  const ownerId = "514294d2-b949-4b44-9617-3a2d6f3229bc";
+  const allowedTestUsers = new Set([ownerId, "7de53bc2-fe0c-4a52-9452-345f58289ee0"]);
+  if (!allowedTestUsers.has(userId)) throw new Error("This Genie test environment is restricted to the two approved testing accounts.");
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const encodedSecret = Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "";
+  if (!supabaseUrl || !serviceKey || !encodedSecret) throw new Error("Personal provider storage is not configured.");
+  const secretBytes = decodePersonalKeyBase64(encodedSecret);
+  if (secretBytes.byteLength !== 32) throw new Error("Personal provider encryption is not configured.");
+  const key = await crypto.subtle.importKey("raw", secretBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+  const url = new URL(supabaseUrl.replace(/\/$/, "") + "/rest/v1/genie_user_api_connections");
+  url.searchParams.set("select", "encrypted_api_key,encryption_iv,provider");
+  url.searchParams.set("user_id", "eq." + ownerId);
+  url.searchParams.set("limit", "1");
+  const response = await fetch(url.toString(), { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } });
+  if (!response.ok) throw new Error("Could not retrieve the owner's personal provider connection.");
+  const rows = await response.json();
+  const connection = Array.isArray(rows) ? rows[0] : null;
+  if (!connection || connection.provider !== "openai") throw new Error("The owner must connect and verify the personal OpenAI key first.");
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decodePersonalKeyBase64(connection.encryption_iv) }, key, decodePersonalKeyBase64(connection.encrypted_api_key));
+  const apiKey = new TextDecoder().decode(plaintext);
+  if (!apiKey.startsWith("sk-")) throw new Error("The saved personal provider key is invalid.");
+  return apiKey;
+}
+
 async function loadRealtimePricing(): Promise<any[]> {
   if (genieRealtimePricingCache && Date.now() - genieRealtimePricingCache.fetchedAt < 60000) return genieRealtimePricingCache.rows;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -169,10 +199,18 @@ Deno.serve(async (req: Request) => {
   let requestBody: any = {};
   try { requestBody = await req.json(); } catch (_) {}
 
-  if (!["create_call", "register_call", "log_usage", undefined].includes(requestBody.mode)) {
+  if (!["create_call", "register_call", "log_usage"].includes(requestBody.mode)) {
     return json({ error: "Unsupported live voice request." }, 400);
   }
 
+  const allowedTestUsers = new Set(["514294d2-b949-4b44-9617-3a2d6f3229bc", "7de53bc2-fe0c-4a52-9452-345f58289ee0"]);
+  const personalProviderMode = requestBody.provider_mode === "personal";
+  if (requestBody.mode === "create_call" && !personalProviderMode) {
+    return json({ error: "Live voice requires the approved owner's personal OpenAI connection. The shared server key is disabled for live voice." }, 403);
+  }
+  if ((requestBody.mode === "register_call" || personalProviderMode) && !allowedTestUsers.has(authUser.id)) {
+    return json({ error: "Live OpenAI access is restricted to the two approved Genie testing accounts." }, 403);
+  }
   if (requestBody.mode === "register_call") {
     if (!serviceKey) return json({ error: "Live session monitoring is not configured." }, 503);
     const providerSessionId = typeof requestBody.session_id === "string" ? requestBody.session_id.trim() : "";
@@ -268,10 +306,21 @@ Deno.serve(async (req: Request) => {
   let realtimeTranscriptionModel = "gpt-4o-mini-transcribe";
   let openAiKey: string | null = null;
 
+  if (requestBody.mode === "log_usage" && personalProviderMode) {
+    return json({ recorded: false, reason: "owner_personal_provider", message: "Personal OpenAI usage is billed directly to the owner's OpenAI project and is not charged to a Genie wallet." }, 202);
+  }
+
   if (requestBody.mode !== "log_usage") {
     if (!serviceKey) return json({ error: "Live voice safety controls are not configured. Please try again later." }, 503);
-    openAiKey = Deno.env.get("OPENAI_API_KEY") || "";
-    if (!openAiKey) return json({ error: "The AI service key is not configured on the server." }, 503);
+    if (personalProviderMode) {
+      try { openAiKey = await loadOwnerRealtimeOpenAiKey(authUser.id); }
+      catch (error) {
+        console.error("Realtime personal provider selection failed:", error instanceof Error ? error.message : "unknown error");
+        return json({ error: "The owner's personal OpenAI connection is unavailable. Verify it and try again." }, 503);
+      }
+    } else {
+      return json({ error: "The shared server OpenAI key is disabled for live voice." }, 403);
+    }
 
     // Realtime can only enter billable mode when a trusted sideband monitor and
     // an explicitly approved per-session ceiling are both configured.
@@ -290,7 +339,7 @@ Deno.serve(async (req: Request) => {
     if (!Array.isArray(billingControlRows) || billingControlRows.length !== 1) {
       return json({ error: "Live voice safety controls are unavailable. Please try again later." }, 503);
     }
-    walletEnforcementEnabled = billingControlRows[0].wallet_enforcement_enabled === true;
+    walletEnforcementEnabled = !personalProviderMode && billingControlRows[0].wallet_enforcement_enabled === true;
     realtimeTranscriptionModel = billingControlRows[0].realtime_transcription_model === "gpt-live-transcribe" ? "gpt-live-transcribe" : "gpt-4o-mini-transcribe";
     if (walletEnforcementEnabled) {
       if (requestBody.mode !== "create_call") {
@@ -528,7 +577,7 @@ Deno.serve(async (req: Request) => {
       console.error("Realtime call creation failed:", callResponse.status, answerSdp.slice(0, 200));
       await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected call creation.", realtimeWalletReservationId);
       if (callResponse.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
-      if (callResponse.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
+      if (callResponse.status === 429) return json({ error: "Your credits have run out. Please upgrade your plan or purchase more credits to continue using Genie." }, 429);
       return json({ error: "The live voice service could not create a call." }, 502);
     }
     const locationHeader = callResponse.headers.get("location") || callResponse.headers.get("Location") || "";
@@ -550,7 +599,11 @@ Deno.serve(async (req: Request) => {
     const monitorUrl = Deno.env.get("GENIE_REALTIME_MONITOR_URL") || "";
     const monitorSecret = Deno.env.get("GENIE_REALTIME_MONITOR_SECRET") || "";
     let monitorWebSocketUrl = "";
-    try { if (monitorUrl && monitorSecret) monitorWebSocketUrl = toMonitorWebSocketUrl(monitorUrl); } catch (error) { console.error("Invalid Realtime monitor URL:", String(error)); }
+    // Personal-provider sessions are paid directly to OpenAI and deliberately do
+    // not enter Genie wallet monitoring or wallet settlement.
+    if (!personalProviderMode) {
+      try { if (monitorUrl && monitorSecret) monitorWebSocketUrl = toMonitorWebSocketUrl(monitorUrl); } catch (error) { console.error("Invalid Realtime monitor URL:", String(error)); }
+    }
     const nonce = realtimeSessionNonce!;
     const sessionUpdateQuery = new URLSearchParams({ id: "eq." + realtimeSessionRecordId, status: "eq.issued" });
     const sessionUpdate = await updateRealtimeSessionRow(supabaseUrl, serviceKey, sessionUpdateQuery, {
@@ -560,7 +613,7 @@ Deno.serve(async (req: Request) => {
       finalization_status: "pending",
       max_duration_seconds: realtimeMaxDurationSeconds,
       monitor_nonce: nonce,
-      monitor_error: monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured.",
+      monitor_error: personalProviderMode ? "Personal OpenAI session: billed directly by OpenAI; Genie wallet monitor not attached." : monitorWebSocketUrl ? null : "Cloud Run sideband monitor is not configured.",
       reservation_id: realtimeWalletReservationId,
       transcription_model: realtimeTranscriptionModel,
       max_duration_seconds: realtimeMaxDurationSeconds
@@ -574,12 +627,12 @@ Deno.serve(async (req: Request) => {
       console.error("Realtime call ownership record could not be stored:", sessionUpdate.status);
       return json({ error: "Could not prepare safe live session monitoring. Please try again." }, 503);
     }
-    const startLog = await fetch(supabaseUrl + "/rest/v1/genie_ai_usage_events", {
+    const startLog = personalProviderMode ? null : await fetch(supabaseUrl + "/rest/v1/genie_ai_usage_events", {
       method: "POST",
       headers: { "apikey": serviceKey, "Authorization": "Bearer " + serviceKey, "Content-Type": "application/json", "Prefer": "return=minimal" },
       body: JSON.stringify({ user_id: authUser.id, feature: sessionFeature, model: "gpt-realtime-2.1-mini", raw_usage: { event: "session_start", provider_call_id: providerCallId, accounting_source: "server_created" } })
     });
-    if (!startLog.ok) {
+    if (startLog && !startLog.ok) {
       await fetch("https://api.openai.com/v1/realtime/calls/" + encodeURIComponent(providerCallId) + "/hangup", {
         method: "POST", headers: { "Authorization": "Bearer " + openAiKey }
       }).catch(() => null);
@@ -608,9 +661,10 @@ Deno.serve(async (req: Request) => {
     return json({
       answer_sdp: answerSdp,
       call_id: providerCallId,
-      monitor_ready: Boolean(ticket),
-      monitor_url: ticket ? monitorWebSocketUrl : null,
-      monitor_ticket: ticket
+      monitor_ready: personalProviderMode ? false : Boolean(ticket),
+      monitor_url: !personalProviderMode && ticket ? monitorWebSocketUrl : null,
+      monitor_ticket: !personalProviderMode ? ticket : null,
+      personal_provider: personalProviderMode
     });
   }
 
@@ -628,7 +682,7 @@ Deno.serve(async (req: Request) => {
     await markRealtimeSlotFailed(supabaseUrl, serviceKey, realtimeSessionRecordId!, "setup_failed", "Provider rejected client-secret creation.", realtimeWalletReservationId);
     console.error("Realtime client secret failed:", response.status, result?.error?.code || "unknown");
     if (response.status === 401) return json({ error: "The OpenAI API key was rejected. Check the server-side API key." }, 502);
-    if (response.status === 429) return json({ error: "OpenAI API usage or billing limit reached. Check API billing and limits." }, 429);
+    if (response.status === 429) return json({ error: "Your credits have run out. Please upgrade your plan or purchase more credits to continue using Genie." }, 429);
     return json({ error: result?.error?.message || "Could not start the live voice service." }, 502);
   }
   if (!result.value) {

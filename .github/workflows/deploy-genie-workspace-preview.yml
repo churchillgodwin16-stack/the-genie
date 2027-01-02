@@ -1,0 +1,43 @@
+name: Deploy Genie Workspace Preview
+
+on:
+  push:
+    branches:
+      - genie-live-camera-workspace
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: genie-pages-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workspace branch
+        uses: actions/checkout@v4
+        with:
+          ref: genie-live-camera-workspace
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload workspace site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+          name: genie-workspace-preview
+
+      - name: Deploy workspace preview
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: genie-workspace-preview

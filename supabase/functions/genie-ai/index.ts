@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://churchillgodwin16-stack.github.io",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
@@ -37,6 +37,41 @@ async function loadPricingCatalogue(): Promise<any[]> {
 function pricingFor(rows: any[], model: string, modality: string): any | null {
   return rows.find((row: any) => row.model === model && row.modality === modality) || null;
 }
+
+function decodeBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+async function loadOwnerPersonalOpenAiKey(userId: string): Promise<string> {
+  const ownerId = "514294d2-b949-4b44-9617-3a2d6f3229bc";
+  const allowedTestUsers = new Set([ownerId, "7de53bc2-fe0c-4a52-9452-345f58289ee0"]);
+  if (!allowedTestUsers.has(userId)) throw new Error("This Genie test environment is restricted to the two approved testing accounts.");
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const secretText = (Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "").trim();
+  if (!supabaseUrl || !serviceKey || !secretText) throw new Error("Personal provider storage is not configured.");
+  if (secretText.length < 32) throw new Error("Personal provider encryption is not configured.");
+  // Match genie-key-manager exactly: SHA-256 of the configured secret text,
+  // then use the resulting 32 bytes as the AES-256-GCM key.
+  const secretBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secretText)));
+  const encryptionKey = await crypto.subtle.importKey("raw", secretBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+  const url = new URL(supabaseUrl.replace(/\/$/, "") + "/rest/v1/genie_user_api_connections");
+  url.searchParams.set("select", "encrypted_api_key,encryption_iv,provider");
+  // Both approved test accounts use the one key stored against the main owner.
+  url.searchParams.set("user_id", "eq." + ownerId);
+  url.searchParams.set("limit", "1");
+  const response = await fetch(url.toString(), { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } });
+  if (!response.ok) throw new Error("Could not retrieve the owner's personal provider connection.");
+  const rows = await response.json();
+  const connection = Array.isArray(rows) ? rows[0] : null;
+  if (!connection || connection.provider !== "openai") throw new Error("The owner must connect and verify the personal OpenAI key first.");
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decodeBase64(connection.encryption_iv) }, encryptionKey, decodeBase64(connection.encrypted_api_key));
+  const apiKey = new TextDecoder().decode(plaintext);
+  if (!apiKey.startsWith("sk-")) throw new Error("The saved personal provider key is invalid.");
+  return apiKey;
+}
+
 
 function calculatePricedTokenCost(components: Array<{ tokens: number; rate: unknown }>): number | null {
   let total = 0;
@@ -207,9 +242,6 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
-  const openAiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!openAiKey) return json({ error: "The AI service key is not configured on the server." }, 503);
-
   const authorization = req.headers.get("Authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -229,6 +261,9 @@ Deno.serve(async (req: Request) => {
   if (!authCheck.ok) return json({ error: "Your sign-in session has expired. Please sign in again." }, 401);
   const authUser = await authCheck.json().catch(() => ({}));
   if (!authUser?.id) return json({ error: "Could not verify your account." }, 401);
+  const ownerTestId = Deno.env.get("GENIE_TEST_OWNER_USER_ID") || "514294d2-b949-4b44-9617-3a2d6f3229bc";
+  const allowedTestUsers = new Set([ownerTestId, "7de53bc2-fe0c-4a52-9452-345f58289ee0"]);
+  if (!allowedTestUsers.has(authUser.id)) return json({ error: "This Genie test environment is restricted to the two approved testing accounts." }, 403);
 
   const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
   const MAX_IMAGES_PER_REQUEST = 4;
@@ -246,6 +281,13 @@ Deno.serve(async (req: Request) => {
 
   let body: any;
   try { body = JSON.parse(rawBody); } catch (_) { return json({ error: "Invalid request." }, 400); }
+  if (body.provider_mode !== "personal") return json({ error: "This request requires the owner's verified personal OpenAI connection. The shared server key is disabled for this route." }, 403);
+  let openAiKey = "";
+  try { openAiKey = await loadOwnerPersonalOpenAiKey(authUser.id); }
+  catch (error) {
+    console.error("Genie personal provider selection failed:", error instanceof Error ? error.message : "unknown error");
+    return json({ error: "Your personal OpenAI connection is unavailable. Verify the owner connection and try again." }, 503);
+  }
   if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 20) {
     return json({ error: "Send a conversation with between 1 and 20 messages." }, 400);
   }
@@ -305,13 +347,9 @@ Deno.serve(async (req: Request) => {
   // While enabled, only bounded text + app-function requests are admitted. Image input,
   // web search and image generation remain available in normal (switch-off) operation,
   // but are excluded from the billable mode until their cost ceilings are validated.
-  let walletEnforcementEnabled = false;
-  try {
-    walletEnforcementEnabled = await getWalletEnforcementEnabled();
-  } catch (error) {
-    console.error("Could not read billing control:", String(error));
-    return json({ error: "The AI service is temporarily unavailable. Please try again." }, 503);
-  }
+  // Personal requests are billed by OpenAI to the owner's own API project.
+  // They never reserve or settle the app's separate Genie wallet.
+  const walletEnforcementEnabled = false;
 
   let reservationId: string | null = null;
   let reservedTextPricing: any | null = null;
@@ -480,8 +518,8 @@ Deno.serve(async (req: Request) => {
       reservationId = null;
     }
     console.error("OpenAI request failed:", aiResponse.status, result?.error?.code || "unknown");
-    if (aiResponse.status === 401) return json({ error: "The OpenAI key was rejected. Check that OPENAI_API_KEY was saved correctly in Supabase." }, 502);
-    if (aiResponse.status === 429) return json({ error: "The OpenAI account has reached a usage or billing limit. Check API billing and limits." }, 429);
+    if (aiResponse.status === 401) return json({ error: "OpenAI rejected the owner's saved personal key. Reconnect the key and check its API project permissions." }, 502);
+    if (aiResponse.status === 429) return json({ error: result?.error?.message || "OpenAI returned a 429 usage or billing error. Check the API project billing and limits." }, 429);
     return json({ error: result?.error?.message || "The AI provider could not complete the request." }, 502);
   }
 
@@ -536,18 +574,8 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  await recordUsage(
-    authUser.id,
-    feature,
-    "gpt-6.1-terra",
-    result.usage || {},
-    outputItems,
-    result.tool_usage || null,
-    typeof result.id === "string" ? result.id : null,
-    usageReservationId ? reservedTextPricing : null,
-    usageReservationId,
-    actualMicroUsdForUsage
-  );
+  // Personal-provider usage is billed directly by OpenAI to the owner's project.
+  // Do not record it as company-funded Genie wallet usage.
 
   const spaceAction = (result.output || []).find((item: any) => item.type === "function_call" && item.name === "prepare_space_item_for_confirmation");
   if (spaceAction) {
