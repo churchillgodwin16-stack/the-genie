@@ -3888,7 +3888,14 @@ $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRol
    if(video.srcObject!==liveCameraStream)video.srcObject=liveCameraStream;
    await video.play().catch(()=>{});
    if(video.readyState<2||!video.videoWidth||!video.videoHeight){
-    await new Promise((resolve,reject)=>{let done=false;const finish=error=>{if(done)return;done=true;clearTimeout(timer);video.removeEventListener("loadeddata",ready);video.removeEventListener("canplay",ready);error?reject(error):resolve();};const ready=()=>finish();const timer=setTimeout(()=>finish(new Error("The camera picture is not ready yet. Wait for the live preview, then tap Snap again.")),5000);video.addEventListener("loadeddata",ready,{once:true});video.addEventListener("canplay",ready,{once:true});});
+    await new Promise((resolve,reject)=>{
+     let done=false;
+     const finish=error=>{if(done)return;done=true;clearTimeout(timer);video.removeEventListener("loadeddata",ready);video.removeEventListener("canplay",ready);video.removeEventListener("playing",ready);error?reject(error):resolve();};
+     const ready=()=>{if(video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0)finish();};
+     const timer=setTimeout(()=>finish(new Error("The camera picture is still loading. Keep the live preview open and tap Snap again.")),10000);
+     video.addEventListener("loadeddata",ready);video.addEventListener("canplay",ready);video.addEventListener("playing",ready);
+     ready();
+    });
    }
    if(!video.videoWidth||!video.videoHeight)throw new Error("The camera picture is not ready yet. Wait for the live preview, then tap Snap again.");
    button.textContent="Snapping…";
@@ -3915,7 +3922,7 @@ $("liveCameraShareStart")?.addEventListener("click",()=>{if(createShareCameraRol
   if(!genieDb||!activeCreateShareRoomId){setCreateShareRoomStatus("Join or create a room before sharing a file.",true);return;}
   if(file.size>20*1024*1024){setCreateShareRoomStatus("Choose a file smaller than 20 MB.",true);return;}
   const fileName=String(file.name||"").toLowerCase(),mime=String(file.type||"").toLowerCase();
-  const mediaType=(mime.startsWith("image/")||/\\.(jpe?g|png|webp|heic|heif|gif)$/i.test(fileName))?"image":(mime.startsWith("video/")||/\\.(mp4|mov)$/i.test(fileName))?"video":(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(mime)||/\\.(pdf|docx)$/i.test(fileName))?"document":null;
+  const mediaType=(mime.startsWith("image/")||/\.(jpe?g|png|webp|heic|heif|gif)$/i.test(fileName))?"image":(mime.startsWith("video/")||/\.(mp4|mov)$/i.test(fileName))?"video":(["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(mime)||/\.(pdf|docx)$/i.test(fileName))?"document":null;
   if(!mediaType){setCreateShareRoomStatus("Supported files are images, videos, PDF and DOCX documents.",true);return;}
   if(createShareCameraRole==="host")await stopCreateShareCameraBroadcast("Live camera replaced by shared media");
   if(createShareInlineCameraOpen)closeCreateShareInlineCamera();
