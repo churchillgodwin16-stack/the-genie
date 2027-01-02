@@ -109,6 +109,9 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await verifySignedInUser(req);
     if (!user) return json({ error: "Sign in before managing your OpenAI connection." }, 401);
+    const ownerTestId = Deno.env.get("GENIE_TEST_OWNER_USER_ID") || "";
+    if (!ownerTestId) return json({ error: "The Genie owner test account has not been configured." }, 503);
+    if (user.id !== ownerTestId) return json({ error: "Personal provider connections are restricted to the owner during testing." }, 403);
 
     const body = await req.json().catch(() => null);
     const action = body?.action;
