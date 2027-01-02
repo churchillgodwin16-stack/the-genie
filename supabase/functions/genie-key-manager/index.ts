@@ -18,7 +18,30 @@ function encodeBase64(bytes: Uint8Array): string {
 }
 
 function decodeBase64(value: string): Uint8Array {
-  const binary = atob(value);
+  // Dashboard/clipboard values can arrive with surrounding quotes, whitespace,
+  // a UTF-8 BOM, or URL-safe Base64 characters. Normalize those harmless
+  // formatting differences before decoding.
+  let normalized = value.replace(/^\\uFEFF/, "").trim();
+  if (
+    (normalized.startsWith('"') && normalized.endsWith('"')) ||
+    (normalized.startsWith("'") && normalized.endsWith("'"))
+  ) {
+    normalized = normalized.slice(1, -1).trim();
+  }
+  normalized = normalized.replace(/^base64:/i, "").replace(/\\s+/g, "")
+    .replace(/-/g, "+").replace(/_/g, "/");
+
+  // Also accept a 32-byte hexadecimal secret, without weakening the length check.
+  if (/^[0-9a-fA-F]{64}$/.test(normalized)) {
+    return Uint8Array.from(normalized.match(/.{2}/g)!, (pair) => parseInt(pair, 16));
+  }
+
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) {
+    throw new Error("Credential encryption secret must be Base64 or 64-character hexadecimal.");
+  }
+  normalized = normalized.replace(/=+$/, "");
+  normalized += "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(normalized);
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
@@ -26,7 +49,9 @@ function getEncryptionSecret(): Uint8Array {
   const encoded = Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "";
   if (!encoded) throw new Error("Credential encryption is not configured.");
   const bytes = decodeBase64(encoded);
-  if (bytes.byteLength !== 32) throw new Error("Credential encryption secret must decode to exactly 32 bytes.");
+  if (bytes.byteLength !== 32) {
+    throw new Error("Credential encryption secret must decode to exactly 32 bytes.");
+  }
   return bytes;
 }
 
