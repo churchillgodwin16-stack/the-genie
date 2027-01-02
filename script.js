@@ -437,10 +437,9 @@ async function startLiveCameraPreview(){
   $("liveCameraSwitch").disabled=false;
   status.textContent="Camera is on";
   liveCameraTorchOn=false;updateLiveCameraFlashControl();
-  // The camera preview stays visible even if the paid live conversation cannot connect.
-  // Reuse this already-open camera stream for vision frames; do not request camera twice.
-  // Shared-room camera is a media tool only. Do not start paid Genie/OpenAI voice here.
-  if(!createShareInlineCameraOpen)openDirectVoiceMode({withCamera:true,keepCameraOnFailure:true});
+  // Camera preview and Snap are standalone media tools. Opening the camera must never
+  // launch or modify the Genie conversation, add Genie messages, or start a paid voice session.
+  // Genie appears only when the user explicitly opens the Genie profile / conversation.
  }catch(error){
   const failedStream=liveCameraStream;liveCameraStream=null;
   failedStream?.getTracks().forEach(track=>track.stop());
