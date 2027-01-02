@@ -126,6 +126,7 @@ function openOpenAiConnectionDialog(){
 document.addEventListener("click",event=>{
  const button=event.target.closest?.("#openAiConnectionSwitch");if(!button)return;
  event.preventDefault();
+ if(event.target.closest?.(".openai-switch-label")){openOpenAiConnectionDialog();return;}
  if(geniePersonalOpenAiEnabled){geniePersonalOpenAiEnabled=false;updateOpenAiConnectionIndicator();toast("Personal OpenAI is OFF. Genie will use built-in mode.");return;}
  if(!geniePersonalOpenAiConnected){openOpenAiConnectionDialog();return;}
  geniePersonalOpenAiEnabled=true;updateOpenAiConnectionIndicator();toast("Personal OpenAI is ON. Genie requests will use your saved encrypted key.");
