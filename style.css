@@ -5216,3 +5216,26 @@ body.genie-profile-mode .genie-profile-screen{bottom:88px!important}
 .openai-connection-switch.is-on .openai-switch-dot{transform:translateX(12px);background:#fff}
 .openai-connection-switch.is-on .openai-switch-label{color:#a8f0c4}
 @media(max-width:560px){.topbar{padding-left:10px;padding-right:10px}.top-actions{gap:5px}.openai-connection-switch{min-width:58px;padding:0 2px;font-size:8px}.openai-switch-track{width:27px;flex-basis:27px}}
+
+
+/* Compact mobile header: stack the AI state above its switch and preserve profile access. */
+.topbar{min-width:0;padding-left:10px!important;padding-right:10px!important;gap:8px!important}
+.topbar .brand-wrap{flex:1 1 auto;min-width:0}
+.top-actions{flex:0 0 auto;align-items:center;gap:7px!important;white-space:nowrap}
+.top-actions .notification-bell-button,.top-actions .theme-button,.top-actions .avatar{flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:36px!important}
+.openai-connection-switch{flex:0 0 36px!important;display:flex!important;flex-direction:column-reverse!important;align-items:center!important;justify-content:center!important;gap:2px!important;width:36px!important;min-width:36px!important;height:42px!important;padding:0!important;white-space:normal!important}
+.openai-switch-label{display:block!important;font-size:7px!important;line-height:1!important;letter-spacing:.25px!important}
+.openai-switch-track{width:27px!important;height:16px!important;flex:0 0 16px!important}
+.openai-switch-dot{width:10px!important;height:10px!important}
+.openai-connection-switch.is-on .openai-switch-dot{transform:translateX(11px)!important}
+.section-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;min-width:0!important}
+.section-heading>.eyebrow{min-width:0!important;letter-spacing:.2px!important;line-height:1.35!important}
+.section-heading>.live-camera-shortcut{flex:0 0 auto!important;min-width:62px!important;height:32px!important;padding:0 8px!important}
+@media(max-width:380px){
+ .topbar{padding-left:7px!important;padding-right:7px!important;gap:5px!important}
+ .top-actions{gap:4px!important}
+ .top-actions .notification-bell-button,.top-actions .theme-button,.top-actions .avatar{flex-basis:33px!important;width:33px!important;min-width:33px!important;height:33px!important}
+ .openai-connection-switch{flex-basis:33px!important;width:33px!important;min-width:33px!important}
+ .brand{gap:5px!important;font-size:13px!important;letter-spacing:.7px!important}
+ .brand-caption{display:none!important}
+}
