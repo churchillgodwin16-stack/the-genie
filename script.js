@@ -2178,14 +2178,14 @@ function getBuiltInLiveCameraReply(text,file){
  if(/\b(live camera|camera|take a photo|capture|camera permission)\b/i.test(lower))return "Live Camera is the camera workspace. Camera preview and captured photos belong in the camera area, while our text conversation belongs in the conversation area. Please allow camera access in your device or browser when you want to use the camera. I won't claim a photo was captured unless the app confirms it.";
  if(/\b(share ?& ?create|share and create|room|invite|invitation|collaborat)\b/i.test(lower))return "Share & Create is the separate shared-room workspace for collaborating with other people. Live Camera is a standalone workspace. A message in this Live Camera conversation should not be posted into a Share & Create room.";
  if(/\b(chess|play chess|chess engine)\b/i.test(lower))return "CAM ERA has an existing built-in chess engine that remains available independently of the optional OpenAI connection. Advanced conversational chess coaching or an OpenAI-powered opponent is a separate feature and is not connected yet.";
- if(/\b(create|generate|make|draw)\b.*\b(image|picture|photo|video|story)\b/i.test(lower))return "I understand that you want to create something. AI image, video, and advanced story generation are not available through this basic built-in reply system yet. They will require the optional authorised OpenAI connection. "+offNotice;
+ if(/\b(create|generate|make|draw)\b.*\b(image|picture|photo|video|story)\b/i.test(lower))return "I can't create that while OpenAI is OFF. Turn it ON and try again.";
  if(/\b(analy[sz]e|describe|read|summari[sz]e|what is in|look at)\b.*\b(image|picture|photo|document|file|video)\b/i.test(lower))return "I can help with questions about how to use CAM ERA, but I cannot inspect image, video, or document contents in built-in mode. That needs the advanced file-understanding connection. "+offNotice;
  if(/\b(why|how come)\b.*\b(not|can't|cannot|unable|work|answer)\b/i.test(lower))return "Some advanced tasks need an external AI service, while this mode is deliberately limited to built-in app guidance and common questions. The optional connection is not configured yet, so I won't send your message elsewhere or claim that an advanced feature worked.";
  if(/\b(are you (free|working)|is this free|does this cost|cost money|charge me)\b/i.test(lower))return "This built-in reply mode does not make OpenAI API calls. Optional advanced AI features may use your own authorised API account and can incur separate usage charges. The app should show that clearly before you enable them.";
  if(/\b(what is cam ?era|about cam ?era|what does cam ?era do)\b/i.test(lower))return "CAM ERA is a camera-centred app with separate spaces for camera use, conversation, and collaborative creation. Live Camera keeps the camera workspace separate from the text conversation. I'm the built-in Genie available when the optional advanced connection is OFF.";
  if(/\b(repeat|say that again|i don't understand|i do not understand|explain more)\b/i.test(lower))return "Of course. Tell me which part you'd like me to explain, or quote the sentence that wasn't clear, and I'll break it down in simpler steps.";
  if(/\b(yes|no|okay|ok|alright)\b/i.test(lower))return "All right. What would you like to do next?";
- return "I understand your message: \""+message.slice(0,180)+"\". I can help with CAM ERA navigation, Live Camera, the built-in features, connection settings, and common app questions. I don't yet have a full general-purpose reasoning engine in OFF mode, so I won't invent an answer. If your question needs advanced research, image understanding, or open-ended reasoning, it will need the optional authorised connection. "+offNotice;
+ return "I can't handle that request while OpenAI is OFF. Turn it ON and try again.";
 }
 async function requestGenieReply(value,file){
  const chat=chatHistory.find(c=>c.id===activeChatId);if(!chat)return;
@@ -2193,11 +2193,18 @@ async function requestGenieReply(value,file){
  try{
   const {data:{session},error:sessionError}=await genieDb?.auth.getSession()||{};
   if(sessionError||!session?.access_token)throw new Error("Please sign in to your CAM ERA account first.");
-  if(!geniePersonalOpenAiEnabled||!geniePersonalOpenAiConnected){
+  // The visible switch is the user's source of truth. Never silently route an ON
+  // session into the built-in reply path because an in-memory flag became stale.
+  const openAiSwitchOn=$("openAiConnectionSwitch")?.getAttribute("aria-pressed")==="true";
+  if(!openAiSwitchOn){
    const lastUserMessage=[...chat.messages].reverse().find(m=>m.role==="user");
    const builtInReply=getBuiltInLiveCameraReply(lastUserMessage?.text||value,file||null);
    pending.remove();appendGenieReply(builtInReply);return;
   }
+  if(!geniePersonalOpenAiConnected){
+   throw new Error("OpenAI is not connected yet. Turn it ON again and try once more.");
+  }
+  geniePersonalOpenAiEnabled=true;
   const categoryInstruction=getSelectedGenieInstruction()+" "+getCurrentGeniePageContext()+" "+getCategoryOperatingGuide(chat.category,chat.topic)+(chat.messages.length===1&&!chat.category?" "+getExploreIntroduction():"")+" The category is guidance, not a restriction. Follow the user across CAM ERA when they request another supported task. Never invent results or claim an action succeeded before the app confirms it.";
   const messages=[...(categoryInstruction?[{role:"system",content:categoryInstruction}]:[]),...chat.messages.slice(-12).map(m=>({role:m.role,content:[m.replyTo?"[This message is a direct reply to "+(m.replyTo.role==="assistant"?"CAM ERA":"the user")+": "+m.replyTo.text+"]":"",(m.text||((m.role==="user"&&file)?(getGenieAttachmentKind(file)==="document"?"Please read and analyse this document.":file.type.startsWith("video/")?"Please analyse this video.":"Please analyse this image."):"")),Array.isArray(m.reactions)&&m.reactions.length?"[Reactions on this message: "+m.reactions.map(r=>r.emoji).join(" ")+". The user reacted to this message.]":""].filter(Boolean).join("\n")})).filter(m=>m.content)];
   const last=messages[messages.length-1];
