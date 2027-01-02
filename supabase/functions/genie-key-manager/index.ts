@@ -45,20 +45,24 @@ function decodeBase64(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-function getEncryptionSecret(): Uint8Array {
-  const encoded = Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "";
-  if (!encoded) throw new Error("Credential encryption is not configured.");
-  const bytes = decodeBase64(encoded);
-  if (bytes.byteLength !== 32) {
-    throw new Error("Credential encryption secret must decode to exactly 32 bytes.");
+async function getEncryptionSecret(): Promise<Uint8Array> {
+  // Treat the configured dashboard secret as secret text, not as Base64.
+  // Hashing it to 32 bytes avoids clipboard/formatting-dependent Base64
+  // decoding failures while preserving AES-256-GCM key strength when the
+  // configured secret contains at least 32 characters of random material.
+  const secret = (Deno.env.get("GENIE_USER_KEY_ENCRYPTION_SECRET") || "").trim();
+  if (!secret) throw new Error("Credential encryption is not configured.");
+  if (secret.length < 32) {
+    throw new Error("Credential encryption secret must contain at least 32 characters.");
   }
-  return bytes;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+  return new Uint8Array(digest);
 }
 
 async function encryptionKey() {
   return await crypto.subtle.importKey(
     "raw",
-    getEncryptionSecret(),
+    await getEncryptionSecret(),
     { name: "AES-GCM" },
     false,
     ["encrypt", "decrypt"],
