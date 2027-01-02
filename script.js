@@ -123,10 +123,17 @@ function openOpenAiConnectionDialog(){
   $("openAiConnectionStatus").textContent="Your key is sent directly to the secure backend for verification and encrypted storage. It is never saved in browser storage.";
  }
 }
-document.addEventListener("click",event=>{
+document.addEventListener("click",async event=>{
  const button=event.target.closest?.("#openAiConnectionSwitch");if(!button)return;
  event.preventDefault();
  if(event.target.closest?.(".openai-switch-label")){openOpenAiConnectionDialog();return;}
+ // The saved-key status may not have loaded yet when the user first taps the switch.
+ // Wait for the authenticated status check before deciding whether to open setup.
+ if(!geniePersonalOpenAiStatusLoaded){
+  button.disabled=true;
+  try{await refreshPersonalOpenAiConnection();}
+  finally{button.disabled=false;}
+ }
  if(geniePersonalOpenAiEnabled){geniePersonalOpenAiEnabled=false;updateOpenAiConnectionIndicator();toast("Personal OpenAI is OFF. Genie will use built-in mode.");return;}
  if(!geniePersonalOpenAiConnected){openOpenAiConnectionDialog();return;}
  geniePersonalOpenAiEnabled=true;updateOpenAiConnectionIndicator();toast("Personal OpenAI is ON. Genie requests will use your saved encrypted key.");
